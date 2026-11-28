@@ -7,8 +7,10 @@ typedef MapLoader = Future<Map?> Function();
 
 Future<Map?> _get(String path) async {
   final r = await sendAPIRequest(path);
-  // An explicit refusal (not allowed / unavailable) is kept apart from a failed load.
-  if (r['statusCode'] == 400 || r['statusCode'] == 403 || r['statusCode'] == 404) return {'_unavailable': r['statusCode']};
+  // Only an explicit 403 is treated as a refusal. Malformed (400) or missing-route (404) answers are
+  // not proof of anything about the account, so they fall through to the generic load error.
+  // Wording stays neutral: the exact server exception-to-status mapping is not confirmed.
+  if (r['statusCode'] == 403) return {'_unavailable': r['statusCode']};
   if (r['statusCode'] != 200) return null;
   final d = r['body']['data'];
   return d is Map ? d : null;
@@ -128,7 +130,7 @@ class _LoadBody extends StatelessWidget {
           if (d != null && d.containsKey('_unavailable')) {
             return Center(
                 key: const ValueKey('unavailable'),
-                child: Padding(padding: const EdgeInsets.all(32), child: Text(tr('not available for your account'), textAlign: TextAlign.center)));
+                child: Padding(padding: const EdgeInsets.all(32), child: Text(tr('Not available right now'), textAlign: TextAlign.center)));
           }
           if (snap.hasError || d == null) return Center(child: Text(tr('Could not load. Try again later.')));
           return builder(d);
