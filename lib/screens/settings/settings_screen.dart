@@ -14,6 +14,7 @@ import '../../utilities/functions.dart';
 import '../../widgets/snackbar.dart';
 import 'components/menu_tile.dart';
 import '../../modals/qr_modal.dart';
+import '../feed/account_overview_screens.dart';
 
 @RoutePage()
 class SettingsScreen extends StatelessWidget {
@@ -182,6 +183,17 @@ class _BodyState extends ConsumerState<_Body> {
               ],
             ),
             const SizedBox(height: 40),
+            // Read-only views of the site settings and own ad campaigns
+            MenuTile(
+              onTab: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MySettingsScreen())),
+              title: tr("My settings"),
+              icon: const Icon(Icons.tune_outlined, size: 24),
+            ),
+            MenuTile(
+              onTab: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCampaignsScreen())),
+              title: tr("My ad campaigns"),
+              icon: const Icon(Icons.campaign_outlined, size: 24),
+            ),
             // language Menu Tile
             MenuTile(
               onTab: () {
