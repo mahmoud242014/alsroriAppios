@@ -5,6 +5,7 @@ import '../../widgets/ad_card.dart';
 import '../../utilities/feed_slots.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/brand_logo.dart';
+import '../../widgets/tab_navigator.dart';
 
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
@@ -20,23 +21,31 @@ import 'profile_screen.dart';
 import '../../widgets/post_engagement.dart';
 import 'friends_screen.dart';
 import 'directory_screen.dart';
-import 'explore_screen.dart';
 import 'reels_screen.dart';
 import 'videos_screen.dart';
 import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
 
 @RoutePage()
-class FeedScreen extends ConsumerStatefulWidget {
+class FeedScreen extends StatelessWidget {
   static const routeName = 'feed';
 
   const FeedScreen({super.key});
 
   @override
-  ConsumerState<FeedScreen> createState() => _FeedScreenState();
+  Widget build(BuildContext context) =>
+      TabNavigator(navigatorKey: homeNavigatorKey, root: (_) => const FeedHome());
 }
 
-class _FeedScreenState extends ConsumerState<FeedScreen> {
+/// The feed itself, hosted inside the home tab's own navigator.
+class FeedHome extends ConsumerStatefulWidget {
+  const FeedHome({super.key});
+
+  @override
+  ConsumerState<FeedHome> createState() => _FeedScreenState();
+}
+
+class _FeedScreenState extends ConsumerState<FeedHome> {
   final _scrollController = ScrollController();
 
   @override
@@ -68,9 +77,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         centerTitle: false,
         actions: [
           IconButton(
-            tooltip: tr('Reels'),
-            icon: const Icon(Icons.movie_filter_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReelsScreen())),
+            tooltip: tr('Search'),
+            icon: const Icon(Icons.search),
+            onPressed: () => AutoTabsRouter.of(context).setActiveIndex(3),
           ),
           IconButton(
             tooltip: tr('Videos'),
@@ -81,11 +90,6 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             tooltip: tr('Discover'),
             icon: const Icon(Icons.explore_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DirectoryScreen())),
-          ),
-          IconButton(
-            tooltip: tr('Explore'),
-            icon: const Icon(Icons.grid_view_rounded),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExploreScreen())),
           ),
           IconButton(
             tooltip: tr('Friends'),
