@@ -19,6 +19,44 @@ import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
 import '../feed/explore_screen.dart';
 
+enum DockItem { home, reels, explore, chats, notifications, account }
+
+/// The tabs router of the shell, registered while the shell is on screen, so
+/// the bar can also be shown over root-level screens (chat, story viewer).
+TabsRouter? shellTabs;
+
+/// Set by the app: closes root-level screens back to the shell.
+VoidCallback? dockPopToMain;
+
+/// Handles a tap on the floating bar from anywhere in the app.
+void dockSelect(DockItem item) {
+  dockPopToMain?.call();
+  final tabs = shellTabs;
+  switch (item) {
+    case DockItem.home:
+      closeHomeSections();
+      tabs?.setActiveIndex(0);
+      break;
+    case DockItem.reels:
+      tabs?.setActiveIndex(0);
+      openHomeSection('reels', (_) => const ReelsScreen());
+      break;
+    case DockItem.explore:
+      tabs?.setActiveIndex(0);
+      openHomeSection('explore', (_) => const ExploreScreen());
+      break;
+    case DockItem.chats:
+      tabs?.setActiveIndex(1);
+      break;
+    case DockItem.notifications:
+      tabs?.setActiveIndex(2);
+      break;
+    case DockItem.account:
+      tabs?.setActiveIndex(4);
+      break;
+  }
+}
+
 @RoutePage()
 class MainScreen extends ConsumerStatefulWidget {
   static const routeName = '/main';
@@ -142,6 +180,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         SettingsRouter(),
       ],
       bottomNavigationBuilder: (_, tabsRouter) {
+        shellTabs = tabsRouter;
         final currentIndex = tabsRouter.activeIndex;
         // Check if the user is leaving the chats tab
         if (_previousIndex == 1 && currentIndex != 1) {
@@ -168,7 +207,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         return FloatingDock(
           activeIndex: tabsRouter.activeIndex,
           avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null) ? $user['user_picture'].toString() : null,
-          onTap: tabsRouter.setActiveIndex,
+          onSelect: dockSelect,
           messagesCounter: ($user.isNotEmpty && $user['user_live_messages_counter'] != null) ? $user['user_live_messages_counter'].toString() : "0",
           notificationsCounter: ($user.isNotEmpty && $user['user_live_notifications_counter'] != null) ? $user['user_live_notifications_counter'].toString() : "0",
         );
@@ -183,14 +222,14 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 /// red counters. Destinations stay the app's native tabs.
 class FloatingDock extends StatelessWidget {
   final int activeIndex;
-  final ValueChanged<int> onTap;
+  final ValueChanged<DockItem> onSelect;
   final String? avatarUrl;
   final String messagesCounter;
   final String notificationsCounter;
 
   const FloatingDock({
     required this.activeIndex,
-    required this.onTap,
+    required this.onSelect,
     required this.avatarUrl,
     required this.messagesCounter,
     required this.notificationsCounter,
@@ -283,23 +322,14 @@ class FloatingDock extends StatelessWidget {
               child: (avatarUrl == null || avatarUrl!.isEmpty) ? Icon(Icons.person, size: 18, color: iconColor) : null,
             );
         return _dockBar(context, bg, borderColor, [
-          item('home', onHome && section == null, () {
-            closeHomeSections();
-            onTap(0);
-          }, const Icon(Icons.home_outlined), const Icon(Icons.home), label: tr('Home')),
-          item('reels', onHome && section == 'reels', () {
-            onTap(0);
-            openHomeSection('reels', (_) => const ReelsScreen());
-          }, const Icon(Icons.movie_filter_outlined), const Icon(Icons.movie_filter), label: tr('Reels')),
-          item('explore', onHome && section == 'explore', () {
-            onTap(0);
-            openHomeSection('explore', (_) => const ExploreScreen());
-          }, const Icon(Icons.storefront_outlined), const Icon(Icons.storefront), label: tr('Explore')),
-          item('chats', activeIndex == 1, () => onTap(1), const Icon(Icons.chat_bubble_outline), const Icon(Icons.chat_bubble),
+          item('home', onHome && section == null, () => onSelect(DockItem.home), const Icon(Icons.home_outlined), const Icon(Icons.home), label: tr('Home')),
+          item('reels', onHome && section == 'reels', () => onSelect(DockItem.reels), const Icon(Icons.movie_filter_outlined), const Icon(Icons.movie_filter), label: tr('Reels')),
+          item('explore', onHome && section == 'explore', () => onSelect(DockItem.explore), const Icon(Icons.storefront_outlined), const Icon(Icons.storefront), label: tr('Explore')),
+          item('chats', activeIndex == 1, () => onSelect(DockItem.chats), const Icon(Icons.chat_bubble_outline), const Icon(Icons.chat_bubble),
               badge: messagesCounter, label: tr('Chats')),
-          item('notifications', activeIndex == 2, () => onTap(2), const Icon(Icons.notifications_outlined), const Icon(Icons.notifications),
+          item('notifications', activeIndex == 2, () => onSelect(DockItem.notifications), const Icon(Icons.notifications_outlined), const Icon(Icons.notifications),
               badge: notificationsCounter, label: tr('Notifications')),
-          item('account', activeIndex == 4, () => onTap(4), avatarIcon(false), avatarIcon(true), label: tr('Settings')),
+          item('account', activeIndex == 4, () => onSelect(DockItem.account), avatarIcon(false), avatarIcon(true), label: tr('Settings')),
         ]);
       },
     );
