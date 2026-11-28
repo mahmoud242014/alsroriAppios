@@ -12,9 +12,13 @@ import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/snackbar.dart';
-import 'components/menu_tile.dart';
 import '../../modals/qr_modal.dart';
 import '../feed/account_overview_screens.dart';
+import '../feed/friends_screen.dart';
+import '../feed/videos_screen.dart';
+import '../feed/directory_screen.dart';
+import '../feed/profile_screen.dart';
+import '../main/main_screen.dart';
 
 @RoutePage()
 class SettingsScreen extends StatelessWidget {
@@ -99,189 +103,155 @@ class _BodyState extends ConsumerState<_Body> {
     }
   }
 
+  Future<void> _changePicture() async {
+    final $system = ref.read(systemProvider);
+    final response = await showImageUploadOptions(
+      context: context,
+      handle: 'picture-user',
+      setUploadingState: (isUploading) => setState(() => uploadingImage = isUploading),
+    );
+    if (response != null) {
+      ref.read(userProvider.notifier).update('user_picture', "${$system['system_uploads']}/$response");
+      ref.read(userProvider.notifier).update('user_picture_default', false);
+    }
+  }
+
+  void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
   @override
   Widget build(BuildContext context) {
-    final $system = ref.watch(systemProvider);
     final $user = ref.watch(userProvider);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          children: [
-            // Profile Card
-            Column(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tile = dark ? const Color(0xFF242526) : Colors.white;
+    final page = dark ? const Color(0xFF18191A) : const Color(0xFFF0F2F5);
+    final ink = dark ? Colors.white : Colors.black87;
+    final username = ($user['user_name'] ?? '').toString();
+    final picture = ($user['user_picture'] ?? '').toString();
+
+    Widget shortcut(String key, IconData icon, Color color, String label, VoidCallback onTap) => InkWell(
+          key: Key('shortcut_$key'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Stack(
-                  children: [
-                    (uploadingImage)
-                        ? const SizedBox(
-                            height: 160,
-                            width: 160,
-                            child: CircularProgressIndicator(),
-                          )
-                        : CircleAvatar(
-                            radius: 80,
-                            backgroundImage: NetworkImage($user['user_picture']),
-                          ),
-                    // Upload Button
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).scaffoldBackgroundColor,
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: () async {
-                            final response = await showImageUploadOptions(
-                              context: context,
-                              handle: 'picture-user',
-                              setUploadingState: (isUploading) {
-                                setState(() {
-                                  uploadingImage = isUploading;
-                                });
-                              },
-                            );
-                            if (response != null) {
-                              var userPicture = "${$system['system_uploads']}/$response";
-                              ref.read(userProvider.notifier).update('user_picture', userPicture);
-                              ref.read(userProvider.notifier).update('user_picture_default', false);
-                            }
-                          },
-                          icon: const Icon(Icons.camera_alt_rounded),
-                        ),
-                      ),
-                    ),
-                    // Delete Button
-                    if (!isTrue($user['user_picture_default']))
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).scaffoldBackgroundColor,
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            onPressed: deleteProfilePicture,
-                            icon: const Icon(Icons.delete_rounded),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  decodeHtmlEntities($user['user_fullname']),
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  '@${$user['user_name']}',
-                ),
+                Icon(icon, color: color, size: 28),
+                const SizedBox(height: 14),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
               ],
             ),
-            const SizedBox(height: 40),
-            // Read-only views of the site settings and own ad campaigns
-            MenuTile(
-              onTab: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MySettingsScreen())),
-              title: tr("My settings"),
-              icon: const Icon(Icons.tune_outlined, size: 24),
+          ),
+        );
+
+    Widget row(IconData icon, String label, VoidCallback onTap, {Color? color}) => ListTile(
+          dense: true,
+          leading: Icon(icon, color: color ?? ink),
+          title: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: onTap,
+        );
+
+    Widget group(IconData icon, String title, List<Widget> children, {String? key}) => Container(
+          decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(14)),
+          clipBehavior: Clip.antiAlias,
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: key == null ? null : Key(key),
+              leading: Icon(icon, color: ink),
+              title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: ink)),
+              children: children,
             ),
-            MenuTile(
-              onTab: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyCampaignsScreen())),
-              title: tr("My ad campaigns"),
-              icon: const Icon(Icons.campaign_outlined, size: 24),
-            ),
-            // language Menu Tile
-            MenuTile(
-              onTab: () {
-                context.router.push(const SettingsLanguagesRoute());
-              },
-              title: tr("Language"),
-              icon: SvgPicture.asset(
-                'assets/images/icons/settings/translation.svg',
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
-                  BlendMode.srcIn,
+          ),
+        );
+
+    final shortcuts = <Widget>[
+      shortcut('profile', Icons.account_circle, const Color(0xFF1877F2), tr('Profile'),
+          username.isEmpty ? () {} : () => _push(ProfileScreen(username: username))),
+      shortcut('friends', Icons.group, const Color(0xFF1877F2), tr('Friends'), () => _push(const FriendsScreen())),
+      shortcut('videos', Icons.ondemand_video, const Color(0xFFF3425F), tr('Videos'), () => _push(const VideosScreen())),
+      shortcut('reels', Icons.movie_filter, const Color(0xFFF7B928), tr('Reels'), () => dockSelect(DockItem.reels)),
+      shortcut('explore', Icons.explore, const Color(0xFF45BD62), tr('Explore'), () => dockSelect(DockItem.explore)),
+      shortcut('discover', Icons.travel_explore, const Color(0xFF8E44AD), tr('Discover'), () => _push(const DirectoryScreen())),
+    ];
+
+    return Container(
+      color: page,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
+          children: [
+            // Account card
+            Container(
+              key: const Key('account_card'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                Stack(children: [
+                  uploadingImage
+                      ? const SizedBox(height: 56, width: 56, child: CircularProgressIndicator())
+                      : CircleAvatar(radius: 28, backgroundImage: picture.isEmpty ? null : NetworkImage(picture)),
+                  PositionedDirectional(
+                    bottom: -4,
+                    end: -4,
+                    child: InkWell(
+                      key: const Key('change_picture'),
+                      onTap: _changePicture,
+                      child: CircleAvatar(radius: 12, backgroundColor: page, child: Icon(Icons.camera_alt, size: 14, color: ink)),
+                    ),
+                  ),
+                ]),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: InkWell(
+                    onTap: username.isEmpty ? null : () => _push(ProfileScreen(username: username)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(decodeHtmlEntities($user['user_fullname'] ?? ''),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: dark ? Colors.white60 : Colors.black54)),
+                    ]),
+                  ),
                 ),
-              ),
+                if (!isTrue($user['user_picture_default']))
+                  IconButton(key: const Key('delete_picture'), tooltip: tr('Delete'), onPressed: deleteProfilePicture, icon: const Icon(Icons.delete_outline)),
+              ]),
             ),
-            // Theme Menu Tile
-            MenuTile(
-              onTab: () {
-                context.router.push(const SettingsThemeRoute());
-              },
-              title: tr("Appearance"),
-              icon: SvgPicture.asset(
-                'assets/images/icons/settings/appearance.svg',
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
-                  BlendMode.srcIn,
-                ),
-              ),
+            const SizedBox(height: 14),
+            GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: 88, mainAxisSpacing: 10, crossAxisSpacing: 10),
+              children: shortcuts,
             ),
-            // Delete Account Menu Tile
-            MenuTile(
-              onTab: () {
-                context.router.push(const SettingsDeleteRoute());
-              },
-              title: tr("Delete Account"),
-              icon: SvgPicture.asset(
-                'assets/images/icons/settings/delete.svg',
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
-                  BlendMode.srcIn,
-                ),
-              ),
-            ),
-            // Blocking Menu Tile
-            MenuTile(
-              onTab: () {
-                context.router.push(const SettingsBlockingRoute());
-              },
-              title: tr("Blocking"),
-              icon: SvgPicture.asset(
-                'assets/images/icons/settings/user_block.svg',
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
-                  BlendMode.srcIn,
-                ),
-              ),
-            ),
-            // Sign Out Menu Tile
-            MenuTile(
-              onTab: () async {
-                final response = await sendAPIRequest(
-                  'auth/signout',
-                  method: 'POST',
-                );
+            const SizedBox(height: 14),
+            group(Icons.settings_outlined, tr('Settings & privacy'), [
+              row(Icons.tune_outlined, tr('My settings'), () => _push(const MySettingsScreen())),
+              row(Icons.language, tr('Language'), () => context.router.push(const SettingsLanguagesRoute())),
+              row(Icons.brightness_6_outlined, tr('Appearance'), () => context.router.push(const SettingsThemeRoute())),
+              row(Icons.block, tr('Blocking'), () => context.router.push(const SettingsBlockingRoute())),
+              row(Icons.delete_outline, tr('Delete Account'), () => context.router.push(const SettingsDeleteRoute()),
+                  color: Colors.red.shade400),
+            ], key: 'group_settings'),
+            const SizedBox(height: 10),
+            group(Icons.campaign_outlined, tr('Ads'), [
+              row(Icons.campaign_outlined, tr('My ad campaigns'), () => _push(const MyCampaignsScreen())),
+            ], key: 'group_ads'),
+            const SizedBox(height: 14),
+            FilledButton.tonal(
+              key: const Key('sign_out'),
+              onPressed: () async {
+                final response = await sendAPIRequest('auth/signout', method: 'POST');
                 if (response['statusCode'] == 200) {
                   await removeSharedPref('x-auth-token');
-                  context.router.replaceAll([const SignInRoute()]);
+                  if (context.mounted) context.router.replaceAll([const SignInRoute()]);
                 }
               },
-              title: tr("Sign Out"),
-              icon: SvgPicture.asset(
-                'assets/images/icons/settings/signout.svg',
-                width: 24,
-                height: 24,
-                colorFilter: ColorFilter.mode(
-                  Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
-                  BlendMode.srcIn,
-                ),
-              ),
+              child: Text(tr('Sign Out')),
             ),
-            const SizedBox(height: 20),
           ],
         ),
       ),
