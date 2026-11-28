@@ -1,0 +1,399 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:ui' show PointerDeviceKind;
+import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../utilities/functions.dart';
+import '../../widgets/post_engagement.dart';
+import 'profile_screen.dart';
+
+/// Facebook-style Reels: full-screen vertical pager, one video plays at a time
+/// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
+/// share rail, author and caption. All data from feed/posts?filter=reel.
+class ReelsScreen extends StatefulWidget {
+  final String? startPostId;
+  const ReelsScreen({super.key, this.startPostId});
+
+  @override
+  State<ReelsScreen> createState() => _ReelsScreenState();
+}
+
+class _ReelsScreenState extends State<ReelsScreen> {
+  final PageController _pager = PageController();
+  List<dynamic> _posts = [];
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  bool _error = false;
+  int _page = 0; /* server page index */
+  int _current = 0;
+  bool _muted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = false;
+    });
+    try {
+      final r = await sendAPIRequest('feed/posts', queryParameters: {'filter': 'reel'});
+      if (r['statusCode'] != 200) throw 'status';
+      final list = List<dynamic>.from(r['body']['data'] ?? []).where((p) => pickVideoSource(postMedia(p)) != null).toList();
+      if (!mounted) return;
+      setState(() {
+        _posts = list;
+        _hasMore = r['body']['has_more'] == true;
+        _page = 0;
+        _loading = false;
+      });
+      final start = widget.startPostId;
+      if (start != null) {
+        final i = list.indexWhere((p) => p['post_id'].toString() == start);
+        if (i > 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _pager.jumpToPage(i));
+          _current = i;
+        }
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = true;
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    _loadingMore = true;
+    try {
+      final r = await sendAPIRequest('feed/posts', queryParameters: {'filter': 'reel', 'offset': '${_page + 1}'});
+      if (r['statusCode'] == 200 && mounted) {
+        final more = List<dynamic>.from(r['body']['data'] ?? []).where((p) => pickVideoSource(postMedia(p)) != null);
+        final known = _posts.map((p) => p['post_id'].toString()).toSet();
+        setState(() {
+          _posts = [..._posts, ...more.where((p) => !known.contains(p['post_id'].toString()))];
+          _hasMore = r['body']['has_more'] == true;
+          _page += 1;
+        });
+      }
+    } catch (_) {}
+    _loadingMore = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        if (_loading)
+          const Center(child: CircularProgressIndicator(color: Colors.white))
+        else if (_error)
+          Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(tr('Could not load reels'), style: const TextStyle(color: Colors.white)),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: _load, child: Text(tr('Retry'))),
+            ]),
+          )
+        else if (_posts.isEmpty)
+          Center(child: Text(tr('No reels yet'), style: const TextStyle(color: Colors.white)))
+        else
+          ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.stylus}),
+            child: PageView.builder(
+            controller: _pager,
+            scrollDirection: Axis.vertical,
+            itemCount: _posts.length,
+            onPageChanged: (i) {
+              setState(() => _current = i);
+              if (i >= _posts.length - 2) _loadMore();
+            },
+            itemBuilder: (context, i) => ReelPage(
+              key: ValueKey('reel-${_posts[i]['post_id']}'),
+              post: _posts[i],
+              active: i == _current,
+              muted: _muted,
+              onToggleMute: () => setState(() => _muted = !_muted),
+            ),
+          )),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(children: [
+              IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              Text(tr('Reels'), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class ReelPage extends StatefulWidget {
+  final dynamic post;
+  final bool active;
+  final bool muted;
+  final VoidCallback onToggleMute;
+  const ReelPage({super.key, required this.post, required this.active, required this.muted, required this.onToggleMute});
+
+  @override
+  State<ReelPage> createState() => _ReelPageState();
+}
+
+class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
+  VideoPlayerController? _c;
+  bool _failed = false;
+  bool _userPaused = false;
+  bool _reacted = false;
+  int _count = 0;
+  int _comments = 0;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reacted = isTrue(widget.post['i_react']);
+    _count = int.tryParse('${widget.post['reactions_total_count'] ?? 0}') ?? 0;
+    _comments = int.tryParse('${widget.post['comments'] ?? 0}') ?? 0;
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.active) _init();
+  }
+
+  /* app to background / screen off: stop playback and audio; resume only if the user had not paused */
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final c = _c;
+    if (c == null || !c.value.isInitialized) return;
+    if (state == AppLifecycleState.resumed) {
+      if (widget.active && !_userPaused) c.play();
+    } else {
+      c.pause();
+    }
+  }
+
+  Future<void> _openProfile(String username) async {
+    final c = _c;
+    await c?.pause();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: username)));
+    if (mounted && widget.active && !_userPaused) c?.play();
+  }
+
+  Future<void> _init() async {
+    final url = pickVideoSource(postMedia(widget.post));
+    if (url == null) {
+      setState(() => _failed = true);
+      return;
+    }
+    setState(() => _failed = false);
+    final c = VideoPlayerController.networkUrl(Uri.parse(url));
+    _c = c;
+    try {
+      await c.initialize();
+      await c.setLooping(true);
+      await c.setVolume(widget.muted ? 0 : 1);
+      if (!mounted) return;
+      setState(() {});
+      if (widget.active && !_userPaused) await c.play();
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(ReelPage old) {
+    super.didUpdateWidget(old);
+    final c = _c;
+    if (widget.active != old.active) {
+      if (widget.active) {
+        _userPaused = false;
+        if (c == null) {
+          _init();
+        } else if (c.value.isInitialized) {
+          c.seekTo(Duration.zero);
+          c.play();
+        }
+      } else {
+        c?.pause(); /* outgoing reel stops immediately */
+      }
+    }
+    if (widget.muted != old.muted) c?.setVolume(widget.muted ? 0 : 1);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _c?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleLike() async {
+    if (_busy) return;
+    final snapR = _reacted, snapC = _count;
+    setState(() {
+      _busy = true;
+      _reacted = !snapR;
+      _count = snapR ? (snapC > 0 ? snapC - 1 : 0) : snapC + 1;
+    });
+    final ok = await apiReact(widget.post['post_id'].toString(), remove: snapR);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (!ok) {
+        _reacted = snapR;
+        _count = snapC;
+      }
+    });
+    if (!ok) showSnack(context, tr('Could not save your reaction'), retry: _toggleLike);
+  }
+
+  void _tap() {
+    final c = _c;
+    if (c == null || !c.value.isInitialized) return;
+    setState(() {
+      if (c.value.isPlaying) {
+        c.pause();
+        _userPaused = true;
+      } else {
+        c.play();
+        _userPaused = false;
+      }
+    });
+  }
+
+  Widget _rail(IconData icon, String label, VoidCallback onTap, {Color color = Colors.white, Key? key}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        child: Column(children: [
+          Icon(icon, color: color, size: 32),
+          if (label.isNotEmpty) Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final post = widget.post;
+    final c = _c;
+    final ready = c != null && c.value.isInitialized;
+    final thumb = (postMedia(post)?['thumbnail'] ?? '').toString();
+    final text = (post['text_plain'] ?? '').toString();
+    final author = (post['post_author_name'] ?? '').toString();
+    final username = post['user_name']?.toString();
+    return Stack(fit: StackFit.expand, children: [
+      GestureDetector(
+        onTap: _tap,
+        child: Container(
+          color: Colors.black,
+          child: ready
+              ? FittedBox(
+                  fit: BoxFit.cover,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(width: c.value.size.width, height: c.value.size.height, child: VideoPlayer(c)),
+                )
+              : (thumb.isNotEmpty ? CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover) : const SizedBox.expand()),
+        ),
+      ),
+      if (!ready && !_failed && widget.active) const Center(child: CircularProgressIndicator(color: Colors.white)),
+      if (_failed)
+        Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('Could not play this video'), style: const TextStyle(color: Colors.white)),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () {
+                _c?.dispose();
+                _c = null;
+                _init();
+              },
+              child: Text(tr('Retry')),
+            ),
+          ]),
+        ),
+      if (ready && !c.value.isPlaying && _userPaused)
+        const IgnorePointer(child: Center(child: Icon(Icons.play_arrow_rounded, color: Colors.white70, size: 96))),
+      /* bottom scrim + author + caption */
+      Positioned(
+        left: 0,
+        right: 72,
+        bottom: 0,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 40, 8, 28),
+          decoration: const BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Colors.black54, Colors.transparent])),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            InkWell(
+              onTap: username == null || username.isEmpty
+                  ? null
+                  : () => _openProfile(username),
+              child: Row(children: [
+                CircleAvatar(radius: 16, backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '')),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(author,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                ),
+              ]),
+            ),
+            if (text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white)),
+              ),
+          ]),
+        ),
+      ),
+      /* action rail */
+      Positioned(
+        right: 10,
+        bottom: 40,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _rail(_reacted ? Icons.favorite : Icons.favorite_border, '$_count', _toggleLike,
+              color: _reacted ? const Color(0xFFFF3B5C) : Colors.white, key: const ValueKey('reel-like')),
+          _rail(Icons.mode_comment_outlined, '$_comments', () {
+            showCommentsSheet(context, post['post_id'].toString(), onPosted: () {
+              if (mounted) setState(() => _comments += 1);
+            });
+          }, key: const ValueKey('reel-comment')),
+          _rail(Icons.share_outlined, tr('Share'), () => sharePostFlow(context, post['post_id'].toString()),
+              key: const ValueKey('reel-share')),
+          _rail(ready && c.value.isPlaying ? Icons.pause_circle_outline : Icons.play_circle_outline,
+              ready && c.value.isPlaying ? tr('Pause') : tr('Play'), _tap,
+              key: const ValueKey('reel-playpause')),
+          _rail(widget.muted ? Icons.volume_off : Icons.volume_up, '', widget.onToggleMute, key: const ValueKey('reel-mute')),
+        ]),
+      ),
+      if (ready)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: VideoProgressIndicator(c, allowScrubbing: true, padding: EdgeInsets.zero,
+              colors: const VideoProgressColors(playedColor: Colors.white, bufferedColor: Colors.white24, backgroundColor: Colors.white10)),
+        ),
+    ]);
+  }
+}

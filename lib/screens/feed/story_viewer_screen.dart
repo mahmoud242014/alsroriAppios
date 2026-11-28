@@ -1,0 +1,350 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
+
+// Import Third Party Packages
+import 'package:auto_route/auto_route.dart';
+
+// Import App Files
+import 'story_viewers_sheet.dart';
+
+/// Fullscreen dark story viewer.
+///
+/// Navigation model (mirrors the Facebook mobile app):
+/// - horizontal swipe moves between authors;
+/// - tap right/left edges moves to next/previous item of the same author;
+/// - photos auto-advance after 5 seconds; progress bars on top show position;
+/// - moving past the last item of an author advances to the next author,
+///   going back from the first item returns to the previous author;
+/// - music payload of an item shows as a bottom badge (audio playback lands
+///   with the write-side milestone; read contract already carries it).
+@RoutePage()
+class StoryViewerScreen extends StatefulWidget {
+  static const routeName = '/story-viewer';
+
+  final int initialGroup;
+  final List<dynamic> groups;
+
+  const StoryViewerScreen({super.key, required this.initialGroup, required this.groups});
+
+  @override
+  State<StoryViewerScreen> createState() => _StoryViewerScreenState();
+}
+
+class _StoryViewerScreenState extends State<StoryViewerScreen> {
+  late final PageController _pageController;
+  late int _currentGroup;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentGroup = widget.initialGroup;
+    _pageController = PageController(initialPage: widget.initialGroup);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _nextAuthor() {
+    if (_currentGroup < widget.groups.length - 1) {
+      _pageController.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  void _previousAuthor() {
+    if (_currentGroup > 0) {
+      _pageController.previousPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: PageView.builder(
+        controller: _pageController,
+        itemCount: widget.groups.length,
+        onPageChanged: (i) => setState(() => _currentGroup = i),
+        itemBuilder: (context, index) {
+          return _StoryGroupPage(
+            group: widget.groups[index],
+            onFinished: _nextAuthor,
+            onBack: _previousAuthor,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StoryGroupPage extends StatefulWidget {
+  final dynamic group;
+  final VoidCallback onFinished;
+  final VoidCallback onBack;
+
+  const _StoryGroupPage({required this.group, required this.onFinished, required this.onBack});
+
+  @override
+  State<_StoryGroupPage> createState() => _StoryGroupPageState();
+}
+
+class _StoryGroupPageState extends State<_StoryGroupPage> {
+  static const _photoDuration = Duration(seconds: 5);
+
+  int _index = 0;
+  Timer? _timer;
+
+  List<dynamic> get _items => List<dynamic>.from(widget.group['items'] ?? []);
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    final item = _items.isNotEmpty ? _items[_index] : null;
+    if (item != null && item['type'] == 'photo') {
+      _timer = Timer(_photoDuration, _next);
+    }
+  }
+
+  void _next() {
+    if (_index < _items.length - 1) {
+      setState(() => _index += 1);
+      _startTimer();
+    } else {
+      widget.onFinished();
+    }
+  }
+
+  void _previous() {
+    if (_index > 0) {
+      setState(() => _index -= 1);
+      _startTimer();
+    } else {
+      widget.onBack();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_items.isEmpty) {
+      return Center(child: Text(tr('No items'), style: TextStyle(color: Colors.white54)));
+    }
+    final item = _items[_index];
+    final caption = item['linkText']?.toString() ?? '';
+    final audioTitle = item['audio_title']?.toString() ?? '';
+    final audioArtist = item['audio_artist']?.toString() ?? '';
+    final hasAudio = (item['audio']?.toString() ?? '').isNotEmpty;
+
+    final isMe = widget.group['is_me'] == true;
+    final viewsCount = item['views_count'] is int ? item['views_count'] as int : 0;
+    final mediaId = item['media_id'] is int ? item['media_id'] as int : int.tryParse('${item['media_id']}') ?? 0;
+
+    return GestureDetector(
+      onTapUp: (details) {
+        final width = MediaQuery.of(context).size.width;
+        if (details.globalPosition.dx < width / 3) {
+          _previous();
+        } else {
+          _next();
+        }
+      },
+      onVerticalDragEnd: isMe && mediaId > 0
+          ? (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              /* swipe up opens the viewers sheet, swipe down closes the viewer */
+              if (velocity < -300) {
+                _timer?.cancel();
+                showStoryViewersSheet(context, mediaId).then((_) => _startTimer());
+              } else if (velocity > 300) {
+                Navigator.of(context).maybePop();
+              }
+            }
+          : null,
+      onLongPressStart: (_) => _timer?.cancel(),
+      onLongPressEnd: (_) => _startTimer(),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          /* media */
+          if (item['type'] == 'video')
+            Container(
+              color: Colors.black,
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.play_circle_outline, color: Colors.white70, size: 72),
+                  const SizedBox(height: 8),
+                  Text(tr('Video item'), style: TextStyle(color: Colors.white54)),
+                ],
+              ),
+            )
+          else
+            InteractiveViewer(
+              child: CachedNetworkImage(
+                imageUrl: item['src']?.toString() ?? '',
+                fit: BoxFit.contain,
+                placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+                errorWidget: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white54, size: 64),
+              ),
+            ),
+
+          /* progress bars */
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                children: [
+                  for (var i = 0; i < _items.length; i++)
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        height: 3,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(2),
+                          color: i < _index
+                              ? Colors.white
+                              : i == _index
+                                  ? Colors.white70
+                                  : Colors.white30,
+                        ),
+                      ),
+                    ),
+                ],
+                ),
+              ),
+            ),
+          ),
+
+          /* author header */
+          Positioned(
+            top: 12,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, left: 8, right: 8),
+                child: Row(
+                children: [
+                  CircleAvatar(radius: 18, backgroundImage: CachedNetworkImageProvider(widget.group['photo'] ?? '')),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.group['name'] ?? '',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ],
+                  ),
+                ),
+              ),
+            ),
+
+          /* own-story view count: tappable, opens the viewers sheet */
+          if (isMe && mediaId > 0)
+            Positioned(
+              right: 12,
+              bottom: 24,
+              child: SafeArea(
+                child: GestureDetector(
+                  onTap: () {
+                    _timer?.cancel();
+                    showStoryViewersSheet(context, mediaId).then((_) => _startTimer());
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.remove_red_eye, color: Colors.white70, size: 15),
+                        const SizedBox(width: 5),
+                        Text('$viewsCount', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          /* caption + music badge */
+          if (caption.isNotEmpty || hasAudio)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [Colors.black87, Colors.transparent],
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (hasAudio)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.music_note, color: Colors.white, size: 16),
+                              const SizedBox(width: 6),
+                              Text(
+                                [audioTitle, audioArtist].where((s) => s.isNotEmpty).join(' - '),
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (caption.isNotEmpty)
+                        Text(caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

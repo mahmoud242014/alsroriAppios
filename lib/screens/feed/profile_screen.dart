@@ -1,0 +1,281 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../providers/feed_provider.dart';
+import '../../utilities/functions.dart';
+import 'feed_screen.dart' show PostCard;
+import 'edit_profile_screen.dart';
+import 'friends_screen.dart';
+
+/// Another user's (or the viewer's own) profile: cover, avatar, bio, friend
+/// and follow actions, and their posts. Data comes from feed/profile.
+class ProfileScreen extends ConsumerStatefulWidget {
+  final String username;
+  const ProfileScreen({super.key, required this.username});
+
+  @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  String? _friendship;
+  String? _following;
+  bool _busy = false;
+  String? _syncedFor;
+  final List<dynamic> _morePosts = [];
+  int _postPage = 0;
+  bool? _postsMore; /* null = use the first page's has_more */
+  bool _loadingPosts = false;
+
+  Future<void> _loadMorePosts() async {
+    setState(() => _loadingPosts = true);
+    try {
+      final r = await sendAPIRequest('feed/profile', queryParameters: {'username': widget.username, 'offset': '${_postPage + 1}'});
+      if (r['statusCode'] == 200) {
+        final d = Map<String, dynamic>.from(r['body']['data'] ?? {});
+        final got = List<dynamic>.from(d['posts'] ?? []);
+        _postPage += 1;
+        _morePosts.addAll(got);
+        _postsMore = d['has_more'] == true && got.isNotEmpty;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loadingPosts = false);
+  }
+
+  void _sync(Map<String, dynamic> profile) {
+    final key = '${profile['user_id']}';
+    if (_syncedFor == key) return;
+    _syncedFor = key;
+    _friendship = profile['friendship']?.toString();
+    _following = profile['following']?.toString();
+  }
+
+  void _toast(String message, {VoidCallback? retry}) {
+    if (!mounted) return;
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
+      content: Text(message),
+      action: retry == null ? null : SnackBarAction(label: tr('Retry'), onPressed: retry),
+    ));
+  }
+
+  Future<void> _connect(String action, Map<String, dynamic> profile) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    var ok = false;
+    try {
+      final response = await sendAPIRequest('feed/connect',
+          method: 'POST', body: {'do': action, 'id': profile['user_id'].toString()});
+      ok = response['statusCode'] == 200;
+      if (ok) {
+        final data = response['body']?['data'];
+        if (data is Map) {
+          _friendship = data['friendship']?.toString() ?? _friendship;
+          _following = data['following']?.toString() ?? _following;
+        }
+      }
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) _toast(tr('Could not complete the action'), retry: () => _connect(action, profile));
+  }
+
+  Future<void> _confirmRemove(Map<String, dynamic> profile) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Remove friend')),
+        content: Text(tr('Remove this person from your friends?')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Remove'))),
+        ],
+      ),
+    );
+    if (confirmed == true) await _connect('friend-remove', profile);
+  }
+
+  Widget _actions(Map<String, dynamic> profile) {
+    if (isTrue(profile['is_me']) || _friendship == 'me') {
+      final ed = profile['editable'];
+      if (ed is! Map) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            key: const ValueKey('edit-profile'),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: Text(tr('Edit profile')),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => EditProfileScreen(editable: Map<String, dynamic>.from(ed))));
+              if (mounted) ref.invalidate(profileProvider(widget.username));
+            },
+          ),
+        ),
+      );
+    }
+    final buttons = <Widget>[];
+    switch (_friendship) {
+      case 'remove':
+        buttons.add(OutlinedButton.icon(
+          onPressed: _busy ? null : () => _confirmRemove(profile),
+          icon: const Icon(Icons.check, size: 18),
+          label: Text(tr('Friends')),
+        ));
+        break;
+      case 'cancel':
+        buttons.add(OutlinedButton(
+          onPressed: _busy ? null : () => _connect('friend-cancel', profile),
+          child: Text(tr('Cancel request')),
+        ));
+        break;
+      case 'request':
+        buttons.add(FilledButton(
+          onPressed: _busy ? null : () => _connect('friend-accept', profile),
+          child: Text(tr('Confirm')),
+        ));
+        buttons.add(OutlinedButton(
+          onPressed: _busy ? null : () => _connect('friend-decline', profile),
+          child: Text(tr('Delete request')),
+        ));
+        break;
+      default:
+        buttons.add(FilledButton.icon(
+          onPressed: _busy ? null : () => _connect('friend-add', profile),
+          icon: const Icon(Icons.person_add_alt_1, size: 18),
+          label: Text(tr('Add friend')),
+        ));
+    }
+    if (_following == 'unfollow') {
+      buttons.add(OutlinedButton(
+        onPressed: _busy ? null : () => _connect('unfollow', profile),
+        child: Text(tr('Following')),
+      ));
+    } else if (_following == 'follow') {
+      buttons.add(OutlinedButton(
+        onPressed: _busy ? null : () => _connect('follow', profile),
+        child: Text(tr('Follow')),
+      ));
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(profileProvider(widget.username));
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.username)),
+      body: async.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, __) => _retry(),
+        data: (data) {
+          final profile = data['profile'];
+          if (profile is! Map) return _retry();
+          final p = Map<String, dynamic>.from(profile);
+          _sync(p);
+          final first = (data['posts'] as List?) ?? const [];
+          final seenIds = first.map((e) => (e as Map)['post_id'].toString()).toSet();
+          final posts = [...first, ..._morePosts.where((e) => seenIds.add((e as Map)['post_id'].toString()))];
+          final hasMorePosts = _postsMore ?? (data['has_more'] == true);
+          final cover = p['user_cover']?.toString() ?? '';
+          final bio = (p['user_biography'] ?? '').toString();
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 96),
+            children: [
+              SizedBox(
+                height: 190,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: cover.isEmpty
+                          ? Container(color: Theme.of(context).colorScheme.surfaceContainerHighest)
+                          : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
+                    ),
+                    PositionedDirectional(
+                      start: 16,
+                      bottom: -44,
+                      child: CircleAvatar(
+                        radius: 48,
+                        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                        child: CircleAvatar(
+                          radius: 44,
+                          backgroundImage: CachedNetworkImageProvider(p['user_picture']?.toString() ?? ''),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 52),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        (p['user_fullname'] ?? '').toString(),
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    if (isTrue(p['user_verified']))
+                      const Padding(
+                        padding: EdgeInsets.only(left: 6),
+                        child: Icon(Icons.verified, size: 20, color: Color(0xFF1877F2)),
+                      ),
+                  ],
+                ),
+              ),
+              if (bio.isNotEmpty)
+                Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 0), child: Text(bio)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: InkWell(
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => FriendsScreen(userId: p['user_id'].toString(), title: (p['user_fullname'] ?? '').toString()),
+                  )),
+                  child: Text('${p['friends_count'] ?? 0} ${tr('friends')}',
+                      style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600)),
+                ),
+              ),
+              _actions(p),
+              const Divider(height: 24),
+              if (posts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(child: Text(tr('No posts yet'))),
+                ),
+              for (final post in posts) PostCard(key: ValueKey('profile-post-${post['post_id']}'), post: post),
+              if (hasMorePosts)
+                Center(child: TextButton(onPressed: _loadingPosts ? null : _loadMorePosts, child: Text(tr('Load more')))),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _retry() => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(tr('Could not load the profile')),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => ref.invalidate(profileProvider(widget.username)),
+              child: Text(tr('Retry')),
+            ),
+          ],
+        ),
+      );
+}

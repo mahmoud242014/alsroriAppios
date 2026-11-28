@@ -1,0 +1,144 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../utilities/functions.dart';
+import '../../widgets/post_engagement.dart';
+import 'feed_screen.dart' show PostCard;
+
+/// key = "type|id" where type is page | group | event
+final _spaceProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, key) async {
+  final p = key.split('|');
+  final r = await sendAPIRequest('feed/space', queryParameters: {'type': p[0], 'id': p[1]});
+  if (r['statusCode'] != 200) throw 'error';
+  return Map<String, dynamic>.from(r['body']['data'] as Map);
+});
+
+/// Page, group or event detail: header, join/like/go actions and its posts.
+/// Posting inside a page/group/event and admin tools are not in the app yet.
+class SpaceScreen extends ConsumerStatefulWidget {
+  final String type;
+  final String id;
+  const SpaceScreen({super.key, required this.type, required this.id});
+
+  @override
+  ConsumerState<SpaceScreen> createState() => _SpaceScreenState();
+}
+
+class _SpaceScreenState extends ConsumerState<SpaceScreen> {
+  String? _state; /* override after an action */
+  bool _busy = false;
+
+  String get _key => '${widget.type}|${widget.id}';
+
+  Future<void> _act(String action, String next) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    var ok = false;
+    try {
+      ok = (await sendAPIRequest('feed/connect', method: 'POST', body: {'do': action, 'id': widget.id}))['statusCode'] == 200;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (ok) _state = next;
+    });
+    if (!ok) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(tr('Could not complete the action')), action: SnackBarAction(label: tr('Retry'), onPressed: () => _act(action, next))));
+    } else {
+      ref.invalidate(_spaceProvider(_key));
+    }
+  }
+
+  Widget _buttons(Map info) {
+    final cur = _state ?? (info['i_am_in'] ?? 'off').toString();
+    switch (widget.type) {
+      case 'page':
+        return cur == 'on'
+            ? OutlinedButton(onPressed: _busy ? null : () => _act('page-unlike', 'off'), child: Text(tr('Liked')))
+            : FilledButton(onPressed: _busy ? null : () => _act('page-like', 'on'), child: Text(tr('Like')));
+      case 'group':
+        if (cur == 'approved' || cur == 'on') {
+          return OutlinedButton(onPressed: _busy ? null : () => _act('group-leave', 'off'), child: Text(tr('Joined')));
+        }
+        if (cur == 'pending') {
+          return OutlinedButton(onPressed: _busy ? null : () => _act('group-leave', 'off'), child: Text(tr('Cancel request')));
+        }
+        return FilledButton(
+            onPressed: _busy ? null : () => _act('group-join', info['privacy'] == 'public' ? 'approved' : 'pending'), child: Text(tr('Join')));
+      default:
+        return Wrap(spacing: 8, children: [
+          cur == 'going'
+              ? FilledButton(onPressed: _busy ? null : () => _act('event-ungo', 'off'), child: Text(tr('Going')))
+              : OutlinedButton(onPressed: _busy ? null : () => _act('event-go', 'going'), child: Text(tr('Go'))),
+          cur == 'interested'
+              ? FilledButton(onPressed: _busy ? null : () => _act('event-uninterest', 'off'), child: Text(tr('Interested')))
+              : OutlinedButton(onPressed: _busy ? null : () => _act('event-interest', 'interested'), child: Text(tr('Interest'))),
+        ]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(_spaceProvider(_key));
+    return Scaffold(
+      appBar: AppBar(title: Text(async.hasValue ? decodeHtml('${(async.value!['info'] as Map)['title']}') : '')),
+      body: async.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, __) => Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('Could not load')),
+            TextButton(onPressed: () => ref.invalidate(_spaceProvider(_key)), child: Text(tr('Retry'))),
+          ]),
+        ),
+        data: (d) {
+          final info = Map<String, dynamic>.from(d['info'] as Map);
+          final posts = (d['posts'] as List?) ?? const [];
+          final cover = (info['cover'] ?? '').toString();
+          final pic = (info['picture'] ?? '').toString();
+          final meta = <String>[
+            if (widget.type == 'event') ...[
+              (info['start'] ?? '').toString(),
+              (info['location'] ?? '').toString(),
+              '${info['count'] ?? 0} ${tr('going')} · ${info['interested'] ?? 0} ${tr('interested')}',
+            ] else
+              '${info['count'] ?? 0} ${widget.type == 'page' ? tr('likes') : tr('members')}',
+          ].where((e) => e.isNotEmpty).toList();
+          return ListView(padding: const EdgeInsets.only(bottom: 96), children: [
+            if (cover.isNotEmpty)
+              AspectRatio(aspectRatio: 16 / 7, child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const SizedBox()))
+            else
+              Container(height: 90, color: Theme.of(context).colorScheme.surfaceContainerHighest),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(decodeHtml('${info['title']}'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 8),
+                Text(meta.join(' · '), style: const TextStyle(color: Colors.grey)),
+                if ((info['description'] ?? '').toString().isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
+                const SizedBox(height: 12),
+                _buttons(info),
+              ]),
+            ),
+            const Divider(height: 1),
+            if (isTrue(d['locked']))
+              Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('Join to see the posts'))))
+            else if (posts.isEmpty)
+              Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('No posts yet'))))
+            else
+              for (final post in posts) PostCard(key: ValueKey('space-post-${post['post_id']}'), post: post),
+          ]);
+        },
+      ),
+    );
+  }
+}

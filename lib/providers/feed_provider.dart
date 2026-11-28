@@ -1,0 +1,127 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+// Import App Files
+import '../utilities/functions.dart';
+
+/// Paginated newsfeed state.
+class FeedState {
+  final List<dynamic> posts;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final Object? error;
+
+  const FeedState({
+    this.posts = const [],
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.error,
+  });
+
+  FeedState copyWith({
+    List<dynamic>? posts,
+    bool? hasMore,
+    bool? isLoadingMore,
+    Object? error,
+  }) {
+    return FeedState(
+      posts: posts ?? this.posts,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      error: error,
+    );
+  }
+}
+
+class FeedNotifier extends Notifier<FeedState> {
+  int _offset = 0;
+
+  @override
+  FeedState build() {
+    Future.microtask(refresh);
+    return const FeedState();
+  }
+
+  Future<void> refresh() async {
+    _offset = 0;
+    try {
+      final response = await sendAPIRequest('feed/posts');
+      if (response['statusCode'] != 200) {
+        state = state.copyWith(error: response['body']?['message'] ?? 'Error');
+        return;
+      }
+      final body = response['body'];
+      state = FeedState(
+        posts: List<dynamic>.from(body['data'] ?? []),
+        hasMore: body['has_more'] == true,
+      );
+    } catch (e) {
+      state = state.copyWith(error: e);
+    }
+  }
+
+  void removePost(String postId) {
+    state = state.copyWith(posts: state.posts.where((p) => p['post_id'].toString() != postId).toList());
+  }
+
+  void updatePostText(String postId, String text) {
+    state = state.copyWith(
+      posts: state.posts.map((p) {
+        if (p['post_id'].toString() != postId) return p;
+        return {...Map<String, dynamic>.from(p), 'text': text, 'text_plain': text};
+      }).toList(),
+    );
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoadingMore || !state.hasMore) return;
+    state = state.copyWith(isLoadingMore: true);
+    _offset += 1;
+    try {
+      final response = await sendAPIRequest('feed/posts', queryParameters: {'offset': '$_offset'});
+      if (response['statusCode'] == 200) {
+        final body = response['body'];
+        state = state.copyWith(
+          posts: [...state.posts, ...List<dynamic>.from(body['data'] ?? [])],
+          hasMore: body['has_more'] == true,
+          isLoadingMore: false,
+        );
+      } else {
+        _offset -= 1;
+        state = state.copyWith(isLoadingMore: false);
+      }
+    } catch (_) {
+      _offset -= 1;
+      state = state.copyWith(isLoadingMore: false);
+    }
+  }
+}
+
+final feedProvider = NotifierProvider<FeedNotifier, FeedState>(FeedNotifier.new);
+
+/// Active stories grouped per author.
+final storiesProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
+  final response = await sendAPIRequest('feed/stories');
+  if (response['statusCode'] != 200) return [];
+  return List<dynamic>.from(response['body']['data'] ?? []);
+});
+
+/// Viewer notifications.
+final notificationsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
+  final response = await sendAPIRequest('feed/notifications');
+  if (response['statusCode'] != 200) return [];
+  return List<dynamic>.from(response['body']['data'] ?? []);
+});
+
+/// Single post comments.
+final postCommentsProvider = FutureProvider.autoDispose.family<List<dynamic>, String>((ref, postId) async {
+  final response = await sendAPIRequest('feed/comments', queryParameters: {'id': postId});
+  if (response['statusCode'] != 200) return [];
+  return List<dynamic>.from(response['body']['data'] ?? []);
+});
+
+/// Public profile + posts.
+final profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, username) async {
+  final response = await sendAPIRequest('feed/profile', queryParameters: {'username': username});
+  if (response['statusCode'] != 200) return {};
+  return Map<String, dynamic>.from(response['body']['data'] ?? {});
+});

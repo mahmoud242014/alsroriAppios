@@ -1,0 +1,417 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
+
+import '../../providers/feed_provider.dart';
+import '../../providers/user_provider.dart';
+import '../../utilities/chunk_upload.dart';
+import '../../utilities/functions.dart';
+
+/// New post: text and up to 10 photos, published on the viewer's own timeline.
+/// Audience: public / friends / only me, offered only when the site lets users
+/// choose (feed/modules audience_choice); otherwise the site forces public.
+class PostComposerScreen extends ConsumerStatefulWidget {
+  const PostComposerScreen({super.key});
+
+  @override
+  ConsumerState<PostComposerScreen> createState() => _PostComposerScreenState();
+}
+
+class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
+  static const _maxPhotos = 10;
+  final _controller = TextEditingController();
+  final _picker = ImagePicker();
+  final List<File> _photos = [];
+  bool _busy = false;
+  String? _error;
+  String _privacy = 'public';
+  File? _video;
+  String _videoKind = 'video'; /* video | reel */
+  bool _canPoll = false;
+  bool _pollMode = false;
+  final List<TextEditingController> _pollCtl = [TextEditingController(), TextEditingController()];
+  bool _canReel = false;
+  bool _canVideo = false;
+  List<Map<String, dynamic>> _cats = [];
+  int? _catId;
+  String? _uploadNote;
+  bool? _audienceChoice; /* null = not known yet (loading or the read failed) */
+  bool _modulesFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadModules();
+  }
+
+  Future<void> _loadModules() async {
+    if (mounted) setState(() => _modulesFailed = false);
+    try {
+      final r = await sendAPIRequest('feed/modules');
+      final data = r['statusCode'] == 200 ? r['body']['data'] : null;
+      final c = data == null ? null : data['audience_choice'];
+      if (!mounted) return;
+      if (data != null) {
+        _canPoll = data['can_add_polls_posts'] == 1;
+        _canReel = data['can_add_reels'] == 1;
+        _canVideo = data['can_upload_videos'] == 1;
+        _cats = [for (final x in (data['video_categories'] as List? ?? [])) Map<String, dynamic>.from(x as Map)];
+      }
+      if (c == 1 || c == 0) {
+        setState(() {
+          _audienceChoice = c == 1;
+          if (c == 0) _privacy = 'public'; /* the site confirmed it publishes everything as public */
+        });
+      } else {
+        setState(() => _modulesFailed = true); /* unknown: keep any selection, block posting */
+      }
+    } catch (_) {
+      if (mounted) setState(() => _modulesFailed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _pollCtl) {
+      c.dispose();
+    }
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool get _canPost => !_busy && _audienceChoice != null && ((_pollMode ? (_controller.text.trim().isNotEmpty && _pollOptions.length >= 2) : (_controller.text.trim().isNotEmpty || _photos.isNotEmpty || _video != null)) && (_video == null || _videoKind == 'reel' || _catId != null));
+
+  Future<void> _pick() async {
+    final files = await _picker.pickMultiImage();
+    if (files.isEmpty) return;
+    setState(() {
+      for (final f in files) {
+        if (_photos.length < _maxPhotos) _photos.add(File(f.path));
+      }
+    });
+  }
+
+  List<String> get _pollOptions => [for (final c in _pollCtl) if (c.text.trim().isNotEmpty) c.text.trim()];
+
+  Future<void> _pickVideo(String kind) async {
+    final f = await _picker.pickVideo(source: ImageSource.gallery);
+    if (f == null) return;
+    setState(() {
+      _video = File(f.path);
+      _videoKind = kind;
+      _photos.clear();
+      if (kind == 'video' && _cats.length == 1) _catId = _cats.first['id'] as int?;
+    });
+  }
+
+  /// Chunked upload through the site's own data/upload handler (type video|reel).
+  /// Returns the stored source the publish call must reference.
+  Future<String> _uploadVideo(File f, String type) async {
+    try {
+      return await uploadChunked(
+        file: f,
+        type: type,
+        send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+        onProgress: (done, total) {
+          if (mounted) setState(() => _uploadNote = '${tr('Uploading')} ${(done * 100 / total).round()}%');
+        },
+      );
+    } on String catch (m) {
+      throw m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m;
+    }
+  }
+
+  /// Poster frame for the video, uploaded as a photo the publish call can reference.
+  /// A failure here never blocks posting: the host's ffmpeg (when on) makes one instead.
+  Future<String?> _uploadPoster(File video) async {
+    if (kIsWeb) return null;
+    try {
+      final path = await VideoThumbnail.thumbnailFile(
+        video: video.path,
+        thumbnailPath: (await Directory.systemTemp.createTemp('poster')).path,
+        imageFormat: ImageFormat.JPEG,
+        maxWidth: 720,
+        quality: 80,
+      );
+      if (path == null) return null;
+      final up = await sendAPIRequest(
+        'data/upload',
+        method: 'UPLOAD',
+        body: <String, String>{'type': 'photos', 'handle': 'x-image', 'multiple': 'false', 'name': 'poster_${DateTime.now().millisecondsSinceEpoch}.jpg', 'guid': getGUID()},
+        files: [path],
+      );
+      if (up['statusCode'] != 200 || up['body']?['data'] == null) return null;
+      return up['body']['data'].toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _publish() async {
+    if (!_canPost) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final sources = <String>[];
+      for (final file in _photos) {
+        final up = await sendAPIRequest(
+          'data/upload',
+          method: 'UPLOAD',
+          body: <String, String>{
+            'type': 'photos',
+            'handle': 'x-image',
+            'multiple': 'false',
+            'name': 'post_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            'guid': getGUID(),
+          },
+          files: [file.path],
+        );
+        if (up['statusCode'] != 200 || up['body']?['data'] == null) {
+          throw tr('Photo upload failed');
+        }
+        sources.add(up['body']['data'].toString());
+      }
+      String? videoSource;
+      String? thumbSource;
+      if (_video != null) {
+        videoSource = await _uploadVideo(_video!, _videoKind);
+        thumbSource = await _uploadPoster(_video!);
+      }
+      final response = await sendAPIRequest('feed/post/publish', method: 'POST', body: {
+        'message': _controller.text.trim(),
+        'privacy': _privacy,
+        if (sources.isNotEmpty) 'photos': sources,
+        if (_pollMode) 'poll_options': _pollOptions,
+        if (videoSource != null) _videoKind: videoSource,
+        if (videoSource != null && _videoKind == 'video') 'video_category': _catId,
+        if (videoSource != null && thumbSource != null) 'thumbnail': thumbSource,
+      });
+      if (response['statusCode'] != 200) {
+        if (response['body']?['message']?.toString() == 'audience_not_available') {
+          /* the site no longer allows narrower audiences: nothing was posted; make the user choose again */
+          setState(() => _audienceChoice = null); /* re-check before allowing another post */
+          _loadModules();
+          throw tr('Nothing was posted. The site changed its audience rules. Check the audience and tap Post again.');
+        }
+        throw (response['body']?['message']?.toString() ?? tr('Could not publish your post'));
+      }
+      final pending = response['body']?['data']?['pending_approval'] == true;
+      ref.invalidate(feedProvider);
+      if (!mounted) return;
+      Navigator.of(context).pop(pending ? 'pending' : 'ok');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _uploadNote = null;
+        _error = e is String ? e : tr('Could not publish your post');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(userProvider);
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('Create post')),
+        leading: IconButton(icon: const Icon(Icons.close), onPressed: _busy ? null : () => Navigator.of(context).pop()),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: FilledButton(
+              onPressed: _canPost ? _publish : null,
+              child: _busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(tr('Post')),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundImage: (user['user_picture'] ?? '').toString().isEmpty
+                            ? null
+                            : NetworkImage(user['user_picture'].toString()),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text((user['user_fullname'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            _audienceChoice == true
+                                ? PopupMenuButton<String>(
+                                    key: const ValueKey('audience-menu'),
+                                    enabled: !_busy,
+                                    initialValue: _privacy,
+                                    onSelected: (v) => setState(() => _privacy = v),
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(value: 'public', child: Text(tr('Public'))),
+                                      PopupMenuItem(value: 'friends', child: Text(tr('Friends'))),
+                                      PopupMenuItem(value: 'me', child: Text(tr('Only me'))),
+                                    ],
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      Icon(_privacy == 'public' ? Icons.public : _privacy == 'friends' ? Icons.group : Icons.lock, size: 13, color: Colors.grey),
+                                      const SizedBox(width: 4),
+                                      Text(tr(_privacy == 'public' ? 'Public' : _privacy == 'friends' ? 'Friends' : 'Only me'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                      const Icon(Icons.arrow_drop_down, size: 16, color: Colors.grey),
+                                    ]),
+                                  )
+                                : _audienceChoice == false
+                                    ? Row(children: [
+                                        const Icon(Icons.public, size: 13, color: Colors.grey),
+                                        const SizedBox(width: 4),
+                                        Text(tr('Public'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                      ])
+                                    : InkWell(
+                                        key: const ValueKey('audience-retry'),
+                                        onTap: _modulesFailed ? _loadModules : null,
+                                        child: Text(
+                                          '${_privacy == 'public' ? '' : '${tr(_privacy == 'friends' ? 'Friends' : 'Only me')} · '}${_modulesFailed ? '${tr('Could not check audience options')} · ${tr('Retry')}' : tr('Checking audience options')}',
+                                          style: TextStyle(fontSize: 12, color: _modulesFailed ? scheme.error : Colors.grey),
+                                        ),
+                                      ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _controller,
+                    enabled: !_busy,
+                    autofocus: true,
+                    minLines: 4,
+                    maxLines: null,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(hintText: tr("What's on your mind?"), border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                  if (_photos.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < _photos.length; i++)
+                          Stack(children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.file(_photos[i], width: 100, height: 100, fit: BoxFit.cover),
+                            ),
+                            PositionedDirectional(
+                              top: 2,
+                              end: 2,
+                              child: InkWell(
+                                onTap: _busy ? null : () => setState(() => _photos.removeAt(i)),
+                                child: const CircleAvatar(radius: 11, backgroundColor: Colors.black54, child: Icon(Icons.close, size: 14, color: Colors.white)),
+                              ),
+                            ),
+                          ]),
+                      ],
+                    ),
+                  if (_pollMode)
+                    Column(children: [
+                      for (var i = 0; i < _pollCtl.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: TextField(
+                            key: ValueKey('poll-opt-$i'),
+                            controller: _pollCtl[i],
+                            enabled: !_busy,
+                            maxLength: 255,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              labelText: '${tr('Option')} ${i + 1}',
+                              counterText: '',
+                              border: const OutlineInputBorder(),
+                              suffixIcon: _pollCtl.length > 2 ? IconButton(icon: const Icon(Icons.close), onPressed: _busy ? null : () => setState(() => _pollCtl.removeAt(i).dispose())) : null,
+                            ),
+                          ),
+                        ),
+                      if (_pollCtl.length < 10)
+                        Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: _busy ? null : () => setState(() => _pollCtl.add(TextEditingController())), icon: const Icon(Icons.add), label: Text(tr('Add option')))),
+                    ]),
+                  if (_video != null)
+                    Container(
+                      margin: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Icon(_videoKind == 'reel' ? Icons.movie_creation_outlined : Icons.videocam_outlined),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('${tr(_videoKind == 'reel' ? 'Reel' : 'Video')}: ${_video!.path.split('/').last}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          IconButton(icon: const Icon(Icons.close), onPressed: _busy ? null : () => setState(() => _video = null)),
+                        ]),
+                        if (_videoKind == 'video')
+                          DropdownButton<int>(
+                            key: const ValueKey('video-category'),
+                            isExpanded: true,
+                            hint: Text(tr('Select a category')),
+                            value: _catId,
+                            items: [for (final c in _cats) DropdownMenuItem<int>(value: c['id'] as int, child: Text(c['name'].toString()))],
+                            onChanged: _busy ? null : (v) => setState(() => _catId = v),
+                          ),
+                        if (_uploadNote != null) Text(_uploadNote!, style: const TextStyle(color: Colors.grey)),
+                      ]),
+                    ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(_error!, style: TextStyle(color: scheme.error)),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF45BD62)),
+              title: Text(tr('Photo')),
+              trailing: Text('${_photos.length}/$_maxPhotos', style: const TextStyle(color: Colors.grey)),
+              onTap: (_busy || _pollMode || _video != null || _photos.length >= _maxPhotos) ? null : _pick,
+            ),
+            if (_canPoll)
+              ListTile(
+                key: const ValueKey('pick-poll'),
+                leading: const Icon(Icons.poll_outlined, color: Color(0xFF1877F2)),
+                title: Text(tr('Poll')),
+                selected: _pollMode,
+                onTap: (_busy || _photos.isNotEmpty || _video != null) ? null : () => setState(() => _pollMode = !_pollMode),
+              ),
+            if (_canVideo)
+              ListTile(
+                key: const ValueKey('pick-video'),
+                leading: const Icon(Icons.videocam_outlined, color: Color(0xFFF3425F)),
+                title: Text(tr('Video')),
+                onTap: (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('video'),
+              ),
+            if (_canReel)
+              ListTile(
+                key: const ValueKey('pick-reel'),
+                leading: const Icon(Icons.movie_creation_outlined, color: Color(0xFFF7B928)),
+                title: Text(tr('Reel')),
+                onTap: (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
