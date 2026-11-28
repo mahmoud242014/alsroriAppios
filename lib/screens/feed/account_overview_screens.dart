@@ -1,3 +1,4 @@
+import 'ad_campaign_screens.dart';
 import 'explore_screen.dart' show WalletTab;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -121,7 +122,7 @@ const _notifLabels = <String, String>{
 class _LoadBody extends StatelessWidget {
   final MapLoader loader;
   final Widget Function(Map data) builder;
-  const _LoadBody({required this.loader, required this.builder});
+  const _LoadBody({super.key, required this.loader, required this.builder});
   @override
   Widget build(BuildContext context) => FutureBuilder<Map?>(
         future: loader(),
@@ -196,6 +197,7 @@ String _campaignStatus(Map c) {
       return tr('Declined');
     case 'ended':
       return tr('Ended');
+    case 'stopped':
     case 'paused':
     case 'inactive':
       return tr('Paused');
@@ -204,23 +206,43 @@ String _campaignStatus(Map c) {
   }
 }
 
-/// Read-only list of the user's own ad campaigns (GET feed/ads/campaigns).
-/// Creating, pausing, topping up or paying is not in the app. Money figures are
-/// not shown: the API gives no currency, so they stay out until it does.
-class MyCampaignsScreen extends StatelessWidget {
+/// The user's own ad campaigns (GET feed/ads/campaigns) with create, edit, stop, resume and
+/// delete through the site's campaign rules. Every change asks for confirmation first.
+/// Top-ups and payments are not in the app: the wallet is topped up on the website.
+class MyCampaignsScreen extends StatefulWidget {
   final MapLoader? loader;
-  const MyCampaignsScreen({super.key, this.loader});
+  final AdsPost? post;
+  const MyCampaignsScreen({super.key, this.loader, this.post});
+  @override
+  State<MyCampaignsScreen> createState() => _MyCampaignsScreenState();
+}
+
+class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
+  int _gen = 0;
+
+  Future<void> _open(Map? campaign, Map info) async {
+    final done = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => CampaignFormScreen(campaign: campaign, info: info, post: widget.post)));
+    if (done == true && mounted) setState(() => _gen++);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(tr('My ad campaigns'))),
       body: _LoadBody(
-        loader: loader ?? loadCampaigns,
+        key: ValueKey(_gen),
+        loader: widget.loader ?? loadCampaigns,
         builder: (d) {
           final list = (d['campaigns'] as List?) ?? const [];
           return ListView(padding: EdgeInsets.only(bottom: 110 + MediaQuery.paddingOf(context).bottom), children: [
-            const _ReadOnlyNote(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(children: [
+                Expanded(child: Text('${tr('Wallet balance')}: ${d['wallet_balance_formatted'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                FilledButton.icon(key: const ValueKey('new-campaign'), onPressed: () => _open(null, d), icon: const Icon(Icons.add), label: Text(tr('New campaign'))),
+              ]),
+            ),
             if (list.isEmpty)
               Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('No campaigns yet')))),
             for (final c in list)
@@ -248,8 +270,24 @@ class MyCampaignsScreen extends StatelessWidget {
                     ]),
                     const SizedBox(height: 8),
                     _row(tr('Period'), '${c['campaign_start_date'] ?? ''} - ${c['campaign_end_date'] ?? ''}'),
+                    if (c['campaign_budget_formatted'] != null) _row(tr('Budget'), '${c['campaign_budget_formatted']}'),
+                    if (c['campaign_spend_formatted'] != null) _row(tr('Spent'), '${c['campaign_spend_formatted']}'),
                     _row(tr('Views'), '${c['campaign_views'] ?? 0}'),
                     _row(tr('Clicks'), '${c['campaign_clicks'] ?? 0}'),
+                    Wrap(spacing: 4, children: [
+                      TextButton(key: ValueKey('edit-${c['campaign_id']}'), onPressed: () => _open(c, d), child: Text(tr('Edit'))),
+                      if (c['status'] == 'active')
+                        TextButton(key: ValueKey('stop-${c['campaign_id']}'), onPressed: () async {
+                          if (await campaignAction(context, c, 'stop', post: widget.post) && mounted) setState(() => _gen++);
+                        }, child: Text(tr('Stop'))),
+                      if (c['status'] == 'stopped')
+                        TextButton(key: ValueKey('resume-${c['campaign_id']}'), onPressed: () async {
+                          if (await campaignAction(context, c, 'resume', post: widget.post) && mounted) setState(() => _gen++);
+                        }, child: Text(tr('Resume'))),
+                      TextButton(key: ValueKey('delete-${c['campaign_id']}'), onPressed: () async {
+                        if (await campaignAction(context, c, 'delete', post: widget.post) && mounted) setState(() => _gen++);
+                      }, child: Text(tr('Delete'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                    ]),
                   ]),
                 ),
           ]);
