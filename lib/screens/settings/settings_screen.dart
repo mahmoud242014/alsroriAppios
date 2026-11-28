@@ -252,7 +252,7 @@ class _BodyState extends ConsumerState<_Body> {
                   if (context.mounted) context.router.replaceAll([const SignInRoute()]);
                 }
               },
-              child: Text(tr('Sign Out')),
+              child: Text(tr('Sign Out'), style: TextStyle(color: ink, fontWeight: FontWeight.w700)),
             ),
           ],
         ),
