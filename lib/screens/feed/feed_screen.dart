@@ -6,6 +6,7 @@ import '../../utilities/feed_slots.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/tab_navigator.dart';
+import '../../widgets/story_cards.dart';
 
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
@@ -224,102 +225,16 @@ class StoryTray extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stories = ref.watch(storiesProvider);
     return stories.when(
-      loading: () => const SizedBox(height: 96),
+      loading: () => const SizedBox(height: StoryCardsRow.cardHeight + 16),
       error: (_, __) => const SizedBox.shrink(),
       data: (groups) {
-        if (groups.isEmpty) return const SizedBox.shrink();
-        return SizedBox(
-          height: 108,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            itemCount: groups.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const StoryComposerScreen(),
-                        fullscreenDialog: true,
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 65,
-                          height: 65,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white12,
-                            border: Border.all(width: 2, color: Colors.white24),
-                          ),
-                          child: const Icon(Icons.add, size: 30),
-                        ),
-                        const SizedBox(height: 4),
-                        SizedBox(
-                          width: 68,
-                          child: Text(
-                            tr('Create story'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 11),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              final group = groups[index - 1];
-              final seen = group['seen'] == true;
-              return GestureDetector(
-                onTap: () {
-                  context.router.push(StoryViewerRoute(initialGroup: index - 1, groups: groups));
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(2.5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            width: 2.5,
-                            color: seen ? Colors.grey : const Color(0xFF1877F2),
-                          ),
-                        ),
-                        child: CircleAvatar(
-                          radius: 30,
-                          backgroundImage: CachedNetworkImageProvider(group['photo'] ?? ''),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: 68,
-                        child: Text(
-                          group['is_me'] == true
-                              ? tr('Your story')
-                              : group['is_ad'] == true
-                                  ? tr('Sponsored')
-                                  : (group['name'] ?? ''),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+        return StoryCardsRow(
+          groups: groups,
+          userPicture: (ref.watch(userProvider)['user_picture'] ?? '').toString(),
+          onCreate: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const StoryComposerScreen(), fullscreenDialog: true),
           ),
+          onOpen: (i) => context.router.push(StoryViewerRoute(initialGroup: i, groups: groups)),
         );
       },
     );
