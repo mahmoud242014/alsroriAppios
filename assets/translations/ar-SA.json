@@ -451,5 +451,6 @@
   "This post is not available": "هذا المنشور غير متاح",
   "This notification can't be opened in the app yet": "لا يمكن فتح هذا الإشعار داخل التطبيق حالياً",
   "Earlier": "سابقاً",
-  "This story is no longer available": "هذه القصة لم تعد متاحة"
+  "This story is no longer available": "هذه القصة لم تعد متاحة",
+  "Could not open this post. It may have been deleted or you may not have access.": "تعذّر فتح هذا المنشور. ربما حُذف أو ليس لديك صلاحية الوصول إليه."
 }
