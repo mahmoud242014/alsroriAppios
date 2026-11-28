@@ -241,7 +241,7 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       say('This story is no longer available');
       return;
     case NotifTarget.post:
-      _push(context, (_) => PostDetailScreen(postId: t.id, openComments: t.openComments));
+      _push(context, (_) => PostDetailScreen(postId: t.id, openComments: t.openComments, focusCommentId: t.commentId.isEmpty ? null : t.commentId));
       return;
     case NotifTarget.profile:
       _push(context, (_) => ProfileScreen(username: t.id));
