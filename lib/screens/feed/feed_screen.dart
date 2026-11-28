@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../../widgets/brand_logo.dart';
 
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
@@ -56,7 +57,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     final feed = ref.watch(feedProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Alsrori', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const BrandLogo(height: 32),
         centerTitle: false,
         actions: [
           IconButton(
