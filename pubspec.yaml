@@ -1,0 +1,114 @@
+name: alsrori_app
+description: Sngine Messnger
+
+version: 2.1.0-test+8
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # core
+  cupertino_icons: ^1.0.9
+  http: ^1.6.0
+  shared_preferences: ^2.5.5
+  image_picker: ^1.2.2
+  file_picker: ^8.3.7
+  url_launcher: ^6.3.2
+  flutter_svg: ^2.3.0
+  video_player: ^2.10.1
+  path_provider: ^2.1.5
+  crypto: ^3.0.7
+
+  # routing
+  auto_route: ^10.3.0
+
+  # state management
+  flutter_riverpod: ^3.3.1
+
+  # localization
+  easy_localization: ^3.0.8
+
+  # push notifications
+  onesignal_flutter: ^5.5.4
+
+  # socket.io
+  socket_io_client: ^3.1.6
+
+  # utils
+  uuid: ^4.5.3
+  permission_handler: ^11.3.1
+  device_info_plus: ^12.4.0
+  share_plus: ^12.0.2
+  timeago_flutter: ^3.7.0
+  logger: ^2.7.0
+
+  # images
+  cached_network_image: ^3.4.1
+  photo_view: ^0.15.0
+  flutter_image_gallery_saver: ^2.0.0
+
+  # videos
+  chewie: ^1.13.1
+  video_thumbnail: ^0.5.6
+
+  # voice messages
+  record: ^6.2.1
+  voice_message_package: ^2.2.1
+
+  # audio
+  audioplayers: ^6.6.0
+
+  # UI
+  flutter_slidable: ^4.0.3
+  flutter_spinkit: ^5.2.2
+  flutter_html: ^3.0.0
+  multi_select_flutter: ^4.1.3
+  pinput: ^6.0.2
+  qr_flutter: ^4.1.0
+  html_unescape: ^2.0.0
+  crop_your_image: ^2.0.1
+
+dependency_overrides:
+  intl: ^0.20.2
+  csslib: 0.17.3
+  html: 0.15.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  network_image_mock: ^2.1.1
+
+dev_dependency_overrides:
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/images/icons/
+    - assets/images/icons/chat/
+    - assets/images/icons/navbar/
+    - assets/images/icons/settings/
+    - assets/images/icons/social/
+    - assets/translations/
+    - assets/sounds/
+
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins/Poppins-Regular.ttf
+        - asset: assets/fonts/Poppins/Poppins-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Poppins/Poppins-Light.ttf
+          weight: 300
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal/Tajawal-Regular.ttf
+        - asset: assets/fonts/Tajawal/Tajawal-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Tajawal/Tajawal-Light.ttf
+          weight: 300

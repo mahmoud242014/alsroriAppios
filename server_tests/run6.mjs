@@ -1,0 +1,10 @@
+import { PHP } from '@php-wasm/universal';
+import { loadNodeRuntime } from '@php-wasm/node';
+import fs from 'fs';
+const php = new PHP(await loadNodeRuntime('8.3', { emscriptenOptions: { processId: 1 } }));
+php.mkdir('/t'); php.mkdir('/t/abs'); php.mkdir('/t/abs/includes'); php.mkdir('/t/abs/includes/assets'); php.mkdir('/t/abs/includes/assets/js'); php.mkdir('/t/abs/includes/assets/js/core'); php.writeFile('/t/abs/includes/assets/js/core/payments.js','x');
+for (const f of ['mov_h.php', 'cases.json']) php.writeFile('/t/' + f, fs.readFileSync(f));
+php.writeFile('/t/controller.php', fs.readFileSync(process.argv[2]));
+php.setSapiName?.('cli');
+const r = await php.run({ code: `<?php putenv('CTRL=/t/controller.php'); putenv('CASES=/t/cases.json'); require '/t/mov_h.php';` });
+console.log(r.text); if (r.errors) console.log('ERR', r.errors);
