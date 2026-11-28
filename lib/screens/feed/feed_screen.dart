@@ -320,7 +320,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     final timeRaw = post['time']?.toString() ?? '';
     DateTime? time;
     try {
-      time = DateTime.parse(timeRaw);
+      time = convertedTime(timeRaw); /* the site stores UTC */
     } catch (_) {}
 
     return Card(
