@@ -446,5 +446,10 @@
   "Views": "المشاهدات",
   "Clicks": "النقرات",
   "Budget": "الميزانية",
-  "Spent": "المصروف"
+  "Spent": "المصروف",
+  "Not available right now": "غير متاح حالياً",
+  "This post is not available": "هذا المنشور غير متاح",
+  "This notification can't be opened in the app yet": "لا يمكن فتح هذا الإشعار داخل التطبيق حالياً",
+  "Earlier": "سابقاً",
+  "This story is no longer available": "هذه القصة لم تعد متاحة"
 }
