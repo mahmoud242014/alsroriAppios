@@ -238,8 +238,9 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
           return ListView(padding: EdgeInsets.only(bottom: 110 + MediaQuery.paddingOf(context).bottom), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Row(children: [
-                Expanded(child: Text('${tr('Wallet balance')}: ${d['wallet_balance_formatted'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${tr('Wallet balance')}: ${d['wallet_balance_formatted'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
                 FilledButton.icon(key: const ValueKey('new-campaign'), onPressed: () => _open(null, d), icon: const Icon(Icons.add), label: Text(tr('New campaign'))),
               ]),
             ),
@@ -275,7 +276,8 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
                     _row(tr('Views'), '${c['campaign_views'] ?? 0}'),
                     _row(tr('Clicks'), '${c['campaign_clicks'] ?? 0}'),
                     Wrap(spacing: 4, children: [
-                      TextButton(key: ValueKey('edit-${c['campaign_id']}'), onPressed: () => _open(c, d), child: Text(tr('Edit'))),
+                      if (c['ads_type'] == 'url' || c['ads_type'] == 'post')
+                        TextButton(key: ValueKey('edit-${c['campaign_id']}'), onPressed: () => _open(c, d), child: Text(tr('Edit'))),
                       if (c['status'] == 'active')
                         TextButton(key: ValueKey('stop-${c['campaign_id']}'), onPressed: () async {
                           if (await campaignAction(context, c, 'stop', post: widget.post) && mounted) setState(() => _gen++);
