@@ -177,6 +177,7 @@ class _BodyState extends ConsumerState<_Body> {
       shortcut('videos', Icons.ondemand_video, const Color(0xFFF3425F), tr('Videos'), () => _push(const VideosScreen())),
       shortcut('reels', Icons.movie_filter, const Color(0xFFF7B928), tr('Reels'), () => dockSelect(DockItem.reels)),
       shortcut('explore', Icons.explore, const Color(0xFF45BD62), tr('Market & jobs'), () => dockSelect(DockItem.explore)),
+      shortcut('wallet', Icons.account_balance_wallet, const Color(0xFF00A884), tr('Wallet & points'), () => _push(const WalletScreen())),
       shortcut('discover', Icons.travel_explore, const Color(0xFF8E44AD), tr('Pages & groups'), () => _push(const DirectoryScreen())),
     ];
 
@@ -240,6 +241,7 @@ class _BodyState extends ConsumerState<_Body> {
             const SizedBox(height: 10),
             group(Icons.campaign_outlined, tr('Ads'), [
               row(Icons.campaign_outlined, tr('My ad campaigns'), () => _push(const MyCampaignsScreen())),
+              row(Icons.account_balance_wallet_outlined, tr('Wallet & points'), () => _push(const WalletScreen())),
             ], key: 'group_ads'),
             const SizedBox(height: 14),
             FilledButton.tonal(
