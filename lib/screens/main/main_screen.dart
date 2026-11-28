@@ -15,6 +15,7 @@ import '../../providers/user_provider.dart';
 //import '../../providers/socket_provider.dart';
 import '../../utilities/functions.dart';
 import '../../providers/feed_provider.dart';
+import '../../utilities/notification_seen.dart';
 import '../../widgets/tab_navigator.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
@@ -84,9 +85,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     );
   }
 
-  // API Call: resetNotificationsCounter (POST data/reset, as the site does when notifications are opened)
+  // POST data/reset (as the site does when notifications are opened). The badge and
+  // list change only after the server confirmed; on failure they stay as they were.
   Future<void> resetNotificationsCounter() async {
-    await sendAPIRequest('data/reset', method: 'POST', body: {'reset': 'notifications'});
+    final ok = await markNotificationsSeen((e, b) => sendAPIRequest(e, method: 'POST', body: b));
+    if (!ok || !mounted) return;
+    ref.read(userProvider.notifier).update('user_live_notifications_counter', "0");
     ref.invalidate(notificationsProvider);
   }
 
@@ -202,9 +206,6 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         if (_previousIndex == 2 && currentIndex != 2) {
           if (int.tryParse('${$user['user_live_notifications_counter']}') != 0) {
             resetNotificationsCounter();
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              ref.read(userProvider.notifier).update('user_live_notifications_counter', "0");
-            });
           }
         }
         // Check if the user is leaving the calls tab
