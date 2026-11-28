@@ -456,5 +456,12 @@
   "This reel is not available": "هذا الريل غير متاح",
   "This page is not available": "هذه الصفحة غير متاحة",
   "This group is not available": "هذه المجموعة غير متاحة",
-  "Could not open this notification": "تعذّر فتح هذا الإشعار"
+  "Could not open this notification": "تعذّر فتح هذا الإشعار",
+  "Ads": "الإعلانات",
+  "Create": "إنشاء",
+  "Explore": "استكشاف",
+  "Menu": "القائمة",
+  "Messages": "الرسائل",
+  "Profile": "الملف الشخصي",
+  "Settings & privacy": "الإعدادات والخصوصية"
 }
