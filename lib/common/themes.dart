@@ -7,12 +7,14 @@ import 'package:pinput/pinput.dart';
 // commons properties
 const xPrimaryColor = Color(0xFF5e72e4);
 const xBackgroundColor = Color(0xFFFFFFFF);
-const xBackgroundColorDark = Color(0xFF000000);
+const xBackgroundColorDark = Color(0xFF18191A); /* charcoal, not pure black */
+const xSurfaceDark = Color(0xFF242526);
+const xSurfaceHighDark = Color(0xFF3A3B3C);
 const xTextColor = Color(0xFF000000);
 const xTextColorDark = Color(0xFFFFFFFF);
 const xTextLinkColor = Color(0xFF5e72e4);
 const xBorderColor = Color(0xFFE6E6E6);
-const xBorderColorDark = Color(0xFF545454);
+const xBorderColorDark = Color(0xFF3E4042);
 const xButtonPrimaryColor = Color(0xFF000000);
 const xButtonPrimaryColorDark = Color(0xFFFFFFFF);
 
@@ -23,7 +25,15 @@ ThemeData appTheme({bool isDark = false, BuildContext? context}) {
       primary: xTextLinkColor,
       seedColor: xPrimaryColor,
       brightness: isDark ? Brightness.dark : Brightness.light,
+    ).copyWith(
+      surface: isDark ? xBackgroundColorDark : xBackgroundColor,
+      surfaceContainerLowest: isDark ? xBackgroundColorDark : null,
+      surfaceContainerLow: isDark ? xSurfaceDark : null,
+      surfaceContainer: isDark ? xSurfaceDark : null,
+      surfaceContainerHigh: isDark ? xSurfaceHighDark : null,
+      surfaceContainerHighest: isDark ? xSurfaceHighDark : null,
     ),
+    cardColor: isDark ? xSurfaceDark : null,
     fontFamily: context?.locale == const Locale('ar', 'SA') ? "Tajawal" : "Poppins",
     scaffoldBackgroundColor: isDark ? xBackgroundColorDark : xBackgroundColor,
     textTheme: textTheme(isDark: isDark, context: context),
@@ -172,14 +182,14 @@ OutlinedButtonThemeData outlinedButtonTheme({bool isDark = false, BuildContext? 
 // modal bottom sheet theme
 BottomSheetThemeData bottomSheetTheme({bool isDark = false, BuildContext? context}) {
   return BottomSheetThemeData(
-    backgroundColor: (isDark) ? Color(0xFF333333) : Colors.white,
+    backgroundColor: (isDark) ? xSurfaceDark : Colors.white,
   );
 }
 
 // dialog theme
 DialogThemeData dialogTheme({bool isDark = false, BuildContext? context}) {
   return DialogThemeData(
-    backgroundColor: (isDark) ? Color(0xFF333333) : Colors.white,
+    backgroundColor: (isDark) ? xSurfaceDark : Colors.white,
   );
 }
 
