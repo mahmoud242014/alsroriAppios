@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
@@ -126,5 +127,67 @@ void main() {
     await t.pumpAndSettle();
     expect(calls[0][0], 'feed/ads/reach');
     expect(find.text('7'), findsOneWidget);
+  });
+
+  Future<void> openConfirm(WidgetTester t, Widget w) async {
+    await pump(t, w);
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('confirm text: approval required says it does not run until approved', (t) async {
+    await openConfirm(t, CampaignFormScreen(campaign: {...camp, 'campaign_id': '12'}, info: {...info, 'approval_required': true}, post: fake));
+    // edit mode text
+    expect(find.textContaining('restarts this campaign if it was stopped'), findsOneWidget);
+  });
+
+  testWidgets('create confirm: approval ON vs OFF wording', (t) async {
+    Future<void> fill(WidgetTester t) async {
+      await t.enterText(find.byKey(const ValueKey('ad-title')), 'Sale');
+      await t.enterText(find.byKey(const ValueKey('ad-budget')), '100');
+      for (final k in ['ad-start', 'ad-end']) {
+        await t.tap(find.byKey(ValueKey(k)));
+        await t.pumpAndSettle();
+        await t.tap(find.text('OK'));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byKey(const ValueKey('ad-submit')));
+      await t.pumpAndSettle();
+    }
+
+    await pump(t, CampaignFormScreen(info: {...info, 'approval_required': true}, post: fake));
+    await fill(t);
+    expect(find.textContaining('sent for approval first'), findsOneWidget);
+    expect(find.textContaining('starts running immediately'), findsNothing);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox());
+    await pump(t, CampaignFormScreen(info: {...info, 'approval_required': false}, post: fake));
+    await fill(t);
+    expect(find.textContaining('starts running immediately'), findsOneWidget);
+    expect(find.textContaining('sent for approval first'), findsNothing);
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('page/group/event campaigns cannot be edited in the app (would rewrite their target)', (t) async {
+    final page = {...camp, 'ads_type': 'page'};
+    await pump(t, MyCampaignsScreen(loader: () async => {'campaigns': [page], ...info}, post: fake));
+    expect(find.byKey(const ValueKey('edit-11')), findsNothing);
+  });
+
+  testWidgets('a slow save sends one request even if the button is tapped twice', (t) async {
+    final gate = Completer<Map<String, dynamic>>();
+    var n = 0;
+    Future<Map<String, dynamic>> slow(String p, Map<String, dynamic> b) { n++; return gate.future; }
+    await pump(t, CampaignFormScreen(campaign: camp, info: info, post: slow));
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-confirm-yes')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('ad-submit')), warnIfMissed: false);
+    await t.pump();
+    expect(n, 1);
+    gate.complete({'statusCode': 200, 'body': {}});
+    await t.pumpAndSettle();
   });
 }
