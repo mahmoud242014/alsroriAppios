@@ -131,9 +131,9 @@ class PostComposerBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(userProvider);
     final picture = (user['user_picture'] ?? '').toString();
-    Future<void> open() async {
+    Future<void> open([String? action]) async {
       final result = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => const PostComposerScreen(), fullscreenDialog: true),
+        MaterialPageRoute(builder: (_) => PostComposerScreen(initialAction: action), fullscreenDialog: true),
       );
       if (result != null && context.mounted) {
         ScaffoldMessenger.of(context)
@@ -146,9 +146,10 @@ class PostComposerBar extends ConsumerWidget {
 
     final dark = Theme.of(context).brightness == Brightness.dark;
     final pill = dark ? Colors.white12 : const Color(0xFFF0F2F5);
-    Widget quick(IconData icon, Color color, String label) => Expanded(
+    Widget quick(String key, IconData icon, Color color, String label) => Expanded(
           child: InkWell(
-            onTap: open,
+            key: Key('composer_quick_$key'),
+            onTap: () => open(key),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -192,9 +193,9 @@ class PostComposerBar extends ConsumerWidget {
           ),
           const Divider(height: 1),
           Row(children: [
-            quick(Icons.photo_library, const Color(0xFF45BD62), tr('Photo')),
-            quick(Icons.videocam, const Color(0xFFF3425F), tr('Video')),
-            quick(Icons.emoji_emotions, const Color(0xFFF7B928), tr('Feeling')),
+            quick('photo', Icons.photo_library, const Color(0xFF45BD62), tr('Photo')),
+            quick('video', Icons.videocam, const Color(0xFFF3425F), tr('Video')),
+            quick('poll', Icons.poll, const Color(0xFF1877F2), tr('Poll')),
           ]),
         ],
       ),
