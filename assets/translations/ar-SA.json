@@ -507,5 +507,15 @@
   "View": "مشاهدة",
   "Wallet balance": "رصيد المحفظة",
   "Website link": "رابط موقع",
-  "Where to show": "مكان العرض"
+  "Where to show": "مكان العرض",
+  "This campaign is sent for approval first. It does not run or get charged until it is approved.": "تُرسل هذه الحملة للموافقة أولاً. لن تعمل ولن يُخصم منها شيء حتى تتم الموافقة عليها.",
+  "This campaign starts running immediately. Views or clicks are charged to your wallet balance until the budget is used.": "تبدأ هذه الحملة بالعمل فوراً. تُخصم المشاهدات أو النقرات من رصيد محفظتك حتى تنتهي الميزانية.",
+  "Saving restarts this campaign if it was stopped. It may need approval again before it runs.": "الحفظ يعيد تشغيل هذه الحملة إذا كانت متوقفة. وقد تحتاج إلى موافقة جديدة قبل أن تعمل.",
+  "Tip": "إكرامية",
+  "Recharge": "شحن",
+  "Reaction": "تفاعل",
+  "Withdraw": "سحب",
+  "Transfer": "تحويل",
+  "Points": "النقاط",
+  "Top-ups, transfers and withdrawals are done on the website.": "الشحن والتحويل والسحب يتم من الموقع."
 }
