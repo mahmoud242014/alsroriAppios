@@ -9,8 +9,10 @@ class RootDockOverlay extends StatelessWidget {
   final Listenable listenable;
   final bool Function() showOn;
   final Map user;
+  /// Which bar item is current for the screen on top (null = the shell's tab).
+  final int? Function()? activeIndex;
   final Widget child;
-  const RootDockOverlay({super.key, required this.listenable, required this.showOn, required this.user, required this.child});
+  const RootDockOverlay({super.key, required this.listenable, required this.showOn, required this.user, required this.child, this.activeIndex});
 
   static const double barHeight = 78; // 64 bar + 14 gap
 
@@ -26,6 +28,8 @@ class RootDockOverlay extends StatelessWidget {
         final reserve = keyboard ? 0.0 : barHeight + safe;
         String c(String k) => (user.isNotEmpty && user[k] != null) ? user[k].toString() : '0';
         return Stack(children: [
+          // Same surface as the app's screens, so nothing black shows under the reserved strip.
+          Positioned.fill(child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)),
           Positioned.fill(bottom: reserve, child: MediaQuery.removePadding(context: context, removeBottom: !keyboard, child: child)),
           if (!keyboard)
             Positioned(
@@ -35,7 +39,7 @@ class RootDockOverlay extends StatelessWidget {
               child: Material(
                 type: MaterialType.transparency,
                 child: FloatingDock(
-                  activeIndex: shellTabs?.activeIndex ?? 0,
+                  activeIndex: activeIndex?.call() ?? shellTabs?.activeIndex ?? 0,
                   avatarUrl: (user.isNotEmpty && user['user_picture'] != null) ? user['user_picture'].toString() : null,
                   onSelect: dockSelect,
                   messagesCounter: c('user_live_messages_counter'),
