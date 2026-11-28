@@ -453,5 +453,8 @@
   "Earlier": "سابقاً",
   "This story is no longer available": "هذه القصة لم تعد متاحة",
   "Could not open this post. It may have been deleted or you may not have access.": "تعذّر فتح هذا المنشور. ربما حُذف أو ليس لديك صلاحية الوصول إليه.",
-  "This reel is not available": "هذا الريل غير متاح"
+  "This reel is not available": "هذا الريل غير متاح",
+  "This page is not available": "هذه الصفحة غير متاحة",
+  "This group is not available": "هذه المجموعة غير متاحة",
+  "Could not open this notification": "تعذّر فتح هذا الإشعار"
 }
