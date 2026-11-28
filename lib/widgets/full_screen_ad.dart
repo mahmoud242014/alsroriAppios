@@ -58,7 +58,7 @@ class FullScreenAd extends StatelessWidget {
               const SizedBox(height: 4),
               Text((ad['title'] ?? '').toString(),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15)),
-              if (cta.isNotEmpty) ...[
+              if (cta.isNotEmpty && onTap != null) ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
