@@ -131,40 +131,71 @@ class PostComposerBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(userProvider);
     final picture = (user['user_picture'] ?? '').toString();
-    return Container(
-      color: Theme.of(context).colorScheme.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        children: [
-          CircleAvatar(backgroundImage: picture.isEmpty ? null : CachedNetworkImageProvider(picture)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: () async {
-                final result = await Navigator.of(context).push<String>(
-                  MaterialPageRoute(builder: (_) => const PostComposerScreen(), fullscreenDialog: true),
-                );
-                if (result != null && context.mounted) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(
-                      content: Text(result == 'pending' ? tr('Your post is waiting for approval') : tr('Post published')),
-                    ));
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade400),
-                  borderRadius: BorderRadius.circular(24),
+    Future<void> open() async {
+      final result = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => const PostComposerScreen(), fullscreenDialog: true),
+      );
+      if (result != null && context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(result == 'pending' ? tr('Your post is waiting for approval') : tr('Post published')),
+          ));
+      }
+    }
+
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final pill = dark ? Colors.white12 : const Color(0xFFF0F2F5);
+    Widget quick(IconData icon, Color color, String label) => Expanded(
+          child: InkWell(
+            onTap: open,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, color: color, size: 22),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
-                child: Text(tr("What's on your mind?"), style: TextStyle(color: Colors.grey.shade600)),
-              ),
+              ]),
             ),
           ),
-          const SizedBox(width: 8),
-          const Icon(Icons.photo_library_outlined, color: Color(0xFF45BD62)),
+        );
+    return Container(
+      key: const Key('composer_card'),
+      color: Theme.of(context).colorScheme.surface,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Row(
+              children: [
+                CircleAvatar(
+                    radius: 20, backgroundImage: picture.isEmpty ? null : CachedNetworkImageProvider(picture)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: open,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                      decoration: BoxDecoration(color: pill, borderRadius: BorderRadius.circular(24)),
+                      child: Text(tr("What's on your mind?"),
+                          style: TextStyle(color: dark ? Colors.white60 : Colors.grey.shade700, fontSize: 15)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Row(children: [
+            quick(Icons.photo_library, const Color(0xFF45BD62), tr('Photo')),
+            quick(Icons.videocam, const Color(0xFFF3425F), tr('Video')),
+            quick(Icons.emoji_emotions, const Color(0xFFF7B928), tr('Feeling')),
+          ]),
         ],
       ),
     );
@@ -307,8 +338,9 @@ class StoryTray extends ConsumerWidget {
 /// One newsfeed post: header, text, photos, counts, actions.
 class PostCard extends ConsumerStatefulWidget {
   final dynamic post;
+  final PhotoBuilder? photoBuilder; // tests render with offline images
 
-  const PostCard({super.key, required this.post});
+  const PostCard({super.key, required this.post, this.photoBuilder});
 
   @override
   ConsumerState<PostCard> createState() => _PostCardState();
@@ -363,7 +395,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     } catch (_) {}
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+      margin: const EdgeInsets.only(top: 8),
       elevation: 0,
       shape: const RoundedRectangleBorder(),
       child: Column(
@@ -374,6 +406,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                 ? null
                 : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: _authorUsername()!))),
             leading: CircleAvatar(
+              radius: 20,
               backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? ''),
             ),
             title: Row(
@@ -416,10 +449,13 @@ class _PostCardState extends ConsumerState<PostCard> {
           ),
           if (text.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Text(text),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Text(text,
+                  style: (photos.isEmpty && text.length <= 85 && !text.contains('\n'))
+                      ? const TextStyle(fontSize: 22, height: 1.3)
+                      : const TextStyle(fontSize: 15.5, height: 1.35)),
             ),
-          if (photos.isNotEmpty) PostPhotosGrid(photos: photos),
+          if (photos.isNotEmpty) PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder),
           if (postMedia(post) != null && (post['post_type'] == 'reel' || post['post_type'] == 'video' || post['post_type'] == 'combo'))
             InkWell(
               key: ValueKey('post-video-${post['post_id']}'),
@@ -441,8 +477,12 @@ class _PostCardState extends ConsumerState<PostCard> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                const Icon(Icons.thumb_up, size: 13, color: Color(0xFF1877F2)),
-                const SizedBox(width: 4),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(color: Color(0xFF1877F2), shape: BoxShape.circle),
+                  child: const Icon(Icons.thumb_up, size: 10, color: Colors.white),
+                ),
+                const SizedBox(width: 6),
                 Text('$_count', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 const Spacer(),
                 Text('${post['comments'] ?? 0} ${tr('comments')} · ${post['shares'] ?? 0} ${tr('shares')}',
@@ -452,9 +492,9 @@ class _PostCardState extends ConsumerState<PostCard> {
           ),
           const Divider(height: 1),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            key: const Key('post_actions'),
             children: [
-              Builder(builder: (context) {
+              Expanded(child: Builder(builder: (context) {
                 final reacted = _reacted;
                 final reaction = _reaction;
                 final visuals = _reactionVisuals(reaction);
@@ -462,23 +502,29 @@ class _PostCardState extends ConsumerState<PostCard> {
                   onLongPress: () => _showReactionPicker(context, ref),
                   child: TextButton.icon(
                     onPressed: () => _react(reaction ?? 'like'),
-                    icon: Icon(visuals.$1, size: 18),
+                    icon: Icon(visuals.$1, size: 20),
                     label: Text(visuals.$2),
                     style: TextButton.styleFrom(
                       foregroundColor: reacted ? visuals.$3 : Colors.grey.shade600,
                     ),
                   ),
                 );
-              }),
-              TextButton.icon(
-                onPressed: () => _showComments(context, ref),
-                icon: const Icon(Icons.mode_comment_outlined, size: 18),
-                label: Text(tr('Comment')),
+              })),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: () => _showComments(context, ref),
+                  style: TextButton.styleFrom(foregroundColor: Colors.grey.shade600),
+                  icon: const Icon(Icons.mode_comment_outlined, size: 20),
+                  label: Text(tr('Comment')),
+                ),
               ),
-              TextButton.icon(
-                onPressed: _shareBusy ? null : () => _sharePost(context, ref),
-                icon: const Icon(Icons.share_outlined, size: 18),
-                label: Text(tr('Share')),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: _shareBusy ? null : () => _sharePost(context, ref),
+                  style: TextButton.styleFrom(foregroundColor: Colors.grey.shade600),
+                  icon: const Icon(Icons.share_outlined, size: 20),
+                  label: Text(tr('Share')),
+                ),
               ),
             ],
           ),
