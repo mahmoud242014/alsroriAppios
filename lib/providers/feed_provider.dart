@@ -152,13 +152,21 @@ final feedAdsProvider = Provider<List<Map>>((ref) {
 final reelsAdsProvider = Provider<List<Map>>((ref) => ref.watch(feedAdsProvider));
 final storiesAdsProvider = Provider<List<Map>>((ref) => ref.watch(feedAdsProvider));
 
+/// The site's User class sets `ads_free` (bool) on the signed-in user object, and the
+/// login/auth routes return that object. Read from the code only; the real payload has not
+/// been checked live. The old guess `user_ads_free` is kept as a fallback and never alone enough.
+bool isAdsFreeUser(Map user) {
+  bool t(dynamic v) => v == true || v?.toString() == '1' || v?.toString() == 'true';
+  return t(user['ads_free']) || t(user['user_ads_free']);
+}
+
 /// Ads for a placement, read from a non-Riverpod widget. Empty when there is no
 /// provider scope, no ads, or the signed-in user is ads-free (user_ads_free == 1).
 List<Map> adsForContext(BuildContext context, Provider<List<Map>> source) {
   try {
     final container = ProviderScope.containerOf(context, listen: false);
     final user = container.read(userProvider);
-    if (user['user_ads_free']?.toString() == '1') return const [];
+    if (isAdsFreeUser(user)) return const [];
     return container.read(source);
   } catch (_) {
     return const [];
