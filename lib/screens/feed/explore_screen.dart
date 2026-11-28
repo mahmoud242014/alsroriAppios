@@ -7,6 +7,9 @@ import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import 'apply_screen.dart';
 import 'blog_write_screen.dart';
+import 'job_write_screen.dart';
+import 'course_write_screen.dart';
+import 'product_write_screen.dart';
 import 'forums_screen.dart';
 import 'media_library_screen.dart';
 
@@ -66,6 +69,7 @@ class _ExploreListState extends State<_ExploreList> with AutomaticKeepAliveClien
   bool _loaded = false, _more = false, _busy = false, _err = false;
   int _page = 0;
   List<Map> _blogCats = [];
+  List<Map> _jobCats = [], _courseCats = [], _marketCats = [], _currencies = [];
 
   @override
   bool get wantKeepAlive => true;
@@ -74,7 +78,7 @@ class _ExploreListState extends State<_ExploreList> with AutomaticKeepAliveClien
   void initState() {
     super.initState();
     _fetch(reset: true);
-    if (widget.filter == 'article') _loadBlogRights();
+    if (widget.filter == 'article' || widget.filter == 'job' || widget.filter == 'course' || widget.filter == 'product') _loadBlogRights();
   }
 
   /// Only offered when the site says this user may write blogs and blogs are free
@@ -84,7 +88,27 @@ class _ExploreListState extends State<_ExploreList> with AutomaticKeepAliveClien
       final r = await sendAPIRequest('feed/modules');
       final d = r['statusCode'] == 200 ? r['body']['data'] : null;
       if (d == null || !mounted) return;
-      if (d['blogs_enabled'] == 1 && d['can_write_blogs'] == 1 && d['paid_blogs_enabled'] != 1) {
+      if (widget.filter == 'job' && d['jobs_enabled'] == 1 && d['can_create_jobs'] == 1 && d['paid_jobs_enabled'] != 1 && d['job_custom_fields_blocking'] != 1) {
+        final cats = [for (final x in (d['job_categories'] as List? ?? [])) Map.from(x as Map)];
+        final curs = [for (final x in (d['currencies'] as List? ?? [])) Map.from(x as Map)];
+        if (cats.isNotEmpty && curs.isNotEmpty) setState(() {
+          _jobCats = cats;
+          _currencies = curs;
+        });
+      }
+      if (widget.filter == 'course' && d['courses_enabled'] == 1 && d['can_create_courses'] == 1 && d['paid_courses_enabled'] != 1 && d['course_custom_fields_blocking'] != 1) {
+        final cats = [for (final x in (d['course_categories'] as List? ?? [])) Map.from(x as Map)];
+        final curs = [for (final x in (d['currencies'] as List? ?? [])) Map.from(x as Map)];
+        if (cats.isNotEmpty && curs.isNotEmpty) setState(() {
+          _courseCats = cats;
+          _currencies = curs;
+        });
+      }
+      if (widget.filter == 'product' && d['can_sell_products'] == 1 && d['product_custom_fields_blocking'] != 1) {
+        final cats = [for (final x in (d['market_categories'] as List? ?? [])) Map.from(x as Map)];
+        if (cats.isNotEmpty) setState(() => _marketCats = cats);
+      }
+      if (widget.filter == 'article' && d['blogs_enabled'] == 1 && d['can_write_blogs'] == 1 && d['paid_blogs_enabled'] != 1) {
         final cats = [for (final x in (d['blog_categories'] as List? ?? [])) Map.from(x as Map)];
         if (cats.isNotEmpty) setState(() => _blogCats = cats);
       }
@@ -135,6 +159,60 @@ class _ExploreListState extends State<_ExploreList> with AutomaticKeepAliveClien
               },
             ),
     );
+    if (widget.filter == 'job' && _jobCats.isNotEmpty) {
+      return Stack(children: [
+        list,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            key: const ValueKey('post-job'),
+            icon: const Icon(Icons.work),
+            label: Text(tr('Post a job')),
+            onPressed: () async {
+              final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => JobWriteScreen(categories: _jobCats, currencies: _currencies)));
+              if (ok == true) _fetch(reset: true);
+            },
+          ),
+        ),
+      ]);
+    }
+    if (widget.filter == 'product' && _marketCats.isNotEmpty) {
+      return Stack(children: [
+        list,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            key: const ValueKey('add-product'),
+            icon: const Icon(Icons.sell),
+            label: Text(tr('Add a product')),
+            onPressed: () async {
+              final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProductWriteScreen(categories: _marketCats)));
+              if (ok == true) _fetch(reset: true);
+            },
+          ),
+        ),
+      ]);
+    }
+    if (widget.filter == 'course' && _courseCats.isNotEmpty) {
+      return Stack(children: [
+        list,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: FloatingActionButton.extended(
+            key: const ValueKey('add-course'),
+            icon: const Icon(Icons.school),
+            label: Text(tr('Add a course')),
+            onPressed: () async {
+              final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => CourseWriteScreen(categories: _courseCats, currencies: _currencies)));
+              if (ok == true) _fetch(reset: true);
+            },
+          ),
+        ),
+      ]);
+    }
     if (_blogCats.isEmpty) return list;
     return Stack(children: [
       list,
@@ -404,7 +482,7 @@ class WalletTab extends ConsumerWidget {
                   dense: true,
                   title: Text(_s(t['node_type']).isEmpty ? _s(t['package_name']) : _s(t['node_type'])),
                   subtitle: Text(_s(t['date'])),
-                  trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount'])}'),
+                  trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted'])}'),
                 ),
             ],
             if (isTrue(d['points_enabled'])) ...[
