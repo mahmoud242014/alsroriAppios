@@ -14,6 +14,10 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 //import '../../providers/socket_provider.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/tab_navigator.dart';
+import 'package:easy_localization/easy_localization.dart';
+import '../feed/reels_screen.dart';
+import '../feed/explore_screen.dart';
 
 @RoutePage()
 class MainScreen extends ConsumerStatefulWidget {
@@ -161,8 +165,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         }
         // Update previous index for next time
         _previousIndex = currentIndex;
-        return _FloatingDock(
+        return FloatingDock(
           activeIndex: tabsRouter.activeIndex,
+          avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null) ? $user['user_picture'].toString() : null,
           onTap: tabsRouter.setActiveIndex,
           messagesCounter: ($user.isNotEmpty && $user['user_live_messages_counter'] != null) ? $user['user_live_messages_counter'].toString() : "0",
           notificationsCounter: ($user.isNotEmpty && $user['user_live_notifications_counter'] != null) ? $user['user_live_notifications_counter'].toString() : "0",
@@ -176,15 +181,17 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 /// (alsrori.com _footer.bottom_bar.tpl): pill-shaped translucent bar with
 /// blur, 64px tall, 14px above the safe area, active item in a dark circle,
 /// red counters. Destinations stay the app's native tabs.
-class _FloatingDock extends StatelessWidget {
+class FloatingDock extends StatelessWidget {
   final int activeIndex;
   final ValueChanged<int> onTap;
+  final String? avatarUrl;
   final String messagesCounter;
   final String notificationsCounter;
 
-  const _FloatingDock({
+  const FloatingDock({
     required this.activeIndex,
     required this.onTap,
+    required this.avatarUrl,
     required this.messagesCounter,
     required this.notificationsCounter,
   });
@@ -199,57 +206,106 @@ class _FloatingDock extends StatelessWidget {
     final activeBg = isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08);
     final borderColor = isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.08);
 
-    Widget item(int index, Widget icon, Widget activeIcon, {String badge = "0"}) {
-      final isActive = activeIndex == index;
+    // key: stable id used by tests; selected: highlighted; onPress: action.
+    Widget item(String key, bool isActive, VoidCallback onPress, Widget icon, Widget activeIcon, {String badge = "0", String? label}) {
       final showBadge = badge != "0" && badge.isNotEmpty;
       return Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onTap(index),
-          child: Center(
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isActive ? activeBg : Colors.transparent,
-                  ),
-                  child: Center(
-                    child: IconTheme(
-                      data: IconThemeData(color: iconColor, size: 24),
-                      child: isActive ? activeIcon : icon,
+        child: Semantics(
+          button: true,
+          selected: isActive,
+          label: label,
+          child: GestureDetector(
+            key: ValueKey('dock-$key'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onPress,
+            child: Center(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isActive ? activeBg : Colors.transparent,
                     ),
-                  ),
-                ),
-                if (showBadge)
-                  Positioned(
-                    top: 2,
-                    right: 2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                      constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Text(
-                        badge,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 10, height: 1.1, color: Colors.white, fontWeight: FontWeight.bold),
+                    child: Center(
+                      child: IconTheme(
+                        data: IconThemeData(color: iconColor, size: 24),
+                        child: isActive ? activeIcon : icon,
                       ),
                     ),
                   ),
-              ],
+                  if (showBadge)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          badge,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 10, height: 1.1, color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       );
     }
 
+    // Keyboard open: the bar steps aside so inputs are never covered.
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox.shrink();
+
+    return ValueListenableBuilder<String?>(
+      valueListenable: homeSection,
+      builder: (context, section, _) {
+        final onHome = activeIndex == 0;
+        Widget avatarIcon(bool active) => Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: iconColor, width: active ? 2 : 0),
+                image: (avatarUrl != null && avatarUrl!.isNotEmpty)
+                    ? DecorationImage(image: NetworkImage(avatarUrl!), fit: BoxFit.cover)
+                    : null,
+              ),
+              child: (avatarUrl == null || avatarUrl!.isEmpty) ? Icon(Icons.person, size: 18, color: iconColor) : null,
+            );
+        return _dockBar(context, bg, borderColor, [
+          item('home', onHome && section == null, () {
+            closeHomeSections();
+            onTap(0);
+          }, const Icon(Icons.home_outlined), const Icon(Icons.home), label: tr('Home')),
+          item('reels', onHome && section == 'reels', () {
+            onTap(0);
+            openHomeSection('reels', (_) => const ReelsScreen());
+          }, const Icon(Icons.movie_filter_outlined), const Icon(Icons.movie_filter), label: tr('Reels')),
+          item('explore', onHome && section == 'explore', () {
+            onTap(0);
+            openHomeSection('explore', (_) => const ExploreScreen());
+          }, const Icon(Icons.storefront_outlined), const Icon(Icons.storefront), label: tr('Explore')),
+          item('chats', activeIndex == 1, () => onTap(1), const Icon(Icons.chat_bubble_outline), const Icon(Icons.chat_bubble),
+              badge: messagesCounter, label: tr('Chats')),
+          item('notifications', activeIndex == 2, () => onTap(2), const Icon(Icons.notifications_outlined), const Icon(Icons.notifications),
+              badge: notificationsCounter, label: tr('Notifications')),
+          item('account', activeIndex == 4, () => onTap(4), avatarIcon(false), avatarIcon(true), label: tr('Settings')),
+        ]);
+      },
+    );
+  }
+
+  Widget _dockBar(BuildContext context, Color bg, Color borderColor, List<Widget> children) {
     return SafeArea(
       top: false,
       child: Padding(
@@ -270,13 +326,7 @@ class _FloatingDock extends StatelessWidget {
                 ],
               ),
               child: Row(
-                children: [
-                  item(0, const Icon(Icons.home_outlined), const Icon(Icons.home)),
-                  item(1, const Icon(Icons.chat_bubble_outline), const Icon(Icons.chat_bubble), badge: messagesCounter),
-                  item(2, const Icon(Icons.notifications_outlined), const Icon(Icons.notifications), badge: notificationsCounter),
-                  item(3, const Icon(Icons.people_outline), const Icon(Icons.people)),
-                  item(4, const Icon(Icons.tune), const Icon(Icons.tune)),
-                ],
+                children: children,
               ),
             ),
           ),
