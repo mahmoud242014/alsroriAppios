@@ -9,6 +9,9 @@ import 'package:auto_route/auto_route.dart';
 
 // Import App Files
 import 'story_viewers_sheet.dart';
+import '../../utilities/feed_slots.dart';
+import '../../providers/feed_provider.dart';
+import '../../widgets/full_screen_ad.dart';
 
 /// Fullscreen dark story viewer.
 ///
@@ -36,12 +39,23 @@ class StoryViewerScreen extends StatefulWidget {
 class _StoryViewerScreenState extends State<StoryViewerScreen> {
   late final PageController _pageController;
   late int _currentGroup;
+  List<Map> _ads = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ads = adsForContext(context, storiesAdsProvider);
+  }
+
+  int get _pageCount => feedSlotCount(widget.groups.length, _ads.isNotEmpty, every: storyAdEvery);
 
   @override
   void initState() {
     super.initState();
-    _currentGroup = widget.initialGroup;
-    _pageController = PageController(initialPage: widget.initialGroup);
+    _ads = adsForContext(context, storiesAdsProvider);
+    final start = _ads.isNotEmpty ? widget.initialGroup + widget.initialGroup ~/ storyAdEvery : widget.initialGroup;
+    _currentGroup = start;
+    _pageController = PageController(initialPage: start);
   }
 
   @override
@@ -51,7 +65,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   }
 
   void _nextAuthor() {
-    if (_currentGroup < widget.groups.length - 1) {
+    if (_currentGroup < _pageCount - 1) {
       _pageController.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
     } else {
       Navigator.of(context).maybePop();
@@ -70,11 +84,19 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
       backgroundColor: Colors.black,
       body: PageView.builder(
         controller: _pageController,
-        itemCount: widget.groups.length,
+        itemCount: _pageCount,
         onPageChanged: (i) => setState(() => _currentGroup = i),
         itemBuilder: (context, index) {
+          final slot = feedSlotAt(index, _ads.isNotEmpty, every: storyAdEvery);
+          if (slot.isAd) {
+            return _StoryAdPage(
+              key: ValueKey('story-ad-${slot.index}'),
+              ad: _ads[slot.index % _ads.length],
+              onFinished: _nextAuthor,
+            );
+          }
           return _StoryGroupPage(
-            group: widget.groups[index],
+            group: widget.groups[slot.index],
             onFinished: _nextAuthor,
             onBack: _previousAuthor,
           );
@@ -347,4 +369,33 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       ),
     );
   }
+}
+
+/// Sponsored story page: shows for 5 seconds, then moves on. Skippable with the close control.
+class _StoryAdPage extends StatefulWidget {
+  final Map ad;
+  final VoidCallback onFinished;
+  const _StoryAdPage({super.key, required this.ad, required this.onFinished});
+
+  @override
+  State<_StoryAdPage> createState() => _StoryAdPageState();
+}
+
+class _StoryAdPageState extends State<_StoryAdPage> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 5), widget.onFinished);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FullScreenAd(ad: widget.ad, onClose: widget.onFinished);
 }
