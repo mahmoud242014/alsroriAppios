@@ -9,6 +9,243 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import '../../providers/feed_provider.dart';
+import '../../routes/router.gr.dart';
+import '../../utilities/functions.dart';
+import '../../utilities/notification_target.dart';
+import '../../widgets/tab_navigator.dart';
+import '../../screens/main/main_screen.dart' show shellTabs;
+import '../feed/post_detail_screen.dart';
+import '../feed/profile_screen.dart';
+import '../feed/space_screen.dart';
+
+/// Visual kind of a notification, taken from the site's own action names.
+class NotifStyle {
+  final IconData icon;
+  final Color color;
+  const NotifStyle(this.icon, this.color);
+}
+
+NotifStyle notificationStyle(Map n) {
+  final a = (n['action'] ?? '').toString();
+  if (a == 'react_story' || n['node_type'] == 'story') return const NotifStyle(Icons.auto_stories, Color(0xFF8E5CF7));
+  if (a.startsWith('react_')) {
+    switch (a.substring(6)) {
+      case 'love':
+        return const NotifStyle(Icons.favorite, Color(0xFFF33E58));
+      case 'haha':
+        return const NotifStyle(Icons.sentiment_very_satisfied, Color(0xFFF7B125));
+      case 'wow':
+        return const NotifStyle(Icons.sentiment_neutral, Color(0xFFF7B125));
+      case 'sad':
+        return const NotifStyle(Icons.sentiment_dissatisfied, Color(0xFFF7B125));
+      case 'angry':
+        return const NotifStyle(Icons.mood_bad, Color(0xFFE9710F));
+      case 'care':
+      case 'yay':
+        return const NotifStyle(Icons.volunteer_activism, Color(0xFFF7B125));
+      default:
+        return const NotifStyle(Icons.thumb_up, Color(0xFF2078F4));
+    }
+  }
+  switch (a) {
+    case 'react_story':
+      return const NotifStyle(Icons.auto_stories, Color(0xFF8E5CF7));
+    case 'comment':
+    case 'reply':
+      return const NotifStyle(Icons.chat_bubble, Color(0xFF45BD62));
+    case 'share':
+      return const NotifStyle(Icons.share, Color(0xFF2078F4));
+    case 'mention':
+      return const NotifStyle(Icons.alternate_email, Color(0xFF2078F4));
+    case 'chat_message':
+    case 'chat_message_paid':
+    case 'story_reply':
+      return const NotifStyle(Icons.mail, Color(0xFF8E5CF7));
+    case 'friend_add':
+    case 'friend_accept':
+      return const NotifStyle(Icons.person_add, Color(0xFF2078F4));
+    case 'follow':
+    case 'subscribe_user':
+    case 'subscribe_profile':
+      return const NotifStyle(Icons.rss_feed, Color(0xFFE9710F));
+    case 'poke':
+      return const NotifStyle(Icons.waving_hand, Color(0xFFF7B125));
+    case 'gift':
+      return const NotifStyle(Icons.card_giftcard, Color(0xFFF33E58));
+    default:
+      if (a.startsWith('group_')) return const NotifStyle(Icons.groups, Color(0xFF2078F4));
+      if (a.startsWith('page_')) return const NotifStyle(Icons.flag, Color(0xFFE9710F));
+      if (a.startsWith('event_')) return const NotifStyle(Icons.event, Color(0xFFF33E58));
+      return const NotifStyle(Icons.notifications, Color(0xFF6A7380));
+  }
+}
+
+typedef NotifImageBuilder = Widget Function(String url, double size);
+
+/// The list itself: unread rows are tinted, each row has its type badge, the
+/// actor in bold and a quiet time. [onOpen] decides what a tap does.
+class NotificationsList extends StatelessWidget {
+  final List<dynamic> items;
+  final void Function(Map n) onOpen;
+  final NotifImageBuilder? imageBuilder;
+  const NotificationsList({super.key, required this.items, required this.onOpen, this.imageBuilder});
+
+  @override
+  Widget build(BuildContext context) {
+    final fresh = items.where((e) => e is Map && e['seen']?.toString() != '1').toList();
+    final older = items.where((e) => e is Map && e['seen']?.toString() == '1').toList();
+    final rows = <Widget>[];
+    void section(String title, List<dynamic> list, bool unread) {
+      if (list.isEmpty) return;
+      rows.add(Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 6),
+        child: Text(tr(title), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      ));
+      for (final n in list) {
+        rows.add(_NotificationRow(n: n as Map, unread: unread, onOpen: onOpen, imageBuilder: imageBuilder));
+      }
+    }
+
+    section('New', fresh, true);
+    section('Earlier', older, false);
+    return ListView(padding: const EdgeInsets.only(bottom: 110), children: rows);
+  }
+}
+
+class _NotificationRow extends StatelessWidget {
+  final Map n;
+  final bool unread;
+  final void Function(Map n) onOpen;
+  final NotifImageBuilder? imageBuilder;
+  const _NotificationRow({required this.n, required this.unread, required this.onOpen, this.imageBuilder});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = notificationStyle(n);
+    final name = (n['name'] ?? '').toString();
+    var message = (n['message'] ?? '').toString();
+    if (message.isEmpty) {
+      final full = (n['full_message'] ?? '').toString();
+      message = name.isNotEmpty && full.startsWith(name) ? full.substring(name.length).trim() : full;
+    }
+    DateTime? time;
+    try {
+      time = DateTime.parse(n['time'].toString());
+    } catch (_) {}
+    final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString();
+    final primary = theme.colorScheme.primary;
+    final base = theme.textTheme.bodyMedium?.color;
+    final avatar = imageBuilder != null
+        ? imageBuilder!(pic, 56)
+        : CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic));
+    return Material(
+      color: unread ? primary.withValues(alpha: 0.10) : Colors.transparent,
+      child: InkWell(
+        onTap: () => onOpen(n),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            SizedBox(
+              width: 60,
+              height: 60,
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned.fill(child: Center(child: SizedBox(width: 56, height: 56, child: ClipOval(child: avatar)))),
+                PositionedDirectional(
+                  end: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: style.color,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: theme.scaffoldBackgroundColor, width: 2),
+                    ),
+                    child: Icon(style.icon, size: 14, color: Colors.white),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    TextSpan(text: ' $message'),
+                  ]),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, height: 1.35, color: base),
+                ),
+                if (time != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      timeago.format(time, locale: Localizations.localeOf(context).languageCode),
+                      style: TextStyle(fontSize: 13, fontWeight: unread ? FontWeight.w700 : FontWeight.w400, color: unread ? primary : theme.hintColor),
+                    ),
+                  ),
+              ]),
+            ),
+            if (unread)
+              Container(
+                key: const ValueKey('unread-dot'),
+                margin: const EdgeInsetsDirectional.only(start: 8),
+                width: 11,
+                height: 11,
+                decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens what a notification points at. Posts, profiles and events open on the
+/// home tab (so the floating bar stays); chats and stories use their own routes.
+Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async {
+  final t = resolveNotificationTarget(n);
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String m) => messenger.showSnackBar(SnackBar(content: Text(tr(m))));
+  switch (t.kind) {
+    case NotifTarget.none:
+      say("This notification can't be opened in the app yet");
+      return;
+    case NotifTarget.conversation:
+      context.router.push(ConversationRoute(conversationId: t.id));
+      return;
+    case NotifTarget.story:
+      final r = await sendAPIRequest('feed/stories');
+      if (!context.mounted) return;
+      final data = r['statusCode'] == 200 ? (r['body']['data'] as List? ?? const []) : const [];
+      for (var i = 0; i < data.length; i++) {
+        final g = data[i];
+        final items = (g['items'] as List?) ?? const [];
+        final has = g['story_id']?.toString() == t.id || items.any((s) => s is Map && s['id']?.toString() == t.id);
+        if (has) {
+          context.router.push(StoryViewerRoute(initialGroup: i, groups: data));
+          return;
+        }
+      }
+      say('This story is no longer available');
+      return;
+    case NotifTarget.post:
+      shellTabs?.setActiveIndex(0);
+      openHomeSection('post-${t.id}', (_) => PostDetailScreen(postId: t.id, openComments: t.openComments));
+      return;
+    case NotifTarget.profile:
+      shellTabs?.setActiveIndex(0);
+      openHomeSection('profile-${t.id}', (_) => ProfileScreen(username: t.id));
+      return;
+    case NotifTarget.space:
+      shellTabs?.setActiveIndex(0);
+      openHomeSection('space-${t.spaceType}-${t.id}', (_) => SpaceScreen(type: t.spaceType, id: t.id));
+      return;
+  }
+}
 
 @RoutePage()
 class NotificationsScreen extends ConsumerWidget {
@@ -20,7 +257,7 @@ class NotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifications = ref.watch(notificationsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Notifications'))),
+      appBar: AppBar(title: Text(tr('Notifications'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 26))),
       body: notifications.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
@@ -28,33 +265,7 @@ class NotificationsScreen extends ConsumerWidget {
           if (items.isEmpty) return Center(child: Text(tr('No notifications')));
           return RefreshIndicator(
             onRefresh: () async => ref.refresh(notificationsProvider.future),
-            child: ListView.separated(
-            padding: const EdgeInsets.only(bottom: 96), /* clear the floating dock */
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, i) {
-                final n = items[i];
-                final seen = n['seen']?.toString() == '1';
-                DateTime? time;
-                try {
-                  time = DateTime.parse(n['time'].toString());
-                } catch (_) {}
-                return Container(
-                  color: seen ? null : const Color(0xFF1877F2).withValues(alpha: 0.08),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundImage: CachedNetworkImageProvider(
-                        (n['user_picture'] ?? n['page_picture'] ?? '').toString(),
-                      ),
-                    ),
-                    title: Text(n['full_message']?.toString() ?? n['message']?.toString() ?? ''),
-                    subtitle: time != null
-                        ? Text(timeago.format(time, locale: Localizations.localeOf(context).languageCode), style: const TextStyle(fontSize: 12))
-                        : null,
-                  ),
-                );
-              },
-            ),
+            child: NotificationsList(items: items, onOpen: (n) => openNotification(context, ref, n)),
           );
         },
       ),
