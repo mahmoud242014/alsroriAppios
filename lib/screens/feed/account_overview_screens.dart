@@ -7,6 +7,8 @@ typedef MapLoader = Future<Map?> Function();
 
 Future<Map?> _get(String path) async {
   final r = await sendAPIRequest(path);
+  // An explicit refusal (not allowed / unavailable) is kept apart from a failed load.
+  if (r['statusCode'] == 400 || r['statusCode'] == 403 || r['statusCode'] == 404) return {'_unavailable': r['statusCode']};
   if (r['statusCode'] != 200) return null;
   final d = r['body']['data'];
   return d is Map ? d : null;
@@ -123,6 +125,11 @@ class _LoadBody extends StatelessWidget {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
           final d = snap.data;
+          if (d != null && d.containsKey('_unavailable')) {
+            return Center(
+                key: const ValueKey('unavailable'),
+                child: Padding(padding: const EdgeInsets.all(32), child: Text(tr('not available for your account'), textAlign: TextAlign.center)));
+          }
           if (snap.hasError || d == null) return Center(child: Text(tr('Could not load. Try again later.')));
           return builder(d);
         },
@@ -195,7 +202,8 @@ String _campaignStatus(Map c) {
 }
 
 /// Read-only list of the user's own ad campaigns (GET feed/ads/campaigns).
-/// Creating, pausing, topping up or paying is not in the app.
+/// Creating, pausing, topping up or paying is not in the app. Money figures are
+/// not shown: the API gives no currency, so they stay out until it does.
 class MyCampaignsScreen extends StatelessWidget {
   final MapLoader? loader;
   const MyCampaignsScreen({super.key, this.loader});
@@ -239,8 +247,6 @@ class MyCampaignsScreen extends StatelessWidget {
                     _row(tr('Period'), '${c['campaign_start_date'] ?? ''} - ${c['campaign_end_date'] ?? ''}'),
                     _row(tr('Views'), '${c['campaign_views'] ?? 0}'),
                     _row(tr('Clicks'), '${c['campaign_clicks'] ?? 0}'),
-                    _row(tr('Budget'), '${c['campaign_budget'] ?? ''}'),
-                    _row(tr('Spent'), '${c['campaign_spend'] ?? ''}'),
                   ]),
                 ),
           ]);
