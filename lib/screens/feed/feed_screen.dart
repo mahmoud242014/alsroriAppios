@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../main/main_screen.dart' show dockSelect, DockItem;
 import '../../widgets/photo_grid.dart';
 import '../../widgets/ad_card.dart';
 import '../../utilities/feed_slots.dart';
@@ -20,8 +21,6 @@ import 'story_composer_screen.dart';
 import 'post_composer_screen.dart';
 import 'profile_screen.dart';
 import '../../widgets/post_engagement.dart';
-import 'friends_screen.dart';
-import 'directory_screen.dart';
 import 'reels_screen.dart';
 import 'videos_screen.dart';
 import '../../providers/user_provider.dart';
@@ -34,8 +33,8 @@ class FeedScreen extends StatelessWidget {
   const FeedScreen({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      TabNavigator(navigatorKey: homeNavigatorKey, root: (_) => const FeedHome());
+  Widget build(BuildContext context) => TabNavigator(
+      navigatorKey: homeNavigatorKey, root: (_) => const FeedHome());
 }
 
 /// The feed itself, hosted inside the home tab's own navigator.
@@ -53,7 +52,8 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
   void initState() {
     super.initState();
     _scrollController.addListener(() {
-      if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 400) {
+      if (_scrollController.position.pixels >=
+          _scrollController.position.maxScrollExtent - 400) {
         ref.read(feedProvider.notifier).loadMore();
       }
     });
@@ -73,32 +73,7 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
     final showAds = ads.isNotEmpty && !isAdsFreeUser(user);
     final slots = feedSlotCount(feed.posts.length, showAds);
     return Scaffold(
-      appBar: AppBar(
-        title: const BrandLogo(height: 32),
-        centerTitle: false,
-        actions: [
-          IconButton(
-            tooltip: tr('Search'),
-            icon: const Icon(Icons.search),
-            onPressed: () => AutoTabsRouter.of(context).setActiveIndex(3),
-          ),
-          IconButton(
-            tooltip: tr('Videos'),
-            icon: const Icon(Icons.video_library_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VideosScreen())),
-          ),
-          IconButton(
-            tooltip: tr('Discover'),
-            icon: const Icon(Icons.explore_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DirectoryScreen())),
-          ),
-          IconButton(
-            tooltip: tr('Friends'),
-            icon: const Icon(Icons.group_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FriendsScreen())),
-          ),
-        ],
-      ),
+      appBar: buildFeedAppBar(context, user),
       body: RefreshIndicator(
         onRefresh: () async {
           await ref.read(feedProvider.notifier).refresh();
@@ -107,13 +82,16 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
         },
         child: ListView.builder(
           controller: _scrollController,
-          padding: const EdgeInsets.only(bottom: 96), /* clear the floating dock */
+          padding: const EdgeInsets.only(bottom: 96),
+          /* clear the floating dock */
           itemCount: slots + 2,
           itemBuilder: (context, index) {
-            if (index == 0) return const Column(children: [PostComposerBar(), StoryTray()]);
+            if (index == 0)
+              return const Column(children: [PostComposerBar(), StoryTray()]);
             final total = slots;
             final slot = index <= total ? feedSlotAt(index - 1, showAds) : null;
-            if (slot != null && slot.isAd) return AdCard(ad: ads[slot.index % ads.length]);
+            if (slot != null && slot.isAd)
+              return AdCard(ad: ads[slot.index % ads.length]);
             if (index == total + 1) {
               if (feed.isLoadingMore) {
                 return const Padding(
@@ -137,6 +115,87 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
   }
 }
 
+/// The iPhone-style feed header: menu, wordmark, then create / search / messages.
+PreferredSizeWidget buildFeedAppBar(
+    BuildContext context, Map<String, dynamic> user) {
+  return AppBar(
+    leading: IconButton(
+      key: const Key('header_menu'),
+      tooltip: tr('Menu'),
+      icon: const Icon(Icons.menu),
+      onPressed: () => dockSelect(DockItem.account),
+    ),
+    title: const BrandLogo(height: 30),
+    centerTitle: false,
+    actions: [
+      _HeaderButton(
+        key: const Key('header_add'),
+        tooltip: tr('Create'),
+        icon: Icons.add,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const PostComposerScreen(),
+            fullscreenDialog: true)),
+      ),
+      _HeaderButton(
+        key: const Key('header_search'),
+        tooltip: tr('Search'),
+        icon: Icons.search,
+        onTap: () => AutoTabsRouter.of(context).setActiveIndex(3),
+      ),
+      _HeaderButton(
+        key: const Key('header_messages'),
+        tooltip: tr('Messages'),
+        icon: Icons.chat_bubble_outline,
+        count: int.tryParse(
+                (user['user_live_messages_counter'] ?? '0').toString()) ??
+            0,
+        onTap: () => dockSelect(DockItem.chats),
+      ),
+      const SizedBox(width: 8),
+    ],
+  );
+}
+
+/// Round icon button of the feed header, with an optional real unread count.
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton(
+      {super.key,
+      required this.icon,
+      required this.tooltip,
+      required this.onTap,
+      this.count = 0});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 8),
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Badge(
+            isLabelVisible: count > 0,
+            label: Text(count > 99 ? '99+' : '$count'),
+            child: CircleAvatar(
+              radius: 19,
+              backgroundColor:
+                  dark ? const Color(0xFF3A3B3C) : const Color(0xFFE4E6EB),
+              child: Icon(icon,
+                  size: 22, color: dark ? Colors.white : Colors.black87),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// "What's on your mind?" bar at the top of the feed.
 class PostComposerBar extends ConsumerWidget {
   const PostComposerBar({super.key});
@@ -147,32 +206,39 @@ class PostComposerBar extends ConsumerWidget {
     final picture = (user['user_picture'] ?? '').toString();
     Future<void> open([String? action]) async {
       final result = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => PostComposerScreen(initialAction: action), fullscreenDialog: true),
+        MaterialPageRoute(
+            builder: (_) => PostComposerScreen(initialAction: action),
+            fullscreenDialog: true),
       );
       if (result != null && context.mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(
-            content: Text(result == 'pending' ? tr('Your post is waiting for approval') : tr('Post published')),
+            content: Text(result == 'pending'
+                ? tr('Your post is waiting for approval')
+                : tr('Post published')),
           ));
       }
     }
 
     final dark = Theme.of(context).brightness == Brightness.dark;
     final pill = dark ? Colors.white12 : const Color(0xFFF0F2F5);
-    Widget quick(String key, IconData icon, Color color, String label) => Expanded(
+    Widget quick(String key, IconData icon, Color color, String label) =>
+        Expanded(
           child: InkWell(
             key: Key('composer_quick_$key'),
             onTap: () => open(key),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              child:
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(icon, color: color, size: 22),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(label,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
               ]),
             ),
@@ -188,17 +254,25 @@ class PostComposerBar extends ConsumerWidget {
             child: Row(
               children: [
                 CircleAvatar(
-                    radius: 20, backgroundImage: picture.isEmpty ? null : CachedNetworkImageProvider(picture)),
+                    radius: 20,
+                    backgroundImage: picture.isEmpty
+                        ? null
+                        : CachedNetworkImageProvider(picture)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(24),
                     onTap: open,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                      decoration: BoxDecoration(color: pill, borderRadius: BorderRadius.circular(24)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 11),
+                      decoration: BoxDecoration(
+                          color: pill, borderRadius: BorderRadius.circular(24)),
                       child: Text(tr("What's on your mind?"),
-                          style: TextStyle(color: dark ? Colors.white60 : Colors.grey.shade700, fontSize: 15)),
+                          style: TextStyle(
+                              color:
+                                  dark ? Colors.white60 : Colors.grey.shade700,
+                              fontSize: 15)),
                     ),
                   ),
                 ),
@@ -207,8 +281,10 @@ class PostComposerBar extends ConsumerWidget {
           ),
           const Divider(height: 1),
           Row(children: [
-            quick('photo', Icons.photo_library, const Color(0xFF45BD62), tr('Photo')),
-            quick('video', Icons.videocam, const Color(0xFFF3425F), tr('Video')),
+            quick('photo', Icons.photo_library, const Color(0xFF45BD62),
+                tr('Photo')),
+            quick(
+                'video', Icons.videocam, const Color(0xFFF3425F), tr('Video')),
             quick('poll', Icons.poll, const Color(0xFF1877F2), tr('Poll')),
           ]),
         ],
@@ -230,17 +306,20 @@ class StoryTray extends ConsumerWidget {
       data: (groups) {
         return StoryCardsRow(
           groups: groups,
-          userPicture: (ref.watch(userProvider)['user_picture'] ?? '').toString(),
+          userPicture:
+              (ref.watch(userProvider)['user_picture'] ?? '').toString(),
           onCreate: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const StoryComposerScreen(), fullscreenDialog: true),
+            MaterialPageRoute(
+                builder: (_) => const StoryComposerScreen(),
+                fullscreenDialog: true),
           ),
-          onOpen: (i) => context.router.push(StoryViewerRoute(initialGroup: i, groups: groups)),
+          onOpen: (i) => context.router
+              .push(StoryViewerRoute(initialGroup: i, groups: groups)),
         );
       },
     );
   }
 }
-
 
 /// Reaction icon/label/color matching the website's reaction set.
 (IconData, String, Color) _reactionVisuals(String? reaction) {
@@ -250,9 +329,17 @@ class StoryTray extends ConsumerWidget {
     case 'haha':
       return (Icons.emoji_emotions, tr('Haha'), const Color(0xFFF7B125));
     case 'yay':
-      return (Icons.sentiment_very_satisfied, tr('Yay'), const Color(0xFFF7B125));
+      return (
+        Icons.sentiment_very_satisfied,
+        tr('Yay'),
+        const Color(0xFFF7B125)
+      );
     case 'wow':
-      return (Icons.sentiment_very_satisfied_outlined, tr('Wow'), const Color(0xFFF7B125));
+      return (
+        Icons.sentiment_very_satisfied_outlined,
+        tr('Wow'),
+        const Color(0xFFF7B125)
+      );
     case 'sad':
       return (Icons.sentiment_dissatisfied, tr('Sad'), const Color(0xFFF7B125));
     case 'angry':
@@ -309,7 +396,9 @@ class _PostCardState extends ConsumerState<PostCard> {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
       content: Text(message),
-      action: retry == null ? null : SnackBarAction(label: tr('Retry'), onPressed: retry),
+      action: retry == null
+          ? null
+          : SnackBarAction(label: tr('Retry'), onPressed: retry),
     ));
   }
 
@@ -333,10 +422,13 @@ class _PostCardState extends ConsumerState<PostCard> {
           ListTile(
             onTap: _authorUsername() == null
                 ? null
-                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: _authorUsername()!))),
+                : () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) =>
+                        ProfileScreen(username: _authorUsername()!))),
             leading: CircleAvatar(
               radius: 20,
-              backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? ''),
+              backgroundImage: CachedNetworkImageProvider(
+                  post['post_author_picture']?.toString() ?? ''),
             ),
             title: Row(
               children: [
@@ -350,26 +442,39 @@ class _PostCardState extends ConsumerState<PostCard> {
                 if (post['post_author_verified']?.toString() == '1')
                   const Padding(
                     padding: EdgeInsets.only(left: 4),
-                    child: Icon(Icons.verified, size: 15, color: Color(0xFF1877F2)),
+                    child: Icon(Icons.verified,
+                        size: 15, color: Color(0xFF1877F2)),
                   ),
               ],
             ),
             trailing: isTrue(post['manage_post'])
                 ? PopupMenuButton<String>(
                     icon: const Icon(Icons.more_horiz),
-                    onSelected: (v) => v == 'edit' ? _editPost(context, ref) : _deletePost(context, ref),
+                    onSelected: (v) => v == 'edit'
+                        ? _editPost(context, ref)
+                        : _deletePost(context, ref),
                     itemBuilder: (_) => [
-                      PopupMenuItem(value: 'edit', child: Text(tr('Edit post'))),
-                      PopupMenuItem(value: 'delete', child: Text(tr('Delete post'))),
+                      PopupMenuItem(
+                          value: 'edit', child: Text(tr('Edit post'))),
+                      PopupMenuItem(
+                          value: 'delete', child: Text(tr('Delete post'))),
                     ],
                   )
                 : null,
             subtitle: Row(
               children: [
-                if (time != null) Text(timeago.format(time, locale: Localizations.localeOf(context).languageCode), style: const TextStyle(fontSize: 12)),
+                if (time != null)
+                  Text(
+                      timeago.format(time,
+                          locale: Localizations.localeOf(context).languageCode),
+                      style: const TextStyle(fontSize: 12)),
                 const SizedBox(width: 4),
                 Icon(
-                  post['privacy'] == 'public' ? Icons.public : (post['privacy'] == 'friends' ? Icons.group : Icons.lock),
+                  post['privacy'] == 'public'
+                      ? Icons.public
+                      : (post['privacy'] == 'friends'
+                          ? Icons.group
+                          : Icons.lock),
                   size: 12,
                   color: Colors.grey,
                 ),
@@ -380,12 +485,18 @@ class _PostCardState extends ConsumerState<PostCard> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Text(text,
-                  style: (photos.isEmpty && text.length <= 85 && !text.contains('\n'))
+                  style: (photos.isEmpty &&
+                          text.length <= 85 &&
+                          !text.contains('\n'))
                       ? const TextStyle(fontSize: 22, height: 1.3)
                       : const TextStyle(fontSize: 15.5, height: 1.35)),
             ),
-          if (photos.isNotEmpty) PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder),
-          if (postMedia(post) != null && (post['post_type'] == 'reel' || post['post_type'] == 'video' || post['post_type'] == 'combo'))
+          if (photos.isNotEmpty)
+            PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder),
+          if (postMedia(post) != null &&
+              (post['post_type'] == 'reel' ||
+                  post['post_type'] == 'video' ||
+                  post['post_type'] == 'combo'))
             InkWell(
               key: ValueKey('post-video-${post['post_id']}'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -396,9 +507,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                 aspectRatio: 16 / 9,
                 child: Stack(fit: StackFit.expand, children: [
                   Container(color: Colors.black),
-                  if ((postMedia(post)?['thumbnail'] ?? '').toString().isNotEmpty)
-                    CachedNetworkImage(imageUrl: postMedia(post)!['thumbnail'].toString(), fit: BoxFit.cover),
-                  const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
+                  if ((postMedia(post)?['thumbnail'] ?? '')
+                      .toString()
+                      .isNotEmpty)
+                    CachedNetworkImage(
+                        imageUrl: postMedia(post)!['thumbnail'].toString(),
+                        fit: BoxFit.cover),
+                  const Center(
+                      child: Icon(Icons.play_circle_fill,
+                          color: Colors.white70, size: 56)),
                 ]),
               ),
             ),
@@ -408,13 +525,17 @@ class _PostCardState extends ConsumerState<PostCard> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(color: Color(0xFF1877F2), shape: BoxShape.circle),
-                  child: const Icon(Icons.thumb_up, size: 10, color: Colors.white),
+                  decoration: const BoxDecoration(
+                      color: Color(0xFF1877F2), shape: BoxShape.circle),
+                  child:
+                      const Icon(Icons.thumb_up, size: 10, color: Colors.white),
                 ),
                 const SizedBox(width: 6),
-                Text('$_count', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text('$_count',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 const Spacer(),
-                Text('${post['comments'] ?? 0} ${tr('comments')} · ${post['shares'] ?? 0} ${tr('shares')}',
+                Text(
+                    '${post['comments'] ?? 0} ${tr('comments')} · ${post['shares'] ?? 0} ${tr('shares')}',
                     style: const TextStyle(fontSize: 12, color: Colors.grey)),
               ],
             ),
@@ -434,7 +555,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                     icon: Icon(visuals.$1, size: 20),
                     label: Text(visuals.$2),
                     style: TextButton.styleFrom(
-                      foregroundColor: reacted ? visuals.$3 : Colors.grey.shade600,
+                      foregroundColor:
+                          reacted ? visuals.$3 : Colors.grey.shade600,
                     ),
                   ),
                 );
@@ -442,7 +564,8 @@ class _PostCardState extends ConsumerState<PostCard> {
               Expanded(
                 child: TextButton.icon(
                   onPressed: () => _showComments(context, ref),
-                  style: TextButton.styleFrom(foregroundColor: Colors.grey.shade600),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.grey.shade600),
                   icon: const Icon(Icons.mode_comment_outlined, size: 20),
                   label: Text(tr('Comment')),
                 ),
@@ -450,7 +573,8 @@ class _PostCardState extends ConsumerState<PostCard> {
               Expanded(
                 child: TextButton.icon(
                   onPressed: _shareBusy ? null : () => _sharePost(context, ref),
-                  style: TextButton.styleFrom(foregroundColor: Colors.grey.shade600),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.grey.shade600),
                   icon: const Icon(Icons.share_outlined, size: 20),
                   label: Text(tr('Share')),
                 ),
@@ -486,9 +610,11 @@ class _PostCardState extends ConsumerState<PostCard> {
       /* server react_post SWITCHES the reaction (never toggles off); removal is its own endpoint */
       final isRemove = snapReacted && snapReaction == reaction;
       final response = isRemove
-          ? await sendAPIRequest('feed/post/unreact', method: 'POST', body: {'id': post['post_id'].toString()})
+          ? await sendAPIRequest('feed/post/unreact',
+              method: 'POST', body: {'id': post['post_id'].toString()})
           : await sendAPIRequest('feed/post/react',
-              method: 'POST', body: {'id': post['post_id'].toString(), 'reaction': reaction});
+              method: 'POST',
+              body: {'id': post['post_id'].toString(), 'reaction': reaction});
       ok = response['statusCode'] == 200;
     } catch (_) {
       ok = false;
@@ -502,7 +628,8 @@ class _PostCardState extends ConsumerState<PostCard> {
         _count = snapCount;
       }
     });
-    if (!ok) _toast(tr('Could not save your reaction'), retry: () => _react(reaction));
+    if (!ok)
+      _toast(tr('Could not save your reaction'), retry: () => _react(reaction));
   }
 
   void _showReactionPicker(BuildContext context, WidgetRef ref) {
@@ -518,7 +645,8 @@ class _PostCardState extends ConsumerState<PostCard> {
             children: [
               for (final r in reactions)
                 IconButton(
-                  icon: Icon(_reactionVisuals(r).$1, color: _reactionVisuals(r).$3),
+                  icon: Icon(_reactionVisuals(r).$1,
+                      color: _reactionVisuals(r).$3),
                   onPressed: () {
                     Navigator.of(ctx).pop();
                     _react(r);
@@ -540,30 +668,39 @@ class _PostCardState extends ConsumerState<PostCard> {
     final name = post['user_name']?.toString();
     if (name != null && name.isNotEmpty) return name;
     final url = post['post_author_url']?.toString() ?? '';
-    final seg = Uri.tryParse(url)?.pathSegments.where((e) => e.isNotEmpty).toList() ?? const [];
+    final seg =
+        Uri.tryParse(url)?.pathSegments.where((e) => e.isNotEmpty).toList() ??
+            const [];
     return seg.isEmpty ? null : seg.last;
   }
 
   Future<void> _editPost(BuildContext context, WidgetRef ref) async {
     if (_manageBusy) return;
-    final controller = TextEditingController(text: (post['text_plain'] ?? '').toString());
+    final controller =
+        TextEditingController(text: (post['text_plain'] ?? '').toString());
     final edited = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Edit post')),
-        content: TextField(controller: controller, autofocus: true, minLines: 3, maxLines: 8),
+        content: TextField(
+            controller: controller, autofocus: true, minLines: 3, maxLines: 8),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: Text(tr('Save'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: Text(tr('Save'))),
         ],
       ),
     );
-    if (edited == null || edited == (post['text_plain'] ?? '').toString()) return;
+    if (edited == null || edited == (post['text_plain'] ?? '').toString())
+      return;
     setState(() => _manageBusy = true);
     var ok = false;
     try {
       final response = await sendAPIRequest('feed/post/edit',
-          method: 'POST', body: {'id': post['post_id'].toString(), 'message': edited});
+          method: 'POST',
+          body: {'id': post['post_id'].toString(), 'message': edited});
       ok = response['statusCode'] == 200;
     } catch (_) {
       ok = false;
@@ -571,11 +708,14 @@ class _PostCardState extends ConsumerState<PostCard> {
     if (!mounted) return;
     setState(() => _manageBusy = false);
     if (ok) {
-      ref.read(feedProvider.notifier).updatePostText(post['post_id'].toString(), edited);
+      ref
+          .read(feedProvider.notifier)
+          .updatePostText(post['post_id'].toString(), edited);
       ref.invalidate(profileProvider);
       _toast(tr('Post updated'));
     } else {
-      _toast(tr('Could not update the post'), retry: () => _editPost(context, ref));
+      _toast(tr('Could not update the post'),
+          retry: () => _editPost(context, ref));
     }
   }
 
@@ -587,8 +727,12 @@ class _PostCardState extends ConsumerState<PostCard> {
         title: Text(tr('Delete post')),
         content: Text(tr('Delete this post? This cannot be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -596,7 +740,8 @@ class _PostCardState extends ConsumerState<PostCard> {
     setState(() => _manageBusy = true);
     var ok = false;
     try {
-      final response = await sendAPIRequest('feed/post/delete', method: 'POST', body: {'id': post['post_id'].toString()});
+      final response = await sendAPIRequest('feed/post/delete',
+          method: 'POST', body: {'id': post['post_id'].toString()});
       ok = response['statusCode'] == 200;
     } catch (_) {
       ok = false;
@@ -607,7 +752,8 @@ class _PostCardState extends ConsumerState<PostCard> {
       ref.read(feedProvider.notifier).removePost(post['post_id'].toString());
       ref.invalidate(profileProvider);
     } else {
-      _toast(tr('Could not delete the post'), retry: () => _deletePost(context, ref));
+      _toast(tr('Could not delete the post'),
+          retry: () => _deletePost(context, ref));
     }
   }
 
@@ -618,8 +764,12 @@ class _PostCardState extends ConsumerState<PostCard> {
         title: Text(tr('Share')),
         content: Text(tr('Share this post to your timeline?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Share'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Share'))),
         ],
       ),
     );
@@ -629,7 +779,8 @@ class _PostCardState extends ConsumerState<PostCard> {
     var ok = false;
     try {
       final response = await sendAPIRequest('feed/post/share',
-          method: 'POST', body: {'id': post['post_id'].toString(), 'message': ''});
+          method: 'POST',
+          body: {'id': post['post_id'].toString(), 'message': ''});
       ok = response['statusCode'] == 200;
     } catch (_) {
       ok = false;
@@ -640,12 +791,14 @@ class _PostCardState extends ConsumerState<PostCard> {
       _toast(tr('Post shared to your timeline'));
       ref.invalidate(feedProvider);
     } else {
-      _toast(tr('Could not share the post'), retry: () => _sharePost(context, ref));
+      _toast(tr('Could not share the post'),
+          retry: () => _sharePost(context, ref));
     }
   }
 
   void _showComments(BuildContext context, WidgetRef ref) {
-    showCommentsSheet(context, post['post_id'].toString(), onPosted: () => ref.invalidate(feedProvider));
+    showCommentsSheet(context, post['post_id'].toString(),
+        onPosted: () => ref.invalidate(feedProvider));
   }
 }
 
