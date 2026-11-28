@@ -18,10 +18,11 @@ Widget Function(String id)? debugReelBuilder;
 class PostDetailScreen extends StatefulWidget {
   final String postId;
   final bool openComments;
+  final String? focusCommentId;
   final Future<dynamic> Function(String id)? loader; // tests
   /// Reels open in the full-screen reel player; tests can swap it.
-  final Widget Function(String id)? reelBuilder;
-  const PostDetailScreen({super.key, required this.postId, this.openComments = false, this.loader, this.reelBuilder = _defaultReel});
+  final Widget Function(String id)? reelBuilder; // tests; default is the real reel player
+  const PostDetailScreen({super.key, required this.postId, this.openComments = false, this.focusCommentId, this.loader, this.reelBuilder});
 
   @override
   State<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -61,10 +62,12 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             );
           }
           final d = s.data;
-          if (d is Map && d['post_type'] == 'reel' && d['reel'] != null && widget.reelBuilder != null) {
-            return (debugReelBuilder ?? widget.reelBuilder!)(widget.postId);
+          if (d is Map && d['post_type'] == 'reel' && d['reel'] != null) {
+            final custom = debugReelBuilder ?? widget.reelBuilder;
+            if (custom != null) return custom(widget.postId);
+            return ReelsScreen(startPostId: widget.postId, openComments: widget.openComments, focusCommentId: widget.focusCommentId);
           }
-          return _Loaded(post: d, openComments: widget.openComments);
+          return _Loaded(post: d, openComments: widget.openComments, focusCommentId: widget.focusCommentId);
         },
       ),
     );
@@ -74,7 +77,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 class _Loaded extends StatefulWidget {
   final dynamic post;
   final bool openComments;
-  const _Loaded({required this.post, required this.openComments});
+  final String? focusCommentId;
+  const _Loaded({required this.post, required this.openComments, this.focusCommentId});
   @override
   State<_Loaded> createState() => _LoadedState();
 }
@@ -85,7 +89,7 @@ class _LoadedState extends State<_Loaded> {
     super.initState();
     if (widget.openComments) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showCommentsSheet(context, widget.post['post_id'].toString());
+        if (mounted) showCommentsSheet(context, widget.post['post_id'].toString(), focusCommentId: widget.focusCommentId);
       });
     }
   }
@@ -98,5 +102,3 @@ class _LoadedState extends State<_Loaded> {
     );
   }
 }
-
-Widget _defaultReel(String id) => ReelsScreen(startPostId: id);
