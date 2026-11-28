@@ -93,6 +93,7 @@ class MyApp extends ConsumerWidget {
                   listenable: appRouter,
                   showOn: () => const {'ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute'}.contains(appRouter.topRoute.name),
                   user: $user,
+                  activeIndex: () => const {'ConversationRoute', 'ConversationInfoRoute'}.contains(appRouter.topRoute.name) ? 1 : null,
                   child: child ?? const SizedBox.shrink(),
                 );
               },
