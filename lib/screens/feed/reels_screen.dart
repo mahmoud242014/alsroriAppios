@@ -359,7 +359,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         right: 72,
         bottom: 0,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 40, 8, 28),
+          padding: EdgeInsets.fromLTRB(16, 40, 8, 28 + MediaQuery.paddingOf(context).bottom),
           decoration: const BoxDecoration(
               gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Colors.black54, Colors.transparent])),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -388,7 +388,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
       /* action rail */
       Positioned(
         right: 10,
-        bottom: 40,
+        bottom: 40 + MediaQuery.paddingOf(context).bottom,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           _rail(_reacted ? Icons.favorite : Icons.favorite_border, '$_count', _toggleLike,
               color: _reacted ? const Color(0xFFFF3B5C) : Colors.white, key: const ValueKey('reel-like')),
@@ -409,7 +409,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: MediaQuery.paddingOf(context).bottom,
           child: VideoProgressIndicator(c, allowScrubbing: true, padding: EdgeInsets.zero,
               colors: const VideoProgressColors(playedColor: Colors.white, bufferedColor: Colors.white24, backgroundColor: Colors.white10)),
         ),
