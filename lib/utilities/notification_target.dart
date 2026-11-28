@@ -1,7 +1,7 @@
 /// Where a notification leads inside the app. Resolved from the fields the
 /// site's own notification payload carries (action, node_type, node_url, url,
 /// conversation_id, story_id), never from the display text.
-enum NotifTarget { post, profile, conversation, story, space, none }
+enum NotifTarget { post, profile, conversation, story, space, spaceByName, none }
 
 class NotificationTarget {
   final NotifTarget kind;
@@ -51,9 +51,16 @@ NotificationTarget resolveNotificationTarget(Map n) {
       return seg.length >= 2 && _numeric(seg[1]) ? NotificationTarget(NotifTarget.conversation, seg[1]) : NotificationTarget.none;
     case 'events':
       return seg.length >= 2 && _numeric(seg[1]) ? NotificationTarget(NotifTarget.space, seg[1], 'event') : NotificationTarget.none;
+    case 'pages':
+    case 'groups':
+      // the payload only has the name slug; the app resolves it to an id through
+      // GET feed/space/resolve (limited to names in the viewer's own notifications)
+      if (seg.length >= 2 && RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(seg[1])) {
+        return NotificationTarget(NotifTarget.spaceByName, seg[1], seg[0] == 'pages' ? 'page' : 'group');
+      }
+      return NotificationTarget.none;
     default:
-      // pages / groups are addressed by name here, the app's space route needs
-      // the numeric id, photos and admin pages have no native screen.
+      // photos and admin pages have no native screen.
       if (seg.length == 1 && _profileActions.contains(action) && !_numeric(seg[0])) {
         return NotificationTarget(NotifTarget.profile, seg[0]);
       }
