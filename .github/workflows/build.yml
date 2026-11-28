@@ -20,7 +20,7 @@ jobs:
           cache: true
       - name: Generate brand assets (icons, launch images, logo) from the site logo
         run: |
-          python3 -m pip install --break-system-packages pillow || python3 -m pip install pillow
+          python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
           python3 tool/generate_brand_assets.py
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
@@ -40,7 +40,7 @@ jobs:
           cache: true
       - name: Generate brand assets (icons, launch images, logo) from the site logo
         run: |
-          python3 -m pip install --break-system-packages pillow || python3 -m pip install pillow
+          python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
           python3 tool/generate_brand_assets.py
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
