@@ -89,6 +89,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/brand/
     - assets/images/icons/
     - assets/images/icons/chat/
     - assets/images/icons/navbar/
