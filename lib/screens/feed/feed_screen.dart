@@ -60,7 +60,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     final feed = ref.watch(feedProvider);
     final ads = ref.watch(feedAdsProvider);
     final user = ref.watch(userProvider);
-    final showAds = ads.isNotEmpty && user['user_ads_free']?.toString() != '1';
+    final showAds = ads.isNotEmpty && !isAdsFreeUser(user);
     final slots = feedSlotCount(feed.posts.length, showAds);
     return Scaffold(
       appBar: AppBar(
