@@ -19,6 +19,8 @@ import 'providers/system_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/theme_provider.dart';
 import 'utilities/timeago_locale/timeago_locale.dart';
+import 'screens/main/main_screen.dart';
+import 'widgets/root_dock_overlay.dart';
 
 Future<void> main() async {
   HttpOverrides.global = MyHttpOverrides(); /* For Development Only */
@@ -85,6 +87,15 @@ class MyApp extends ConsumerWidget {
                 ),
               ),
               routeInformationParser: appRouter.defaultRouteParser(),
+              builder: (context, child) {
+                dockPopToMain = () => appRouter.popUntil((r) => r.settings.name == MainRoute.name);
+                return RootDockOverlay(
+                  listenable: appRouter,
+                  showOn: () => const {'ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute'}.contains(appRouter.topRoute.name),
+                  user: $user,
+                  child: child ?? const SizedBox.shrink(),
+                );
+              },
             );
           },
         );
