@@ -83,18 +83,20 @@ String decodeHtml(String t) {
 
 /// Comments bottom sheet for any post id: read, write, replies, like,
 /// edit and delete (own comments, as the server allows).
-void showCommentsSheet(BuildContext context, String postId, {VoidCallback? onPosted}) {
+void showCommentsSheet(BuildContext context, String postId, {VoidCallback? onPosted, String? focusCommentId}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _CommentsSheet(postId: postId, onPosted: onPosted),
+    builder: (_) => _CommentsSheet(postId: postId, onPosted: onPosted, focusCommentId: focusCommentId),
   );
 }
 
 class _CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
   final VoidCallback? onPosted;
-  const _CommentsSheet({required this.postId, this.onPosted});
+  /// Comment a notification pointed at: shown first and highlighted when it is in the loaded page.
+  final String? focusCommentId;
+  const _CommentsSheet({required this.postId, this.onPosted, this.focusCommentId});
 
   @override
   ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
@@ -327,12 +329,23 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
               data: (items) {
                 if (items.isEmpty) return Center(child: Text(tr('No comments yet')));
                 final seen = items.map((e) => (e as Map)['comment_id'].toString()).toSet();
-                final all = [...items, ...(_moreComments.where((e) => seen.add((e as Map)['comment_id'].toString())))];
+                var all = [...items, ...(_moreComments.where((e) => seen.add((e as Map)['comment_id'].toString())))];
+                final f = widget.focusCommentId;
+                if (f != null) {
+                  final at = all.indexWhere((e) => (e as Map)['comment_id'].toString() == f);
+                  if (at > 0) all = [all[at], ...all.sublist(0, at), ...all.sublist(at + 1)];
+                }
                 return ListView.builder(
                   controller: scroll,
                   itemCount: all.length + 1,
                   itemBuilder: (context, i) {
-                    if (i < all.length) return _tile(Map.from(all[i] as Map));
+                    if (i < all.length) {
+                      final t = _tile(Map.from(all[i] as Map));
+                      if (widget.focusCommentId != null && (all[i] as Map)['comment_id'].toString() == widget.focusCommentId) {
+                        return Container(key: const ValueKey('focused-comment'), color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), child: t);
+                      }
+                      return t;
+                    }
                     if (!_noMoreComments) {
                       return Center(child: TextButton(onPressed: _loadingMoreComments ? null : _loadMoreComments, child: Text(tr('Load more'))));
                     }
