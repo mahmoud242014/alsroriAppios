@@ -13,7 +13,6 @@ import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/tab_navigator.dart';
-import '../../screens/main/main_screen.dart' show shellTabs;
 import '../feed/post_detail_screen.dart';
 import '../feed/profile_screen.dart';
 import '../feed/space_screen.dart';
@@ -131,7 +130,7 @@ class _NotificationRow extends StatelessWidget {
     }
     DateTime? time;
     try {
-      time = DateTime.parse(n['time'].toString());
+      time = convertedTime(n['time'].toString()); /* the site stores UTC */
     } catch (_) {}
     final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString();
     final primary = theme.colorScheme.primary;
@@ -204,6 +203,15 @@ class _NotificationRow extends StatelessWidget {
   }
 }
 
+/// Navigator of the Notifications tab: targets open inside it, so the floating
+/// bar stays and back returns to the notification list.
+final GlobalKey<NavigatorState> notificationsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'notificationsNavigator');
+
+void _push(BuildContext context, WidgetBuilder page) {
+  final nav = notificationsNavigatorKey.currentState ?? Navigator.of(context);
+  nav.push(MaterialPageRoute(builder: page));
+}
+
 /// Opens what a notification points at. Posts, profiles and events open on the
 /// home tab (so the floating bar stays); chats and stories use their own routes.
 Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async {
@@ -233,16 +241,13 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       say('This story is no longer available');
       return;
     case NotifTarget.post:
-      shellTabs?.setActiveIndex(0);
-      openHomeSection('post-${t.id}', (_) => PostDetailScreen(postId: t.id, openComments: t.openComments));
+      _push(context, (_) => PostDetailScreen(postId: t.id, openComments: t.openComments));
       return;
     case NotifTarget.profile:
-      shellTabs?.setActiveIndex(0);
-      openHomeSection('profile-${t.id}', (_) => ProfileScreen(username: t.id));
+      _push(context, (_) => ProfileScreen(username: t.id));
       return;
     case NotifTarget.space:
-      shellTabs?.setActiveIndex(0);
-      openHomeSection('space-${t.spaceType}-${t.id}', (_) => SpaceScreen(type: t.spaceType, id: t.id));
+      _push(context, (_) => SpaceScreen(type: t.spaceType, id: t.id));
       return;
   }
 }
@@ -252,6 +257,19 @@ class NotificationsScreen extends ConsumerWidget {
   static const routeName = 'notifications';
 
   const NotificationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return TabNavigator(
+      navigatorKey: notificationsNavigatorKey,
+      trackSection: false,
+      root: (_) => const _NotificationsRoot(),
+    );
+  }
+}
+
+class _NotificationsRoot extends ConsumerWidget {
+  const _NotificationsRoot();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
