@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:ui' show PointerDeviceKind;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:video_player/video_player.dart';
@@ -14,9 +15,20 @@ import 'profile_screen.dart';
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
 /// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
 /// share rail, author and caption. All data from feed/posts?filter=reel.
+/// Test hook: replaces the network for reel loading.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? query)? debugReelsApi;
+
+Future<Map<String, dynamic>> _reelsApi(String endpoint, [Map<String, dynamic>? query]) =>
+    debugReelsApi != null ? debugReelsApi!(endpoint, query) : sendAPIRequest(endpoint, queryParameters: query);
+
 class ReelsScreen extends StatefulWidget {
   final String? startPostId;
-  const ReelsScreen({super.key, this.startPostId});
+  /// Open the comments sheet for [startPostId] once it is on screen
+  /// ([focusCommentId] highlights that comment when it is in the first page).
+  final bool openComments;
+  final String? focusCommentId;
+  const ReelsScreen({super.key, this.startPostId, this.openComments = false, this.focusCommentId});
 
   @override
   State<ReelsScreen> createState() => _ReelsScreenState();
@@ -58,7 +70,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
       _error = false;
     });
     try {
-      final r = await sendAPIRequest('feed/posts', queryParameters: {'filter': 'reel'});
+      final r = await _reelsApi('feed/posts', {'filter': 'reel'});
       if (r['statusCode'] != 200) throw 'status';
       final list = List<dynamic>.from(r['body']['data'] ?? []).where((p) => pickVideoSource(postMedia(p)) != null).toList();
       if (!mounted) return;
@@ -70,11 +82,28 @@ class _ReelsScreenState extends State<ReelsScreen> {
       });
       final start = widget.startPostId;
       if (start != null) {
-        final i = list.indexWhere((p) => p['post_id'].toString() == start);
+        var i = list.indexWhere((p) => p['post_id'].toString() == start);
+        if (i < 0) {
+          /* not in the first page: fetch that one reel and put it first */
+          final one = await _reelsApi('feed/post', {'id': start});
+          final d = one['statusCode'] == 200 ? one['body']['data'] : null;
+          if (!mounted) return;
+          if (d is Map && d['post_type'] == 'reel' && pickVideoSource(postMedia(d)) != null) {
+            setState(() => _posts = [d, ..._posts]);
+            i = 0;
+          } else {
+            showSnack(context, tr('This reel is not available'));
+          }
+        }
         if (i > 0) {
           final page = _ads.isNotEmpty ? i + i ~/ reelAdEvery : i;
           WidgetsBinding.instance.addPostFrameCallback((_) => _pager.jumpToPage(page));
           _current = page;
+        }
+        if (i >= 0 && widget.openComments) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) showCommentsSheet(context, start, focusCommentId: widget.focusCommentId);
+          });
         }
       }
     } catch (_) {
@@ -90,7 +119,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
     if (_loadingMore || !_hasMore) return;
     _loadingMore = true;
     try {
-      final r = await sendAPIRequest('feed/posts', queryParameters: {'filter': 'reel', 'offset': '${_page + 1}'});
+      final r = await _reelsApi('feed/posts', {'filter': 'reel', 'offset': '${_page + 1}'});
       if (r['statusCode'] == 200 && mounted) {
         final more = List<dynamic>.from(r['body']['data'] ?? []).where((p) => pickVideoSource(postMedia(p)) != null);
         final known = _posts.map((p) => p['post_id'].toString()).toSet();
