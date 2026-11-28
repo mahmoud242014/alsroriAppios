@@ -8,19 +8,22 @@ class FeedSlot {
   const FeedSlot.ad(this.index) : isAd = true;
 
   @override
-  bool operator ==(Object o) => o is FeedSlot && o.isAd == isAd && o.index == index;
+  bool operator ==(Object other) => other is FeedSlot && other.isAd == isAd && other.index == index;
   @override
   int get hashCode => Object.hash(isAd, index);
 }
 
 const int feedAdEvery = 5;
+const int reelAdEvery = 4; // reels: one sponsored page after every 4 reels
+const int storyAdEvery = 3; // stories: one sponsored page after every 3 story groups
 
-int feedSlotCount(int postCount, bool showAds) => showAds ? postCount + postCount ~/ feedAdEvery : postCount;
+int feedSlotCount(int postCount, bool showAds, {int every = feedAdEvery}) =>
+    showAds ? postCount + postCount ~/ every : postCount;
 
 /// [position] is 0-based within the slots, 0 <= position < feedSlotCount.
-FeedSlot feedSlotAt(int position, bool showAds) {
+FeedSlot feedSlotAt(int position, bool showAds, {int every = feedAdEvery}) {
   if (!showAds) return FeedSlot.post(position);
-  final block = feedAdEvery + 1;
-  if (position % block == feedAdEvery) return FeedSlot.ad(position ~/ block);
+  final block = every + 1;
+  if (position % block == every) return FeedSlot.ad(position ~/ block);
   return FeedSlot.post(position - position ~/ block);
 }
