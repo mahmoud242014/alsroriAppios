@@ -39,6 +39,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   String _bidding = 'click', _placement = 'all', _type = 'url', _gender = 'all', _rel = 'all';
   DateTime? _start, _end;
   String _image = '';
+  bool _allowMessages = true;
   bool _busy = false, _uploading = false;
   String? _error, _reach;
 
@@ -64,6 +65,8 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
       _start = DateTime.tryParse('${c['campaign_start_date']}');
       _end = DateTime.tryParse('${c['campaign_end_date']}');
       _image = c['ads_image']?.toString() ?? '';
+      _t('url').text = (_type == 'post' ? c['ads_post_url'] : c['ads_url'])?.toString() ?? '';
+      _allowMessages = c['ads_allow_messages']?.toString() != '0';
     }
   }
 
@@ -108,6 +111,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         'ads_post_url': _type == 'post' ? _t('url').text.trim() : '',
         'ads_placement': _placement,
         'ads_image': _image,
+        'ads_allow_messages': _allowMessages ? '1' : '0',
       };
 
   Future<void> _reachCheck() async {
@@ -134,7 +138,11 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         content: Text([
           '${tr('Budget')}: ${b['campaign_budget']}',
           if (unit != null) '${_bidding == 'view' ? tr('Cost per view') : tr('Cost per click')}: $unit',
-          tr('Once the campaign runs, views or clicks are charged to your wallet balance until the budget is used. The site may need to approve it first.'),
+          _edit
+              ? tr('Saving restarts this campaign if it was stopped. It may need approval again before it runs.')
+              : (info['approval_required'] == true
+                  ? tr('This campaign is sent for approval first. It does not run or get charged until it is approved.')
+                  : tr('This campaign starts running immediately. Views or clicks are charged to your wallet balance until the budget is used.')),
         ].join('\n\n')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
