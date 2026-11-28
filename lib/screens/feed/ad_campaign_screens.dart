@@ -1,0 +1,271 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../utilities/functions.dart';
+
+/// Test hook: --dart-define=FX_COVER=<source> skips the picker (web fixture only).
+const _fxAdImage = String.fromEnvironment('FX_COVER');
+
+typedef AdsPost = Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body);
+
+Future<Map<String, dynamic>> defaultAdsPost(String path, Map<String, dynamic> body) =>
+    sendAPIRequest(path, method: 'POST', body: body);
+
+String adsErrorText(Map<String, dynamic> r) {
+  final b = r['body'];
+  final m = (b is Map ? (b['message'] ?? b['error']) : null)?.toString();
+  return (m == null || m.isEmpty) ? tr('Could not save. Try again later.') : m;
+}
+
+String _fmtDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// Create or edit an ad campaign through feed/ads/campaign(/edit), which runs the
+/// site's own campaign rules. The server checks the wallet balance, the minimum
+/// budget and the approval setting. Pages, groups and events as ad targets are not
+/// in the app yet (link and post targets only). Nothing is charged by saving:
+/// the site bills the wallet per view or click once the campaign runs.
+class CampaignFormScreen extends StatefulWidget {
+  final Map? campaign;
+  final Map? info; // cost_per_*_formatted, wallet_balance_formatted from feed/ads/campaigns
+  final AdsPost? post;
+  const CampaignFormScreen({super.key, this.campaign, this.info, this.post});
+  @override
+  State<CampaignFormScreen> createState() => _CampaignFormScreenState();
+}
+
+class _CampaignFormScreenState extends State<CampaignFormScreen> {
+  final _c = <String, TextEditingController>{};
+  String _bidding = 'click', _placement = 'all', _type = 'url', _gender = 'all', _rel = 'all';
+  DateTime? _start, _end;
+  String _image = '';
+  bool _busy = false, _uploading = false;
+  String? _error, _reach;
+
+  bool get _edit => widget.campaign != null;
+  AdsPost get _post => widget.post ?? defaultAdsPost;
+  TextEditingController _t(String k) => _c.putIfAbsent(k, () => TextEditingController());
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.campaign;
+    if (c != null) {
+      _t('title').text = decodeHtmlEntities(c['campaign_title']?.toString() ?? '');
+      _t('budget').text = '${c['campaign_budget'] ?? ''}';
+      _t('ads_title').text = decodeHtmlEntities(c['ads_title']?.toString() ?? '');
+      _t('desc').text = decodeHtmlEntities(c['ads_description']?.toString() ?? '');
+      _bidding = c['campaign_bidding']?.toString() == 'view' ? 'view' : 'click';
+      final p = c['ads_placement']?.toString() ?? 'all';
+      _placement = const ['newsfeed', 'sidebar', 'reels', 'stories', 'all'].contains(p) ? p : 'all';
+      _type = c['ads_type']?.toString() == 'post' ? 'post' : 'url';
+      _gender = c['audience_gender']?.toString() ?? 'all';
+      _rel = c['audience_relationship']?.toString() ?? 'all';
+      _start = DateTime.tryParse('${c['campaign_start_date']}');
+      _end = DateTime.tryParse('${c['campaign_end_date']}');
+      _image = c['ads_image']?.toString() ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _c.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickDate(bool start) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+        context: context, initialDate: (start ? _start : _end) ?? now, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 5));
+    if (d != null && mounted) setState(() => start ? _start = d : _end = d);
+  }
+
+  Future<void> _pickImage() async {
+    if (_fxAdImage.isNotEmpty) return setState(() => _image = _fxAdImage);
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (x == null || !mounted) return;
+    final src = await uploadImage(context: context, file: x, handle: 'x-image', multiple: false, setUploadingState: (v) {
+      if (mounted) setState(() => _uploading = v);
+    });
+    if (src != null && mounted) setState(() => _image = src);
+  }
+
+  Map<String, dynamic> _body() => {
+        if (_edit) 'id': widget.campaign!['campaign_id'].toString(),
+        'campaign_title': _t('title').text.trim(),
+        'campaign_start_date': _start == null ? '' : '${_fmtDate(_start!)} 00:00:00',
+        'campaign_end_date': _end == null ? '' : '${_fmtDate(_end!)} 23:59:00',
+        'campaign_budget': _t('budget').text.trim(),
+        'campaign_bidding': _bidding,
+        'audience_gender': _gender,
+        'audience_relationship': _rel,
+        'ads_title': _t('ads_title').text.trim(),
+        'ads_description': _t('desc').text.trim(),
+        'ads_type': _type,
+        'ads_url': _type == 'url' ? _t('url').text.trim() : '',
+        'ads_post_url': _type == 'post' ? _t('url').text.trim() : '',
+        'ads_placement': _placement,
+        'ads_image': _image,
+      };
+
+  Future<void> _reachCheck() async {
+    final r = await _post('feed/ads/reach', _body());
+    if (!mounted) return;
+    final d = r['body'] is Map ? (r['body']['data']) : null;
+    setState(() => _reach = (r['statusCode'] == 200 && d is Map) ? '${d['reach']}' : tr('Could not load. Try again later.'));
+  }
+
+  Future<void> _submit() async {
+    if (_busy || _uploading) return;
+    final b = _body();
+    final budget = double.tryParse(b['campaign_budget'].toString());
+    if (b['campaign_title'].toString().isEmpty || _start == null || _end == null || budget == null || budget <= 0) {
+      return setState(() => _error = tr('Fill in the title, both dates and a budget'));
+    }
+    final info = widget.info ?? const {};
+    final unit = _bidding == 'view' ? info['cost_per_view_formatted'] : info['cost_per_click_formatted'];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        key: const ValueKey('ad-confirm'),
+        title: Text(_edit ? tr('Save changes?') : tr('Create this campaign?')),
+        content: Text([
+          '${tr('Budget')}: ${b['campaign_budget']}',
+          if (unit != null) '${_bidding == 'view' ? tr('Cost per view') : tr('Cost per click')}: $unit',
+          tr('Once the campaign runs, views or clicks are charged to your wallet balance until the budget is used. The site may need to approve it first.'),
+        ].join('\n\n')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+          FilledButton(key: const ValueKey('ad-confirm-yes'), onPressed: () => Navigator.pop(context, true), child: Text(_edit ? tr('Save') : tr('Create'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      final r = await _post(_edit ? 'feed/ads/campaign/edit' : 'feed/ads/campaign', b);
+      if (r['statusCode'] != 200) error = adsErrorText(r);
+    } catch (_) {
+      error = tr('Could not save. Try again later.');
+    }
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+    }
+  }
+
+  Widget _tf(String k, String label, {TextInputType? type, int lines = 1}) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextField(key: ValueKey('ad-$k'), controller: _t(k), keyboardType: type, minLines: lines, maxLines: lines, decoration: InputDecoration(labelText: tr(label), border: const OutlineInputBorder())),
+      );
+
+  Widget _dd(String k, String label, String value, Map<String, String> items, void Function(String) on) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: DropdownButtonFormField<String>(
+          key: ValueKey('ad-$k'),
+          initialValue: value,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: tr(label), border: const OutlineInputBorder()),
+          items: [for (final e in items.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+          onChanged: (v) => setState(() => on(v ?? value)),
+        ),
+      );
+
+  Widget _dateBtn(String key, String label, DateTime? d, bool start) => Expanded(
+        child: OutlinedButton(
+          key: ValueKey(key),
+          onPressed: () => _pickDate(start),
+          child: Text(d == null ? tr(label) : '${tr(label)}: ${_fmtDate(d)}', overflow: TextOverflow.ellipsis),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final info = widget.info ?? const {};
+    return Scaffold(
+      appBar: AppBar(title: Text(_edit ? tr('Edit campaign') : tr('New campaign'))),
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 110 + MediaQuery.paddingOf(context).bottom), children: [
+        if (info['wallet_balance_formatted'] != null)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('${tr('Wallet balance')}: ${info['wallet_balance_formatted']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+        _tf('title', 'Campaign title'),
+        Row(children: [_dateBtn('ad-start', 'Start', _start, true), const SizedBox(width: 8), _dateBtn('ad-end', 'End', _end, false)]),
+        const SizedBox(height: 10),
+        _tf('budget', 'Budget', type: const TextInputType.numberWithOptions(decimal: true)),
+        _dd('bidding', 'Pay per', _bidding, {'click': tr('Click'), 'view': tr('View')}, (v) => _bidding = v),
+        _dd('placement', 'Where to show', _placement,
+            {'all': tr('Everywhere'), 'newsfeed': tr('News feed'), 'sidebar': tr('Sidebar'), 'reels': tr('Reels'), 'stories': tr('Stories')}, (v) => _placement = v),
+        _dd('type', 'Ad target', _type, {'url': tr('Website link'), 'post': tr('One of my posts')}, (v) => _type = v),
+        _tf('url', _type == 'url' ? 'Link (https://...)' : 'Post link', type: TextInputType.url),
+        _tf('ads_title', 'Ad title'),
+        _tf('desc', 'Ad description', lines: 3),
+        OutlinedButton.icon(
+          key: const ValueKey('ad-image'),
+          onPressed: _uploading ? null : _pickImage,
+          icon: _uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo),
+          label: Text(_image.isEmpty ? tr('Add an image') : tr('Image added')),
+        ),
+        const SizedBox(height: 10),
+        _dd('gender', 'Audience gender', _gender, {'all': tr('All'), 'male': tr('Male'), 'female': tr('Female')}, (v) => _gender = v),
+        _dd('rel', 'Audience relationship', _rel, {
+          'all': tr('All'),
+          'single': tr('Single'),
+          'relationship': tr('In a relationship'),
+          'married': tr('Married'),
+        }, (v) => _rel = v),
+        Row(children: [
+          TextButton(key: const ValueKey('ad-reach'), onPressed: _reachCheck, child: Text(tr('Check potential reach'))),
+          if (_reach != null) Text(_reach!, key: const ValueKey('ad-reach-value'), style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+        if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_error!, key: const ValueKey('ad-error'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        const SizedBox(height: 8),
+        FilledButton(
+          key: const ValueKey('ad-submit'),
+          onPressed: (_busy || _uploading) ? null : _submit,
+          child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_edit ? tr('Save') : tr('Create campaign')),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Stop, resume or delete one of the viewer's own campaigns after an explicit confirmation.
+/// Returns true when the server accepted the change.
+Future<bool> campaignAction(BuildContext context, Map c, String action, {AdsPost? post}) async {
+  final send = post ?? defaultAdsPost;
+  final id = c['campaign_id'].toString();
+  final msg = {
+    'stop': tr('Stop this campaign?'),
+    'resume': tr('Resume this campaign? Views or clicks will be charged to your wallet balance again.'),
+    'delete': tr('Delete this campaign? This cannot be undone.'),
+  }[action]!;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (_) => AlertDialog(
+      key: const ValueKey('ad-action-confirm'),
+      content: Text(msg),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+        FilledButton(key: const ValueKey('ad-action-yes'), onPressed: () => Navigator.pop(context, true), child: Text(tr('Confirm'))),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  final r = await send(action == 'delete' ? 'feed/ads/campaign/delete' : 'feed/ads/campaign/status', {'id': id, if (action != 'delete') 'active': action == 'resume' ? '1' : '0'});
+  if (!context.mounted) return false;
+  if (r['statusCode'] != 200) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(adsErrorText(r))));
+    return false;
+  }
+  return true;
+}
