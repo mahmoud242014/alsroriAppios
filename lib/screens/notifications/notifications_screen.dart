@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -203,6 +204,13 @@ class _NotificationRow extends StatelessWidget {
   }
 }
 
+/// Test hook: replaces the network for notification lookups (stories, name -> id).
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? query)? debugNotificationsApi;
+
+Future<Map<String, dynamic>> _api(String endpoint, [Map<String, dynamic>? query]) =>
+    debugNotificationsApi != null ? debugNotificationsApi!(endpoint, query) : sendAPIRequest(endpoint, queryParameters: query);
+
 /// Navigator of the Notifications tab: targets open inside it, so the floating
 /// bar stays and back returns to the notification list.
 final GlobalKey<NavigatorState> notificationsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'notificationsNavigator');
@@ -226,7 +234,7 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       context.router.push(ConversationRoute(conversationId: t.id));
       return;
     case NotifTarget.story:
-      final r = await sendAPIRequest('feed/stories');
+      final r = await _api('feed/stories');
       if (!context.mounted) return;
       final data = r['statusCode'] == 200 ? (r['body']['data'] as List? ?? const []) : const [];
       for (var i = 0; i < data.length; i++) {
@@ -248,6 +256,24 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       return;
     case NotifTarget.space:
       _push(context, (_) => SpaceScreen(type: t.spaceType, id: t.id));
+      return;
+    case NotifTarget.spaceByName:
+      Map<String, dynamic> r;
+      try {
+        r = await _api('feed/space/resolve', {'type': t.spaceType, 'name': t.id});
+      } catch (_) {
+        r = {'statusCode': 0};
+      }
+      if (!context.mounted) return;
+      final code = r['statusCode'];
+      final id = code == 200 ? (r['body']?['data']?['id'] ?? '').toString() : '';
+      if (id.isNotEmpty) {
+        _push(context, (_) => SpaceScreen(type: t.spaceType, id: id));
+      } else if (code == 404) {
+        say(t.spaceType == 'page' ? 'This page is not available' : 'This group is not available');
+      } else {
+        say('Could not open this notification');
+      }
       return;
   }
 }
