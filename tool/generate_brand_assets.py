@@ -1,26 +1,31 @@
 #!/usr/bin/env python3
 """Builds the Alsrori icons, launch images and in-app logo from the website logo.
 
-Source: https://alsrori.com/content/uploads/photos/2026/09/alsrori_logo_v6.webp
-Run from the project root before `flutter pub get`. Needs Pillow and numpy-free Python 3.
-Pass a local image path as the first argument to use it instead of downloading.
+Source: tool/brand/alsrori_logo_b64_part*.txt, a base64 copy (lossy WebP, 1400 px, transparent) of the
+website logo https://alsrori.com/content/uploads/photos/2026/09/alsrori_logo_v6.webp
+It is kept in the repo, so builds never depend on the live site.
+Run from the project root before `flutter pub get`. Needs Pillow (CI pins pillow==11.3.0).
+Pass a local image path as the first argument to use it instead of the stored copy.
 """
 import glob
 import io
 import os
 import sys
-import urllib.request
+import base64
 
 from PIL import Image, ImageDraw
 
-URL = "https://alsrori.com/content/uploads/photos/2026/09/alsrori_logo_v6.webp"
+SOURCE_B64 = "tool/brand/alsrori_logo_b64_part*.txt"
 
 
 def load_source():
     if len(sys.argv) > 1:
         return Image.open(sys.argv[1]).convert("RGBA")
-    req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"})
-    data = urllib.request.urlopen(req, timeout=60).read()
+    text = ""
+    for name in sorted(glob.glob(SOURCE_B64)):
+        with open(name) as f:
+            text += f.read()
+    data = base64.b64decode("".join(text.split()))
     return Image.open(io.BytesIO(data)).convert("RGBA")
 
 
@@ -91,7 +96,7 @@ def main():
 
     os.makedirs("android/app/src/main/res/drawable-nodpi", exist_ok=True)
     scaled(logo, 720).save("android/app/src/main/res/drawable-nodpi/launch_logo.png")
-    print("brand assets generated from", URL if len(sys.argv) < 2 else sys.argv[1])
+    print("brand assets generated from", SOURCE_B64 if len(sys.argv) < 2 else sys.argv[1])
 
 
 if __name__ == "__main__":
