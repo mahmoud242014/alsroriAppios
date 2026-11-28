@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'wallet_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
@@ -484,6 +485,9 @@ class WalletTab extends ConsumerWidget {
                   trailing: Text(_s(d['balance_formatted']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 ),
               ),
+              const SizedBox(height: 8),
+              WalletActions(data: d, onChanged: () => ref.invalidate(walletProvider)),
+              const SizedBox(height: 8),
               for (final t in tx.cast<Map>())
                 ListTile(
                   dense: true,
@@ -504,7 +508,7 @@ class WalletTab extends ConsumerWidget {
             ],
             if (!isTrue(d['wallet_enabled']) && !isTrue(d['points_enabled'])) Center(child: Text(tr('Nothing here yet'))),
             const SizedBox(height: 16),
-            Text(tr('Top-ups, transfers and withdrawals are done on the website.'), style: const TextStyle(color: Colors.grey)),
+            Text(tr('Packages and purchases with the wallet are done on the website.'), style: const TextStyle(color: Colors.grey)),
           ]);
         },
       ),
