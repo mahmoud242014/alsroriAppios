@@ -14,6 +14,7 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 //import '../../providers/socket_provider.dart';
 import '../../utilities/functions.dart';
+import '../../providers/feed_provider.dart';
 import '../../widgets/tab_navigator.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
@@ -81,6 +82,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         'reset': 'messages',
       },
     );
+  }
+
+  // API Call: resetNotificationsCounter (POST data/reset, as the site does when notifications are opened)
+  Future<void> resetNotificationsCounter() async {
+    await sendAPIRequest('data/reset', method: 'POST', body: {'reset': 'notifications'});
+    ref.invalidate(notificationsProvider);
   }
 
   // API Call: resetCallsCounter
@@ -188,6 +195,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             resetChatsCounter();
             WidgetsBinding.instance.addPostFrameCallback((_) {
               ref.read(userProvider.notifier).update('user_live_messages_counter', "0");
+            });
+          }
+        }
+        // Leaving the notifications tab: same call the site makes (marks them seen, counter 0)
+        if (_previousIndex == 2 && currentIndex != 2) {
+          if (int.tryParse('${$user['user_live_notifications_counter']}') != 0) {
+            resetNotificationsCounter();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              ref.read(userProvider.notifier).update('user_live_notifications_counter', "0");
             });
           }
         }
