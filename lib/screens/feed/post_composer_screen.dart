@@ -16,7 +16,10 @@ import '../../utilities/functions.dart';
 /// Audience: public / friends / only me, offered only when the site lets users
 /// choose (feed/modules audience_choice); otherwise the site forces public.
 class PostComposerScreen extends ConsumerStatefulWidget {
-  const PostComposerScreen({super.key});
+  /// Optional quick action chosen on the feed: 'photo', 'video' or 'poll'.
+  final String? initialAction;
+
+  const PostComposerScreen({super.key, this.initialAction});
 
   @override
   ConsumerState<PostComposerScreen> createState() => _PostComposerScreenState();
@@ -62,6 +65,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         _canVideo = data['can_upload_videos'] == 1;
         _cats = [for (final x in (data['video_categories'] as List? ?? [])) Map<String, dynamic>.from(x as Map)];
       }
+      _runInitialAction();
       if (c == 1 || c == 0) {
         setState(() {
           _audienceChoice = c == 1;
@@ -73,6 +77,42 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     } catch (_) {
       if (mounted) setState(() => _modulesFailed = true);
     }
+  }
+
+  bool _initialDone = false;
+
+  /* quick action from the feed bar: each one does its own thing, or says it is not available */
+  void _runInitialAction() {
+    if (_initialDone || widget.initialAction == null) return;
+    _initialDone = true;
+    switch (widget.initialAction) {
+      case 'photo':
+        WidgetsBinding.instance.addPostFrameCallback((_) => _pick());
+        break;
+      case 'video':
+        if (_canVideo) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _pickVideo('video'));
+        } else {
+          _notAvailable('Video');
+        }
+        break;
+      case 'poll':
+        if (_canPoll) {
+          setState(() => _pollMode = true);
+        } else {
+          _notAvailable('Poll');
+        }
+        break;
+    }
+  }
+
+  void _notAvailable(String what) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${tr(what)}: ${tr('not available for your account')}')));
+    });
   }
 
   @override
