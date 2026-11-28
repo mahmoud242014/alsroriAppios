@@ -8,7 +8,9 @@ class NotificationTarget {
   final String id; // post id, username, conversation id, story id, space id
   final String spaceType; // page | group | event
   final bool openComments;
-  const NotificationTarget(this.kind, [this.id = '', this.spaceType = '', this.openComments = false]);
+  /// Comment (or reply) id from notify_id=comment_N, when the payload carries one.
+  final String commentId;
+  const NotificationTarget(this.kind, [this.id = '', this.spaceType = '', this.openComments = false, this.commentId = '']);
   static const none = NotificationTarget(NotifTarget.none);
   bool get opens => kind != NotifTarget.none;
 }
@@ -40,7 +42,9 @@ NotificationTarget resolveNotificationTarget(Map n) {
   switch (seg[0]) {
     case 'posts':
       if (seg.length >= 2 && _numeric(seg[1])) {
-        return NotificationTarget(NotifTarget.post, seg[1], '', _commentActions.contains(action) || _commentNodes.contains(nodeType));
+        final nid = Uri.parse((n['url'] ?? '').toString()).queryParameters['notify_id'] ?? '';
+        final cid = nid.startsWith('comment_') && _numeric(nid.substring(8)) ? nid.substring(8) : '';
+        return NotificationTarget(NotifTarget.post, seg[1], '', _commentActions.contains(action) || _commentNodes.contains(nodeType), cid);
       }
       return NotificationTarget.none;
     case 'messages':
