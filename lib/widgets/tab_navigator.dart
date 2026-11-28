@@ -32,7 +32,8 @@ class _SectionObserver extends NavigatorObserver {
 class TabNavigator extends StatelessWidget {
   final WidgetBuilder root;
   final GlobalKey<NavigatorState> navigatorKey;
-  const TabNavigator({super.key, required this.root, required this.navigatorKey});
+  final bool trackSection;
+  const TabNavigator({super.key, required this.root, required this.navigatorKey, this.trackSection = true});
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +48,7 @@ class TabNavigator extends StatelessWidget {
       },
       child: Navigator(
         key: navigatorKey,
-        observers: [_SectionObserver()],
+        observers: trackSection ? [_SectionObserver()] : const [],
         onGenerateRoute: (_) => MaterialPageRoute(settings: const RouteSettings(name: '/'), builder: root),
       ),
     );
