@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 // Import App Files
 import '../../routes/router.gr.dart';
+import '../../widgets/brand_logo.dart';
 import '../../widgets/language_selection_dialog.dart';
 
 @RoutePage()
@@ -35,7 +36,10 @@ class SplashScreen extends StatelessWidget {
           children: [
             Expanded(
               flex: 3,
-              child: Image.asset("assets/images/welcome_image.png"),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 36),
+                child: BrandLogo(),
+              ),
             ),
             Expanded(
               flex: 2,
