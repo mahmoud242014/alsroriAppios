@@ -1,9 +1,17 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import 'feed_screen.dart' show PostCard;
+import 'reels_screen.dart';
+
+/// Test hooks: replace the network loader and the reel player.
+@visibleForTesting
+Future<dynamic> Function(String id)? debugPostLoader;
+@visibleForTesting
+Widget Function(String id)? debugReelBuilder;
 
 /// One post, opened from a notification. Loads GET feed/post (the site applies
 /// its own privacy rules; a post the viewer may not see comes back as an error).
@@ -11,7 +19,9 @@ class PostDetailScreen extends StatefulWidget {
   final String postId;
   final bool openComments;
   final Future<dynamic> Function(String id)? loader; // tests
-  const PostDetailScreen({super.key, required this.postId, this.openComments = false, this.loader});
+  /// Reels open in the full-screen reel player; tests can swap it.
+  final Widget Function(String id)? reelBuilder;
+  const PostDetailScreen({super.key, required this.postId, this.openComments = false, this.loader, this.reelBuilder = _defaultReel});
 
   @override
   State<PostDetailScreen> createState() => _PostDetailScreenState();
@@ -28,8 +38,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Future<dynamic> _load() async {
     if (widget.loader != null) return widget.loader!(widget.postId);
+    if (debugPostLoader != null) return debugPostLoader!(widget.postId);
     final r = await sendAPIRequest('feed/post', queryParameters: {'id': widget.postId});
-    if (r['statusCode'] != 200) throw 'unavailable';
+    if (r['statusCode'] != 200) throw r['statusCode'];
     return r['body']['data'];
   }
 
@@ -45,11 +56,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(tr('This post is not available'), textAlign: TextAlign.center),
+                child: Text(tr('Could not open this post. It may have been deleted or you may not have access.'), textAlign: TextAlign.center),
               ),
             );
           }
-          return _Loaded(post: s.data, openComments: widget.openComments);
+          final d = s.data;
+          if (d is Map && d['post_type'] == 'reel' && d['reel'] != null && widget.reelBuilder != null) {
+            return (debugReelBuilder ?? widget.reelBuilder!)(widget.postId);
+          }
+          return _Loaded(post: d, openComments: widget.openComments);
         },
       ),
     );
@@ -83,3 +98,5 @@ class _LoadedState extends State<_Loaded> {
     );
   }
 }
+
+Widget _defaultReel(String id) => ReelsScreen(startPostId: id);
