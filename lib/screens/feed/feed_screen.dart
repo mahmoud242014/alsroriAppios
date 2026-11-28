@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/photo_grid.dart';
+import '../../widgets/ad_card.dart';
+import '../../utilities/feed_slots.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/brand_logo.dart';
 
@@ -56,6 +58,10 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     final feed = ref.watch(feedProvider);
+    final ads = ref.watch(feedAdsProvider);
+    final user = ref.watch(userProvider);
+    final showAds = ads.isNotEmpty && user['user_ads_free']?.toString() != '1';
+    final slots = feedSlotCount(feed.posts.length, showAds);
     return Scaffold(
       appBar: AppBar(
         title: const BrandLogo(height: 32),
@@ -97,10 +103,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
         child: ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.only(bottom: 96), /* clear the floating dock */
-          itemCount: feed.posts.length + 2,
+          itemCount: slots + 2,
           itemBuilder: (context, index) {
             if (index == 0) return const Column(children: [PostComposerBar(), StoryTray()]);
-            if (index == feed.posts.length + 1) {
+            final total = slots;
+            final slot = index <= total ? feedSlotAt(index - 1, showAds) : null;
+            if (slot != null && slot.isAd) return AdCard(ad: ads[slot.index % ads.length]);
+            if (index == total + 1) {
               if (feed.isLoadingMore) {
                 return const Padding(
                   padding: EdgeInsets.all(16),
@@ -115,7 +124,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
               }
               return const SizedBox.shrink();
             }
-            return PostCard(post: feed.posts[index - 1]);
+            return PostCard(post: feed.posts[slot!.index]);
           },
         ),
       ),
