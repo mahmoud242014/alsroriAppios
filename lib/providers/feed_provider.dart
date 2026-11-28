@@ -1,7 +1,9 @@
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Import App Files
 import '../utilities/functions.dart';
+import 'user_provider.dart';
 
 /// Paginated newsfeed state.
 class FeedState {
@@ -145,3 +147,20 @@ final feedAdsProvider = Provider<List<Map>>((ref) {
     },
   ];
 });
+
+/// Same rules for the reels and stories placements: empty by default (no live source yet).
+final reelsAdsProvider = Provider<List<Map>>((ref) => ref.watch(feedAdsProvider));
+final storiesAdsProvider = Provider<List<Map>>((ref) => ref.watch(feedAdsProvider));
+
+/// Ads for a placement, read from a non-Riverpod widget. Empty when there is no
+/// provider scope, no ads, or the signed-in user is ads-free (user_ads_free == 1).
+List<Map> adsForContext(BuildContext context, Provider<List<Map>> source) {
+  try {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final user = container.read(userProvider);
+    if (user['user_ads_free']?.toString() == '1') return const [];
+    return container.read(source);
+  } catch (_) {
+    return const [];
+  }
+}
