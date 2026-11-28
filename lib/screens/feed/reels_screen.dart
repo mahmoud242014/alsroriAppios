@@ -5,6 +5,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/feed_slots.dart';
+import '../../providers/feed_provider.dart';
+import '../../widgets/full_screen_ad.dart';
 import '../../widgets/post_engagement.dart';
 import 'profile_screen.dart';
 
@@ -29,6 +32,13 @@ class _ReelsScreenState extends State<ReelsScreen> {
   int _page = 0; /* server page index */
   int _current = 0;
   bool _muted = false;
+  List<Map> _ads = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ads = adsForContext(context, reelsAdsProvider);
+  }
 
   @override
   void initState() {
@@ -62,8 +72,9 @@ class _ReelsScreenState extends State<ReelsScreen> {
       if (start != null) {
         final i = list.indexWhere((p) => p['post_id'].toString() == start);
         if (i > 0) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => _pager.jumpToPage(i));
-          _current = i;
+          final page = _ads.isNotEmpty ? i + i ~/ reelAdEvery : i;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _pager.jumpToPage(page));
+          _current = page;
         }
       }
     } catch (_) {
@@ -117,18 +128,26 @@ class _ReelsScreenState extends State<ReelsScreen> {
             child: PageView.builder(
             controller: _pager,
             scrollDirection: Axis.vertical,
-            itemCount: _posts.length,
+            itemCount: feedSlotCount(_posts.length, _ads.isNotEmpty, every: reelAdEvery),
             onPageChanged: (i) {
               setState(() => _current = i);
-              if (i >= _posts.length - 2) _loadMore();
+              final s = feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
+              final postIdx = s.isAd ? (i ~/ (reelAdEvery + 1)) * reelAdEvery + reelAdEvery - 1 : s.index;
+              if (postIdx >= _posts.length - 2) _loadMore();
             },
-            itemBuilder: (context, i) => ReelPage(
-              key: ValueKey('reel-${_posts[i]['post_id']}'),
-              post: _posts[i],
-              active: i == _current,
-              muted: _muted,
-              onToggleMute: () => setState(() => _muted = !_muted),
-            ),
+            itemBuilder: (context, i) {
+              final s = feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
+              if (s.isAd) {
+                return FullScreenAd(key: ValueKey('reel-ad-${s.index}'), ad: _ads[s.index % _ads.length]);
+              }
+              return ReelPage(
+                key: ValueKey('reel-${_posts[s.index]['post_id']}'),
+                post: _posts[s.index],
+                active: i == _current,
+                muted: _muted,
+                onToggleMute: () => setState(() => _muted = !_muted),
+              );
+            },
           )),
         SafeArea(
           child: Padding(
