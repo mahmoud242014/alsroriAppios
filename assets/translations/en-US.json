@@ -420,5 +420,15 @@
   "View": "View",
   "Wallet balance": "Wallet balance",
   "Website link": "Website link",
-  "Where to show": "Where to show"
+  "Where to show": "Where to show",
+  "This campaign is sent for approval first. It does not run or get charged until it is approved.": "This campaign is sent for approval first. It does not run or get charged until it is approved.",
+  "This campaign starts running immediately. Views or clicks are charged to your wallet balance until the budget is used.": "This campaign starts running immediately. Views or clicks are charged to your wallet balance until the budget is used.",
+  "Saving restarts this campaign if it was stopped. It may need approval again before it runs.": "Saving restarts this campaign if it was stopped. It may need approval again before it runs.",
+  "Tip": "Tip",
+  "Recharge": "Recharge",
+  "Reaction": "Reaction",
+  "Withdraw": "Withdraw",
+  "Transfer": "Transfer",
+  "Points": "Points",
+  "Top-ups, transfers and withdrawals are done on the website.": "Top-ups, transfers and withdrawals are done on the website."
 }
