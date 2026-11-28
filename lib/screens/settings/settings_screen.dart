@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -141,7 +142,7 @@ class _BodyState extends ConsumerState<_Body> {
               children: [
                 Icon(icon, color: color, size: 28),
                 const SizedBox(height: 14),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
+                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: ink, height: 1.15)),
               ],
             ),
           ),
@@ -150,7 +151,7 @@ class _BodyState extends ConsumerState<_Body> {
     Widget row(IconData icon, String label, VoidCallback onTap, {Color? color}) => ListTile(
           dense: true,
           leading: Icon(icon, color: color ?? ink),
-          title: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+          title: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color ?? ink)),
           trailing: const Icon(Icons.chevron_right, size: 20),
           onTap: onTap,
         );
@@ -175,8 +176,8 @@ class _BodyState extends ConsumerState<_Body> {
       shortcut('friends', Icons.group, const Color(0xFF1877F2), tr('Friends'), () => _push(const FriendsScreen())),
       shortcut('videos', Icons.ondemand_video, const Color(0xFFF3425F), tr('Videos'), () => _push(const VideosScreen())),
       shortcut('reels', Icons.movie_filter, const Color(0xFFF7B928), tr('Reels'), () => dockSelect(DockItem.reels)),
-      shortcut('explore', Icons.explore, const Color(0xFF45BD62), tr('Explore'), () => dockSelect(DockItem.explore)),
-      shortcut('discover', Icons.travel_explore, const Color(0xFF8E44AD), tr('Discover'), () => _push(const DirectoryScreen())),
+      shortcut('explore', Icons.explore, const Color(0xFF45BD62), tr('Market & jobs'), () => dockSelect(DockItem.explore)),
+      shortcut('discover', Icons.travel_explore, const Color(0xFF8E44AD), tr('Pages & groups'), () => _push(const DirectoryScreen())),
     ];
 
     return Container(
@@ -212,7 +213,7 @@ class _BodyState extends ConsumerState<_Body> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(decodeHtmlEntities($user['user_fullname'] ?? ''),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      Text('@$username', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: dark ? Colors.white60 : Colors.black54)),
+                      Text('@$username', textDirection: ui.TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: dark ? Colors.white60 : Colors.black54)),
                     ]),
                   ),
                 ),
@@ -224,7 +225,7 @@ class _BodyState extends ConsumerState<_Body> {
             GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: 88, mainAxisSpacing: 10, crossAxisSpacing: 10),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: 104, mainAxisSpacing: 10, crossAxisSpacing: 10),
               children: shortcuts,
             ),
             const SizedBox(height: 14),
@@ -243,6 +244,7 @@ class _BodyState extends ConsumerState<_Body> {
             const SizedBox(height: 14),
             FilledButton.tonal(
               key: const Key('sign_out'),
+              style: FilledButton.styleFrom(backgroundColor: tile, foregroundColor: ink, minimumSize: const Size.fromHeight(48)),
               onPressed: () async {
                 final response = await sendAPIRequest('auth/signout', method: 'POST');
                 if (response['statusCode'] == 200) {
