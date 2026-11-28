@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Import App Files
 import '../utilities/functions.dart';
+import '../utilities/ad_mapper.dart';
 import 'user_provider.dart';
 
 /// Paginated newsfeed state.
@@ -134,23 +135,53 @@ final profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, 
 /// offline previews only) supplies one fixture ad so the layout can be exercised.
 const _adsFixture = bool.fromEnvironment('FX_ADS_FIXTURE');
 
-final feedAdsProvider = Provider<List<Map>>((ref) {
-  if (!_adsFixture) return const [];
-  return const [
-    {
-      'id': 'fixture-1',
-      'advertiser_name': 'Alsrori Shop',
-      'title': 'Fixture ad (offline)',
-      'text': 'This card comes from the offline fixture, not from a real campaign.',
-      'image': '',
-      'cta': 'Learn more',
-    },
-  ];
-});
+/// Production ad serving is OFF unless the app is built with --dart-define=ADS_LIVE=true.
+/// The server route (GET /feed/ads/placement) is non-billing; billing policy for app
+/// views and clicks is not approved yet, so release builds leave this flag off.
+const _adsLive = bool.fromEnvironment('ADS_LIVE');
 
-/// Same rules for the reels and stories placements: empty by default (no live source yet).
-final reelsAdsProvider = Provider<List<Map>>((ref) => ref.watch(feedAdsProvider));
-final storiesAdsProvider = Provider<List<Map>>((ref) => ref.watch(feedAdsProvider));
+class PlacementAdsNotifier extends Notifier<List<Map>> {
+  final String place;
+  PlacementAdsNotifier(this.place);
+
+  @override
+  List<Map> build() {
+    if (_adsFixture) {
+      return const [
+        {
+          'id': 'fixture-1',
+          'advertiser_name': 'Alsrori Shop',
+          'title': 'Fixture ad (offline)',
+          'text': 'This card comes from the offline fixture, not from a real campaign.',
+          'image': '',
+          'cta': 'Learn more',
+        },
+      ];
+    }
+    if (!_adsLive) return const [];
+    Future.microtask(_load);
+    return const [];
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await sendAPIRequest('feed/ads/placement', queryParameters: {'place': place});
+      if (r['statusCode'] != 200) return;
+      state = mapPlacementAds(r['body']['data']);
+    } catch (_) {
+      /* no ads on failure */
+    }
+  }
+}
+
+final placementAdsProvider =
+    NotifierProvider.family<PlacementAdsNotifier, List<Map>, String>((place) => PlacementAdsNotifier(place));
+
+final feedAdsProvider = Provider<List<Map>>((ref) => ref.watch(placementAdsProvider('newsfeed')));
+
+/// Reels and stories placements.
+final reelsAdsProvider = Provider<List<Map>>((ref) => ref.watch(placementAdsProvider('reels')));
+final storiesAdsProvider = Provider<List<Map>>((ref) => ref.watch(placementAdsProvider('stories')));
 
 /// The site's User class sets `ads_free` (bool) on the signed-in user object, and the
 /// login/auth routes return that object. Read from the code only; the real payload has not
