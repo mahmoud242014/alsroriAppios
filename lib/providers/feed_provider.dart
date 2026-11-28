@@ -125,3 +125,23 @@ final profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, 
   if (response['statusCode'] != 200) return {};
   return Map<String, dynamic>.from(response['body']['data'] ?? {});
 });
+
+/// Newsfeed sponsored cards. There is NO live source yet: the server has no
+/// non-billing ads listing route and billing is activation-gated, so by default
+/// this is empty and the feed shows no ads. The FX_ADS_FIXTURE define (tests and
+/// offline previews only) supplies one fixture ad so the layout can be exercised.
+const _adsFixture = bool.fromEnvironment('FX_ADS_FIXTURE');
+
+final feedAdsProvider = Provider<List<Map>>((ref) {
+  if (!_adsFixture) return const [];
+  return const [
+    {
+      'id': 'fixture-1',
+      'advertiser_name': 'Alsrori Shop',
+      'title': 'Fixture ad (offline)',
+      'text': 'This card comes from the offline fixture, not from a real campaign.',
+      'image': '',
+      'cta': 'Learn more',
+    },
+  ];
+});
