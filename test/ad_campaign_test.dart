@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
+import 'package:alsrori_app/screens/feed/account_overview_screens.dart';
+
+const info = {'wallet_balance_formatted': 'E933.50', 'cost_per_click_formatted': 'E0.05', 'cost_per_view_formatted': 'E0.01'};
+const camp = {'campaign_id': '11', 'campaign_title': 'Sale', 'campaign_start_date': '2026-12-01 00:00:00', 'campaign_end_date': '2026-12-31 23:00:00', 'campaign_budget': '100', 'campaign_bidding': 'view', 'ads_type': 'url', 'ads_placement': 'reels', 'status': 'active', 'campaign_views': '1', 'campaign_clicks': '2'};
+
+void main() {
+  late List<List<dynamic>> calls;
+  Future<Map<String, dynamic>> fake(String p, Map<String, dynamic> b) async {
+    calls.add([p, b]);
+    return {'statusCode': 200, 'body': {'data': {'reach': 7}}};
+  }
+
+  setUp(() => calls = []);
+
+  Future<void> pump(WidgetTester t, Widget w) async {
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: w));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('create: nothing is sent until the confirmation is accepted', (t) async {
+    await pump(t, CampaignFormScreen(info: info, post: fake));
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ad-error')), findsOneWidget); // missing fields
+    expect(calls, isEmpty);
+    await t.enterText(find.byKey(const ValueKey('ad-title')), 'Sale');
+    await t.enterText(find.byKey(const ValueKey('ad-budget')), '100');
+    await t.enterText(find.byKey(const ValueKey('ad-url')), 'https://example.com');
+    await t.tap(find.byKey(const ValueKey('ad-start')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-end')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ad-confirm')), findsOneWidget);
+    expect(find.textContaining('E0.05'), findsOneWidget);
+    expect(calls, isEmpty);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(calls, isEmpty);
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-confirm-yes')));
+    await t.pumpAndSettle();
+    expect(calls.length, 1);
+    expect(calls[0][0], 'feed/ads/campaign');
+    final b = calls[0][1] as Map;
+    expect(b['campaign_title'], 'Sale');
+    expect(b['campaign_budget'], '100');
+    expect(b['campaign_bidding'], 'click');
+    expect(b['ads_type'], 'url');
+    expect(b['ads_url'], 'https://example.com');
+    expect(b['ads_post_url'], '');
+    expect(b.containsKey('id'), isFalse);
+  });
+
+  testWidgets('server refusal is shown and the form stays open', (t) async {
+    Future<Map<String, dynamic>> refuse(String p, Map<String, dynamic> b) async => {'statusCode': 400, 'body': {'message': 'Not enough credit'}};
+    await pump(t, CampaignFormScreen(campaign: camp, info: info, post: refuse));
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-confirm-yes')));
+    await t.pumpAndSettle();
+    expect(find.text('Not enough credit'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ad-submit')), findsOneWidget);
+  });
+
+  testWidgets('edit sends the id and prefilled values to the edit route', (t) async {
+    await pump(t, CampaignFormScreen(campaign: camp, info: info, post: fake));
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-confirm-yes')));
+    await t.pumpAndSettle();
+    expect(calls[0][0], 'feed/ads/campaign/edit');
+    final b = calls[0][1] as Map;
+    expect(b['id'], '11');
+    expect(b['campaign_bidding'], 'view');
+    expect(b['ads_placement'], 'reels');
+    expect(b['campaign_start_date'], '2026-12-01 00:00:00');
+  });
+
+  testWidgets('stop and delete need confirmation; cancel sends nothing', (t) async {
+    await pump(t, MyCampaignsScreen(loader: () async => {'campaigns': [camp], ...info}, post: fake));
+    await t.tap(find.byKey(const ValueKey('stop-11')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(calls, isEmpty);
+    await t.tap(find.byKey(const ValueKey('stop-11')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-action-yes')));
+    await t.pumpAndSettle();
+    expect(calls[0], ['feed/ads/campaign/status', {'id': '11', 'active': '0'}]);
+    await t.tap(find.byKey(const ValueKey('delete-11')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-action-yes')));
+    await t.pumpAndSettle();
+    expect(calls[1], ['feed/ads/campaign/delete', {'id': '11'}]);
+  });
+
+  testWidgets('resume is offered only for stopped campaigns', (t) async {
+    final stopped = {...camp, 'status': 'stopped'};
+    await pump(t, MyCampaignsScreen(loader: () async => {'campaigns': [stopped], ...info}, post: fake));
+    expect(find.byKey(const ValueKey('resume-11')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stop-11')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('resume-11')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-action-yes')));
+    await t.pumpAndSettle();
+    expect(calls[0], ['feed/ads/campaign/status', {'id': '11', 'active': '1'}]);
+  });
+
+  testWidgets('potential reach uses the reach route', (t) async {
+    await pump(t, CampaignFormScreen(info: info, post: fake));
+    await t.tap(find.byKey(const ValueKey('ad-reach')));
+    await t.pumpAndSettle();
+    expect(calls[0][0], 'feed/ads/reach');
+    expect(find.text('7'), findsOneWidget);
+  });
+}
