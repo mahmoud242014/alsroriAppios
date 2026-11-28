@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/photo_grid.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/brand_logo.dart';
 
@@ -674,59 +675,3 @@ class _PostCardState extends ConsumerState<PostCard> {
 }
 
 /// FB-style photo layout: 1 full, 2 side-by-side, 3+ grid with overflow badge.
-class PostPhotosGrid extends StatelessWidget {
-  final List photos;
-
-  const PostPhotosGrid({super.key, required this.photos});
-
-  @override
-  Widget build(BuildContext context) {
-    if (photos.length == 1) {
-      return _photo(photos[0], height: 320);
-    }
-    if (photos.length == 2) {
-      return Row(
-        children: [
-          Expanded(child: _photo(photos[0], height: 240)),
-          const SizedBox(width: 2),
-          Expanded(child: _photo(photos[1], height: 240)),
-        ],
-      );
-    }
-    final shown = photos.take(4).toList();
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 2,
-      crossAxisSpacing: 2,
-      children: [
-        for (var i = 0; i < shown.length; i++)
-          Stack(
-            fit: StackFit.expand,
-            children: [
-              _photo(shown[i], height: 180),
-              if (i == 3 && photos.length > 4)
-                Container(
-                  color: Colors.black45,
-                  alignment: Alignment.center,
-                  child: Text('+${photos.length - 4}',
-                      style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _photo(dynamic photo, {required double height}) {
-    return CachedNetworkImage(
-      imageUrl: photo['source']?.toString() ?? '',
-      height: height,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      placeholder: (_, __) => Container(height: height, color: Colors.black12),
-      errorWidget: (_, __, ___) => Container(height: height, color: Colors.black12, child: const Icon(Icons.broken_image)),
-    );
-  }
-}
