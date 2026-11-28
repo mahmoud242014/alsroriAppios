@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -449,6 +450,12 @@ final walletProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) as
   return Map<String, dynamic>.from(r['body']['data'] as Map);
 });
 
+/// Known wallet/points entry kinds get a label; anything else is shown as the site sends it.
+String _walletKind(String k) {
+  const known = {'tip': 'Tip', 'recharge': 'Recharge', 'post': 'Post', 'comment': 'Comment', 'reaction': 'Reaction', 'withdraw': 'Withdraw', 'transfer': 'Transfer'};
+  return known.containsKey(k) ? tr(known[k]!) : k;
+}
+
 /// Read-only wallet balance, points and recent history. Top-up, transfer,
 /// withdraw, tips and purchases are deliberately not in the app.
 class WalletTab extends ConsumerWidget {
@@ -480,9 +487,9 @@ class WalletTab extends ConsumerWidget {
               for (final t in tx.cast<Map>())
                 ListTile(
                   dense: true,
-                  title: Text(_s(t['node_type']).isEmpty ? _s(t['package_name']) : _s(t['node_type'])),
-                  subtitle: Text(_s(t['date'])),
-                  trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted'])}'),
+                  title: Text(_s(t['node_type']).isEmpty ? _s(t['package_name']) : _walletKind(_s(t['node_type']))),
+                  subtitle: Text(_s(t['date']), textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start),
+                  trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted'])}', textDirection: ui.TextDirection.ltr),
                 ),
             ],
             if (isTrue(d['points_enabled'])) ...[
@@ -493,7 +500,7 @@ class WalletTab extends ConsumerWidget {
                 ),
               ),
               for (final t in log.cast<Map>())
-                ListTile(dense: true, title: Text(_s(t['node_type'])), subtitle: Text(_s(t['time'])), trailing: Text('+${_s(t['points'])}')),
+                ListTile(dense: true, title: Text(_walletKind(_s(t['node_type']))), subtitle: Text(_s(t['time']), textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start), trailing: Text('+${_s(t['points'])}', textDirection: ui.TextDirection.ltr)),
             ],
             if (!isTrue(d['wallet_enabled']) && !isTrue(d['points_enabled'])) Center(child: Text(tr('Nothing here yet'))),
             const SizedBox(height: 16),
