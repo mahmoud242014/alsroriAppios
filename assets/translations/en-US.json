@@ -363,5 +363,6 @@
   "This notification can't be opened in the app yet": "This notification can't be opened in the app yet",
   "Earlier": "Earlier",
   "This story is no longer available": "This story is no longer available",
-  "New": "New"
+  "New": "New",
+  "Could not open this post. It may have been deleted or you may not have access.": "Could not open this post. It may have been deleted or you may not have access."
 }
