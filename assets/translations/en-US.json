@@ -357,5 +357,11 @@
   "Views": "Views",
   "Clicks": "Clicks",
   "Budget": "Budget",
-  "Spent": "Spent"
+  "Spent": "Spent",
+  "Not available right now": "Not available right now",
+  "This post is not available": "This post is not available",
+  "This notification can't be opened in the app yet": "This notification can't be opened in the app yet",
+  "Earlier": "Earlier",
+  "This story is no longer available": "This story is no longer available",
+  "New": "New"
 }
