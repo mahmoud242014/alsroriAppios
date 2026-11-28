@@ -154,10 +154,10 @@ final storiesAdsProvider = Provider<List<Map>>((ref) => ref.watch(feedAdsProvide
 
 /// The site's User class sets `ads_free` (bool) on the signed-in user object, and the
 /// login/auth routes return that object. Read from the code only; the real payload has not
-/// been checked live. The old guess `user_ads_free` is kept as a fallback and never alone enough.
+/// been checked live. No legacy key is read.
 bool isAdsFreeUser(Map user) {
   bool t(dynamic v) => v == true || v?.toString() == '1' || v?.toString() == 'true';
-  return t(user['ads_free']) || t(user['user_ads_free']);
+  return t(user['ads_free']);
 }
 
 /// Ads for a placement, read from a non-Riverpod widget. Empty when there is no
