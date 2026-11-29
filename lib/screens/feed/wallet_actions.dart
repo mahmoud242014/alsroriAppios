@@ -4,7 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
-import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlocked, showUnavailable;
+import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlockedRefreshing, showUnavailable;
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -91,7 +91,8 @@ class WalletActions extends StatelessWidget {
                 }
                 return;
               }
-              if (capBlocked('transfer')) {
+              if (await capBlockedRefreshing('transfer')) {
+                if (!context.mounted) return;
                 await showUnavailable(context);
                 return;
               }
@@ -137,7 +138,8 @@ class WalletActions extends StatelessWidget {
 
 /// Review, confirm, then move [source] into the wallet. Returns true on success.
 Future<bool?> convertToWallet(BuildContext context, Map source, AdsPost post, {bool pinSet = true}) async {
-  if (capBlocked('convert')) {
+  if (await capBlockedRefreshing('convert')) {
+    if (!context.mounted) return null;
     await showUnavailable(context);
     return null;
   }
