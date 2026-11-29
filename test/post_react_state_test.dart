@@ -109,7 +109,7 @@ void main() {
       (t) async {
     PostCard.reactRequest = (id, r) async {
       sent.add(r);
-      return 500;
+      return 403;
     };
     await pump(t);
     await pick(t, 'love');
@@ -182,7 +182,7 @@ void main() {
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle(const Duration(seconds: 6));
     await pick(t, 'love');
-    late.complete(500);
+    late.complete(403);
     await t.pump();
     await t.pump();
     expect(sent, ['sad', 'love']);
@@ -197,7 +197,7 @@ void main() {
     await pump(t);
     await pick(t, 'sad');
     await t.pump(const Duration(seconds: 3));
-    late.complete(500);
+    late.complete(403);
     await t.pump();
     await t.pump();
     expect(find.text('React'), findsOneWidget);
