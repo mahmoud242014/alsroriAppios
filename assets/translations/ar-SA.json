@@ -735,5 +735,9 @@
   "Wallet PIN reset is temporarily unavailable in the app.": "إعادة تعيين رمز المحفظة غير متاح مؤقتًا داخل التطبيق.",
   "Block": "حظر",
   "User blocked": "تم حظر المستخدم",
-  "Are you sure you want to block this user?": "هل تريد حظر هذا المستخدم؟"
+  "Are you sure you want to block this user?": "هل تريد حظر هذا المستخدم؟",
+  "This message may already have been delivered. Sending it again could show it twice. Send it again?": "قد تكون هذه الرسالة وصلت بالفعل. إعادة إرسالها قد تظهرها مرتين. هل تريد إرسالها مرة أخرى؟",
+  "Send again": "إرسال مرة أخرى",
+  "We could not confirm this message was sent. Check the conversation before sending it again.": "لم نتمكن من التأكد من إرسال هذه الرسالة. تحقق من المحادثة قبل إرسالها مرة أخرى.",
+  "Not confirmed as sent. Your text is kept. Check the conversation before sending it again.": "لم يتم تأكيد الإرسال. نصك محفوظ. تحقق من المحادثة قبل إرساله مرة أخرى."
 }
