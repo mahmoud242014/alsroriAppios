@@ -496,7 +496,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               _count = truth.count;
             });
             final saved = truth.reaction == t;
-            showSnack(context, saved ? tr('Reaction saved') : tr('Could not save your reaction'));
+            showSnack(context, saved ? tr('Reaction saved') : tr('Your reaction is not currently shown on the post. It may still be saved.'));
           } else {
             /* a newer choice waits: the truth is the base it is applied to */
             setState(() {
