@@ -73,7 +73,9 @@ void main() {
       expect(find.text('12'), findsOneWidget);
       await expectLater(find.byType(PostCard), matchesGoldenFile('goldens/post_card.png'));
       await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(minutes: 3));
+      // flutter_cache_manager schedules a 10 s cleanup timer (CacheStore._scheduleCleanup)
+      // when the avatar image is requested; let it fire so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 11));
     });
   });
 
