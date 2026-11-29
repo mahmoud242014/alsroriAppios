@@ -6,24 +6,48 @@ import 'package:alsrori_app/screens/feed/wallet_overview.dart';
 
 const recharge = {
   'bank_enabled': true,
-  'bank': {'name': 'Bank Misr', 'account_number': '1234567890', 'account_name': 'Alsrori Ltd', 'routing': '', 'country': 'EG', 'note': 'Use your username'},
+  'bank': {
+    'name': 'Bank Misr',
+    'account_number': '1234567890',
+    'account_name': 'Alsrori Ltd',
+    'routing': '',
+    'country': 'EG',
+    'note': 'Use your username'
+  },
 };
-const wd = {'enabled': true, 'min': 50, 'min_formatted': 'ج50.00', 'methods': ['paypal', 'skrill']};
+const wd = {
+  'enabled': true,
+  'min': 50,
+  'min_formatted': 'ج50.00',
+  'methods': ['paypal', 'skrill']
+};
 
 void main() {
   late List<List<dynamic>> calls;
-  Map<String, dynamic> reply = {'statusCode': 200, 'body': {'data': {}}};
+  Map<String, dynamic> reply = {
+    'statusCode': 200,
+    'body': {'data': {}}
+  };
   Future<Map<String, dynamic>> fake(String p, Map<String, dynamic> b) async {
     calls.add([p, b]);
     return reply;
   }
 
-  Future<String?> upload(BuildContext c, void Function(bool) busy) async => 'photos/2026/11/receipt.jpg';
+  Future<String?> upload(BuildContext c, void Function(bool) busy) async =>
+      'photos/2026/11/receipt.jpg';
 
   setUp(() {
     calls = [];
-    reply = {'statusCode': 200, 'body': {'data': {}}};
-    setWalletCaps({'topup_bank': true, 'withdraw': true, 'points_withdraw': true, 'pin_reset': true});
+    reply = {
+      'statusCode': 200,
+      'body': {'data': {}}
+    };
+    setWalletCaps({
+      'topup_bank': true,
+      'withdraw': true,
+      'points_withdraw': true,
+      'pin_reset': true
+    });
     capsFetcher = (p) async => {'statusCode': 500, 'body': {}};
   });
   tearDown(() {
@@ -44,8 +68,16 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('recharge: one post with price, receipt and a key; retry reuses the key; changed amount gets a new key', (t) async {
-    await pump(t, RechargeBankScreen(recharge: recharge, balanceLabel: 'ج20.50', post: fake, uploader: upload));
+  testWidgets(
+      'recharge: one post with price, receipt and a key; retry reuses the key; changed amount gets a new key',
+      (t) async {
+    await pump(
+        t,
+        RechargeBankScreen(
+            recharge: recharge,
+            balanceLabel: 'ج20.50',
+            post: fake,
+            uploader: upload));
     await t.enterText(find.byKey(const Key('recharge_price')), '12.5');
     await tapKey(t, 'recharge_receipt');
     reply = {'statusCode': 500, 'body': {}};
@@ -59,7 +91,8 @@ void main() {
     expect(calls[0][1]['bank_receipt'], 'photos/2026/11/receipt.jpg');
     final k1 = calls[0][1]['idempotency_key'];
     expect(k1, isNotEmpty);
-    expect(find.byKey(const Key('money_error')), findsOneWidget); // failed: stays on the form
+    expect(find.byKey(const Key('money_error')),
+        findsOneWidget); // failed: stays on the form
     await tapKey(t, 'recharge_submit');
     await t.tap(find.byKey(const ValueKey('money-confirm')));
     await t.pumpAndSettle();
@@ -70,16 +103,25 @@ void main() {
     await t.tap(find.byKey(const ValueKey('money-confirm')));
     await t.pumpAndSettle();
     expect(calls.length, 3);
-    expect(calls[2][1]['idempotency_key'], isNot(k1)); // changed payload, new key
+    expect(
+        calls[2][1]['idempotency_key'], isNot(k1)); // changed payload, new key
   });
 
-  testWidgets('recharge: off when the site turned bank transfer off', (t) async {
-    await pump(t, RechargeBankScreen(recharge: const {'bank_enabled': false}, balanceLabel: 'ج1', post: fake, uploader: upload));
+  testWidgets('recharge: off when the site turned bank transfer off',
+      (t) async {
+    await pump(
+        t,
+        RechargeBankScreen(
+            recharge: const {'bank_enabled': false},
+            balanceLabel: 'ج1',
+            post: fake,
+            uploader: upload));
     expect(find.byKey(const Key('recharge_off')), findsOneWidget);
     expect(find.byKey(const Key('recharge_submit')), findsNothing);
   });
 
-  Future<void> fillWd(WidgetTester t, {String amount = '60', String pin = '12345678'}) async {
+  Future<void> fillWd(WidgetTester t,
+      {String amount = '60', String pin = '12345678'}) async {
     await t.tap(find.byKey(const Key('withdraw_method')));
     await t.pumpAndSettle();
     await t.tap(find.text('paypal').last);
@@ -89,8 +131,17 @@ void main() {
     await t.enterText(find.byKey(const Key('withdraw_pin')), pin);
   }
 
-  testWidgets('withdraw: min, balance, PIN checks send nothing; review hides the PIN; one post carries it', (t) async {
-    await pump(t, WithdrawScreen(points: false, withdraw: wd, available: 100, moneyLabel: 'ج100.00', post: fake));
+  testWidgets(
+      'withdraw: min, balance, PIN checks send nothing; review hides the PIN; one post carries it',
+      (t) async {
+    await pump(
+        t,
+        WithdrawScreen(
+            points: false,
+            withdraw: wd,
+            available: 100,
+            moneyLabel: 'ج100.00',
+            post: fake));
     await fillWd(t, amount: '10');
     await tapKey(t, 'withdraw_submit');
     expect(find.textContaining('50.00'), findsWidgets); // minimum message
@@ -106,8 +157,16 @@ void main() {
     await tapKey(t, 'withdraw_submit');
     expect(find.byKey(const ValueKey('money-review')), findsOneWidget);
     expect(find.textContaining('60.00'), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('money-review')), matching: find.textContaining('me@example.com')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('money-review')), matching: find.textContaining('12345678')), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('money-review')),
+            matching: find.textContaining('me@example.com')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('money-review')),
+            matching: find.textContaining('12345678')),
+        findsNothing);
     await t.tap(find.byKey(const ValueKey('money-confirm')));
     await t.pumpAndSettle();
     expect(calls.length, 1);
@@ -117,35 +176,75 @@ void main() {
     expect(calls[0][1]['amount'], '60.00');
   });
 
-  testWidgets('withdraw: gated flag shows the message and posts nothing; points review names the points debited', (t) async {
+  testWidgets(
+      'withdraw: gated flag shows the message and posts nothing; points review names the points debited',
+      (t) async {
     setWalletCaps({'withdraw': false, 'points_withdraw': true});
-    await pump(t, WithdrawScreen(points: false, withdraw: wd, available: 100, moneyLabel: 'ج100.00', post: fake));
+    await pump(
+        t,
+        WithdrawScreen(
+            points: false,
+            withdraw: wd,
+            available: 100,
+            moneyLabel: 'ج100.00',
+            post: fake));
     await fillWd(t);
     await tapKey(t, 'withdraw_submit');
     expect(find.byKey(const ValueKey('unavailable-dialog')), findsOneWidget);
     expect(calls, isEmpty);
     await t.tap(find.byType(TextButton).last);
     await t.pumpAndSettle();
-    await pump(t, WithdrawScreen(points: true, withdraw: wd, available: 1501.87, moneyLabel: 'ج1,501.87', pointsPerUnit: 100, post: fake));
+    await pump(
+        t,
+        WithdrawScreen(
+            points: true,
+            withdraw: wd,
+            available: 1501.87,
+            moneyLabel: 'ج1,501.87',
+            pointsPerUnit: 100,
+            post: fake));
     await fillWd(t, amount: '60');
     await tapKey(t, 'withdraw_submit');
     expect(find.textContaining('6000'), findsOneWidget); // 60 x 100 points
     final rv = find.byKey(const ValueKey('money-review'));
-    expect(find.descendant(of: rv, matching: find.textContaining('Points deducted now')), findsOneWidget);
-    expect(find.descendant(of: rv, matching: find.textContaining('Cash payout after approval')), findsOneWidget);
-    expect(find.descendant(of: rv, matching: find.textContaining('points are returned')), findsOneWidget);
-    expect(find.descendant(of: rv, matching: find.textContaining('Deducted from wallet now')), findsNothing);
+    expect(
+        find.descendant(
+            of: rv, matching: find.textContaining('Points deducted now')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: rv,
+            matching: find.textContaining('Cash payout after approval')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: rv, matching: find.textContaining('points are returned')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: rv, matching: find.textContaining('Deducted from wallet now')),
+        findsNothing);
     await t.tap(find.byKey(const ValueKey('money-confirm')));
     await t.pumpAndSettle();
     expect(calls.single[0], 'feed/points/withdraw');
   });
 
-  testWidgets('withdraw: off screen when the site disables it or lists no method', (t) async {
-    await pump(t, WithdrawScreen(points: false, withdraw: const {'enabled': true, 'methods': []}, available: 1, moneyLabel: 'ج1', post: fake));
+  testWidgets(
+      'withdraw: off screen when the site disables it or lists no method',
+      (t) async {
+    await pump(
+        t,
+        WithdrawScreen(
+            points: false,
+            withdraw: const {'enabled': true, 'methods': []},
+            available: 1,
+            moneyLabel: 'ج1',
+            post: fake));
     expect(find.byKey(const Key('withdraw_off')), findsOneWidget);
   });
 
-  testWidgets('PIN reset: needs name, phone and ID; gated or confirmed once', (t) async {
+  testWidgets('PIN reset: needs name, phone and ID; gated or confirmed once',
+      (t) async {
     await pump(t, PinResetRequestScreen(post: fake, uploader: upload));
     await tapKey(t, 'reset_submit');
     expect(find.byKey(const Key('money_error')), findsOneWidget);
@@ -174,17 +273,61 @@ void main() {
     expect(calls.single[1]['id_document'], 'photos/2026/11/receipt.jpg');
   });
 
-  testWidgets('overview: tiles are inert and say unavailable while flags are not true; open screens when true', (t) async {
-    final data = <String, dynamic>{'balance': 20.5, 'balance_formatted': 'ج20.50', 'pin_set': true, 'withdraw': wd, 'recharge': recharge, 'convert_sources': []};
+  testWidgets(
+      'overview: tiles are inert and say unavailable while flags are not true; open screens when true',
+      (t) async {
+    final data = <String, dynamic>{
+      'balance': 20.5,
+      'balance_formatted': 'ج20.50',
+      'pin_set': true,
+      'withdraw': wd,
+      'recharge': recharge,
+      'convert_sources': []
+    };
     setWalletCaps({'topup_bank': false, 'withdraw': false, 'pin_reset': false});
-    await pump(t, Scaffold(body: SingleChildScrollView(child: WalletOverview(data: data))));
+    await pump(
+        t,
+        Scaffold(
+            body: SingleChildScrollView(child: WalletOverview(data: data))));
     expect(find.text('Temporarily unavailable in the app.'), findsNWidgets(3));
     await t.tap(find.byKey(const Key('svc_recharge')));
     await t.pumpAndSettle();
     expect(find.byType(RechargeBankScreen), findsNothing);
     setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': true});
-    await pump(t, Scaffold(body: SingleChildScrollView(child: WalletOverview(data: data))));
+    await pump(
+        t,
+        Scaffold(
+            body: SingleChildScrollView(child: WalletOverview(data: data))));
     await tapKey(t, 'svc_recharge');
     expect(find.byType(RechargeBankScreen), findsOneWidget);
+  });
+
+  testWidgets(
+      'overview: site bank-transfer switch off (live today) or missing keeps recharge inert and says not available, even when the app flag is true',
+      (t) async {
+    setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': true});
+    for (final rc in [
+      <String, dynamic>{'bank_enabled': false},
+      <String, dynamic>{}
+    ]) {
+      final data = <String, dynamic>{
+        'balance': 20.5,
+        'balance_formatted': 'ج20.50',
+        'pin_set': true,
+        'withdraw': wd,
+        'recharge': rc,
+        'convert_sources': []
+      };
+      await pump(
+          t,
+          Scaffold(
+              body: SingleChildScrollView(child: WalletOverview(data: data))));
+      expect(
+          find.text('Wallet recharge is not available on Alsrori right now.'),
+          findsOneWidget);
+      await t.tap(find.byKey(const Key('svc_recharge')));
+      await t.pumpAndSettle();
+      expect(find.byType(RechargeBankScreen), findsNothing);
+    }
   });
 }
