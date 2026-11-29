@@ -12,6 +12,7 @@ import '../../widgets/full_screen_ad.dart';
 import '../../widgets/post_engagement.dart';
 import 'profile_screen.dart';
 import '../main/main_screen.dart' show shellTabs;
+import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
 
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
 /// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
@@ -96,6 +97,13 @@ class _ReelsScreenState extends State<ReelsScreen> {
     _secAnim?.removeStatusListener(_secStatus);
     _secAnim = ModalRoute.of(context)?.secondaryAnimation;
     _secAnim?.addStatusListener(_secStatus);
+  }
+
+  /// Height the floating dock takes at the bottom (0 when the shell's dock is not on screen or the keyboard is open).
+  double _dockReserve(BuildContext context) {
+    if (shellTabs == null || MediaQuery.viewInsetsOf(context).bottom > 0)
+      return 0;
+    return RootDockOverlay.barHeight + MediaQuery.viewPaddingOf(context).bottom;
   }
 
   void _secStatus(AnimationStatus st) => _recheckVisible();
@@ -201,79 +209,93 @@ class _ReelsScreenState extends State<ReelsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(children: [
-        if (_loading)
-          const Center(child: CircularProgressIndicator(color: Colors.white))
-        else if (_error)
-          Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(tr('Could not load reels'),
-                  style: const TextStyle(color: Colors.white)),
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: _load, child: Text(tr('Retry'))),
-            ]),
-          )
-        else if (_posts.isEmpty)
-          Center(
-              child: Text(tr('No reels yet'),
-                  style: const TextStyle(color: Colors.white)))
-        else
-          ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(dragDevices: {
-                PointerDeviceKind.touch,
-                PointerDeviceKind.mouse,
-                PointerDeviceKind.stylus
-              }),
-              child: PageView.builder(
-                controller: _pager,
-                scrollDirection: Axis.vertical,
-                /* build the next page early so its video is ready before the swipe */
-                allowImplicitScrolling: true,
-                itemCount: feedSlotCount(_posts.length, _ads.isNotEmpty,
-                    every: reelAdEvery),
-                onPageChanged: (i) {
-                  setState(() => _current = i);
-                  final s = feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
-                  final postIdx = s.isAd
-                      ? (i ~/ (reelAdEvery + 1)) * reelAdEvery + reelAdEvery - 1
-                      : s.index;
-                  if (postIdx >= _posts.length - 2) _loadMore();
-                },
-                itemBuilder: (context, i) {
-                  final s = feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
-                  if (s.isAd) {
-                    return FullScreenAd(
-                        key: ValueKey('reel-ad-${s.index}'),
-                        ad: _ads[s.index % _ads.length]);
-                  }
-                  return ReelPage(
-                    key: ValueKey('reel-${_posts[s.index]['post_id']}'),
-                    post: _posts[s.index],
-                    active: i == _current,
-                    visible: _visible,
-                    preload: i == _current + 1,
-                    muted: _muted,
-                    onToggleMute: () => setState(() => _muted = !_muted),
-                  );
-                },
-              )),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Row(children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-                onPressed: () => Navigator.of(context).maybePop(),
+      body: Padding(
+        /* the video area ends above the floating dock (not drawn under it) */
+        padding: EdgeInsets.only(bottom: _dockReserve(context)),
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: _dockReserve(context) > 0,
+          child: Stack(children: [
+            if (_loading)
+              const Center(
+                  child: CircularProgressIndicator(color: Colors.white))
+            else if (_error)
+              Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(tr('Could not load reels'),
+                      style: const TextStyle(color: Colors.white)),
+                  const SizedBox(height: 8),
+                  OutlinedButton(onPressed: _load, child: Text(tr('Retry'))),
+                ]),
+              )
+            else if (_posts.isEmpty)
+              Center(
+                  child: Text(tr('No reels yet'),
+                      style: const TextStyle(color: Colors.white)))
+            else
+              ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.mouse,
+                        PointerDeviceKind.stylus
+                      }),
+                  child: PageView.builder(
+                    controller: _pager,
+                    scrollDirection: Axis.vertical,
+                    /* build the next page early so its video is ready before the swipe */
+                    allowImplicitScrolling: true,
+                    itemCount: feedSlotCount(_posts.length, _ads.isNotEmpty,
+                        every: reelAdEvery),
+                    onPageChanged: (i) {
+                      setState(() => _current = i);
+                      final s =
+                          feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
+                      final postIdx = s.isAd
+                          ? (i ~/ (reelAdEvery + 1)) * reelAdEvery +
+                              reelAdEvery -
+                              1
+                          : s.index;
+                      if (postIdx >= _posts.length - 2) _loadMore();
+                    },
+                    itemBuilder: (context, i) {
+                      final s =
+                          feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
+                      if (s.isAd) {
+                        return FullScreenAd(
+                            key: ValueKey('reel-ad-${s.index}'),
+                            ad: _ads[s.index % _ads.length]);
+                      }
+                      return ReelPage(
+                        key: ValueKey('reel-${_posts[s.index]['post_id']}'),
+                        post: _posts[s.index],
+                        active: i == _current,
+                        visible: _visible,
+                        preload: i == _current + 1,
+                        muted: _muted,
+                        onToggleMute: () => setState(() => _muted = !_muted),
+                      );
+                    },
+                  )),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Row(children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  Text(tr('Reels'),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold)),
+                ]),
               ),
-              Text(tr('Reels'),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold)),
-            ]),
-          ),
+            ),
+          ]),
         ),
-      ]),
+      ),
     );
   }
 }
