@@ -147,6 +147,18 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(sendBtn().first);
     await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('chat_resend_dialog')), findsOneWidget, reason: 'warn that it may already be delivered');
+    expect(calls, 1, reason: 'nothing sent before the user confirms');
+    await t.tap(find.byKey(const Key('chat_resend_cancel')));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(calls, 1);
+    expect(find.text('maybe sent'), findsOneWidget);
+    expect(find.byKey(const Key('chat_unsure_notice')), findsOneWidget);
+    await t.tap(sendBtn().first);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const Key('chat_resend_confirm')));
+    await t.pump();
     await t.pump();
     expect(calls, 2);
     expect(find.byKey(const Key('chat_unsure_notice')), findsNothing);
@@ -209,5 +221,37 @@ void main() {
   });
   testWidgets('HTTP 400 with a server message: known rejection, text kept, no unsure notice', (t) async {
     await answered(t, {'statusCode': 400, 'body': {'message': 'blocked'}}, unknown: false);
+  });
+
+  testWidgets('HTTP 401, 403, 429: known rejections show the server message, text kept, no re-check', (t) async {
+    for (final code in [401, 403, 429]) {
+      await answered(t, {'statusCode': code, 'body': {'message': 'nope $code'}}, unknown: false);
+    }
+  });
+  testWidgets('non-200 with a malformed body (list): no exception, text kept, generic warning, no unsure notice', (t) async {
+    await answered(t, {'statusCode': 403, 'body': []}, unknown: false);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('200 with a non-map body: unknown outcome, no exception', (t) async {
+    await answered(t, {'statusCode': 200, 'body': 'ok'}, unknown: true);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('delivery re-check that throws: notice and text stay, no exception, no resend', (t) async {
+    var calls = 0;
+    chatSendRequest = (b) async {
+      calls++;
+      return {'statusCode': 500, 'body': {}};
+    };
+    await pump(t, check: () async => throw Exception('refresh failed'));
+    await type(t, 'keep me');
+    await t.tap(sendBtn().first);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(t.takeException(), isNull);
+    expect(calls, 1);
+    expect(find.text('keep me'), findsOneWidget);
+    expect(find.byKey(const Key('chat_unsure_notice')), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
   });
 }
