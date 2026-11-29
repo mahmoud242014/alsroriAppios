@@ -378,8 +378,6 @@
   "Add option": "إضافة خيار",
   "Movies": "أفلام",
   "Games": "ألعاب",
-  "Close": "إغلاق",
-  "This page cannot be shown here.": "لا يمكن عرض هذه الصفحة هنا.",
   "Watch": "مشاهدة",
   "Paid": "مدفوع",
   "This movie is paid. Buying it is not available in the app yet.": "هذا الفيلم مدفوع. الشراء غير متاح في التطبيق بعد.",
@@ -612,5 +610,7 @@
   "Top-up and paying with the wallet are not available in the app yet.": "الشحن والدفع بالمحفظة غير متاحين في التطبيق بعد.",
   "points": "نقطة",
   "Amount in money": "المبلغ (بالعملة)",
-  "Convert {} points ({} points = 1 unit) into {} in your wallet now? The points are deducted right away.": "تحويل {} نقطة (كل {} نقطة = وحدة واحدة) إلى {} في محفظتك الآن؟ تُخصم النقاط فورًا."
+  "Convert {} points ({} points = 1 unit) into {} in your wallet now? The points are deducted right away.": "تحويل {} نقطة (كل {} نقطة = وحدة واحدة) إلى {} في محفظتك الآن؟ تُخصم النقاط فورًا.",
+  "OK": "حسنًا",
+  "Temporarily unavailable in the app while payment safeguards are reviewed. Your balance and history are unaffected.": "غير متاح مؤقتًا داخل التطبيق إلى أن تتم مراجعة ضمانات الدفع. رصيدك وسجلك لم يتأثرا."
 }
