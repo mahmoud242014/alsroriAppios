@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utilities/keyboard_dismiss.dart';
 
 /// Which section of the home tab is on top, so the floating bottom bar can
 /// highlight it. null = the feed itself.
@@ -6,7 +7,8 @@ final ValueNotifier<String?> homeSection = ValueNotifier<String?>(null);
 
 /// Navigator key of the home tab. Screens opened from the home tab are pushed
 /// here (not on the app root), so the floating bottom bar stays visible.
-final GlobalKey<NavigatorState> homeNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'homeNavigator');
+final GlobalKey<NavigatorState> homeNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'homeNavigator');
 
 class _SectionObserver extends NavigatorObserver {
   void _sync(Route<dynamic>? top) {
@@ -18,13 +20,17 @@ class _SectionObserver extends NavigatorObserver {
   }
 
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _sync(route);
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _sync(route);
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _sync(previousRoute);
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _sync(previousRoute);
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _sync(previousRoute);
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _sync(previousRoute);
   @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => _sync(newRoute);
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _sync(newRoute);
 }
 
 /// Gives a tab its own Navigator so screens opened inside it keep the
@@ -33,7 +39,11 @@ class TabNavigator extends StatelessWidget {
   final WidgetBuilder root;
   final GlobalKey<NavigatorState> navigatorKey;
   final bool trackSection;
-  const TabNavigator({super.key, required this.root, required this.navigatorKey, this.trackSection = true});
+  const TabNavigator(
+      {super.key,
+      required this.root,
+      required this.navigatorKey,
+      this.trackSection = true});
 
   @override
   Widget build(BuildContext context) {
@@ -48,8 +58,12 @@ class TabNavigator extends StatelessWidget {
       },
       child: Navigator(
         key: navigatorKey,
-        observers: trackSection ? [_SectionObserver()] : const [],
-        onGenerateRoute: (_) => MaterialPageRoute(settings: const RouteSettings(name: '/'), builder: root),
+        observers: [
+          if (trackSection) _SectionObserver(),
+          KeyboardDismissObserver()
+        ],
+        onGenerateRoute: (_) => MaterialPageRoute(
+            settings: const RouteSettings(name: '/'), builder: root),
       ),
     );
   }
@@ -62,7 +76,8 @@ void openHomeSection(String name, WidgetBuilder page) {
   if (nav == null) return;
   if (homeSection.value == name) return;
   nav.popUntil((r) => r.isFirst);
-  nav.push(MaterialPageRoute(settings: RouteSettings(name: name), builder: page));
+  nav.push(
+      MaterialPageRoute(settings: RouteSettings(name: name), builder: page));
 }
 
 void closeHomeSections() {
