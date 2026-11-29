@@ -138,4 +138,22 @@ void main() {
     expect(find.byType(FloatingDock), findsOneWidget);
     expect(router.stack.length, 1);
   });
+
+  testWidgets('idle: after route changes settle no frame stays scheduled (no rebuild loop); replace and remove keep one dock', (t) async {
+    await boot(t);
+    await go(t, 'ConversationRoute');
+    expect(t.binding.hasScheduledFrame, isFalse, reason: 'idle with the overlay dock on');
+    router.replace(const PageRouteInfo('StoryViewerRoute'));
+    await t.pumpAndSettle();
+    expect(find.byType(FloatingDock), findsOneWidget, reason: 'replaced chat by story');
+    expect(router.stack.length, 2);
+    router.removeLast();
+    await t.pumpAndSettle();
+    expect(router.stack.length, 1);
+    expect(find.byType(FloatingDock), findsOneWidget, reason: 'removed top');
+    expect(t.binding.hasScheduledFrame, isFalse, reason: 'idle on the shell');
+    final before = signal.tick.value;
+    await t.pump(const Duration(seconds: 5));
+    expect(signal.tick.value, before, reason: 'no ticks while nothing navigates');
+  });
 }
