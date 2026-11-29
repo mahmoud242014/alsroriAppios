@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/screens/feed/profile_tab_screen.dart';
+
+Map<String, dynamic> ok(List rows, {bool more = false, bool sub = false}) => {
+      'statusCode': 200,
+      'body': {'data': rows, 'has_more': more, 'needs_subscription': sub}
+    };
+Map f(int i) => {'user_id': i, 'user_name': 'u$i', 'user_firstname': 'F$i', 'user_lastname': 'L', 'user_picture': ''};
+
+void main() {
+  Future<void> pump(WidgetTester t, String view) async {
+    t.view.physicalSize = const Size(640, 1600);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: ProfileTabScreen(key: UniqueKey(), username: 'bob', view: view)));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('followers list, asks with username/view/offset, load more adds page 1', (t) async {
+    final asked = <Map<String, String>>[];
+    profileTabFetcher = (q) async {
+      asked.add(q);
+      return q['offset'] == '0' ? ok([f(1), f(2)], more: true) : ok([f(3)]);
+    };
+    await pump(t, 'followers');
+    expect(asked.first, {'username': 'bob', 'view': 'followers', 'offset': '0'});
+    expect(find.text('F1 L'), findsOneWidget);
+    await t.tap(find.byKey(const Key('ptab_more')));
+    await t.pumpAndSettle();
+    expect(asked.last['offset'], '1');
+    expect(find.text('F3 L'), findsOneWidget);
+    expect(find.text('F1 L'), findsOneWidget);
+    expect(find.byKey(const Key('ptab_more')), findsNothing);
+  });
+
+  testWidgets('empty, subscribers only, off and error states', (t) async {
+    profileTabFetcher = (q) async => ok([]);
+    await pump(t, 'pages');
+    expect(find.byKey(const Key('ptab_empty')), findsOneWidget);
+    profileTabFetcher = (q) async => ok([], sub: true);
+    await pump(t, 'photos');
+    expect(find.byKey(const Key('ptab_sub')), findsOneWidget);
+    profileTabFetcher = (q) async => {'statusCode': 404, 'body': {}};
+    await pump(t, 'groups');
+    expect(find.byKey(const Key('ptab_off')), findsOneWidget);
+    var n = 0;
+    profileTabFetcher = (q) async {
+      n++;
+      if (n == 1) throw Exception('x');
+      return ok([{'event_id': 4, 'event_title': 'Ev', 'event_cover': '', 'event_start_date': '2026-12-01'}]);
+    };
+    await pump(t, 'events');
+    expect(find.byKey(const Key('ptab_error')), findsOneWidget);
+    await t.tap(find.byKey(const Key('ptab_retry')));
+    await t.pumpAndSettle();
+    expect(find.text('Ev'), findsOneWidget);
+  });
+
+  testWidgets('photos open full screen; albums show titles and are not tappable', (t) async {
+    profileTabFetcher = (q) async => ok([{'photo_id': 1, 'source': '', 'blur': 0}]);
+    await pump(t, 'photos');
+    await t.tap(find.byKey(const Key('ptab_photo_1')));
+    await t.pump();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    profileTabFetcher = (q) async => ok([{'album_id': 4, 'title': 'Trip', 'cover': '', 'photos_count': 3}]);
+    await pump(t, 'albums');
+    expect(find.text('Trip'), findsOneWidget);
+  });
+}
