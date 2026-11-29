@@ -87,7 +87,11 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
 /// during a build.
 class DockRouteSignal extends NavigatorObserver {
   final ValueNotifier<int> tick = ValueNotifier<int>(0);
-  void _bump() => WidgetsBinding.instance.addPostFrameCallback((_) => tick.value++);
+  void _bump() {
+    final b = WidgetsBinding.instance;
+    b.addPostFrameCallback((_) => tick.value++);
+    b.scheduleFrame();
+  }
   @override
   void didPush(Route route, Route? previousRoute) => _bump();
   @override
