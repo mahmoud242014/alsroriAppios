@@ -7,7 +7,7 @@ const data = {
   'balance_formatted': 'E20.50',
   'transfer': {'enabled': true, 'max': 5, 'max_formatted': 'E5.00'},
   'convert_sources': [
-    {'source': 'points', 'balance': 15.0, 'balance_formatted': 'E15.00'},
+    {'source': 'points', 'balance': 15.0, 'balance_formatted': 'E15.00', 'points': 1500, 'points_per_currency': 100},
     {'source': 'market', 'balance': 0, 'balance_formatted': 'E0.00'},
   ],
 };
@@ -48,7 +48,8 @@ void main() {
   testWidgets('only real functions show: send, top-up link, sources with a balance', (t) async {
     await pump(t, WalletActions(data: data, onChanged: () {}, post: fake));
     expect(find.byKey(const Key('wallet_send')), findsOneWidget);
-    expect(find.byKey(const Key('wallet_topup')), findsOneWidget);
+    expect(find.byKey(const Key('wallet_topup')), findsNothing); // nothing opens outside the app
+    expect(find.byKey(const Key('wallet_pin')), findsOneWidget);
     expect(find.byKey(const Key('convert_points')), findsOneWidget);
     expect(find.byKey(const Key('convert_market')), findsNothing); // zero balance
     await pump(t, WalletActions(data: const {'transfer': {'enabled': false}, 'convert_sources': []}, onChanged: () {}, post: fake));
@@ -60,26 +61,35 @@ void main() {
     await t.tap(find.text('Add to wallet'));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('convert_amount')), '99');
+    await t.enterText(find.byKey(const Key('convert_pin')), '12345678');
     await t.tap(find.byKey(const Key('convert_review')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('convert_confirm')), findsNothing); // above available
     await t.enterText(find.byKey(const Key('convert_amount')), '4.5');
+    await t.enterText(find.byKey(const Key('convert_pin')), '123');
+    await t.tap(find.byKey(const Key('convert_review')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('convert_confirm')), findsNothing); // PIN too short
+    await t.enterText(find.byKey(const Key('convert_pin')), '١٢٣٤٥٦٧٨');
     await t.tap(find.byKey(const Key('convert_review')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('convert_confirm')), findsOneWidget);
+    expect(find.textContaining('450'), findsOneWidget); // 4.5 money = 450 points debited at 100/unit
+    expect(find.textContaining('E4.50'), findsOneWidget);
     expect(calls, isEmpty);
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
     expect(calls, isEmpty);
     await t.tap(find.text('Add to wallet'));
     await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('convert_pin')), '12345678');
     await t.tap(find.byKey(const Key('convert_review')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('convert_confirm')));
     await t.pumpAndSettle();
     expect(calls.length, 1);
     expect(calls[0][0], 'feed/wallet/convert');
-    expect(calls[0][1], {'source': 'points', 'amount': '15'});
+    expect(calls[0][1], {'source': 'points', 'amount': '15', 'wallet_pin': '12345678'});
     expect(changed, 1);
   });
 
@@ -95,10 +105,17 @@ void main() {
     await t.tap(find.byKey(const Key('pick_7')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('send_amount')), '9');
+    await t.enterText(find.byKey(const Key('send_pin')), '12345678');
     await t.tap(find.byKey(const Key('send_go')));
     await t.pumpAndSettle();
     expect(find.textContaining("You can't transfer more than"), findsOneWidget); // site max
     await t.enterText(find.byKey(const Key('send_amount')), '3');
+    await t.enterText(find.byKey(const Key('send_pin')), '');
+    await t.tap(find.byKey(const Key('send_go')));
+    await t.pumpAndSettle();
+    expect(find.text('Please enter your 8-digit PIN code to authorize this transaction'), findsOneWidget); // no PIN
+    expect(calls, isEmpty);
+    await t.enterText(find.byKey(const Key('send_pin')), '12345678');
     reply = {'statusCode': 400, 'body': {'message': 'There is no enough credit'}};
     await t.tap(find.byKey(const Key('send_go')));
     await t.pumpAndSettle();
@@ -108,7 +125,48 @@ void main() {
     await t.pumpAndSettle();
     expect(calls.length, 1);
     expect(calls[0][0], 'feed/wallet/transfer');
-    expect(calls[0][1], {'user_id': '7', 'amount': '3'});
+    expect(calls[0][1], {'user_id': '7', 'amount': '3', 'wallet_pin': '12345678'});
     expect(find.text('There is no enough credit'), findsOneWidget);
   });
+
+  testWidgets('PIN screen: fields obscured, validation, current PIN only when one exists', (t) async {
+    await pump(t, WalletPinScreen(hasPin: false, post: fake), bare: true);
+    expect(find.byKey(const Key('pin_current')), findsNothing);
+    expect(tester0(t, 'pin_new').obscureText, true);
+    await t.enterText(find.byKey(const Key('pin_new')), '1234');
+    await t.tap(find.byKey(const Key('pin_save')));
+    await t.pumpAndSettle();
+    expect(calls, isEmpty);
+    await t.enterText(find.byKey(const Key('pin_new')), '12345678');
+    await t.enterText(find.byKey(const Key('pin_confirm')), '12345679');
+    await t.tap(find.byKey(const Key('pin_save')));
+    await t.pumpAndSettle();
+    expect(calls, isEmpty);
+    await t.enterText(find.byKey(const Key('pin_confirm')), '12345678');
+    await t.tap(find.byKey(const Key('pin_save')));
+    await t.pumpAndSettle();
+    expect(calls.length, 1);
+    expect(calls[0][0], 'feed/wallet/pin');
+    expect(calls[0][1], {'pin': '12345678', 'confirm_pin': '12345678'});
+  });
+
+  testWidgets('PIN change sends the current PIN', (t) async {
+    await pump(t, WalletPinScreen(hasPin: true, post: fake), bare: true);
+    await t.enterText(find.byKey(const Key('pin_current')), '11112222');
+    await t.enterText(find.byKey(const Key('pin_new')), '12345678');
+    await t.enterText(find.byKey(const Key('pin_confirm')), '12345678');
+    await t.tap(find.byKey(const Key('pin_save')));
+    await t.pumpAndSettle();
+    expect(calls[0][1], {'pin': '12345678', 'confirm_pin': '12345678', 'current_pin': '11112222'});
+  });
+
+  test('PIN normalization maps Arabic and Persian digits and rejects the rest', () {
+    expect(normalizePin(' ١٢٣٤٥٦٧٨ '), '12345678');
+    expect(normalizePin('۱۲۳۴۵۶۷۸'), '12345678');
+    expect(normalizePin('12-34 56a78'), '12345678');
+    expect(validPin('1234567'), false);
+    expect(validPin('123456789'), false);
+  });
 }
+
+TextField tester0(WidgetTester t, String k) => t.widget<TextField>(find.byKey(Key(k)));
