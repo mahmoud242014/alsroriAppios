@@ -32,28 +32,68 @@ Map? postMedia(dynamic post) {
   return m is Map ? m : null;
 }
 
-void showSnack(BuildContext context, String message, {VoidCallback? retry}) {
+void showSnack(BuildContext context, String message, {VoidCallback? retry, String retryLabel = 'Retry'}) {
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
   m.showSnackBar(SnackBar(
     content: Text(message),
     action: retry == null
         ? null
-        : SnackBarAction(label: tr('Retry'), onPressed: retry),
+        : SnackBarAction(label: tr(retryLabel), onPressed: retry),
   ));
 }
 
-Future<bool> apiReact(String postId,
-    {required bool remove, String reaction = 'like'}) async {
+/// How one reaction write ended. [unknown] covers a timeout, an exception, a 5xx, a malformed answer and any
+/// non-API response: the server may or may not hold the reaction, so it is neither success nor rejection.
+enum ReactOutcome { ok, rejected, unknown }
+
+@visibleForTesting
+Duration apiReactTimeout = const Duration(seconds: 20);
+
+/// Test seam: re-reads one post (GET feed/post). Null when it could not be read or is not the post asked for.
+Future<Map<String, dynamic>?> Function(String postId) postStateReader = (id) async {
+  final r = await sendAPIRequest('feed/post', queryParameters: {'id': id});
+  final b = r['body'];
+  final d = b is Map ? b['data'] : null;
+  if (r['statusCode'] == 200 && d is Map && d['post_id']?.toString() == id) return Map<String, dynamic>.from(d);
+  return null;
+};
+
+/// Test seam: the reaction write (default: POST to the site API).
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) reactSender =
+    (path, body) => sendAPIRequest(path, method: 'POST', body: body);
+
+Future<ReactOutcome> apiReactOutcome(String postId, {required bool remove, String reaction = 'like'}) async {
   try {
-    final r = remove
-        ? await sendAPIRequest('feed/post/unreact',
-            method: 'POST', body: {'id': postId})
-        : await sendAPIRequest('feed/post/react',
-            method: 'POST', body: {'id': postId, 'reaction': reaction});
-    return r['statusCode'] == 200;
+    final r = await (remove
+            ? reactSender('feed/post/unreact', {'id': postId})
+            : reactSender('feed/post/react', {'id': postId, 'reaction': reaction}))
+        .timeout(apiReactTimeout);
+    final code = r['statusCode'];
+    final b = r['body'];
+    final st = b is Map ? b['status'] : null;
+    if (code == 200 && st == 'success') return ReactOutcome.ok;
+    if (code is int && const [400, 401, 403, 404].contains(code) && st == 'error') return ReactOutcome.rejected;
+    return ReactOutcome.unknown;
   } catch (_) {
-    return false;
+    return ReactOutcome.unknown;
+  }
+}
+
+/// The viewer's real reaction on a post, read after an unknown outcome. Null when it could not be read.
+Future<({bool reacted, String? reaction, int count})?> readReactionTruth(String postId) async {
+  try {
+    final p = await postStateReader(postId).timeout(apiReactTimeout);
+    if (p == null) return null;
+    final reacted = p['i_react'] == true;
+    return (
+      reacted: reacted,
+      reaction: reacted ? (p['i_reaction']?.toString() ?? 'like') : null,
+      count: int.tryParse('${p['reactions_total_count'] ?? 0}') ?? 0
+    );
+  } catch (_) {
+    return null;
   }
 }
 
