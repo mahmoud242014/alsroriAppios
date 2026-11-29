@@ -1,4 +1,4 @@
-import '../feed/profile_screen.dart' show profileBlockSupported, profileBlockApi;
+import '../feed/profile_screen.dart' show profileBlockApi;
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -201,7 +201,7 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
                 ),
               ),
               // Privacy actions
-              if (!isGroup && profileBlockSupported)
+              if (!isGroup)
                 MenuTile(
                   onTab: isBlocking ? () {} : blockUser,
                   title: isBlocking ? tr('Blocking...') : tr('Block User'),
