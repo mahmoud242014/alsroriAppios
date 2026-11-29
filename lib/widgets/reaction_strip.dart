@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'reaction_art.dart';
 
 /// What one reaction looks like in the strip.
 typedef ReactionLook = ({IconData icon, Color color, String label});
@@ -21,7 +22,8 @@ class ReactionStripController {
   bool get isOpen => _entry != null;
 
   /// [anchor] is the global rect of the button the strip floats above.
-  void show(BuildContext context, {
+  void show(
+    BuildContext context, {
     required Rect anchor,
     required List<String> types,
     required String? selected,
@@ -35,17 +37,23 @@ class ReactionStripController {
     _order = rtl ? types.reversed.toList() : List.of(types);
     _onPick = onPick;
     final screen = MediaQuery.of(context).size;
-    itemW = ((screen.width - 16 - padH * 2) / _order.length).clamp(30.0, maxItemW);
+    itemW =
+        ((screen.width - 16 - padH * 2) / _order.length).clamp(30.0, maxItemW);
     final w = _order.length * itemW + padH * 2;
     var left = anchor.center.dx - w / 2;
     left = left.clamp(8.0, (screen.width - w - 8).clamp(8.0, double.infinity));
-    final top = (anchor.top - pillH - 6).clamp(MediaQuery.of(context).padding.top + 4, double.infinity);
+    final top = (anchor.top - pillH - 6)
+        .clamp(MediaQuery.of(context).padding.top + 4, double.infinity);
     _pill = Rect.fromLTWH(left, top, w, pillH);
     hover.value = null;
     _entry = OverlayEntry(builder: (ctx) {
       return Stack(children: [
         Positioned.fill(
-          child: GestureDetector(key: const Key('reaction_strip_barrier'), behavior: HitTestBehavior.translucent, onTap: dismiss, child: const SizedBox.expand()),
+          child: GestureDetector(
+              key: const Key('reaction_strip_barrier'),
+              behavior: HitTestBehavior.translucent,
+              onTap: dismiss,
+              child: const SizedBox.expand()),
         ),
         Positioned(
           left: _pill.left,
@@ -57,7 +65,9 @@ class ReactionStripController {
             child: Material(
               key: const Key('reaction_strip'),
               elevation: 8,
-              color: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF2C2C2E) : Colors.white,
+              color: Theme.of(ctx).brightness == Brightness.dark
+                  ? const Color(0xFF2C2C2E)
+                  : Colors.white,
               borderRadius: BorderRadius.circular(pillH / 2),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: padH),
@@ -126,21 +136,41 @@ class _Item extends StatelessWidget {
   final bool hovered, selected;
   final double width;
   final VoidCallback onTap;
-  const _Item({super.key, required this.type, required this.look, required this.imageUrl, required this.hovered, required this.selected, required this.width, required this.onTap});
+  const _Item(
+      {super.key,
+      required this.type,
+      required this.look,
+      required this.imageUrl,
+      required this.hovered,
+      required this.selected,
+      required this.width,
+      required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final face = imageUrl.isNotEmpty
-        ? CachedNetworkImage(imageUrl: imageUrl, width: width - 10, height: width - 10, errorWidget: (_, __, ___) => _icon())
-        : _icon();
+        ? CachedNetworkImage(
+            imageUrl: imageUrl,
+            width: width - 10,
+            height: width - 10,
+            errorWidget: (_, __, ___) => _icon())
+        : reactionFace(type, width - 10, fallback: _icon());
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: SizedBox(
         width: width,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedScale(scale: hovered ? 1.35 : 1.0, duration: const Duration(milliseconds: 120), child: Semantics(label: look.label, button: true, child: face)),
-          SizedBox(height: 6, child: selected ? Icon(Icons.circle, size: 5, color: Theme.of(context).colorScheme.primary) : null),
+          AnimatedScale(
+              scale: hovered ? 1.35 : 1.0,
+              duration: const Duration(milliseconds: 120),
+              child: Semantics(label: look.label, button: true, child: face)),
+          SizedBox(
+              height: 6,
+              child: selected
+                  ? Icon(Icons.circle,
+                      size: 5, color: Theme.of(context).colorScheme.primary)
+                  : null),
         ]),
       ),
     );
@@ -152,4 +182,20 @@ class _Item extends StatelessWidget {
         decoration: BoxDecoration(color: look.color, shape: BoxShape.circle),
         child: Icon(look.icon, size: 20, color: Colors.white),
       );
+}
+
+/// The site's own reaction picture for [type] (bundled copy of content/uploads/reactions), with a
+/// colored icon if the file is missing.
+Widget reactionFace(String type, double size, {Widget? fallback, Key? key}) {
+  final bytes = reactionPngBytes(type);
+  if (bytes == null) return fallback ?? SizedBox(key: key, width: size, height: size);
+  return Image.memory(
+    bytes,
+    key: key,
+    gaplessPlayback: true,
+    width: size,
+    height: size,
+    errorBuilder: (_, __, ___) =>
+        fallback ?? SizedBox(width: size, height: size),
+  );
 }
