@@ -69,6 +69,9 @@ void main() {
       await t.tap(find.byKey(const Key('wallet_send')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('unavailable-dialog')), findsOneWidget);
+      // the dialog names the action that was closed (send), not only the generic text
+      expect(find.byKey(const ValueKey('unavailable-reason')), findsOneWidget);
+      expect(find.text('Sending money is temporarily unavailable in the app.'), findsOneWidget);
       expect(find.byType(SendMoneyScreen), findsNothing);
       await t.tap(find.byType(TextButton).last);
       await t.pumpAndSettle();
@@ -148,5 +151,17 @@ void main() {
     walletCapsAt = DateTime.now().subtract(walletCapsTtl + const Duration(seconds: 1));
     capsFetcher = (p) async => {'statusCode': 500, 'body': {}};
     expect(await capBlockedRefreshing('transfer'), true);
+  });
+
+  test('each gated money action has its own reason; unknown flags have none', () {
+    final seen = <String>{};
+    for (final f in ['transfer', 'convert', 'withdraw', 'points_withdraw', 'topup_bank', 'ads_write', 'pin_reset']) {
+      final r = unavailableReason(f);
+      expect(r, isNotEmpty, reason: f);
+      seen.add(r);
+    }
+    expect(seen.length, 7);
+    expect(unavailableReason(null), '');
+    expect(unavailableReason('something_else'), '');
   });
 }
