@@ -224,16 +224,39 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       _reacted = !snapR;
       _count = snapR ? (snapC > 0 ? snapC - 1 : 0) : snapC + 1;
     });
-    final ok = await apiReact(widget.post['post_id'].toString(), remove: snapR);
+    final id = widget.post['post_id'].toString();
+    final outcome = await apiReactOutcome(id, remove: snapR);
+    if (!mounted) return;
+    if (outcome == ReactOutcome.ok) {
+      setState(() => _busy = false);
+      return;
+    }
+    if (outcome == ReactOutcome.rejected) {
+      setState(() {
+        _busy = false;
+        _reacted = snapR;
+        _count = snapC;
+      });
+      showSnack(context, tr('Could not save your reaction'), retry: _like);
+      return;
+    }
+    /* unknown: the server may hold it. Keep the choice shown, never resend, and read the real state back */
+    showSnack(context, tr('Reaction not confirmed. Checking the post.'));
+    final truth = await readReactionTruth(id);
     if (!mounted) return;
     setState(() {
       _busy = false;
-      if (!ok) {
-        _reacted = snapR;
-        _count = snapC;
+      if (truth != null) {
+        _reacted = truth.reacted;
+        _count = truth.count;
       }
     });
-    if (!ok) showSnack(context, tr('Could not save your reaction'), retry: _like);
+    if (truth == null) {
+      showSnack(context, tr('Reaction not confirmed. Could not check the post.'));
+    } else {
+      final saved = truth.reacted == !snapR;
+      showSnack(context, saved ? tr('Reaction saved') : tr('Could not save your reaction'));
+    }
   }
 
   @override
