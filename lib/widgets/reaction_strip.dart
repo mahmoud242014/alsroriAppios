@@ -1,0 +1,155 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+/// What one reaction looks like in the strip.
+typedef ReactionLook = ({IconData icon, Color color, String label});
+
+/// Floating reaction strip: a rounded pill above the action row. Hold the button, slide over a
+/// reaction (it grows) and release to choose it, or lift the finger and tap one. A tap anywhere else
+/// closes it. Items are laid out in reading order for the current direction (RTL puts the first
+/// reaction at the right), like the website.
+class ReactionStripController {
+  OverlayEntry? _entry;
+  final ValueNotifier<int?> hover = ValueNotifier<int?>(null);
+  Rect _pill = Rect.zero;
+  List<String> _order = const [];
+  late void Function(String) _onPick;
+
+  static const double maxItemW = 46, padH = 8, pillH = 58;
+  double itemW = maxItemW;
+
+  bool get isOpen => _entry != null;
+
+  /// [anchor] is the global rect of the button the strip floats above.
+  void show(BuildContext context, {
+    required Rect anchor,
+    required List<String> types,
+    required String? selected,
+    required ReactionLook Function(String) look,
+    String Function(String)? imageUrl,
+    required void Function(String) onPick,
+  }) {
+    dismiss();
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    _order = rtl ? types.reversed.toList() : List.of(types);
+    _onPick = onPick;
+    final screen = MediaQuery.of(context).size;
+    itemW = ((screen.width - 16 - padH * 2) / _order.length).clamp(30.0, maxItemW);
+    final w = _order.length * itemW + padH * 2;
+    var left = anchor.center.dx - w / 2;
+    left = left.clamp(8.0, (screen.width - w - 8).clamp(8.0, double.infinity));
+    final top = (anchor.top - pillH - 6).clamp(MediaQuery.of(context).padding.top + 4, double.infinity);
+    _pill = Rect.fromLTWH(left, top, w, pillH);
+    hover.value = null;
+    _entry = OverlayEntry(builder: (ctx) {
+      return Stack(children: [
+        Positioned.fill(
+          child: GestureDetector(key: const Key('reaction_strip_barrier'), behavior: HitTestBehavior.translucent, onTap: dismiss, child: const SizedBox.expand()),
+        ),
+        Positioned(
+          left: _pill.left,
+          top: _pill.top,
+          width: _pill.width,
+          height: _pill.height,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Material(
+              key: const Key('reaction_strip'),
+              elevation: 8,
+              color: Theme.of(ctx).brightness == Brightness.dark ? const Color(0xFF2C2C2E) : Colors.white,
+              borderRadius: BorderRadius.circular(pillH / 2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: padH),
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: hover,
+                  builder: (_, h, __) => Row(children: [
+                    for (var i = 0; i < _order.length; i++)
+                      _Item(
+                        key: Key('reaction_item_${_order[i]}'),
+                        type: _order[i],
+                        look: look(_order[i]),
+                        imageUrl: imageUrl?.call(_order[i]) ?? '',
+                        hovered: h == i,
+                        selected: selected == _order[i],
+                        width: itemW,
+                        onTap: () => _pick(_order[i]),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
+    });
+    overlay.insert(_entry!);
+  }
+
+  int? _indexAt(Offset p) {
+    if (_entry == null) return null;
+    final band = _pill.inflate(24);
+    if (!band.contains(p)) return null;
+    final i = ((p.dx - _pill.left - padH) / itemW).floor();
+    return i >= 0 && i < _order.length ? i : null;
+  }
+
+  /// Finger moved while holding the button.
+  void moveTo(Offset global) => hover.value = _indexAt(global);
+
+  /// Finger lifted after holding: choose what it is over, otherwise stay open for a tap.
+  void release(Offset global) {
+    final i = _indexAt(global);
+    if (i != null) {
+      _pick(_order[i]);
+    } else {
+      hover.value = null;
+    }
+  }
+
+  void _pick(String type) {
+    final cb = _onPick;
+    dismiss();
+    cb(type);
+  }
+
+  void dismiss() {
+    _entry?.remove();
+    _entry = null;
+    hover.value = null;
+  }
+}
+
+class _Item extends StatelessWidget {
+  final String type, imageUrl;
+  final ReactionLook look;
+  final bool hovered, selected;
+  final double width;
+  final VoidCallback onTap;
+  const _Item({super.key, required this.type, required this.look, required this.imageUrl, required this.hovered, required this.selected, required this.width, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final face = imageUrl.isNotEmpty
+        ? CachedNetworkImage(imageUrl: imageUrl, width: width - 10, height: width - 10, errorWidget: (_, __, ___) => _icon())
+        : _icon();
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: width,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          AnimatedScale(scale: hovered ? 1.35 : 1.0, duration: const Duration(milliseconds: 120), child: Semantics(label: look.label, button: true, child: face)),
+          SizedBox(height: 6, child: selected ? Icon(Icons.circle, size: 5, color: Theme.of(context).colorScheme.primary) : null),
+        ]),
+      ),
+    );
+  }
+
+  Widget _icon() => Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: look.color, shape: BoxShape.circle),
+        child: Icon(look.icon, size: 20, color: Colors.white),
+      );
+}
