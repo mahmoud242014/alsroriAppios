@@ -485,10 +485,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                             Text(
                               (isTrue(widget.user!['user_is_online']))
                                   ? context.tr("Online")
-                                  : timeago.format(
-                                      convertedTime(
-                                          widget.user!['user_last_seen']),
-                                      locale: languageCode),
+                                  : ('${widget.user!['user_last_seen'] ?? ''}'.isEmpty
+                                      ? '' /* opened from a profile that has no last-seen: show nothing, not a made-up time */
+                                      : timeago.format(
+                                          convertedTime(
+                                              widget.user!['user_last_seen']),
+                                          locale: languageCode)),
                               style: TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.normal),
                             ),
