@@ -114,7 +114,7 @@ void main() {
     postStateReader = (id) async => {'post_id': id, 'i_react': false, 'reactions_total_count': 0};
     await open(t);
     await like(t);
-    expect(find.text('Could not save your reaction'), findsOneWidget);
+    expect(find.text('Your reaction is not currently shown on the post. It may still be saved.'), findsOneWidget);
     expect(find.byType(SnackBarAction), findsNothing, reason: 'after unknown plus mismatch there is no action that resends the uncertain write');
     expect(find.descendant(of: find.byKey(const ValueKey('watch-like')), matching: find.text('0')), findsOneWidget);
     expect(sent.length, 1);
