@@ -574,5 +574,10 @@
   "The amount is deducted now. If the admin declines, it is returned.": "The amount is deducted now. If the admin declines, it is returned.",
   "WhatsApp (optional)": "WhatsApp (optional)",
   "Withdrawals are turned off by the site.": "Withdrawals are turned off by the site.",
-  "Your wallet is credited only after the admin accepts the receipt.": "Your wallet is credited only after the admin accepts the receipt."
+  "Your wallet is credited only after the admin accepts the receipt.": "Your wallet is credited only after the admin accepts the receipt.",
+  "Points deducted now": "Points deducted now",
+  "Cash payout after approval": "Cash payout after approval",
+  "Deducted from wallet now": "Deducted from wallet now",
+  "If the admin declines, the points are returned to you. Nothing is paid out.": "If the admin declines, the points are returned to you. Nothing is paid out.",
+  "If the admin declines, the money is returned to your wallet.": "If the admin declines, the money is returned to your wallet."
 }
