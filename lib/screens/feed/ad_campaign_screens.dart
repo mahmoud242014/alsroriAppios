@@ -75,13 +75,46 @@ Future<bool> capBlockedRefreshing(String key) async {
   }
   return capBlocked(key);
 }
-Future<void> showUnavailable(BuildContext context) async {
+/// What the user wanted to do, per capability flag. The flag is a runtime server flag; the text only
+/// explains which action is closed. It never opens anything: the gate itself is capBlocked.
+String unavailableReason(String? flag) {
+  switch (flag) {
+    case 'transfer':
+      return tr('Sending money is temporarily unavailable in the app.');
+    case 'convert':
+      return tr('Converting a balance to your wallet is temporarily unavailable in the app.');
+    case 'withdraw':
+      return tr('Withdrawing earnings is temporarily unavailable in the app.');
+    case 'points_withdraw':
+      return tr('Withdrawing points is temporarily unavailable in the app.');
+    case 'topup_bank':
+      return tr('Wallet recharge is temporarily unavailable in the app.');
+    case 'ads_write':
+      return tr('Creating or changing ad campaigns is temporarily unavailable in the app.');
+    case 'pin_reset':
+      return tr('Wallet PIN reset is temporarily unavailable in the app.');
+    default:
+      return '';
+  }
+}
+
+Future<void> showUnavailable(BuildContext context, [String? flag]) async {
   final m = walletCaps?['unavailable_message']?.toString();
+  final reason = unavailableReason(flag);
+  final general = m != null && m.isNotEmpty ? m : tr('Temporarily unavailable in the app while payment safeguards are reviewed. Your balance and history are unaffected.');
   await showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
       key: const ValueKey('unavailable-dialog'),
-      content: Text(m != null && m.isNotEmpty ? m : tr('Temporarily unavailable in the app while payment safeguards are reviewed. Your balance and history are unaffected.')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (reason.isNotEmpty) Text(reason, key: const ValueKey('unavailable-reason'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (reason.isNotEmpty) const SizedBox(height: 8),
+          Text(general),
+        ],
+      ),
       actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
     ),
   );
@@ -249,7 +282,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   Future<void> _submit() async {
     if (await capBlockedRefreshing('ads_write')) {
       if (!mounted) return;
-      await showUnavailable(context);
+      await showUnavailable(context, 'ads_write');
       return;
     }
     if (_busy || _uploading) return;
@@ -436,7 +469,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
 Future<bool> campaignAction(BuildContext context, Map c, String action, {AdsPost? post}) async {
   if (await capBlockedRefreshing('ads_write')) {
     if (!context.mounted) return false;
-    await showUnavailable(context);
+    await showUnavailable(context, 'ads_write');
     return false;
   }
   final send = post ?? defaultAdsPost;
