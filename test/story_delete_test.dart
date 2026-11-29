@@ -99,7 +99,10 @@ void main() {
     var status = 500;
     storyDeleteApi = (id) async {
       calls.add(id);
-      return {'statusCode': status, 'body': {}};
+      return {
+        'statusCode': status,
+        'body': status == 200 ? {'status': 'success', 'data': {'deleted': true, 'media_id': id}} : {}
+      };
     };
     await mockNetworkImagesFor(() async {
       await t.pumpWidget(app(StoryViewerScreen(initialGroup: 0, groups: [
