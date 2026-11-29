@@ -332,6 +332,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   int _count = 0;
   int _comments = 0;
   bool _busy = false;
+  bool _burst = false;
   bool get _on => widget.active && widget.visible;
 
   @override
@@ -498,8 +499,13 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     return Stack(fit: StackFit.expand, children: [
       GestureDetector(
         onTap: _tap,
+        /* default double-tap reaction is Like, same as on photos; it never removes a reaction */
         onDoubleTap: () {
           if (!_reacted) _toggleLike();
+          setState(() => _burst = true);
+          Future.delayed(const Duration(milliseconds: 700), () {
+            if (mounted) setState(() => _burst = false);
+          });
         },
         child: Container(
           color: Colors.black,
@@ -515,6 +521,19 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               : (thumb.isNotEmpty
                   ? CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover)
                   : const SizedBox.expand()),
+        ),
+      ),
+      IgnorePointer(
+        child: Center(
+          child: AnimatedScale(
+            scale: _burst ? 1.0 : 0.4,
+            duration: const Duration(milliseconds: 220),
+            child: AnimatedOpacity(
+              opacity: _burst ? 1 : 0,
+              duration: const Duration(milliseconds: 220),
+              child: const Icon(Icons.thumb_up, key: Key('reel_double_tap_burst'), size: 96, color: Colors.white),
+            ),
+          ),
         ),
       ),
       if (!ready && !_failed && widget.active && widget.visible)
@@ -593,9 +612,9 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         right: 10,
         bottom: 40 + MediaQuery.paddingOf(context).bottom,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _rail(_reacted ? Icons.favorite : Icons.favorite_border, '$_count',
+          _rail(_reacted ? Icons.thumb_up : Icons.thumb_up_outlined, '$_count',
               _toggleLike,
-              color: _reacted ? const Color(0xFFFF3B5C) : Colors.white,
+              color: _reacted ? const Color(0xFF1877F2) : Colors.white,
               key: const ValueKey('reel-like')),
           _rail(Icons.mode_comment_outlined, '$_comments', () {
             showCommentsSheet(context, post['post_id'].toString(),
