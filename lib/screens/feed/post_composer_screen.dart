@@ -30,6 +30,14 @@ class PostComposerScreen extends ConsumerStatefulWidget {
 }
 
 class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
+  final ScrollController _toolCtl = ScrollController();
+  bool _cue = true;
+  void _onTool() {
+    if (!_toolCtl.hasClients) return;
+    final more = _toolCtl.position.pixels < _toolCtl.position.maxScrollExtent - 1;
+    if (more != _cue) setState(() => _cue = more);
+  }
+
   static const _maxPhotos = 10;
   final _controller = TextEditingController();
   final _picker = ImagePicker();
@@ -135,6 +143,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   @override
   void initState() {
     super.initState();
+    _toolCtl.addListener(_onTool);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onTool());
     _loadModules();
     _loadOptions();
   }
@@ -204,6 +214,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
   @override
   void dispose() {
+    _toolCtl.dispose();
     _locCtl.dispose();
     for (final c in _pollCtl) {
       c.dispose();
@@ -554,7 +565,15 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
             SizedBox(
               height: 76,
               child: Stack(children: [
-              ListView(
+              NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _onTool();
+                  });
+                  return false;
+                },
+                child: ListView(
+                controller: _toolCtl,
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
@@ -571,6 +590,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                     _opt(const ValueKey('pick-reel'), Icons.movie_creation_outlined, const Color(0xFFF7B928), tr('Reel'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel')),
                 ],
               ),
+              ),
+              if (_cue)
               PositionedDirectional(
                 end: 0,
                 top: 0,
