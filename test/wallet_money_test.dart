@@ -130,6 +130,11 @@ void main() {
     await fillWd(t, amount: '60');
     await tapKey(t, 'withdraw_submit');
     expect(find.textContaining('6000'), findsOneWidget); // 60 x 100 points
+    final rv = find.byKey(const ValueKey('money-review'));
+    expect(find.descendant(of: rv, matching: find.textContaining('Points deducted now')), findsOneWidget);
+    expect(find.descendant(of: rv, matching: find.textContaining('Cash payout after approval')), findsOneWidget);
+    expect(find.descendant(of: rv, matching: find.textContaining('points are returned')), findsOneWidget);
+    expect(find.descendant(of: rv, matching: find.textContaining('Deducted from wallet now')), findsNothing);
     await t.tap(find.byKey(const ValueKey('money-confirm')));
     await t.pumpAndSettle();
     expect(calls.single[0], 'feed/points/withdraw');
