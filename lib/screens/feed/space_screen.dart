@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,15 +9,28 @@ import '../../widgets/post_engagement.dart';
 import 'feed_screen.dart' show PostCard;
 
 /// key = "type|id" where type is page | group | event
+/// Test seam: replaces the GET feed/space call (type, id) -> response map like sendAPIRequest returns.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String type, String id)? debugSpaceLoader;
+
+/// Test seam: replaces the POST feed/connect call of Like / Join / Go (action, id). Never called by opening a screen.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String action, String id)? debugConnectSender;
+
+/// A page, group or event id the site accepts: a positive integer (the server rejects empty and non-numeric ids with 400).
+bool isSpaceId(Object? id) => RegExp(r'^[1-9][0-9]*$').hasMatch((id ?? '').toString());
+
 final _spaceProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, key) async {
   final p = key.split('|');
-  final r = await sendAPIRequest('feed/space', queryParameters: {'type': p[0], 'id': p[1]});
+  final r = debugSpaceLoader != null
+      ? await debugSpaceLoader!(p[0], p[1])
+      : await sendAPIRequest('feed/space', queryParameters: {'type': p[0], 'id': p[1]});
   if (r['statusCode'] != 200) throw 'error';
   return Map<String, dynamic>.from(r['body']['data'] as Map);
-});
+}, retry: (_, __) => null /* a 404/400 is the site's answer (secret, disabled, bad id): show it, never re-ask on a timer */);
 
 /// Page, group or event detail: header, join/like/go actions and its posts.
-/// Posting inside a page/group/event and admin tools are not in the app yet.
+/// Reads GET feed/space (the site applies secret/closed/locked rules: 404 or locked=true). Posting inside a page/group/event and admin tools are not in the app yet.
 class SpaceScreen extends ConsumerStatefulWidget {
   final String type;
   final String id;
@@ -37,7 +51,10 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
     setState(() => _busy = true);
     var ok = false;
     try {
-      ok = (await sendAPIRequest('feed/connect', method: 'POST', body: {'do': action, 'id': widget.id}))['statusCode'] == 200;
+      ok = (debugConnectSender != null
+              ? await debugConnectSender!(action, widget.id)
+              : await sendAPIRequest('feed/connect', method: 'POST', body: {'do': action, 'id': widget.id}))['statusCode'] ==
+          200;
     } catch (_) {}
     if (!mounted) return;
     setState(() {
@@ -100,14 +117,18 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
           final posts = (d['posts'] as List?) ?? const [];
           final cover = (info['cover'] ?? '').toString();
           final pic = (info['picture'] ?? '').toString();
-          final meta = <String>[
+          /* each fact is its own text run (date, place, counts), so right-to-left text never reorders them into one string */
+          String iso(String v) => '\u2066$v\u2069';
+          final metaRuns = <String>[
             if (widget.type == 'event') ...[
-              (info['start'] ?? '').toString(),
-              (info['location'] ?? '').toString(),
-              '${info['count'] ?? 0} ${tr('going')} · ${info['interested'] ?? 0} ${tr('interested')}',
+              if ((info['start'] ?? '').toString().isNotEmpty) iso('${info['start']}'),
+              if ((info['location'] ?? '').toString().isNotEmpty) '${info['location']}',
             ] else
-              '${info['count'] ?? 0} ${widget.type == 'page' ? tr('likes') : tr('members')}',
-          ].where((e) => e.isNotEmpty).toList();
+              '${iso('${info['count'] ?? 0}')} ${widget.type == 'page' ? tr('likes') : tr('members')}',
+          ];
+          final eventCounts = widget.type == 'event'
+              ? '${iso('${info['count'] ?? 0}')} ${tr('going')}  ·  ${iso('${info['interested'] ?? 0}')} ${tr('interested')}'
+              : '';
           return ListView(padding: const EdgeInsets.only(bottom: 96), children: [
             if (cover.isNotEmpty)
               AspectRatio(aspectRatio: 16 / 7, child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const SizedBox()))
@@ -122,7 +143,8 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                   Expanded(child: Text(decodeHtml('${info['title']}'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
                 ]),
                 const SizedBox(height: 8),
-                Text(meta.join(' · '), style: const TextStyle(color: Colors.grey)),
+                for (final r in metaRuns) Text(r, style: const TextStyle(color: Colors.grey)),
+                if (eventCounts.isNotEmpty) Text(eventCounts, key: const Key('space_event_counts'), style: const TextStyle(color: Colors.grey)),
                 if ((info['description'] ?? '').toString().isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
                 const SizedBox(height: 12),
