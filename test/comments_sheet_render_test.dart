@@ -78,6 +78,27 @@ void main() {
         'comments sheet, Arabic 320 px, keyboard open and reply composer, light then dark',
         (t) async {
       final darkN = ValueNotifier(false);
+      commentRepliesFetcher = (id) async => {
+            'statusCode': 200,
+            'body': {
+              'data': [
+                {
+                  'comment_id': '11',
+                  'author_name': 'Hana Ali',
+                  'text_plain': 'رد أول على التعليق',
+                  'replies': '0',
+                  'reactions_total_count': '1'
+                },
+                {
+                  'comment_id': '12',
+                  'author_name': 'Omar',
+                  'text_plain': 'رد ثان',
+                  'replies': '0',
+                  'reactions_total_count': '0'
+                },
+              ]
+            }
+          };
       final prev = FlutterError.onError;
       FlutterError.onError = (d) {
         final m = d.exceptionAsString();
@@ -148,6 +169,16 @@ void main() {
         }
 
         await save('closed');
+        /* loaded replies: the thread line wraps each reply */
+        await t.tap(find.byKey(const ValueKey('vr-1')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.byKey(const ValueKey('thread-11')), findsOneWidget,
+            reason: 'loaded reply is drawn inside the thread line');
+        expect(find.byKey(const ValueKey('thread-12')), findsOneWidget);
+        expect(find.byKey(const ValueKey('thread-1')), findsNothing,
+            reason: 'top-level comments have no thread line');
+        await save('replies');
         /* reply to the first comment, then open the keyboard (simulated inset) */
         await t.tap(find.byKey(const ValueKey('cr-1')));
         await t.pump();
