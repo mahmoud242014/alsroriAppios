@@ -724,5 +724,12 @@
   "Where are you?": "أين أنت؟",
   "Feeling or activity": "الشعور أو النشاط",
   "Wallet recharge is not available on Alsrori right now.": "شحن المحفظة غير متاح على الصرورية حاليًا.",
-  "Comment as": "التعليق باسم"
+  "Comment as": "التعليق باسم",
+  "Sending money is temporarily unavailable in the app.": "إرسال الأموال غير متاح مؤقتًا داخل التطبيق.",
+  "Converting a balance to your wallet is temporarily unavailable in the app.": "تحويل الرصيد إلى المحفظة غير متاح مؤقتًا داخل التطبيق.",
+  "Withdrawing earnings is temporarily unavailable in the app.": "سحب الأرباح غير متاح مؤقتًا داخل التطبيق.",
+  "Withdrawing points is temporarily unavailable in the app.": "سحب النقاط غير متاح مؤقتًا داخل التطبيق.",
+  "Wallet recharge is temporarily unavailable in the app.": "شحن المحفظة غير متاح مؤقتًا داخل التطبيق.",
+  "Creating or changing ad campaigns is temporarily unavailable in the app.": "إنشاء الحملات الإعلانية أو تعديلها غير متاح مؤقتًا داخل التطبيق.",
+  "Wallet PIN reset is temporarily unavailable in the app.": "إعادة تعيين رمز المحفظة غير متاح مؤقتًا داخل التطبيق."
 }
