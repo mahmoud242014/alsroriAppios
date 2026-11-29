@@ -158,7 +158,7 @@ class _RechargeBankScreenState extends State<RechargeBankScreen> {
     setState(() => _err = null);
     if (await capBlockedRefreshing('topup_bank')) {
       if (!mounted) return;
-      await showUnavailable(context);
+      await showUnavailable(context, 'topup_bank');
       return;
     }
     if (!mounted) return;
@@ -315,7 +315,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     final flag = widget.points ? 'points_withdraw' : 'withdraw';
     if (await capBlockedRefreshing(flag)) {
       if (!mounted) return;
-      await showUnavailable(context);
+      await showUnavailable(context, flag);
       return;
     }
     if (!mounted) return;
@@ -459,7 +459,7 @@ class _PinResetRequestScreenState extends State<PinResetRequestScreen> {
     setState(() => _err = null);
     if (await capBlockedRefreshing('pin_reset')) {
       if (!mounted) return;
-      await showUnavailable(context);
+      await showUnavailable(context, 'pin_reset');
       return;
     }
     if (!mounted) return;
