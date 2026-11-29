@@ -3,6 +3,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'wallet_actions.dart';
+import 'wallet_overview.dart';
+import 'points_screen.dart' show PointsScreen;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
@@ -486,6 +488,8 @@ class WalletTab extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
+              WalletOverview(data: d),
+              const SizedBox(height: 8),
               WalletActions(data: d, onChanged: () => ref.invalidate(walletProvider)),
               const SizedBox(height: 8),
               for (final t in tx.cast<Map>())
@@ -495,7 +499,7 @@ class WalletTab extends ConsumerWidget {
                   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     // counterparty comes from the row's own node_id (user/tip/chat/call); direction from its own type
                     if (_s(t['user_fullname']).isNotEmpty) Text('${_s(t['type']) == 'out' ? tr('To') : tr('From')}: ${_s(t['user_fullname'])}'),
-                    Align(alignment: AlignmentDirectional.centerStart, child: Text(_s(t['date']), textDirection: ui.TextDirection.ltr)),
+                    Align(alignment: AlignmentDirectional.centerStart, child: Text(walletLocalTime(_s(t['date'])), textDirection: ui.TextDirection.ltr)),
                   ]),
                   trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted'])}', textDirection: ui.TextDirection.ltr),
                 ),
@@ -504,6 +508,7 @@ class WalletTab extends ConsumerWidget {
               Card(
                 child: ListTile(
                   title: Text(tr('Points')),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PointsScreen())),
                   trailing: Text(_s(d['points']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 ),
               ),
