@@ -2,10 +2,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chewie/chewie.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../utilities/functions.dart';
+import '../../widgets/in_app_link.dart';
 import '../../widgets/post_engagement.dart' show decodeHtml;
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
@@ -194,7 +194,7 @@ class MovieScreen extends StatelessWidget {
           } else if (type == 'uploaded' || type == 'link') {
             player = _NetworkPlayer(url: src);
           } else {
-            player = _Box(child: FilledButton.icon(onPressed: () => launchUrl(Uri.parse(src), mode: LaunchMode.externalApplication), icon: const Icon(Icons.play_arrow), label: Text(tr('Watch'))));
+            player = _Box(child: FilledButton.icon(onPressed: () => openInApp(context, src), icon: const Icon(Icons.play_arrow), label: Text(tr('Watch'))));
           }
           return ListView(children: [
             player,
@@ -269,7 +269,7 @@ class _NetworkPlayerState extends State<_NetworkPlayer> {
   @override
   Widget build(BuildContext context) {
     if (_err) {
-      return _Box(child: FilledButton.icon(onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new), label: Text(tr('Watch'))));
+      return _Box(child: FilledButton.icon(onPressed: () => openInApp(context, widget.url), icon: const Icon(Icons.open_in_new), label: Text(tr('Watch'))));
     }
     if (_cc == null) return const _Box(child: CircularProgressIndicator());
     return AspectRatio(aspectRatio: _vc!.value.aspectRatio, child: Chewie(controller: _cc!));
@@ -301,7 +301,7 @@ class GameScreen extends StatelessWidget {
             const SizedBox(height: 16),
             FilledButton.icon(
               key: const ValueKey('play-game'),
-              onPressed: () => launchUrl(Uri.parse(_s(g['source'])), mode: LaunchMode.externalApplication),
+              onPressed: () => openInApp(context, _s(g['source'])),
               icon: const Icon(Icons.sports_esports),
               label: Text(tr('Play')),
             ),
