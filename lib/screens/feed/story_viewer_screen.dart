@@ -101,6 +101,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
             return _StoryAdPage(
               key: ValueKey('story-ad-${slot.index}'),
               ad: _ads[slot.index % _ads.length],
+              current: index == _currentGroup,
               onFinished: _nextAuthor,
             );
           }
@@ -448,15 +449,21 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 /// Sponsored story page: shows for 5 seconds, then moves on. Skippable with the close control.
 class _StoryAdPage extends StatefulWidget {
   final Map ad;
+  final bool current; // this page is the one the pager shows
   final VoidCallback onFinished;
-  const _StoryAdPage({super.key, required this.ad, required this.onFinished});
+  const _StoryAdPage({super.key, required this.ad, required this.onFinished, this.current = true});
 
   @override
   State<_StoryAdPage> createState() => _StoryAdPageState();
 }
 
+/// The 5 s auto-advance timer is unchanged: it starts when the page is built and keeps running
+/// even while another route covers the viewer (existing behavior, not redesigned). Only the ad
+/// VIDEO follows visibility: it plays while this is the current page and no route is on top.
 class _StoryAdPageState extends State<_StoryAdPage> {
   Timer? _timer;
+  Animation<double>? _sec;
+  bool _covered = false;
 
   @override
   void initState() {
@@ -464,12 +471,30 @@ class _StoryAdPageState extends State<_StoryAdPage> {
     _timer = Timer(const Duration(seconds: 5), widget.onFinished);
   }
 
+  bool _computeCovered() => !(ModalRoute.of(context)?.isCurrent ?? true);
+
+  void _secStatus(AnimationStatus st) {
+    final c = _computeCovered();
+    if (c != _covered && mounted) setState(() => _covered = c);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sec?.removeStatusListener(_secStatus);
+    _sec = ModalRoute.of(context)?.secondaryAnimation;
+    _sec?.addStatusListener(_secStatus);
+    _covered = _computeCovered();
+  }
+
   @override
   void dispose() {
+    _sec?.removeStatusListener(_secStatus);
     _timer?.cancel();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => FullScreenAd(ad: widget.ad, onClose: widget.onFinished);
+  Widget build(BuildContext context) =>
+      FullScreenAd(ad: widget.ad, onClose: widget.onFinished, active: widget.current && !_covered);
 }
