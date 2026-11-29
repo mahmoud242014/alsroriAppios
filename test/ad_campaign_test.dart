@@ -6,7 +6,7 @@ import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
 import 'package:alsrori_app/screens/feed/account_overview_screens.dart';
 
 const info = {'wallet_balance_formatted': 'E933.50', 'cost_per_click_formatted': 'E0.05', 'cost_per_view_formatted': 'E0.01'};
-const camp = {'campaign_id': '11', 'campaign_title': 'Sale', 'campaign_start_date': '2026-12-01 00:00:00', 'campaign_end_date': '2026-12-31 23:00:00', 'campaign_budget': '100', 'campaign_bidding': 'view', 'ads_type': 'url', 'ads_placement': 'reels', 'status': 'active', 'campaign_views': '1', 'campaign_clicks': '2'};
+const camp = {'campaign_id': '11', 'campaign_title': 'Sale', 'campaign_start_date': '2026-12-01 00:00:00', 'campaign_end_date': '2026-12-31 23:00:00', 'campaign_budget': '100', 'campaign_bidding': 'view', 'ads_type': 'url', 'ads_image': 'photos/2026/11/a.jpg', 'ads_placement': 'reels', 'status': 'active', 'campaign_views': '1', 'campaign_clicks': '2'};
 
 void main() {
   setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
@@ -35,6 +35,8 @@ void main() {
     await t.enterText(find.byKey(const ValueKey('ad-title')), 'Sale');
     await t.enterText(find.byKey(const ValueKey('ad-budget')), '100');
     await t.enterText(find.byKey(const ValueKey('ad-url')), 'https://example.com');
+    await t.tap(find.byKey(const ValueKey('ad-image'))); // FX_COVER stands in for the picked file
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('ad-start')));
     await t.pumpAndSettle();
     await t.tap(find.text('OK'));
@@ -148,6 +150,8 @@ void main() {
     Future<void> fill(WidgetTester t) async {
       await t.enterText(find.byKey(const ValueKey('ad-title')), 'Sale');
       await t.enterText(find.byKey(const ValueKey('ad-budget')), '100');
+      await t.tap(find.byKey(const ValueKey('ad-image')));
+      await t.pumpAndSettle();
       for (final k in ['ad-start', 'ad-end']) {
         await t.tap(find.byKey(ValueKey(k)));
         await t.pumpAndSettle();
