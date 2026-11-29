@@ -17,7 +17,7 @@ class FullScreenAd extends StatelessWidget {
   Widget build(BuildContext context) {
     final image = (ad['image'] ?? '').toString();
     final cta = adCta(ad);
-    final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad));
+    final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
     return Container(
       key: const Key('full_screen_ad'),
       color: Colors.black,
