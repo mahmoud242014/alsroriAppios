@@ -57,6 +57,9 @@ Future<void> main() async {
   await initOneSignal(appRouter);
 }
 
+/// One per app: the root navigator reports route changes to the root dock through it.
+final DockRouteSignal dockRouteSignal = DockRouteSignal();
+
 class MyApp extends ConsumerWidget {
   final AppRouter appRouter;
 
@@ -82,6 +85,7 @@ class MyApp extends ConsumerWidget {
               supportedLocales: context.supportedLocales,
               locale: context.locale,
               routerDelegate: appRouter.delegate(
+                navigatorObservers: () => [dockRouteSignal],
                 deepLinkBuilder: (_) => DeepLink(
                   [$user.isNotEmpty ? goHome(ref, context: context, returnRoute: true) : const SplashRoute()],
                 ),
@@ -90,7 +94,7 @@ class MyApp extends ConsumerWidget {
               builder: (context, child) {
                 dockPopToMain = () => appRouter.popUntil((r) => r.settings.name == MainRoute.name);
                 return RootDockOverlay(
-                  listenable: appRouter,
+                  listenable: Listenable.merge([appRouter, dockRouteSignal.tick]),
                   showOn: () => const {'ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute'}.contains(appRouter.topRoute.name),
                   user: $user,
                   activeIndex: () => const {'ConversationRoute', 'ConversationInfoRoute'}.contains(appRouter.topRoute.name) ? 1 : null,
