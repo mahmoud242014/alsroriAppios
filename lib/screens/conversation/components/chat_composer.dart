@@ -63,6 +63,25 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   bool _sending = false;
   bool _unsure = false;
 
+  /* No answer, a 5xx or a 200 without the message does not prove the message was not delivered: keep the
+     text, never resend by itself, and ask the conversation to re-read so a delivered message shows up
+     before the user retries. */
+  Future<void> _outcomeUnknown() async {
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _unsure = true;
+    });
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(tr(
+              'We could not confirm this message was sent. Check the conversation before sending it again.'))));
+    try {
+      await widget.onCheckDelivery?.call();
+    } catch (_) {}
+  }
+
   Future<void> sendMessage() async {
     if (_sending) return;
     final sentText = textMessageController.text;
@@ -91,24 +110,16 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     try {
       response = await chatSendRequest(body).timeout(chatSendTimeout);
     } catch (_) {
-      /* no answer does not prove the message was not delivered: keep the text, never resend by itself,
-         and ask the conversation to re-read so a delivered message shows up before the user retries */
-      if (!mounted) return;
-      setState(() {
-        _sending = false;
-        _unsure = true;
-      });
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text(tr(
-                'We could not confirm this message was sent. Check the conversation before sending it again.'))));
-      try {
-        await widget.onCheckDelivery?.call();
-      } catch (_) {}
+      await _outcomeUnknown();
       return;
     }
     if (!mounted) return;
+    final code = response['statusCode'];
+    final data = response['body'] is Map ? response['body']['data'] : null;
+    if (code is int && code >= 500 || (code == 200 && !(data is Map && data.isNotEmpty))) {
+      await _outcomeUnknown();
+      return;
+    }
     setState(() => _sending = false);
     if (response['statusCode'] == 200) {
       if (response['body']['data'] is Map &&
