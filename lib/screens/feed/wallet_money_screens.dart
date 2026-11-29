@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/functions.dart';
 import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlockedRefreshing, showUnavailable;
-import 'wallet_actions.dart' show fmtMoney, normalizePin, parseWalletAmount;
+import 'wallet_actions.dart' show normalizePin, parseWalletAmount;
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 String _plainNum(double v) => (v - v.roundToDouble()).abs() < 1e-9 ? v.round().toString() : v.toStringAsFixed(2);
@@ -22,6 +22,12 @@ Future<String?> defaultReceiptUploader(BuildContext context, void Function(bool)
 }
 
 /// Review dialog shared by the money screens. Returns true only on an explicit confirm.
+/// Amount then currency symbol, separated by a space, so it reads the same in Arabic and English.
+String _sep(String sample, double v) {
+  final sym = sample.replaceAll(RegExp(r'[0-9.,\s]'), '');
+  return '\u200E${v.toStringAsFixed(2)}\u200E\u00A0$sym';
+}
+
 Future<bool> _review(BuildContext context, List<String> lines) async {
   final ok = await showDialog<bool>(
     context: context,
@@ -88,7 +94,7 @@ class _RechargeBankScreenState extends State<RechargeBankScreen> {
     if (!mounted) return;
     final bank = widget.recharge['bank'] is Map ? widget.recharge['bank'] as Map : const {};
     final ok = await _review(context, [
-      '${tr('Amount')}: ${fmtMoney(widget.balanceLabel, amount)}',
+      '${tr('Amount')}: ${_sep(widget.balanceLabel, amount)}',
       '${tr('Bank')}: ${_s(bank['name'])}',
       tr('Your wallet is credited only after the admin accepts the receipt.'),
     ]);
@@ -165,7 +171,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     if (_method == null) return setState(() => _err = tr('Choose a withdrawal method.'));
     if (_dest.text.trim().isEmpty) return setState(() => _err = tr('Enter where to send the money.'));
     if (amount == null) return setState(() => _err = tr('Enter an amount above zero.'));
-    if (amount < min) return setState(() => _err = '${tr('Minimum withdrawal is')} ${_s(widget.withdraw['min_formatted'])}');
+    if (amount < min) return setState(() => _err = '${tr('Minimum withdrawal is')} ${_sep(widget.moneyLabel, min)}');
     if (amount > widget.available + 1e-9) return setState(() => _err = tr('The amount is above your balance.'));
     if (!RegExp(r'^[0-9]{8}$').hasMatch(pin)) return setState(() => _err = tr('Enter your 8-digit wallet PIN.'));
     setState(() => _err = null);
@@ -177,11 +183,16 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     }
     if (!mounted) return;
     final lines = [
-      '${tr('Amount')}: ${fmtMoney(widget.moneyLabel, amount)}',
-      if (widget.points) '${tr('Points deducted')}: ${_plainNum(amount * widget.pointsPerUnit)}',
+      if (widget.points) ...[
+        '${tr('Points deducted now')}: ${_plainNum(amount * widget.pointsPerUnit)}',
+        '${tr('Cash payout after approval')}: ${_sep(widget.moneyLabel, amount)}',
+      ] else
+        '${tr('Deducted from wallet now')}: ${_sep(widget.moneyLabel, amount)}',
       '${tr('Method')}: $_method',
       '${tr('Send to')}: ${_dest.text.trim()}',
-      tr('The amount is deducted now. If the admin declines, it is returned.'),
+      tr(widget.points
+          ? 'If the admin declines, the points are returned to you. Nothing is paid out.'
+          : 'If the admin declines, the money is returned to your wallet.'),
     ];
     if (!await _review(context, lines) || !mounted) return;
     setState(() => _busy = true);
@@ -211,8 +222,8 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
       body: !enabled
           ? Center(key: const Key('withdraw_off'), child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('Withdrawals are turned off by the site.'))))
           : ListView(padding: const EdgeInsets.all(16), children: [
-              Text('${tr('Available')}: ${fmtMoney(widget.moneyLabel, widget.available)}', key: const Key('withdraw_available')),
-              Text('${tr('Min Withdrawal:')} ${_s(widget.withdraw['min_formatted'])}', style: const TextStyle(color: Colors.grey)),
+              Text('${tr('Available')}: ${_sep(widget.moneyLabel, widget.available)}', key: const Key('withdraw_available')),
+              Text('${tr('Min Withdrawal:')} ${_sep(widget.moneyLabel, widget.withdraw['min'] is num ? (widget.withdraw['min'] as num).toDouble() : 0)}', style: const TextStyle(color: Colors.grey)),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(key: const Key('withdraw_method'), value: _method, decoration: InputDecoration(labelText: tr('Method')), items: [for (final m in _methods) DropdownMenuItem(value: m, child: Text(m))], onChanged: (v) => setState(() => _method = v)),
               TextField(key: const Key('withdraw_dest'), controller: _dest, decoration: InputDecoration(labelText: tr('Account or email to receive the money'))),
