@@ -7,6 +7,19 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../utilities/functions.dart';
 import '../../../widgets/profile_avatar.dart';
 import '../../../widgets/snackbar.dart';
+import '../../feed/profile_screen.dart' show connectSucceeded;
+
+/// POST user/connect do=unblock (deployed token route). Success needs the explicit envelope (connectSucceeded).
+/// Replaceable in tests. Never retried automatically; the button is disabled while a request is in flight.
+Future<bool> Function(String userId) unblockApi = (id) async {
+  try {
+    final r = await sendAPIRequest('user/connect',
+        method: 'POST', body: {'do': 'unblock', 'id': int.parse(id)});
+    return connectSucceeded(r);
+  } catch (_) {
+    return false;
+  }
+};
 
 class BlockedUserItem extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -31,24 +44,17 @@ class _BlockedUserItemState extends State<BlockedUserItem> {
     setState(() {
       isLoading = true;
     });
-    final response = await sendAPIRequest(
-      'user/connect',
-      method: 'POST',
-      body: {
-        'do': 'unblock',
-        'id': int.parse(widget.user['user_id'].toString()),
-      },
-    );
+    final ok = await unblockApi('${widget.user['user_id']}');
     if (!mounted) return;
     setState(() {
       isLoading = false;
     });
-    if (response['statusCode'] == 200) {
+    if (ok) {
       widget.onUnblocked(widget.user);
     } else {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
-        ..showSnackBar(snackBarError(response['body']['message']));
+        ..showSnackBar(snackBarError(tr('Could not complete the action')));
     }
   }
 
@@ -61,7 +67,7 @@ class _BlockedUserItemState extends State<BlockedUserItem> {
       ),
       title: Text(decodeHtmlEntities(widget.user['user_fullname'])),
       trailing: ElevatedButton(
-        onPressed: unblockUser,
+        onPressed: isLoading ? null : unblockUser,
         style: ElevatedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
