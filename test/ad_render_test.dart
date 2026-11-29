@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,22 @@ const campaigns = {
   ],
 };
 
+/// easy_localization's RootBundleAssetLoader only completes for the first
+/// EasyLocalization instance in a test process; later instances never render.
+/// Same JSON read from disk (see points_render_test.dart).
+class _DiskAssetLoader extends AssetLoader {
+  const _DiskAssetLoader();
+
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
+    final code = (locale.countryCode == null || locale.countryCode!.isEmpty)
+        ? locale.languageCode
+        : '${locale.languageCode}-${locale.countryCode}';
+    final raw = await File('$path/$code.json').readAsString();
+    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
+  }
+}
+
 void main() {
   setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
   setUpAll(() async {
@@ -47,6 +64,7 @@ void main() {
     Widget app(Widget home, bool dark) => ProviderScope(overrides: [walletProvider.overrideWith((ref) async => walletData)], child: EasyLocalization(
           supportedLocales: const [Locale('ar', 'SA')],
           path: 'assets/translations',
+      assetLoader: const _DiskAssetLoader(),
           fallbackLocale: const Locale('ar', 'SA'),
           startLocale: const Locale('ar', 'SA'),
           child: Builder(
@@ -62,6 +80,10 @@ void main() {
                   )),
         ));
     Future<void> pumpAll() async {
+      for (var k = 0; k < 100 && find.byType(Scaffold).evaluate().isEmpty; k++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await t.pump(const Duration(milliseconds: 50));
+      }
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
       for (var i = 0; i < 5; i++) {
         await t.pump(const Duration(milliseconds: 100));
