@@ -579,5 +579,7 @@
   "Cash payout after approval": "Cash payout after approval",
   "Deducted from wallet now": "Deducted from wallet now",
   "If the admin declines, the points are returned to you. Nothing is paid out.": "If the admin declines, the points are returned to you. Nothing is paid out.",
-  "If the admin declines, the money is returned to your wallet.": "If the admin declines, the money is returned to your wallet."
+  "If the admin declines, the money is returned to your wallet.": "If the admin declines, the money is returned to your wallet.",
+  "Enter your full name, phone and WhatsApp number.": "Enter your full name, phone and WhatsApp number.",
+  "WhatsApp": "WhatsApp"
 }
