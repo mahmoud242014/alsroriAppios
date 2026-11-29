@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:alsrori_app/screens/feed/reels_screen.dart';
+import 'package:alsrori_app/widgets/post_engagement.dart';
 import 'package:alsrori_app/screens/feed/reactors_sheet.dart';
 
 /// Records what the app asks the player to do. Simulated: no real decoding or network.
@@ -219,7 +220,7 @@ void main() {
 
   group('reel reactions (simulated network)', () {
     late List<String?> sent;
-    Completer<bool>? gate;
+    Completer<ReactOutcome>? gate;
     bool nextOk = true;
     setUp(() {
       sent = [];
@@ -227,7 +228,7 @@ void main() {
       nextOk = true;
       reelReactRequest = (id, r) {
         sent.add(r);
-        return gate != null ? gate!.future : Future.value(nextOk);
+        return gate != null ? gate!.future : Future.value(nextOk ? ReactOutcome.ok : ReactOutcome.rejected);
       };
     });
 
@@ -255,7 +256,7 @@ void main() {
     });
 
     testWidgets('rapid choices while a request is open: latest wins, the middle one is never sent', (t) async {
-      gate = Completer<bool>();
+      gate = Completer<ReactOutcome>();
       await show(t, [page(1, active: true)]);
       await holdAndPick(t, 'love');
       await holdAndPick(t, 'wow');
@@ -263,7 +264,7 @@ void main() {
       expect(sent, ['love'], reason: 'nothing else is sent while the first request is unanswered');
       final first = gate!;
       gate = null;
-      first.complete(true);
+      first.complete(ReactOutcome.ok);
       await t.pump();
       await t.pump();
       await t.pump();
@@ -296,6 +297,55 @@ void main() {
       await t.pump();
       expect(sent, ['haha']);
       expect(likeCount('0'), findsOneWidget);
+    });
+
+    testWidgets('unknown outcome: choice kept, not resent, real state read back (stored => saved)', (t) async {
+      reelReactRequest = (id, r) {
+        sent.add(r);
+        return Future.value(ReactOutcome.unknown);
+      };
+      postStateReader = (id) async => {'post_id': id, 'i_react': true, 'i_reaction': 'haha', 'reactions_total_count': 1};
+      await show(t, [page(1, active: true)]);
+      await holdAndPick(t, 'haha');
+      await t.pump();
+      await t.pump();
+      expect(sent, ['haha']);
+      expect(likeCount('1'), findsOneWidget);
+      expect(find.text('Reaction saved'), findsOneWidget);
+      await t.pump(const Duration(seconds: 6));
+      expect(sent, ['haha'], reason: 'never resent by itself');
+    });
+
+    testWidgets('unknown outcome, real state shows it was not stored: the server state returns and the user is told', (t) async {
+      reelReactRequest = (id, r) {
+        sent.add(r);
+        return Future.value(ReactOutcome.unknown);
+      };
+      postStateReader = (id) async => {'post_id': id, 'i_react': false, 'reactions_total_count': 0};
+      await show(t, [page(1, active: true)]);
+      await holdAndPick(t, 'haha');
+      await t.pump();
+      await t.pump();
+      expect(likeCount('0'), findsOneWidget);
+      expect(find.text('Could not save your reaction'), findsOneWidget);
+    expect(find.byType(SnackBarAction), findsNothing, reason: 'after unknown plus mismatch there is no action that resends the uncertain write');
+      expect(sent, ['haha']);
+    });
+
+    testWidgets('unknown outcome and the re-read fails: the choice stays shown as unconfirmed, never as saved', (t) async {
+      reelReactRequest = (id, r) {
+        sent.add(r);
+        return Future.value(ReactOutcome.unknown);
+      };
+      postStateReader = (id) async => throw Exception('down');
+      await show(t, [page(1, active: true)]);
+      await holdAndPick(t, 'haha');
+      await t.pump();
+      await t.pump();
+      expect(likeCount('1'), findsOneWidget);
+      expect(find.text('Reaction not confirmed. Could not check the post.'), findsOneWidget);
+      expect(find.text('Reaction saved'), findsNothing);
+      expect(sent, ['haha']);
     });
 
     testWidgets('double tap sends Like once and never removes a reaction', (t) async {
