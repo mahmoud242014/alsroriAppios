@@ -269,6 +269,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
                       if (s.isAd) {
                         return FullScreenAd(
                             key: ValueKey('reel-ad-${s.index}'),
+                            active: i == _current && _visible,
                             ad: _ads[s.index % _ads.length]);
                       }
                       return ReelPage(
