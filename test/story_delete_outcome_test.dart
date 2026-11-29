@@ -35,7 +35,7 @@ class _Disk extends AssetLoader {
       jsonDecode(await File('$path/${locale.languageCode}-${locale.countryCode}.json').readAsString()) as Map);
 }
 
-Map<String, dynamic> _err(int c) => {'statusCode': c, 'body': {'status': 'error', 'message': 'm'}};
+Map<String, dynamic> _err(int c, [String m = 'm']) => {'statusCode': c, 'body': {'status': 'error', 'message': m}};
 
 void main() {
   setUpAll(() async {
@@ -98,6 +98,8 @@ void main() {
     '429 proxy': ((id) async => {'statusCode': 429, 'body': 'x'}, unsure),
     'exception': ((id) async => throw Exception('net'), unsure),
     '403 API': ((id) async => _err(403), rejectedMsg),
+    '404 other error message': ((id) async => _err(404, 'Page not found'), unsure),
+    '404 localized message': ((id) async => _err(404, 'القصة غير موجودة'), unsure),
     '404 no message': ((id) async => {'statusCode': 404, 'body': {'status': 'error'}}, unsure),
     '404 html body': ((id) async => {'statusCode': 404, 'body': '<html>Not Found</html>'}, unsure),
     '404 status not error': ((id) async => {'statusCode': 404, 'body': {'status': 'success', 'message': 'm'}}, unsure),
@@ -145,7 +147,7 @@ void main() {
   });
 
   testWidgets('story delete 404 with the API error shape: absent, so dropped locally with the neutral notice', (t) async {
-    storyDeleteApi = (id) async => _err(404);
+    storyDeleteApi = (id) async => _err(404, 'Story not found');
     await mockNetworkImagesFor(() async {
       await open(t);
       await del(t);
