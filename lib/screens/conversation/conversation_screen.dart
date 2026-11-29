@@ -26,6 +26,7 @@ import '../../widgets/profile_avatars_overlapping.dart';
 import '../../widgets/snackbar.dart';
 import 'components/chat_message.dart';
 import 'components/chat_composer.dart';
+import 'refresh_gate.dart';
 import '../../widgets/voice_note.dart';
 
 @RoutePage()
@@ -47,7 +48,10 @@ class ConversationScreen extends ConsumerStatefulWidget {
   ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
 }
 
-class _ConversationScreenState extends ConsumerState<ConversationScreen> {
+class _ConversationScreenState extends ConsumerState<ConversationScreen>
+    with WidgetsBindingObserver {
+  late final ChatRefreshGate _refreshGate =
+      ChatRefreshGate(action: () => chatHeartbeat());
   final scrollController = ScrollController();
   Timer? heartbeatTimer;
   Map<String, dynamic> conversation = {};
@@ -72,11 +76,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         },
       );
       if (response['statusCode'] == 200) {
-        if (response['body']['data'] is Map && response['body']['data'].isNotEmpty) {
+        if (response['body']['data'] is Map &&
+            response['body']['data'].isNotEmpty) {
           setState(() {
             conversation = response['body']['data'];
             hasMore = isTrue(conversation['has_more']);
-            if (conversation['seen_name_list'] != null && conversation['messages'].last['user_id'] == $user['user_id']) {
+            if (conversation['seen_name_list'] != null &&
+                conversation['messages'].last['user_id'] == $user['user_id']) {
               isRecipientsSeen = true;
               isRecipientsSeenName = conversation['seen_name_list'];
             }
@@ -114,7 +120,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       },
     );
     if (response['statusCode'] == 200) {
-      if (response['body']['data'] is Map && response['body']['data'].isNotEmpty) {
+      if (response['body']['data'] is Map &&
+          response['body']['data'].isNotEmpty) {
         final newMessages = response['body']['data']['messages'] ?? [];
         if (newMessages.isNotEmpty) {
           setState(() {
@@ -166,9 +173,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         },
       );
       if (response['statusCode'] == 200) {
-        if (response['body']['data'] is Map && response['body']['data'].isNotEmpty) {
+        if (response['body']['data'] is Map &&
+            response['body']['data'].isNotEmpty) {
           final newMessages = response['body']['data']['messages'] ?? [];
-          final typingNameList = response['body']['data']['typing_name_list'] ?? '';
+          final typingNameList =
+              response['body']['data']['typing_name_list'] ?? '';
           final seenNameList = response['body']['data']['seen_name_list'] ?? '';
           final userIsOnline = response['body']['data']['user_is_online'];
           final userLastSeen = response['body']['data']['user_last_seen'];
@@ -178,7 +187,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               conversation['messages'].addAll(newMessages);
             }
             /* check single user's chat status (online|offline) */
-            if (!isTrue(conversation['multiple_recipients']) && userIsOnline != null) {
+            if (!isTrue(conversation['multiple_recipients']) &&
+                userIsOnline != null) {
               if (conversation['user_is_online'] != userIsOnline) {
                 conversation['user_is_online'] = userIsOnline;
                 conversation['user_last_seen'] = userLastSeen;
@@ -193,7 +203,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               isRecipientsTypingName = '';
             }
             /* check for seen status */
-            if (seenNameList != '' && conversation['messages'].last['user_id'] == $user['user_id']) {
+            if (seenNameList != '' &&
+                conversation['messages'].last['user_id'] == $user['user_id']) {
               isRecipientsSeen = true;
               isRecipientsSeenName = seenNameList;
             } else {
@@ -255,7 +266,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     );
     if (response['statusCode'] == 200) {
       setState(() {
-        conversation['messages'].removeWhere((message) => message['message_id'] == messageId);
+        conversation['messages']
+            .removeWhere((message) => message['message_id'] == messageId);
       });
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
@@ -278,12 +290,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   }
 
   // API Call: react message
-  Future<void> reactMessage(String messageId, Map<String, dynamic> reaction) async {
-    int messageIndex = conversation['messages'].indexWhere((message) => message['message_id'] == messageId);
+  Future<void> reactMessage(
+      String messageId, Map<String, dynamic> reaction) async {
+    int messageIndex = conversation['messages']
+        .indexWhere((message) => message['message_id'] == messageId);
     String reactionType = reaction['reaction'];
     if (messageIndex != -1) {
       var message = conversation['messages'][messageIndex];
-      var action = (message['i_react'] == true && message['i_reaction'] == reactionType) ? 'unreact' : 'react';
+      var action =
+          (message['i_react'] == true && message['i_reaction'] == reactionType)
+              ? 'unreact'
+              : 'react';
       final response = await sendAPIRequest(
         'chat/reactions/react',
         method: 'POST',
@@ -317,7 +334,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             int oldReactionCount = int.parse(message[oldCountKey]);
             oldReactionCount--;
             message[oldCountKey] = oldReactionCount.toString();
-            message['reactions'][message['i_reaction']] = oldReactionCount.toString();
+            message['reactions'][message['i_reaction']] =
+                oldReactionCount.toString();
             /* increase reaction count [new reaction] */
             String newCountKey = 'reaction_${reactionType}_count';
             int newReactionCount = int.parse(message[newCountKey]);
@@ -358,15 +376,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   // Heartbeat: initHeartbeat
   void initHeartbeat() {
     final $system = ref.read(systemProvider);
-    final heartbeatSeconds = ($system['chat_heartbeat'] != null) ? int.parse($system['chat_heartbeat']) : 10;
-    heartbeatTimer = Timer.periodic(Duration(seconds: heartbeatSeconds), (timer) {
+    final heartbeatSeconds = ($system['chat_heartbeat'] != null)
+        ? int.parse($system['chat_heartbeat'])
+        : 10;
+    heartbeatTimer =
+        Timer.periodic(Duration(seconds: heartbeatSeconds), (timer) {
       chatHeartbeat();
     });
   }
 
   // Scroll Listener
   void onScroll() {
-    if ((scrollController.position.maxScrollExtent - scrollController.position.pixels) <= 50) {
+    if ((scrollController.position.maxScrollExtent -
+            scrollController.position.pixels) <=
+        50) {
       if (!isLoading && hasMore) {
         getMessages();
       }
@@ -376,13 +399,21 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     getConversation();
     initHeartbeat();
     scrollController.addListener(onScroll);
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) _refreshGate.request();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _refreshGate.dispose();
     super.dispose();
     heartbeatTimer?.cancel();
     scrollController.removeListener(onScroll);
@@ -414,13 +445,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             title: GestureDetector(
               onTap: conversation.isNotEmpty
                   ? () => context.router.push(
-                      ConversationInfoRoute(
-                        conversation: {
-                          ...conversation,
-                          if (widget.userId != null && conversation['user_id'] == null) 'user_id': widget.userId,
-                        },
-                      ),
-                    )
+                        ConversationInfoRoute(
+                          conversation: {
+                            ...conversation,
+                            if (widget.userId != null &&
+                                conversation['user_id'] == null)
+                              'user_id': widget.userId,
+                          },
+                        ),
+                      )
                   : null,
               child: (conversation.isEmpty)
                   ? Row(
@@ -435,13 +468,18 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                           children: [
                             Text(
                               decodeHtmlEntities(widget.user!['user_fullname']),
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                             Text(
                               (isTrue(widget.user!['user_is_online']))
                                   ? context.tr("Online")
-                                  : timeago.format(convertedTime(widget.user!['user_last_seen']), locale: languageCode),
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+                                  : timeago.format(
+                                      convertedTime(
+                                          widget.user!['user_last_seen']),
+                                      locale: languageCode),
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.normal),
                             ),
                           ],
                         ),
@@ -449,14 +487,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     )
                   : Row(
                       children: [
-                        (isTrue(conversation['multiple_recipients']) && conversation['picture_left'] != null && conversation['picture_right'] != null)
+                        (isTrue(conversation['multiple_recipients']) &&
+                                conversation['picture_left'] != null &&
+                                conversation['picture_right'] != null)
                             ? ProfileAvatarsOverlapping(
                                 leftImageUrl: conversation['picture_left'],
                                 rightImageUrl: conversation['picture_right'],
                               )
                             : ProfileAvatar(
                                 imageUrl: conversation['picture']!,
-                                isOnline: isTrue(conversation['user_is_online']),
+                                isOnline:
+                                    isTrue(conversation['user_is_online']),
                               ),
                         SizedBox(width: 10),
                         Column(
@@ -464,14 +505,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                           children: [
                             Text(
                               conversation['name'],
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                             (!isTrue(conversation['multiple_recipients']))
                                 ? Text(
                                     (isTrue(conversation['user_is_online']))
                                         ? context.tr("Online")
-                                        : timeago.format(convertedTime(conversation['user_last_seen']), locale: languageCode),
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+                                        : timeago.format(
+                                            convertedTime(
+                                                conversation['user_last_seen']),
+                                            locale: languageCode),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.normal),
                                   )
                                 : SizedBox(width: 0),
                           ],
@@ -480,25 +527,33 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     ),
             ),
             actions: [
-              if ((conversation.isNotEmpty && !isTrue(conversation['multiple_recipients'])) || widget.user != null) ...[
-                if (audioVideoCallEnabled && isTrue($system['audio_call_enabled']) && isTrue($user['can_start_audio_call']))
+              if ((conversation.isNotEmpty &&
+                      !isTrue(conversation['multiple_recipients'])) ||
+                  widget.user != null) ...[
+                if (audioVideoCallEnabled &&
+                    isTrue($system['audio_call_enabled']) &&
+                    isTrue($user['can_start_audio_call']))
                   IconButton(
                     onPressed: () {},
                     icon: SvgPicture.asset(
                       "assets/images/icons/chat/call_audio.svg",
                       width: 24,
                       height: 24,
-                      colorFilter: ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
+                      colorFilter:
+                          ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
                     ),
                   ),
-                if (audioVideoCallEnabled && isTrue($system['video_call_enabled']) && isTrue($user['can_start_video_call']))
+                if (audioVideoCallEnabled &&
+                    isTrue($system['video_call_enabled']) &&
+                    isTrue($user['can_start_video_call']))
                   IconButton(
                     onPressed: () {},
                     icon: SvgPicture.asset(
                       "assets/images/icons/chat/call_video.svg",
                       width: 24,
                       height: 24,
-                      colorFilter: ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
+                      colorFilter:
+                          ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
                     ),
                   ),
               ],
@@ -520,7 +575,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         controller: scrollController,
                         padding: EdgeInsets.only(bottom: 20),
                         reverse: true,
-                        itemCount: conversation['messages'].length + (isLoading && hasMore ? 1 : 0),
+                        itemCount: conversation['messages'].length +
+                            (isLoading && hasMore ? 1 : 0),
                         itemBuilder: (context, index) {
                           if (index == conversation['messages'].length) {
                             return Center(
@@ -530,12 +586,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                               ),
                             );
                           }
-                          final message = conversation['messages'][conversation['messages'].length - 1 - index];
+                          final message = conversation['messages']
+                              [conversation['messages'].length - 1 - index];
                           return ChatMessage(
                             key: ValueKey<String>(message['message_id']),
                             message: message,
-                            isCurrentUser: message['user_id'] == $user['user_id'],
-                            isMultipleRecipients: conversation['multiple_recipients'],
+                            isCurrentUser:
+                                message['user_id'] == $user['user_id'],
+                            isMultipleRecipients:
+                                conversation['multiple_recipients'],
                             onReact: reactMessage,
                             onCopy: copyMessage,
                             onDelete: deleteMessage,
@@ -546,7 +605,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               // Seen Status
               if (isRecipientsSeen)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10, left: 10, right: 10),
+                  padding:
+                      const EdgeInsets.only(bottom: 10, left: 10, right: 10),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -554,10 +614,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         "assets/images/icons/chat/seen.svg",
                         width: 16,
                         height: 16,
-                        colorFilter: ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
+                        colorFilter:
+                            ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
                       ),
                       SizedBox(width: 5),
-                      Text(context.tr("Seen by"), style: TextStyle(fontSize: 12)),
+                      Text(context.tr("Seen by"),
+                          style: TextStyle(fontSize: 12)),
                       SizedBox(width: 5),
                       Text(isRecipientsSeenName),
                     ],
@@ -570,9 +632,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Container(
-                        padding: EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 15, vertical: 5),
                         child: Container(
-                          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 10),
                           decoration: BoxDecoration(
                             color: Colors.grey[200],
                             borderRadius: BorderRadius.all(Radius.circular(40)),
@@ -604,6 +668,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 user: widget.user,
                 onCheckDelivery: chatHeartbeat,
                 onNewMessage: (data) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _refreshGate.request();
+                  });
                   if (conversation.isEmpty) {
                     setState(() {
                       conversation = data;
