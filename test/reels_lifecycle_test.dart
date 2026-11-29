@@ -327,7 +327,7 @@ void main() {
       await t.pump();
       await t.pump();
       expect(likeCount('0'), findsOneWidget);
-      expect(find.text('Could not save your reaction'), findsOneWidget);
+      expect(find.text('Your reaction is not currently shown on the post. It may still be saved.'), findsOneWidget);
     expect(find.byType(SnackBarAction), findsNothing, reason: 'after unknown plus mismatch there is no action that resends the uncertain write');
       expect(sent, ['haha']);
     });
