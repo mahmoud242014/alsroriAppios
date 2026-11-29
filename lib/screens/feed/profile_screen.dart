@@ -22,13 +22,30 @@ Map<String, dynamic> chatUserFromProfile(Map p) => {
       'user_last_seen': '${p['user_last_seen'] ?? ''}',
     };
 
-/// Blocks a user through the same legacy route the chat info screen uses (user/connect, do=block).
-/// Replaceable in tests. Returns true when the server answered 200.
+/// Block needs the token route POST feed/user/block (body user_id; success data.blocked == true with a matching
+/// data.user_id, and data.already_blocked on a safe retry). The legacy website route (user/connect do=block)
+/// uses the session cookie: without it the server answers HTTP 200 with a login/error "callback", so HTTP 200
+/// is never proof. The route is prepared by the website writer but NOT deployed, so Block stays hidden (fail
+/// closed) until main confirms deployment and this flag is set true.
+bool profileBlockSupported = false;
+
+/// True only for the explicit contract: HTTP 200, body.data.blocked == true and data.user_id equal to [id].
+bool blockResponseValid(Map r, String id) {
+  if (r['statusCode'] != 200) return false;
+  final b = r['body'];
+  if (b is! Map) return false;
+  final d = b['data'];
+  if (d is! Map) return false;
+  return d['blocked'] == true && '${d['user_id']}' == id;
+}
+
+/// Blocks a user through the token route. Replaceable in tests. True only on a contract-valid success.
 Future<bool> Function(String userId) profileBlockApi = (id) async {
   try {
-    final r = await sendAPIRequest('user/connect',
-        method: 'POST', body: {'do': 'block', 'id': int.parse(id)});
-    return r['statusCode'] == 200;
+    final n = int.parse(id);
+    final r = await sendAPIRequest('feed/user/block',
+        method: 'POST', body: {'user_id': n});
+    return blockResponseValid(r, id);
   } catch (_) {
     return false;
   }
@@ -265,7 +282,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final async = ref.watch(profileProvider(widget.username));
     return Scaffold(
       appBar: AppBar(title: Text(widget.username), actions: [
-        if (_otherUserProfile != null)
+        if (_otherUserProfile != null && profileBlockSupported)
           PopupMenuButton<String>(
             key: const ValueKey('profile-menu'),
             onSelected: (v) {
