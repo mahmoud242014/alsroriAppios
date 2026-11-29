@@ -11,7 +11,13 @@ import 'package:auto_route/auto_route.dart';
 import 'story_viewers_sheet.dart';
 import '../../utilities/feed_slots.dart';
 import '../../providers/feed_provider.dart';
+import '../../utilities/functions.dart';
 import '../../widgets/full_screen_ad.dart';
+
+/// Deletes one of the viewer's own story media items. Replaceable in tests.
+/// POST feed/story/delete {media_id}; the server re-checks ownership.
+Future<Map<String, dynamic>> Function(int mediaId) storyDeleteApi =
+    (mediaId) => sendAPIRequest('feed/story/delete', method: 'POST', body: {'media_id': mediaId});
 
 /// Fullscreen dark story viewer.
 ///
@@ -154,6 +160,44 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     }
   }
 
+  Future<void> _confirmDelete(int mediaId) async {
+    _timer?.cancel();
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Delete story?')),
+        content: Text(tr('This story item will be deleted for everyone.')),
+        actions: [
+          TextButton(key: const Key('story_delete_cancel'), onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          TextButton(key: const Key('story_delete_confirm'), onPressed: () => Navigator.pop(c, true), child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) {
+      if (mounted) _startTimer();
+      return;
+    }
+    var ok = false;
+    try {
+      final r = await storyDeleteApi(mediaId);
+      ok = r['statusCode'] == 200;
+    } catch (_) {}
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not delete the story. Try again.'))));
+      _startTimer();
+      return;
+    }
+    final left = _items..removeAt(_index);
+    widget.group['items'] = left;
+    if (left.isEmpty) {
+      widget.onFinished();
+      return;
+    }
+    setState(() => _index = _index >= left.length ? left.length - 1 : _index);
+    _startTimer();
+  }
+
   void _previous() {
     if (_index > 0) {
       setState(() => _index -= 1);
@@ -277,6 +321,13 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                     ),
                   ),
+                  if (isMe && mediaId > 0)
+                    IconButton(
+                      key: const Key('story_delete'),
+                      tooltip: tr('Delete'),
+                      icon: const Icon(Icons.delete_outline, color: Colors.white),
+                      onPressed: () => _confirmDelete(mediaId),
+                    ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.white),
                     onPressed: () => Navigator.of(context).maybePop(),
