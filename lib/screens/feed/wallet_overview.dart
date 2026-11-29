@@ -2,7 +2,9 @@ import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import 'ad_campaign_screens.dart' show capBlocked;
 import 'points_screen.dart';
+import 'wallet_money_screens.dart';
 import 'wallet_actions.dart' show walletSourceLabel;
 
 String _s(dynamic v) => v == null ? '' : v.toString();
@@ -48,14 +50,32 @@ class WalletOverview extends StatelessWidget {
         key: const Key('svc_recharge'),
         leading: const Icon(Icons.add_circle_outline),
         title: Text(tr('Recharge Wallet')),
-        subtitle: Text(tr('Not available in the app yet.')),
+        subtitle: Text(capBlocked('topup_bank') ? tr('Temporarily unavailable in the app.') : tr('Deposit by bank transfer with a receipt')),
+        trailing: capBlocked('topup_bank') ? null : const Icon(Icons.chevron_right),
+        onTap: capBlocked('topup_bank')
+            ? null
+            : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RechargeBankScreen(recharge: data['recharge'] is Map ? data['recharge'] as Map : const {}, balanceLabel: _s(data['balance_formatted'])))),
       ),
       if (_on(wd['enabled']))
         ListTile(
           key: const Key('svc_withdraw'),
           leading: const Icon(Icons.payments_outlined),
           title: Text(tr('Withdraw Funds')),
-          subtitle: Text(tr('Not available in the app yet.')),
+          subtitle: Text(capBlocked('withdraw') ? tr('Temporarily unavailable in the app.') : tr('Request a payout')),
+          trailing: capBlocked('withdraw') ? null : const Icon(Icons.chevron_right),
+          onTap: capBlocked('withdraw')
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => WithdrawScreen(points: false, withdraw: wd, available: data['balance'] is num ? (data['balance'] as num).toDouble() : 0, moneyLabel: _s(data['balance_formatted'])))),
+        ),
+      if (pinSet)
+        ListTile(
+          key: const Key('svc_pin_reset'),
+          leading: const Icon(Icons.lock_reset),
+          title: Text(tr('Forgot your wallet PIN?')),
+          subtitle: Text(pending ? tr('A PIN reset request is waiting for review.') : (capBlocked('pin_reset') ? tr('Temporarily unavailable in the app.') : tr('Send a request with your ID'))),
+          trailing: capBlocked('pin_reset') || pending ? null : const Icon(Icons.chevron_right),
+          onTap: capBlocked('pin_reset') || pending ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PinResetRequestScreen())),
         ),
       if (_on(data['points_enabled']))
         ListTile(
