@@ -11,6 +11,7 @@ import 'feed_screen.dart' show PostCard;
 import 'edit_profile_screen.dart';
 import 'friends_screen.dart';
 import 'profile_tab_screen.dart';
+import '../../modals/report_modal.dart';
 
 /// The user map the conversation header needs, built from a feed/profile payload. Every field the
 /// header reads is a non-null string; nothing is invented (no last seen when the profile has none).
@@ -22,30 +23,28 @@ Map<String, dynamic> chatUserFromProfile(Map p) => {
       'user_last_seen': '${p['user_last_seen'] ?? ''}',
     };
 
-/// Block needs the token route POST feed/user/block (body user_id; success data.blocked == true with a matching
-/// data.user_id, and data.already_blocked on a safe retry). The legacy website route (user/connect do=block)
-/// uses the session cookie: without it the server answers HTTP 200 with a login/error "callback", so HTTP 200
-/// is never proof. The route is prepared by the website writer but NOT deployed, so Block stays hidden (fail
-/// closed) until main confirms deployment and this flag is set true.
-bool profileBlockSupported = false;
-
-/// True only for the explicit contract: HTTP 200, body.data.blocked == true and data.user_id equal to [id].
-bool blockResponseValid(Map r, String id) {
+/// Block and unblock use the deployed token route POST user/connect (body do, id; uid normalized by the
+/// server). Verified from the website source (main, 6:18 PM): success is HTTP 200 with status "success", an
+/// empty data array and a timestamp; errors come back as proper 400/403/404/500. The website's session route
+/// can answer HTTP 200 with a login/error "callback" instead, so HTTP 200 alone is never trusted here:
+/// success needs the explicit envelope. Not verified: the deployed route on the live host (no production
+/// request was made) and the existing server behavior that lets admins/moderators insert duplicate block rows.
+bool connectSucceeded(Map r) {
   if (r['statusCode'] != 200) return false;
   final b = r['body'];
   if (b is! Map) return false;
+  if (b.containsKey('callback')) return false;
+  if (b['status'] != 'success') return false;
   final d = b['data'];
-  if (d is! Map) return false;
-  return d['blocked'] == true && '${d['user_id']}' == id;
+  return d == null || (d is List && d.isEmpty) || (d is Map && d.isEmpty);
 }
 
-/// Blocks a user through the token route. Replaceable in tests. True only on a contract-valid success.
+/// Blocks a user. Replaceable in tests. True only on a contract-valid success. Never retried automatically.
 Future<bool> Function(String userId) profileBlockApi = (id) async {
   try {
-    final n = int.parse(id);
-    final r = await sendAPIRequest('feed/user/block',
-        method: 'POST', body: {'user_id': n});
-    return blockResponseValid(r, id);
+    final r = await sendAPIRequest('user/connect',
+        method: 'POST', body: {'do': 'block', 'id': int.parse(id)});
+    return connectSucceeded(r);
   } catch (_) {
     return false;
   }
@@ -99,7 +98,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Set once the profile is loaded and it is not the viewer's own.
   Map<String, dynamic>? _otherUserProfile;
 
+  bool _blocking = false;
+
   Future<void> _confirmBlock(Map<String, dynamic> profile) async {
+    if (_blocking) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -118,15 +120,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     if (yes != true || !mounted) return;
-    final ok = await profileBlockApi('${profile['user_id']}');
+    _blocking = true;
+    final bool ok;
+    try {
+      ok = await profileBlockApi('${profile['user_id']}');
+    } finally {
+      _blocking = false;
+    }
     if (!mounted) return;
     if (ok) {
       _toast(tr('User blocked'));
       Navigator.of(context).maybePop();
     } else {
-      _toast(tr('Could not complete the action'),
-          retry: () => _confirmBlock(profile));
+      /* no automatic or one-tap retry: the server may have applied the block before the answer was lost */
+      _toast(tr('Could not complete the action'));
     }
+  }
+
+  void _openReport(Map profile) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (_, controller) => ReportContentModal(
+            id: '${profile['user_id']}', handle: 'user'),
+      ),
+    );
   }
 
   void _sync(Map<String, dynamic> profile) {
@@ -282,13 +305,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final async = ref.watch(profileProvider(widget.username));
     return Scaffold(
       appBar: AppBar(title: Text(widget.username), actions: [
-        if (_otherUserProfile != null && profileBlockSupported)
+        if (_otherUserProfile != null)
           PopupMenuButton<String>(
             key: const ValueKey('profile-menu'),
             onSelected: (v) {
               if (v == 'block') _confirmBlock(_otherUserProfile!);
+              if (v == 'report') _openReport(_otherUserProfile!);
             },
             itemBuilder: (_) => [
+              /* token route data/report (real reports_categories ids from app/categories) */
+              PopupMenuItem(
+                  key: const ValueKey('profile-report'),
+                  value: 'report',
+                  child: Text(tr('Report'))),
               PopupMenuItem(
                   key: const ValueKey('profile-block'),
                   value: 'block',
