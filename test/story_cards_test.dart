@@ -1,3 +1,4 @@
+import 'support/exception_drain.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,13 +14,7 @@ import 'package:alsrori_app/screens/feed/feed_screen.dart';
 final Map<String, MemoryImage> imgs = {};
 Widget photo(String url) => Image(image: imgs[url] ?? imgs['p/0']!, fit: BoxFit.cover, width: double.infinity, height: double.infinity);
 
-void drain(WidgetTester t) {
-  // the avatar network image can't load in tests (known, harmless); layout errors must still fail
-  dynamic ex;
-  while ((ex = t.takeException()) != null) {
-    expect(ex.toString().toLowerCase().contains('overflow'), isFalse, reason: '$ex');
-  }
-}
+void drain(WidgetTester t) => drainExceptions(t);
 
 void main() {
   setUpAll(() async {
