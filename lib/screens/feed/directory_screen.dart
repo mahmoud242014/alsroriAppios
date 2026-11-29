@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,16 +7,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../utilities/functions.dart';
 import 'space_screen.dart';
 
+/// Test seam: replaces the GET feed/directory first-page call (type, scope).
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String type, String scope)? debugDirectoryLoader;
+
 /// key = "type|scope"
 final _directoryProvider = FutureProvider.autoDispose.family<List<dynamic>, String>((ref, key) async {
   final parts = key.split('|');
-  final response = await sendAPIRequest('feed/directory', queryParameters: {'type': parts[0], 'scope': parts[1]});
+  final response = debugDirectoryLoader != null ? await debugDirectoryLoader!(parts[0], parts[1]) : await sendAPIRequest('feed/directory', queryParameters: {'type': parts[0], 'scope': parts[1]});
   if (response['statusCode'] != 200) throw 'error';
   return List<dynamic>.from(response['body']['data'] ?? []);
 });
 
 /// Pages, groups and events: browse suggested / mine, like, join, go, interested.
-/// Detail pages (page timeline, group feed, event page) are not in the app yet.
+/// A row opens SpaceScreen (GET feed/space: header, locked state and posts) when it has a positive integer id.
 class DirectoryScreen extends StatelessWidget {
   const DirectoryScreen({super.key});
 
@@ -200,8 +205,13 @@ class _DirectoryListState extends ConsumerState<_DirectoryList> with AutomaticKe
           ),
           data: (first) {
             if (first.isEmpty) return Center(child: Text(tr('Nothing to show')));
-            final seen = first.map((e) => (e as Map)[_idKey].toString()).toSet();
-            final list = [...first, ...(_extra[key] ?? const []).where((e) => seen.add((e as Map)[_idKey].toString()))];
+            /* rows without an id are dropped (a missing id must never become the string "null") */
+            final seen = <String>{};
+            final list = [...first, ...(_extra[key] ?? const [])].where((e) {
+              final id = ((e as Map)[_idKey] ?? '').toString();
+              return id.isNotEmpty && seen.add(id);
+            }).toList();
+            if (list.isEmpty) return Center(child: Text(tr('Nothing to show')));
             return ListView.builder(
               padding: const EdgeInsets.only(bottom: 96),
               itemCount: list.length + 1,
@@ -213,7 +223,7 @@ class _DirectoryListState extends ConsumerState<_DirectoryList> with AutomaticKe
                 final i = list[n] as Map;
                 final pic = (i['page_picture'] ?? i['group_picture'] ?? i['event_picture'] ?? '').toString();
                 return ListTile(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  onTap: !isSpaceId(i[_idKey]) ? null : () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => SpaceScreen(
                           type: widget.type == 'pages' ? 'page' : widget.type == 'groups' ? 'group' : 'event', id: i[_idKey].toString()))),
                   leading: CircleAvatar(backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
