@@ -1,3 +1,4 @@
+import 'utilities/keyboard_dismiss.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 
@@ -26,8 +27,22 @@ Future<void> main() async {
   HttpOverrides.global = MyHttpOverrides(); /* For Development Only */
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
-  for (final code in ['ar','de','el','es','fr','it','nl','pt_BR','pt','ro','ru','tr']) {
-    setLocaleMessagesForLocale(code); /* register once so any screen can format */
+  for (final code in [
+    'ar',
+    'de',
+    'el',
+    'es',
+    'fr',
+    'it',
+    'nl',
+    'pt_BR',
+    'pt',
+    'ro',
+    'ru',
+    'tr'
+  ]) {
+    setLocaleMessagesForLocale(
+        code); /* register once so any screen can format */
   }
   final appRouter = AppRouter();
   runApp(
@@ -67,9 +82,7 @@ class MyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref
-        .watch(appProvider)
-        .when(
+    return ref.watch(appProvider).when(
           loading: () => LoadingScreen(),
           error: (error, _) => ErrorScreen(message: error.toString()),
           data: (_) {
@@ -85,19 +98,35 @@ class MyApp extends ConsumerWidget {
               supportedLocales: context.supportedLocales,
               locale: context.locale,
               routerDelegate: appRouter.delegate(
-                navigatorObservers: () => [dockRouteSignal],
+                navigatorObservers: () =>
+                    [dockRouteSignal, KeyboardDismissObserver()],
                 deepLinkBuilder: (_) => DeepLink(
-                  [$user.isNotEmpty ? goHome(ref, context: context, returnRoute: true) : const SplashRoute()],
+                  [
+                    $user.isNotEmpty
+                        ? goHome(ref, context: context, returnRoute: true)
+                        : const SplashRoute()
+                  ],
                 ),
               ),
               routeInformationParser: appRouter.defaultRouteParser(),
               builder: (context, child) {
-                dockPopToMain = () => appRouter.popUntil((r) => r.settings.name == MainRoute.name);
+                dockPopToMain = () => appRouter
+                    .popUntil((r) => r.settings.name == MainRoute.name);
                 return RootDockOverlay(
-                  listenable: Listenable.merge([appRouter, dockRouteSignal.tick]),
-                  showOn: () => const {'ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute'}.contains(appRouter.topRoute.name),
+                  listenable:
+                      Listenable.merge([appRouter, dockRouteSignal.tick]),
+                  showOn: () => const {
+                    'ConversationRoute',
+                    'ConversationInfoRoute',
+                    'StoryViewerRoute'
+                  }.contains(appRouter.topRoute.name),
                   user: $user,
-                  activeIndex: () => const {'ConversationRoute', 'ConversationInfoRoute'}.contains(appRouter.topRoute.name) ? 1 : null,
+                  activeIndex: () => const {
+                    'ConversationRoute',
+                    'ConversationInfoRoute'
+                  }.contains(appRouter.topRoute.name)
+                      ? 1
+                      : null,
                   child: child ?? const SizedBox.shrink(),
                 );
               },
