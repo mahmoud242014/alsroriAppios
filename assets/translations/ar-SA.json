@@ -1,4 +1,6 @@
 {
+  "Close": "إغلاق",
+  "This page cannot be shown here.": "لا يمكن عرض هذه الصفحة هنا.",
   "Oops!": "عفوا!",
   "Something went wrong!": "هناك خطأ ما!",
   "Failed to load system settings": "فشل في تحميل إعدادات النظام",
@@ -326,6 +328,8 @@
   "Add option": "إضافة خيار",
   "Movies": "أفلام",
   "Games": "ألعاب",
+  "Close": "إغلاق",
+  "This page cannot be shown here.": "لا يمكن عرض هذه الصفحة هنا.",
   "Watch": "مشاهدة",
   "Paid": "مدفوع",
   "This movie is paid. Buying it is not available in the app yet.": "هذا الفيلم مدفوع. الشراء غير متاح في التطبيق بعد.",
