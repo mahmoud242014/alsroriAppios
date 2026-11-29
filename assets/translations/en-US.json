@@ -526,5 +526,7 @@
   "Top-up and paying with the wallet are not available in the app yet.": "Top-up and paying with the wallet are not available in the app yet.",
   "points": "points",
   "Amount in money": "Amount in money",
-  "Convert {} points ({} points = 1 unit) into {} in your wallet now? The points are deducted right away.": "Convert {} points ({} points = 1 unit) into {} in your wallet now? The points are deducted right away."
+  "Convert {} points ({} points = 1 unit) into {} in your wallet now? The points are deducted right away.": "Convert {} points ({} points = 1 unit) into {} in your wallet now? The points are deducted right away.",
+  "OK": "OK",
+  "Temporarily unavailable in the app while payment safeguards are reviewed. Your balance and history are unaffected.": "Temporarily unavailable in the app while payment safeguards are reviewed. Your balance and history are unaffected."
 }
