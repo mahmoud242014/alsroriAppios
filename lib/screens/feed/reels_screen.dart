@@ -1,3 +1,4 @@
+import 'reactors_sheet.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -533,6 +534,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
       {Color color = Colors.white,
       Key? key,
       Widget? lead,
+      VoidCallback? onLabel,
       void Function(BuildContext)? onLong}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
@@ -551,9 +553,16 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                 child: Column(children: [
                   lead ?? Icon(icon, color: color, size: 32),
                   if (label.isNotEmpty)
-                    Text(label,
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 12)),
+                    GestureDetector(
+                      key: onLabel == null ? null : const Key('reel-reactors-open'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onLabel,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: onLabel == null ? 0 : 8, vertical: onLabel == null ? 0 : 2),
+                        child: Text(label,
+                            style: const TextStyle(color: Colors.white, fontSize: 12)),
+                      ),
+                    ),
                 ]),
               ))),
     );
@@ -691,6 +700,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               _toggleLike,
               color: _reacted ? const Color(0xFF1877F2) : Colors.white,
               key: const ValueKey('reel-like'),
+              onLabel: _count > 0 ? () => showReactorsSheet(context, post) : null,
               lead: _reacted
                   ? reactionFace(_reaction ?? 'like', 34,
                       fallback: Icon(reactionVisuals(_reaction).$1,
