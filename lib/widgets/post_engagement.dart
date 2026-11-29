@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../providers/user_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -107,6 +108,11 @@ String decodeHtml(String t) {
   });
 }
 
+/// Test seam for the replies read (default: the site API).
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String commentId) commentRepliesFetcher =
+    (id) => sendAPIRequest('feed/replies', queryParameters: {'id': id});
+
 /// Comments bottom sheet for any post id: read, write, replies, like,
 /// edit and delete (own comments, as the server allows).
 void showCommentsSheet(BuildContext context, String postId,
@@ -158,8 +164,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   Future<void> _loadReplies(String commentId) async {
     setState(() => _loadingReplies.add(commentId));
     try {
-      final r = await sendAPIRequest('feed/replies',
-          queryParameters: {'id': commentId});
+      final r = await commentRepliesFetcher(commentId);
       if (r['statusCode'] == 200 && mounted) {
         _replies[commentId] = List<dynamic>.from(r['body']['data'] ?? []);
       } else if (mounted) {
