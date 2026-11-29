@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -208,6 +209,10 @@ void main() {
     expect(delivered, 0);
     expect(find.text('hello'), findsOneWidget, reason: 'text is kept');
     expect(find.byKey(const Key('chat_unsure_notice')), unknown ? findsOneWidget : findsNothing);
+    if (unknown) {
+      expect(find.byType(SnackBar), findsNothing, reason: 'the inline notice alone warns; no overlay over the composer');
+      expect(t.getSemantics(find.byKey(const Key('chat_unsure_box'))).hasFlag(SemanticsFlag.isLiveRegion), true);
+    }
     expect(checks, unknown ? 1 : 0, reason: unknown ? 'delivery re-checked' : 'a known rejection needs no re-check');
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 5));
