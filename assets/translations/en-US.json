@@ -620,5 +620,12 @@
   "If the admin declines, the points are returned to you. Nothing is paid out.": "If the admin declines, the points are returned to you. Nothing is paid out.",
   "If the admin declines, the money is returned to your wallet.": "If the admin declines, the money is returned to your wallet.",
   "Enter your full name, phone and WhatsApp number.": "Enter your full name, phone and WhatsApp number.",
-  "WhatsApp": "WhatsApp"
+  "WhatsApp": "WhatsApp",
+  "Followers": "Followers",
+  "Followings": "Followings",
+  "Albums": "Albums",
+  "Nothing to show here.": "Nothing to show here.",
+  "This content is for subscribers only.": "This content is for subscribers only.",
+  "Likes": "Likes",
+  "Members": "Members"
 }
