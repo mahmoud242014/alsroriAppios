@@ -219,7 +219,7 @@ void main() {
     });
   });
 
-  testWidgets('a verified user shows the badge; only a user row is tappable', (t) async {
+  testWidgets('a verified user shows the badge; user, group rows are tappable', (t) async {
     siteSearchRequest = (q, tab, o) async {
       if (tab == 'users') return ok([{...user(1, 'Sara', 'Ali', 'sara'), 'user_verified': '1'}]);
       return ok([{'group_id': '3', 'group_title': 'Devs', 'group_picture': '', 'group_members': '5'}]);
@@ -232,7 +232,7 @@ void main() {
       await t.tap(find.text('Groups'));
       await t.pump(const Duration(milliseconds: 400));
       await t.pump(const Duration(milliseconds: 400));
-      expect(t.widget<ListTile>(find.byKey(const Key('search_item_groups_3'))).onTap, isNull, reason: 'no group screen exists yet');
+      expect(t.widget<ListTile>(find.byKey(const Key('search_item_groups_3'))).onTap, isNotNull, reason: 'group with id 3 opens SpaceScreen');
       expect(find.text('5 members'), findsOneWidget);
       await done(t);
     });
