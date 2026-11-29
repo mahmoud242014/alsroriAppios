@@ -1,3 +1,4 @@
+import 'support/exception_drain.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,10 +62,7 @@ void main() {
       await tester.tap(find.byKey(const Key('ad_cta')));
       await tester.tap(find.byType(AspectRatio));
       expect(taps, 2);
-      dynamic ex;
-      while ((ex = tester.takeException()) != null) {
-        expect(ex.toString().toLowerCase().contains('overflow'), isFalse, reason: '$ex');
-      }
+        drainExceptions(tester);
     });
   });
 }
