@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
 import 'explore_screen.dart' show walletProvider, walletLocalTime;
-import 'ad_campaign_screens.dart' show defaultAdsPost;
+import 'ad_campaign_screens.dart' show defaultAdsPost, capBlocked;
+import 'wallet_money_screens.dart' show WithdrawScreen;
 import 'wallet_actions.dart' show convertToWallet, fmtMoney;
 
 /// The site's settings/points page, from GET feed/points.
@@ -139,7 +140,21 @@ class PointsBody extends ConsumerWidget {
           key: const Key('points_withdraw_note'),
           leading: const Icon(Icons.info_outline),
           title: Text('${tr('The minimum withdrawal request amount is')} ${_s(wd['min_formatted'])}'),
-          subtitle: Text(tr('Withdrawal requests are not available in the app yet.')),
+          subtitle: Text(capBlocked('points_withdraw') ? tr('Temporarily unavailable in the app.') : tr('Request a payout')),
+          trailing: capBlocked('points_withdraw') ? null : const Icon(Icons.chevron_right),
+          onTap: capBlocked('points_withdraw')
+              ? null
+              : () async {
+                  final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                      builder: (_) => WithdrawScreen(
+                            points: true,
+                            withdraw: wd,
+                            available: data['money_value'] is num ? (data['money_value'] as num).toDouble() : 0,
+                            moneyLabel: _s(data['money_value_formatted']),
+                            pointsPerUnit: data['points_per_currency'] is num ? (data['points_per_currency'] as num).toDouble() : 0,
+                          )));
+                  if (ok == true) onChanged();
+                },
         ),
       if (wds.isNotEmpty) ...[
         Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(tr('Withdrawal History'), style: const TextStyle(fontWeight: FontWeight.w700))),
