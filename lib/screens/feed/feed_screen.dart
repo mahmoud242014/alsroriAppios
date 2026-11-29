@@ -24,6 +24,7 @@ import '../../utilities/functions.dart';
 import 'story_composer_screen.dart';
 import 'post_composer_screen.dart';
 import 'profile_screen.dart';
+import 'site_search_screen.dart';
 import '../../widgets/post_engagement.dart';
 import 'reels_screen.dart';
 import 'videos_screen.dart';
@@ -144,7 +145,7 @@ PreferredSizeWidget buildFeedAppBar(
         key: const Key('header_search'),
         tooltip: tr('Search'),
         icon: Icons.search,
-        onTap: () => AutoTabsRouter.of(context).setActiveIndex(3),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SiteSearchScreen())),
       ),
       _HeaderButton(
         key: const Key('header_messages'),
