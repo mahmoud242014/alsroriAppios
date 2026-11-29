@@ -33,6 +33,7 @@ class FakePlayer extends VideoPlayerPlatform {
   @override
   Future<int?> createWithOptions(VideoCreationOptions options) async =>
       _make(options.dataSource.uri ?? '');
+  Size frame = const Size(100, 200); // simulated video frame size (no decoding)
   int _make(String uri) {
     final id = next++;
     urls[id] = uri;
@@ -41,7 +42,7 @@ class FakePlayer extends VideoPlayerPlatform {
     _ctrl[id] = c;
     scheduleMicrotask(() => c.add(VideoEvent(
         eventType: VideoEventType.initialized,
-        size: const Size(100, 200),
+        size: frame,
         duration: const Duration(seconds: 10))));
     return id;
   }
