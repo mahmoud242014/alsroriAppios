@@ -12,7 +12,7 @@ final fakePost = {
   'post_id': '19',
   'post_type': 'photos',
   'privacy': 'public',
-  'time': DateTime.now().subtract(const Duration(hours: 3)).toString(),
+  'time': DateTime.now().toUtc().subtract(const Duration(hours: 3)).toString().split('.').first,
   'text_plain': 'أهلاً بالجميع في الصروري',
   'post_author_name': 'Mahmoud Ali',
   'post_author_picture': 'https://example.com/avatar.jpg',
@@ -60,10 +60,20 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.runAsync(() async {
+        for (final e in find.byKey(const Key('post_reaction_badge_like')).evaluate()) {
+          for (final i in find.descendant(of: find.byWidget(e.widget), matching: find.byType(Image)).evaluate()) {
+            await precacheImage((i.widget as Image).image, i);
+          }
+        }
+      });
+      await tester.pump();
       expect(find.text('Mahmoud Ali'), findsOneWidget);
       expect(find.text('أهلاً بالجميع في الصروري'), findsOneWidget);
       expect(find.text('12'), findsOneWidget);
       await expectLater(find.byType(PostCard), matchesGoldenFile('goldens/post_card.png'));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(minutes: 3));
     });
   });
 
