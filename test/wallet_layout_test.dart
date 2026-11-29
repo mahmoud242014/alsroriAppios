@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalletCaps;
 import 'package:alsrori_app/screens/feed/explore_screen.dart';
 
 void main() {
+  setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
   testWidgets('wallet tab fits 390px', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
