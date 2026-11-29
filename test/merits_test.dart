@@ -33,7 +33,8 @@ void main() {
   testWidgets('balance, top users and numbered ranking; no send action', (t) async {
     meritsFetcher = (q) async => data(ranking: [u(9, 4), u(8, 2)]);
     await pump(t);
-    expect(find.textContaining('7 / 10'), findsOneWidget);
+    expect(find.textContaining(': 7'), findsOneWidget);
+    expect(find.textContaining(': 10'), findsOneWidget);
     expect(find.byKey(const Key('merits_top_3')), findsOneWidget);
     expect(find.text('F9 L'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
