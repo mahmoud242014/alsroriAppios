@@ -57,11 +57,56 @@ Future<bool> apiReact(String postId,
   }
 }
 
+/// Test seam for sharing a post (default: POST feed/post/share).
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String postId) shareSender = (id) =>
+    sendAPIRequest('feed/post/share',
+        method: 'POST', body: {'id': id, 'message': ''});
+
+@visibleForTesting
+Duration shareTimeout = const Duration(seconds: 20);
+
+/// Posts whose share has an unknown outcome in this session: sharing is not idempotent.
+@visibleForTesting
+final Set<String> shareUnsurePosts = {};
+
+/// The confirm-dialog text: a plain question, or the duplicate warning after an unknown outcome.
+String shareConfirmText(String postId) => shareUnsurePosts.contains(postId)
+    ? tr('This post may already have been shared. Sharing it again could show it twice. Share it again?')
+    : tr('Share this post to your timeline?');
+
+/// 'ok' (200 + status success), 'rejected' (the API's own 400/401/403/404 error), or 'unknown'
+/// (timeout, exception, 5xx, malformed or non-API response: it may already have been shared).
+Future<String> shareOutcome(String postId) async {
+  String outcome;
+  try {
+    final r = await shareSender(postId).timeout(shareTimeout);
+    final code = r['statusCode'];
+    final b = r['body'];
+    final st = b is Map ? b['status'] : null;
+    if (code == 200 && st == 'success') {
+      outcome = 'ok';
+    } else if (code is int && const [400, 401, 403, 404].contains(code) && st == 'error') {
+      outcome = 'rejected';
+    } else {
+      outcome = 'unknown';
+    }
+  } catch (_) {
+    outcome = 'unknown';
+  }
+  if (outcome == 'unknown') {
+    shareUnsurePosts.add(postId);
+  } else if (outcome == 'ok') {
+    shareUnsurePosts.remove(postId);
+  }
+  return outcome;
+}
+
 Future<void> sharePostFlow(BuildContext context, String postId) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      content: Text(tr('Share this post to your timeline?')),
+      content: Text(shareConfirmText(postId)),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -73,16 +118,16 @@ Future<void> sharePostFlow(BuildContext context, String postId) async {
     ),
   );
   if (confirmed != true || !context.mounted) return;
-  var ok = false;
-  try {
-    final r = await sendAPIRequest('feed/post/share',
-        method: 'POST', body: {'id': postId, 'message': ''});
-    ok = r['statusCode'] == 200;
-  } catch (_) {}
+  final outcome = await shareOutcome(postId);
   if (!context.mounted) return;
-  showSnack(context,
-      ok ? tr('Post shared to your timeline') : tr('Could not share the post'),
-      retry: ok ? null : () => sharePostFlow(context, postId));
+  showSnack(
+      context,
+      outcome == 'ok'
+          ? tr('Post shared to your timeline')
+          : outcome == 'unknown'
+              ? tr('Not confirmed as shared. Check your timeline before sharing again.')
+              : tr('Could not share the post'),
+      retry: outcome == 'rejected' ? () => sharePostFlow(context, postId) : null);
 }
 
 String decodeHtml(String t) {
@@ -113,6 +158,16 @@ String decodeHtml(String t) {
 @visibleForTesting
 Future<Map<String, dynamic>> Function(String commentId) commentRepliesFetcher =
     (id) => sendAPIRequest('feed/replies', queryParameters: {'id': id});
+
+/// Test seam for writing a comment (default: POST to the site API).
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body)
+    commentSender =
+    (path, body) => sendAPIRequest(path, method: 'POST', body: body);
+
+/// How long one comment write may take before its outcome is treated as unknown.
+@visibleForTesting
+Duration commentSendTimeout = const Duration(seconds: 20);
 
 /// Comments bottom sheet for any post id: read, write, replies, like,
 /// edit and delete (own comments, as the server allows).
@@ -145,7 +200,10 @@ class _CommentsSheet extends ConsumerStatefulWidget {
 class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   final TextEditingController _text = TextEditingController();
   bool _sending = false;
+  /* new comments (reply target + text) whose outcome is unknown: each may already be posted */
+  final Set<String> _unsureKeys = {};
   String? _error;
+  String? _notice; /* unconfirmed-outcome warning (accessible amber box), separate from known failures */
   String? _replyToId; /* parent comment id when replying */
   String? _replyToName;
   String? _editId; /* comment id being edited */
@@ -162,53 +220,91 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     super.dispose();
   }
 
-  Future<void> _loadReplies(String commentId) async {
+  Future<void> _loadReplies(String commentId, {bool quiet = false}) async {
     setState(() => _loadingReplies.add(commentId));
     try {
       final r = await commentRepliesFetcher(commentId);
       if (r['statusCode'] == 200 && mounted) {
         _replies[commentId] = List<dynamic>.from(r['body']['data'] ?? []);
-      } else if (mounted) {
+      } else if (mounted && !quiet) {
         showSnack(context, tr('Could not load replies'),
             retry: () => _loadReplies(commentId));
       }
     } catch (_) {
-      if (mounted)
+      if (mounted && !quiet)
         showSnack(context, tr('Could not load replies'),
             retry: () => _loadReplies(commentId));
     }
     if (mounted) setState(() => _loadingReplies.remove(commentId));
   }
 
+  Future<bool> _confirmResend() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('comment_resend_dialog'),
+        content: Text(tr(
+            'This comment may already have been posted. Sending it again could show it twice. Send it again?')),
+        actions: [
+          TextButton(
+              key: const Key('comment_resend_cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              key: const Key('comment_resend_confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(tr('Send again'))),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Future<void> _send() async {
     final message = _text.text.trim();
     if (message.isEmpty || _sending) return;
+    final editing = _editId != null;
+    final key = '${_replyToId ?? ''}|$message';
+    if (!editing && _unsureKeys.contains(key) && !await _confirmResend()) return;
+    if (!mounted || _sending) return;
     setState(() {
       _sending = true;
       _error = null;
+      _notice = null;
     });
     var ok = false;
+    var unknown = false;
     try {
-      final r = _editId != null
-          ? await sendAPIRequest('feed/comment/edit',
-              method: 'POST', body: {'id': _editId!, 'message': message})
-          : await sendAPIRequest('feed/comment',
-              method: 'POST',
-              body: _replyToId != null
-                  ? {
-                      'id': widget.postId,
-                      'reply_to': _replyToId!,
-                      'message': message
-                    }
-                  : {'id': widget.postId, 'message': message});
-      ok = r['statusCode'] == 200;
-    } catch (_) {}
+      final r = await (editing
+              ? commentSender('feed/comment/edit', {'id': _editId!, 'message': message})
+              : commentSender(
+                  'feed/comment',
+                  _replyToId != null
+                      ? {'id': widget.postId, 'reply_to': _replyToId!, 'message': message}
+                      : {'id': widget.postId, 'message': message}))
+          .timeout(commentSendTimeout);
+      final code = r['statusCode'];
+      final body = r['body'];
+      final serverBody = body is Map ? body : null;
+      /* grounded contract: success is HTTP 200 with status "success"; the API's own rejections are
+         400/401/403/404 with status "error" (anything else the server throws is a 500, which may come
+         after the row was stored). A 200 without that body, a 5xx, or a 4xx that is not the API's own
+         error shape (proxy, rate limit, HTML) proves nothing about whether it was stored. */
+      ok = code == 200 && serverBody?['status'] == 'success';
+      final knownRejection = code is int &&
+          const [400, 401, 403, 404].contains(code) &&
+          serverBody?['status'] == 'error';
+      unknown = !ok && !knownRejection;
+    } catch (_) {
+      unknown = true;
+    }
     if (!mounted) return;
     if (ok) {
       final parent = _replyToId;
       _text.clear();
       setState(() {
         _sending = false;
+        _unsureKeys.remove(key);
         _replyToId = null;
         _replyToName = null;
         _editId = null;
@@ -216,6 +312,18 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       ref.invalidate(postCommentsProvider(widget.postId));
       if (parent != null) _loadReplies(parent);
       widget.onPosted?.call();
+    } else if (unknown) {
+      /* no answer or a server error does not prove the comment was not stored: keep the text, never
+         resend by itself, and re-read the comments so a stored one shows up before the user retries */
+      setState(() {
+        _sending = false;
+        if (!editing) _unsureKeys.add(key);
+        _notice = editing
+            ? tr('Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.')
+            : tr('Not confirmed as posted. Your text is kept. Check the comments before sending it again.');
+      });
+      ref.invalidate(postCommentsProvider(widget.postId));
+      if (_replyToId != null) _loadReplies(_replyToId!, quiet: true);
     } else {
       setState(() {
         _sending = false;
@@ -497,6 +605,26 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   },
                 ),
               ),
+              if (_notice != null)
+                Builder(builder: (context) {
+                  final dark = Theme.of(context).brightness == Brightness.dark;
+                  final fg = dark ? const Color(0xFFFFE08A) : const Color(0xFF664D03);
+                  final bg = dark ? const Color(0xFF3D2F0A) : const Color(0xFFFFF3CD);
+                  return Semantics(
+                    liveRegion: true,
+                    container: true,
+                    child: Container(
+                      key: const Key('comment_unsure_box'),
+                      width: double.infinity,
+                      margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+                      child: Text(_notice!,
+                          key: const Key('comment_unsure_notice'),
+                          style: TextStyle(fontSize: 12.5, height: 1.4, color: fg)),
+                    ),
+                  );
+                }),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
@@ -535,6 +663,9 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   Expanded(
                     child: TextField(
                       controller: _text,
+                      onChanged: (_) {
+                        if (_notice != null) setState(() => _notice = null);
+                      },
                       decoration: InputDecoration(
                           hintText: _meName.isEmpty
                               ? tr('Write a comment')
