@@ -5,7 +5,7 @@ import '../screens/main/main_screen.dart';
 /// (chat conversation, story viewer) and reserves its height, so message
 /// inputs and media controls are never covered. Hidden while the keyboard is
 /// open.
-class RootDockOverlay extends StatelessWidget {
+class RootDockOverlay extends StatefulWidget {
   final Listenable listenable;
   final bool Function() showOn;
   final Map user;
@@ -17,11 +17,39 @@ class RootDockOverlay extends StatelessWidget {
   static const double barHeight = 78; // 64 bar + 14 gap
 
   @override
+  State<RootDockOverlay> createState() => _RootDockOverlayState();
+}
+
+class _RootDockOverlayState extends State<RootDockOverlay> {
+  bool? _built;
+  bool _check = false;
+
+  /// The router can notify before its top route is final (a pop notifies, then the stack settles).
+  /// So after every build the answer is asked again once the frame is done, and a changed answer
+  /// rebuilds. Without this the overlay dock could stay on screen next to the shell's own dock.
+  void _recheck() {
+    if (_check) return;
+    _check = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _check = false;
+      if (mounted && widget.showOn() != _built) setState(() {});
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final listenable = widget.listenable;
+    final showOn = widget.showOn;
+    final user = widget.user;
+    final child = widget.child;
+    final activeIndex = widget.activeIndex;
+    const barHeight = RootDockOverlay.barHeight;
     return AnimatedBuilder(
       animation: listenable,
       builder: (context, _) {
         final show = showOn();
+        _built = show;
+        _recheck();
         final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
         if (!show) return child;
         final safe = MediaQuery.paddingOf(context).bottom;
@@ -51,4 +79,21 @@ class RootDockOverlay extends StatelessWidget {
       },
     );
   }
+}
+
+/// Tells the root dock when the root navigator pushed, popped, replaced or removed a route.
+/// The router itself does not always notify on a pop, which left the overlay dock on screen
+/// next to the shell's own dock. The tick is bumped after the frame so listeners never rebuild
+/// during a build.
+class DockRouteSignal extends NavigatorObserver {
+  final ValueNotifier<int> tick = ValueNotifier<int>(0);
+  void _bump() => WidgetsBinding.instance.addPostFrameCallback((_) => tick.value++);
+  @override
+  void didPush(Route route, Route? previousRoute) => _bump();
+  @override
+  void didPop(Route route, Route? previousRoute) => _bump();
+  @override
+  void didRemove(Route route, Route? previousRoute) => _bump();
+  @override
+  void didReplace({Route? newRoute, Route? oldRoute}) => _bump();
 }
