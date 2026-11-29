@@ -136,7 +136,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         key: const ValueKey('ad-confirm'),
         title: Text(_edit ? tr('Save changes?') : tr('Create this campaign?')),
         content: Text([
-          '${tr('Budget')}: ${b['campaign_budget']}',
+          '${tr('Budget')}: ${_money(info['wallet_balance_formatted']?.toString() ?? unit?.toString() ?? '', budget)}',
           if (unit != null) '${_bidding == 'view' ? tr('Cost per view') : tr('Cost per click')}: $unit',
           _edit
               ? tr('Saving restarts this campaign if it was stopped. It may need approval again before it runs.')
@@ -276,4 +276,11 @@ Future<bool> campaignAction(BuildContext context, Map c, String action, {AdsPost
     return false;
   }
   return true;
+}
+
+
+/// Budget in the site's own currency symbol, taken from an already formatted amount ("ج933.50").
+String _money(String sample, double v) {
+  final sym = sample.replaceAll(RegExp(r'[0-9.,\s]'), '');
+  return '$sym${v.toStringAsFixed(2)}';
 }
