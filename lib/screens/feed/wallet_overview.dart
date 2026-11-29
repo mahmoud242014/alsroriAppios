@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import 'ad_campaign_screens.dart' show capBlocked;
+import 'affiliates_screen.dart';
 import 'points_screen.dart';
 import 'wallet_money_screens.dart';
 import 'wallet_actions.dart' show walletSourceLabel;
@@ -85,6 +86,15 @@ class WalletOverview extends StatelessWidget {
           subtitle: Text(tr('Earning rules, daily limit, history and conversion')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PointsScreen())),
+        ),
+      if (_on(data['affiliates_enabled']))
+        ListTile(
+          key: const Key('svc_affiliates_screen'),
+          leading: const Icon(Icons.volunteer_activism_outlined),
+          title: Text(tr('Affiliates')),
+          subtitle: Text(tr('Your link, balance and the people you referred')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AffiliatesScreen())),
         ),
       for (final s in sources)
         if (_s(s['source']) != 'points')
