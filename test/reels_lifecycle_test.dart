@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:alsrori_app/screens/feed/reels_screen.dart';
+import 'package:alsrori_app/screens/feed/reactors_sheet.dart';
 
 /// Records what the app asks the player to do. Simulated: no real decoding or network.
 class FakePlayer extends VideoPlayerPlatform {
@@ -248,6 +249,23 @@ void main() {
       await t.pump();
       expect(sent, ['love', 'sad']);
       expect(likeCount('1'), findsOneWidget, reason: 'no double counting');
+    });
+
+    testWidgets('tapping the reaction count opens the reactors list (only when there is a count)', (t) async {
+      final asked = <Map>[];
+      debugReactorsApi = (e, q) async {
+        asked.add({'e': e, ...q});
+        return {'statusCode': 200, 'body': {'data': [], 'has_more': false}};
+      };
+      addTearDown(() => debugReactorsApi = null);
+      await show(t, [page(1, active: true)]);
+      expect(find.byKey(const Key('reel-reactors-open')), findsNothing, reason: 'count 0: no entry point');
+      await holdAndPick(t, 'love');
+      await t.tap(find.byKey(const Key('reel-reactors-open')));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('reactors_sheet')), findsOneWidget);
+      expect(asked.single, {'e': 'feed/post/reactors', 'id': '1', 'type': 'all', 'offset': '0'});
     });
 
     testWidgets('a failed request puts the previous state back', (t) async {
