@@ -13,6 +13,9 @@ Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic> quer
 Future<Map<String, dynamic>> _api(String e, Map<String, dynamic> q) =>
     debugReactorsApi != null ? debugReactorsApi!(e, q) : sendAPIRequest(e, queryParameters: q);
 
+/// Test hook: local image for an avatar url (the real sheet uses the network image).
+ImageProvider Function(String url)? debugReactorAvatar;
+
 const _order = ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'];
 
 /// Per-type counts present on a post (the same fields the count row reads).
@@ -194,7 +197,7 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                               backgroundColor: Colors.white12,
                               backgroundImage: (u['user_picture'] ?? '').toString().isEmpty
                                   ? null
-                                  : CachedNetworkImageProvider(u['user_picture'].toString())),
+                                  : (debugReactorAvatar?.call(u['user_picture'].toString()) ?? CachedNetworkImageProvider(u['user_picture'].toString()))),
                           PositionedDirectional(
                               end: -2,
                               bottom: -2,
