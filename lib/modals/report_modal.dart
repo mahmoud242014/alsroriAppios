@@ -8,6 +8,21 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../../utilities/functions.dart';
 import '../widgets/snackbar.dart';
 
+/// Network seam for the report sheet (replaceable in tests; no live reports from tests).
+typedef ReportApi = Future<Map<String, dynamic>> Function(String endpoint,
+    {String method,
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? queryParameters});
+ReportApi reportApi = (endpoint, {method = 'GET', body, queryParameters}) =>
+    sendAPIRequest(endpoint,
+        method: method, body: body, queryParameters: queryParameters);
+
+String _apiMessage(Map r, String fallback) {
+  final b = r['body'];
+  final m = b is Map ? b['message'] : null;
+  return (m is String && m.isNotEmpty) ? m : fallback;
+}
+
 class ReportContentModal extends ConsumerStatefulWidget {
   final String id;
   final String handle;
@@ -37,7 +52,7 @@ class _ReportContentModalState extends ConsumerState<ReportContentModal> {
     setState(() {
       isLoading = true;
     });
-    final response = await sendAPIRequest(
+    final response = await reportApi(
       'app/categories',
       queryParameters: {
         'get': 'reports_categories',
@@ -122,7 +137,7 @@ class _ReportContentModalState extends ConsumerState<ReportContentModal> {
                               .map(
                                 (category) => DropdownMenuItem(
                                   value: category['category_id'],
-                                  child: Text(category['category_name']),
+                                  child: Text('${category['category_name']}'),
                                 ),
                               )
                               .toList(),
@@ -163,7 +178,7 @@ class _ReportContentModalState extends ConsumerState<ReportContentModal> {
                               setState(() {
                                 isSubmitLoading = true;
                               });
-                              final response = await sendAPIRequest(
+                              final response = await reportApi(
                                 'data/report',
                                 method: 'POST',
                                 body: {
@@ -173,18 +188,21 @@ class _ReportContentModalState extends ConsumerState<ReportContentModal> {
                                   'reason': reasonController.text,
                                 },
                               );
-                              Navigator.pop(context);
+                              if (!mounted) return;
                               setState(() {
                                 isSubmitLoading = false;
                               });
+                              final messenger = ScaffoldMessenger.of(context);
                               if (response['statusCode'] == 200) {
-                                ScaffoldMessenger.of(context)
+                                Navigator.pop(context);
+                                messenger
                                   ..removeCurrentSnackBar()
-                                  ..showSnackBar(snackBarSuccess(response['body']['message']));
+                                  ..showSnackBar(snackBarSuccess(_apiMessage(response, tr('Your report has been submitted'))));
                               } else {
-                                ScaffoldMessenger.of(context)
+                                /* keep the sheet open so the user can retry */
+                                messenger
                                   ..removeCurrentSnackBar()
-                                  ..showSnackBar(snackBarError(response['body']['message']));
+                                  ..showSnackBar(snackBarError(_apiMessage(response, tr('There is something that went wrong!'))));
                               }
                             }
                           },
