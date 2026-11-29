@@ -30,6 +30,16 @@ import 'components/chat_composer.dart';
 import 'refresh_gate.dart';
 import '../../widgets/voice_note.dart';
 
+/// A message is a repeat only when it has a valid id (non-empty, not "null") that is already in the
+/// list. Messages with a missing/empty id are never collapsed; same text with different ids stays.
+bool chatHasMessage(List messages, dynamic m) {
+  if (m is! Map) return false;
+  final raw = m['message_id'];
+  final id = raw == null ? '' : '$raw'.trim();
+  if (id.isEmpty || id == 'null') return false;
+  return messages.any((x) => x is Map && x['message_id'] != null && '${x['message_id']}'.trim() == id);
+}
+
 @RoutePage()
 
 /// Test seam for the two reads this screen makes (conversation load and the guarded poll).
@@ -195,7 +205,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           setState(() {
             /* check for a new messages for this conversation */
             if (newMessages.isNotEmpty) {
-              conversation['messages'].addAll(newMessages);
+              // a poll that was in flight while a send appended its message can repeat it
+              for (final m in newMessages) {
+                if (m is Map && !chatHasMessage(conversation['messages'], m)) conversation['messages'].add(m);
+              }
             }
             /* check single user's chat status (online|offline) */
             if (!isTrue(conversation['multiple_recipients']) &&
@@ -696,7 +709,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                     });
                   } else {
                     setState(() {
-                      conversation['messages'].add(data['last_message']);
+                      if (!chatHasMessage(conversation['messages'], data['last_message'])) {
+                        conversation['messages'].add(data['last_message']);
+                      }
                       isRecipientsSeen = false;
                       isRecipientsSeenName = '';
                     });
