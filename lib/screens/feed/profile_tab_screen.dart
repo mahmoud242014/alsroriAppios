@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import 'feed_screen.dart' show PostCard;
 import 'post_detail_screen.dart';
 import 'profile_screen.dart';
 import 'space_screen.dart';
@@ -16,7 +17,7 @@ Future<Map<String, dynamic>> Function(Map<String, String> query) profileTabFetch
 String _s(dynamic v) => v == null ? '' : v.toString();
 
 /// The views the site's profile offers that the server's read-only tab route serves.
-const profileTabViews = ['photos', 'albums', 'videos', 'reels', 'followers', 'followings', 'pages', 'groups', 'events'];
+const profileTabViews = ['photos', 'albums', 'videos', 'reels', 'blogs', 'products', 'followers', 'followings', 'subscribers', 'subscriptions', 'pages', 'groups', 'events'];
 
 String profileTabTitle(String view) {
   switch (view) {
@@ -28,6 +29,14 @@ String profileTabTitle(String view) {
       return tr('Videos');
     case 'reels':
       return tr('Reels');
+    case 'blogs':
+      return tr('Blogs');
+    case 'products':
+      return tr('Products');
+    case 'subscribers':
+      return tr('Subscribers');
+    case 'subscriptions':
+      return tr('Subscriptions');
     case 'followers':
       return tr('Followers');
     case 'followings':
@@ -123,8 +132,29 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
 
   Widget _row(Map r) {
     switch (widget.view) {
+      case 'subscriptions':
+        final t = _s(r['node_type']);
+        if (t == 'page') {
+          return ListTile(
+            key: Key('ptab_subscription_page_${_s(r['page_id'])}'),
+            leading: _thumb(_s(r['page_picture'])),
+            title: Text(_s(r['page_title'])),
+            onTap: () => _space('page', r['page_id']),
+          );
+        }
+        if (t == 'group') {
+          return ListTile(
+            key: Key('ptab_subscription_group_${_s(r['group_id'])}'),
+            leading: _thumb(_s(r['group_picture'])),
+            title: Text(_s(r['group_title'])),
+            onTap: () => _space('group', r['group_id']),
+          );
+        }
+        continue person;
+      person:
       case 'followers':
       case 'followings':
+      case 'subscribers':
         final name = '${_s(r['user_firstname'])} ${_s(r['user_lastname'])}'.trim();
         return ListTile(
           key: Key('ptab_user_${_s(r['user_id'])}'),
@@ -224,7 +254,10 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       final more = _more
           ? Center(child: TextButton(key: const Key('ptab_more'), onPressed: _loading ? null : _next, child: Text(tr('Load more'))))
           : const SizedBox.shrink();
-      body = grid
+      final posts = widget.view == 'blogs' || widget.view == 'products';
+      body = posts
+          ? ListView(children: [for (final r in _rows) PostCard(key: ValueKey('ptab-post-${_s(r['post_id'])}'), post: Map<String, dynamic>.from(r)), more])
+          : grid
           ? Column(children: [Expanded(child: _grid()), more])
           : ListView(children: [for (final r in _rows) _row(r), more]);
     }
