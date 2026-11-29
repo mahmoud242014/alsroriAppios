@@ -739,5 +739,10 @@
   "This message may already have been delivered. Sending it again could show it twice. Send it again?": "قد تكون هذه الرسالة وصلت بالفعل. إعادة إرسالها قد تظهرها مرتين. هل تريد إرسالها مرة أخرى؟",
   "Send again": "إرسال مرة أخرى",
   "We could not confirm this message was sent. Check the conversation before sending it again.": "لم نتمكن من التأكد من إرسال هذه الرسالة. تحقق من المحادثة قبل إرسالها مرة أخرى.",
-  "Not confirmed as sent. Your text is kept. Check the conversation before sending it again.": "لم يتم تأكيد الإرسال. نصك محفوظ. تحقق من المحادثة قبل إرساله مرة أخرى."
+  "Not confirmed as sent. Your text is kept. Check the conversation before sending it again.": "لم يتم تأكيد الإرسال. نصك محفوظ. تحقق من المحادثة قبل إرساله مرة أخرى.",
+  "This comment may already have been posted. Sending it again could show it twice. Send it again?": "قد يكون هذا التعليق نُشر بالفعل. إعادة إرساله قد تظهره مرتين. هل تريد إرساله مرة أخرى؟",
+  "Not confirmed as posted. Your text is kept. Check the comments before sending it again.": "لم يتم تأكيد النشر. نصك محفوظ. تحقق من التعليقات قبل إرساله مرة أخرى.",
+  "This post may already have been shared. Sharing it again could show it twice. Share it again?": "قد يكون هذا المنشور شُورِك بالفعل. إعادة المشاركة قد تظهرها مرتين. هل تريد مشاركتها مرة أخرى؟",
+  "Not confirmed as shared. Check your timeline before sharing again.": "لم يتم تأكيد المشاركة. تحقق من صفحتك الشخصية قبل المشاركة مرة أخرى.",
+  "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.": "لم يتم تأكيد الحفظ. تعديلك محفوظ هنا. تحقق من التعليق قبل الحفظ مرة أخرى. قد يصل إشعار مرتين لمن ذكرتهم فيه."
 }
