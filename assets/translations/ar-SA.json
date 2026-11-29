@@ -663,5 +663,7 @@
   "Cash payout after approval": "المبلغ النقدي بعد الموافقة",
   "Deducted from wallet now": "المخصوم من المحفظة الآن",
   "If the admin declines, the points are returned to you. Nothing is paid out.": "إذا رفض المسؤول الطلب تعود النقاط إليك ولا يُدفع أي مبلغ.",
-  "If the admin declines, the money is returned to your wallet.": "إذا رفض المسؤول الطلب يعود المبلغ إلى محفظتك."
+  "If the admin declines, the money is returned to your wallet.": "إذا رفض المسؤول الطلب يعود المبلغ إلى محفظتك.",
+  "Enter your full name, phone and WhatsApp number.": "أدخل اسمك الكامل ورقم هاتفك ورقم واتساب.",
+  "WhatsApp": "واتساب"
 }
