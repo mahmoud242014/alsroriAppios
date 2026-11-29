@@ -236,11 +236,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
           }
         }
         // Update previous index for next time
-        if (_previousIndex != null && _previousIndex != currentIndex) {
-          /* switching tabs keeps the old tab alive: close its keyboard (drafts stay in their controllers) */
-          WidgetsBinding.instance
-              .addPostFrameCallback((_) => KeyboardDismissObserver.dismiss());
-        }
+        dismissKeyboardOnTabChange(_previousIndex, currentIndex);
         _previousIndex = currentIndex;
         return FloatingDock(
           activeIndex: tabsRouter.activeIndex,
