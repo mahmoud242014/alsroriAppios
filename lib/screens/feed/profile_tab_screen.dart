@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 import 'profile_screen.dart';
+import 'space_screen.dart';
 
 /// GET feed/profile/tab. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, String> query) profileTabFetcher =
@@ -40,7 +41,9 @@ String profileTabTitle(String view) {
 class ProfileTabScreen extends StatefulWidget {
   final String username;
   final String view;
-  const ProfileTabScreen({super.key, required this.username, required this.view});
+  final String? albumId;
+  final String? title;
+  const ProfileTabScreen({super.key, required this.username, required this.view, this.albumId, this.title});
 
   @override
   State<ProfileTabScreen> createState() => _ProfileTabScreenState();
@@ -63,7 +66,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       _failed = false;
     });
     try {
-      final r = await profileTabFetcher({'username': widget.username, 'view': widget.view, 'offset': '$_page'});
+      final r = await profileTabFetcher({'username': widget.username, 'view': widget.view, 'offset': '$_page', if (widget.albumId != null) 'id': widget.albumId!});
       final body = r['body'];
       if (r['statusCode'] == 200 && body is Map) {
         _rows.addAll([for (final e in (body['data'] is List ? body['data'] as List : const []) ) if (e is Map) e]);
@@ -110,6 +113,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         ),
       );
 
+  void _space(String type, dynamic id) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => SpaceScreen(type: type, id: _s(id))));
+
   Widget _row(Map r) {
     switch (widget.view) {
       case 'followers':
@@ -128,6 +134,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           leading: _thumb(_s(r['page_picture'])),
           title: Text(_s(r['page_title'])),
           subtitle: Text('${tr('Likes')}: ${_s(r['page_likes'])}'),
+          onTap: () => _space('page', r['page_id']),
         );
       case 'groups':
         return ListTile(
@@ -135,6 +142,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           leading: _thumb(_s(r['group_picture'])),
           title: Text(_s(r['group_title'])),
           subtitle: Text('${tr('Members')}: ${_s(r['group_members'])}'),
+          onTap: () => _space('group', r['group_id']),
         );
       default:
         return ListTile(
@@ -142,6 +150,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           leading: _thumb(_s(r['event_cover']), round: false),
           title: Text(_s(r['event_title'])),
           subtitle: Text(_s(r['event_start_date']), textDirection: ui.TextDirection.ltr),
+          onTap: () => _space('event', r['event_id']),
         );
     }
   }
@@ -156,8 +165,12 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       children: [
         for (final r in _rows)
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             key: Key(albums ? 'ptab_album_${_s(r['album_id'])}' : 'ptab_photo_${_s(r['photo_id'])}'),
-            onTap: albums ? null : () => _openPhoto(_s(r['source'])),
+            onTap: albums
+                ? () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ProfileTabScreen(username: widget.username, view: 'album', albumId: _s(r['album_id']), title: _s(r['title']))))
+                : () => _openPhoto(_s(r['source'])),
             child: Stack(fit: StackFit.expand, children: [
               _s(albums ? r['cover'] : r['source']).isEmpty
                   ? const ColoredBox(color: Color(0x22888888))
@@ -198,7 +211,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     } else if (_rows.isEmpty) {
       body = Center(child: Text(tr('Nothing to show here.'), key: const Key('ptab_empty')));
     } else {
-      final grid = widget.view == 'photos' || widget.view == 'albums';
+      final grid = widget.view == 'photos' || widget.view == 'albums' || widget.view == 'album';
       final more = _more
           ? Center(child: TextButton(key: const Key('ptab_more'), onPressed: _loading ? null : _next, child: Text(tr('Load more'))))
           : const SizedBox.shrink();
@@ -206,6 +219,6 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           ? Column(children: [Expanded(child: _grid()), more])
           : ListView(children: [for (final r in _rows) _row(r), more]);
     }
-    return Scaffold(appBar: AppBar(title: Text(profileTabTitle(widget.view))), body: body);
+    return Scaffold(appBar: AppBar(title: Text(widget.title ?? profileTabTitle(widget.view))), body: body);
   }
 }
