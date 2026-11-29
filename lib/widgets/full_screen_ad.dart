@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'ad_card.dart' show openAdTarget, adCta;
+import 'ad_video.dart';
 
 /// Full-screen sponsored page used inside the Reels pager and the Stories viewer.
 /// Display only: no view or click is reported (billing stays off).
@@ -11,11 +12,15 @@ class FullScreenAd extends StatelessWidget {
   final VoidCallback? onClose; // stories show a close/skip control
   final Widget Function(String url)? imageBuilder;
 
-  const FullScreenAd({super.key, required this.ad, this.onTap, this.onClose, this.imageBuilder});
+  /// False while the page is not the one on screen (the video pauses).
+  final bool active;
+
+  const FullScreenAd({super.key, required this.ad, this.onTap, this.onClose, this.imageBuilder, this.active = true});
 
   @override
   Widget build(BuildContext context) {
     final image = (ad['image'] ?? '').toString();
+    final video = (ad['video'] ?? '').toString();
     final cta = adCta(ad);
     final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
     return Container(
@@ -26,6 +31,7 @@ class FullScreenAd extends StatelessWidget {
           imageBuilder != null
               ? imageBuilder!(image)
               : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover),
+        if (video.isNotEmpty) AdVideo(key: ValueKey('ad-video-$video'), url: video, active: active),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
