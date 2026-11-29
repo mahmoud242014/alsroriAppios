@@ -33,7 +33,7 @@ void main() {
     expect(find.byType(PostPhotosGrid), findsOneWidget, reason: 'double tap did not open the gallery');
   });
 
-  testWidgets('double tap on a post photo shows the heart and then hides it', (t) async {
+  testWidgets('double tap on a post photo shows the chosen reaction icon (Like by default) and then hides it', (t) async {
     final post = {
       'post_id': '9',
       'post_type': 'photos',
