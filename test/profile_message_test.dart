@@ -68,7 +68,33 @@ void main() {
         reason: 'no block menu on your own profile');
   });
 
+  test('blockResponseValid: needs explicit data.blocked true and matching user_id', () {
+    Map ok(Object body, [int code = 200]) => {'statusCode': code, 'body': body};
+    expect(blockResponseValid(ok({'data': {'blocked': true, 'user_id': 42}}), '42'), isTrue);
+    expect(blockResponseValid(ok({'data': {'blocked': true, 'already_blocked': true, 'user_id': 42}}), '42'), isTrue);
+    expect(blockResponseValid(ok({'data': {'blocked': true, 'user_id': 43}}), '42'), isFalse);
+    expect(blockResponseValid(ok({'data': {'blocked': 'true', 'user_id': 42}}), '42'), isFalse);
+    expect(blockResponseValid(ok([]), '42'), isFalse, reason: 'legacy empty-array success is not accepted');
+    expect(blockResponseValid(ok({'callback': "modal('#modal-login')"}), '42'), isFalse);
+    expect(blockResponseValid(ok({'data': {'blocked': true, 'user_id': 42}}, 401), '42'), isFalse);
+    expect(blockResponseValid({'statusCode': 200}, '42'), isFalse);
+  });
+
+  testWidgets('Block menu is hidden by default (no token route yet)', (t) async {
+    expect(profileBlockSupported, isFalse);
+    await pumpProfile(t, {
+      'user_id': '2',
+      'user_fullname': 'X Y',
+      'friends_count': 0,
+      'friendship': 'none',
+      'is_me': false
+    });
+    expect(find.byKey(const ValueKey('profile-menu')), findsNothing);
+  });
+
   group('block from the profile menu', () {
+    setUp(() => profileBlockSupported = true);
+    tearDown(() => profileBlockSupported = false);
     Future<void> openMenu(WidgetTester t) async {
       await t.tap(find.byKey(const ValueKey('profile-menu')));
       await t.pumpAndSettle();
