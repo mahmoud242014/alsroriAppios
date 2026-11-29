@@ -76,7 +76,7 @@ class _BlockedUserItemState extends State<BlockedUserItem> {
             ? const SizedBox(
                 height: 18,
                 width: 18,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                child: CircularProgressIndicator(strokeWidth: 2) /* theme color: white was invisible on the light button */,
               )
             : Text(tr("Unblock")),
       ),
