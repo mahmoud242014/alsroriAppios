@@ -93,7 +93,7 @@ class WalletActions extends StatelessWidget {
               }
               if (await capBlockedRefreshing('transfer')) {
                 if (!context.mounted) return;
-                await showUnavailable(context);
+                await showUnavailable(context, 'transfer');
                 return;
               }
               final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -140,7 +140,7 @@ class WalletActions extends StatelessWidget {
 Future<bool?> convertToWallet(BuildContext context, Map source, AdsPost post, {bool pinSet = true}) async {
   if (await capBlockedRefreshing('convert')) {
     if (!context.mounted) return null;
-    await showUnavailable(context);
+    await showUnavailable(context, 'convert');
     return null;
   }
   final needsPin = _t(source['source']) == 'points'; // site rule: PIN for points only
