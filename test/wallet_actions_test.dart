@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalletCaps;
 import 'package:alsrori_app/screens/feed/wallet_actions.dart';
 
 const data = {
@@ -13,6 +14,7 @@ const data = {
 };
 
 void main() {
+  setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
   late List<List<dynamic>> calls;
   int changed = 0;
   Map<String, dynamic> reply = {'statusCode': 200, 'body': {'data': {}}};
