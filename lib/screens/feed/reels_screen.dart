@@ -11,6 +11,10 @@ import '../../providers/feed_provider.dart';
 import '../../widgets/full_screen_ad.dart';
 import '../../widgets/post_engagement.dart';
 import 'profile_screen.dart';
+import 'feed_screen.dart' show reactionVisuals;
+import '../../widgets/reaction_strip.dart';
+import '../../providers/system_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
 
@@ -300,6 +304,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
   }
 }
 
+/// Test hook: replaces the reaction network call. Returns true when the server confirmed.
+@visibleForTesting
+Future<bool> Function(String postId, String? reaction) reelReactRequest =
+    (id, r) => apiReact(id, remove: r == null, reaction: r ?? 'like');
+
 class ReelPage extends StatefulWidget {
   final dynamic post;
   final bool active;
@@ -329,6 +338,10 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   bool _failed = false;
   bool _userPaused = false;
   bool _reacted = false;
+  String? _reaction;
+  String? _want;
+  bool _hasWant = false;
+  final ReactionStripController _strip = ReactionStripController();
   int _count = 0;
   int _comments = 0;
   bool _busy = false;
@@ -339,6 +352,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _reacted = isTrue(widget.post['i_react']);
+    _reaction =
+        _reacted ? (widget.post['i_reaction']?.toString() ?? 'like') : null;
     _count = int.tryParse('${widget.post['reactions_total_count'] ?? 0}') ?? 0;
     _comments = int.tryParse('${widget.post['comments'] ?? 0}') ?? 0;
     WidgetsBinding.instance.addObserver(this);
@@ -430,30 +445,74 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _strip.dismiss();
     _c?.dispose();
     super.dispose();
   }
 
-  Future<void> _toggleLike() async {
+  /// Rail tap: remove the current reaction, or Like when there is none.
+  void _toggleLike() => _setReaction(_reacted ? null : 'like');
+
+  /// Shows the chosen reaction at once. One request at a time, latest choice wins: a choice made
+  /// while a request is open is sent after it settles (the server call sets state, so repeats are safe).
+  Future<void> _setReaction(String? target) async {
+    _want = target;
+    _hasWant = true;
     if (_busy) return;
-    final snapR = _reacted, snapC = _count;
-    setState(() {
-      _busy = true;
-      _reacted = !snapR;
-      _count = snapR ? (snapC > 0 ? snapC - 1 : 0) : snapC + 1;
-    });
-    final ok = await apiReact(widget.post['post_id'].toString(), remove: snapR);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
+    setState(() => _busy = true);
+    while (_hasWant && mounted) {
+      final t = _want;
+      _hasWant = false;
+      final prevR = _reaction, prevC = _count;
+      setState(() {
+        _reaction = t;
+        _reacted = t != null;
+        if (prevR == null && t != null) _count = prevC + 1;
+        if (prevR != null && t == null) _count = prevC > 0 ? prevC - 1 : 0;
+      });
+      final ok = await reelReactRequest(widget.post['post_id'].toString(), t);
+      if (!mounted) return;
       if (!ok) {
-        _reacted = snapR;
-        _count = snapC;
+        setState(() {
+          _reaction = prevR;
+          _reacted = prevR != null;
+          _count = prevC;
+        });
+        if (!_hasWant) {
+          showSnack(context, tr('Could not save your reaction'),
+              retry: () => _setReaction(t));
+        }
       }
-    });
-    if (!ok)
-      showSnack(context, tr('Could not save your reaction'),
-          retry: _toggleLike);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _openStrip(BuildContext btnContext) {
+    var types = const ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+    Map? enabled;
+    try {
+      final sys = ProviderScope.containerOf(context).read(systemProvider);
+      if (sys['reactions_enabled'] is Map)
+        enabled = sys['reactions_enabled'] as Map;
+    } catch (_) {}
+    if (enabled != null && enabled.isNotEmpty) {
+      final keys = [for (final k in enabled.keys) k.toString()];
+      if (keys.every((k) => types.contains(k))) types = keys;
+    }
+    final box = btnContext.findRenderObject() as RenderBox;
+    _strip.show(
+      btnContext,
+      anchor: box.localToGlobal(Offset.zero) & box.size,
+      types: types,
+      selected: _reacted ? _reaction : null,
+      look: (t) {
+        final v = reactionVisuals(t);
+        return (icon: v.$1, color: v.$3, label: v.$2);
+      },
+      imageUrl: (t) =>
+          enabled?[t] is Map ? '${enabled![t]['image_url'] ?? ''}' : '',
+      onPick: (t) => _setReaction(t),
+    );
   }
 
   void _tap() {
@@ -471,19 +530,32 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   }
 
   Widget _rail(IconData icon, String label, VoidCallback onTap,
-      {Color color = Colors.white, Key? key}) {
+      {Color color = Colors.white,
+      Key? key,
+      Widget? lead,
+      void Function(BuildContext)? onLong}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        child: Column(children: [
-          Icon(icon, color: color, size: 32),
-          if (label.isNotEmpty)
-            Text(label,
-                style: const TextStyle(color: Colors.white, fontSize: 12)),
-        ]),
-      ),
+      child: Builder(
+          builder: (bctx) => GestureDetector(
+              onLongPressStart: onLong == null ? null : (_) => onLong(bctx),
+              onLongPressMoveUpdate: onLong == null
+                  ? null
+                  : (d) => _strip.moveTo(d.globalPosition),
+              onLongPressEnd: onLong == null
+                  ? null
+                  : (d) => _strip.release(d.globalPosition),
+              child: InkWell(
+                key: key,
+                onTap: onTap,
+                child: Column(children: [
+                  lead ?? Icon(icon, color: color, size: 32),
+                  if (label.isNotEmpty)
+                    Text(label,
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 12)),
+                ]),
+              ))),
     );
   }
 
@@ -501,7 +573,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         onTap: _tap,
         /* default double-tap reaction is Like, same as on photos; it never removes a reaction */
         onDoubleTap: () {
-          if (!_reacted) _toggleLike();
+          if (!_reacted) _setReaction('like');
           setState(() => _burst = true);
           Future.delayed(const Duration(milliseconds: 700), () {
             if (mounted) setState(() => _burst = false);
@@ -531,7 +603,10 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
             child: AnimatedOpacity(
               opacity: _burst ? 1 : 0,
               duration: const Duration(milliseconds: 220),
-              child: const Icon(Icons.thumb_up, key: Key('reel_double_tap_burst'), size: 96, color: Colors.white),
+              child: reactionFace(_reaction ?? 'like', 96,
+                  key: const Key('reel_double_tap_burst'),
+                  fallback: const Icon(Icons.thumb_up,
+                      size: 96, color: Colors.white)),
             ),
           ),
         ),
@@ -615,7 +690,13 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
           _rail(_reacted ? Icons.thumb_up : Icons.thumb_up_outlined, '$_count',
               _toggleLike,
               color: _reacted ? const Color(0xFF1877F2) : Colors.white,
-              key: const ValueKey('reel-like')),
+              key: const ValueKey('reel-like'),
+              lead: _reacted
+                  ? reactionFace(_reaction ?? 'like', 34,
+                      fallback: Icon(reactionVisuals(_reaction).$1,
+                          size: 32, color: reactionVisuals(_reaction).$3))
+                  : null,
+              onLong: _openStrip),
           _rail(Icons.mode_comment_outlined, '$_comments', () {
             showCommentsSheet(context, post['post_id'].toString(),
                 onPosted: () {
