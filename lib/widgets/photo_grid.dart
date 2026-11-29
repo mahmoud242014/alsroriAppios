@@ -11,8 +11,10 @@ class PostPhotosGrid extends StatelessWidget {
   final PhotoBuilder? photoBuilder; // tests inject offline images
   final double width;
   final ImageProvider Function(String url)? galleryProvider;
+  /// Double tap on any photo (react like Facebook). A single tap still opens the gallery.
+  final VoidCallback? onDoubleTap;
 
-  const PostPhotosGrid({super.key, required this.photos, this.photoBuilder, this.width = 0, this.galleryProvider});
+  const PostPhotosGrid({super.key, required this.photos, this.photoBuilder, this.width = 0, this.galleryProvider, this.onDoubleTap});
 
   static const double _gap = 2;
 
@@ -34,6 +36,7 @@ class PostPhotosGrid extends StatelessWidget {
     return GestureDetector(
       key: Key('photo_tile_$i'),
       behavior: HitTestBehavior.opaque,
+      onDoubleTap: onDoubleTap,
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => PhotoGalleryScreen(urls: _urls, initialIndex: i, providerFor: galleryProvider))),
       child: Stack(fit: StackFit.expand, children: [
