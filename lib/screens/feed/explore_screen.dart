@@ -508,7 +508,7 @@ class WalletTab extends ConsumerWidget {
                 ),
               ),
               for (final t in log.cast<Map>())
-                ListTile(dense: true, title: Text(_walletKind(_s(t['node_type']))), subtitle: Text(_s(t['time']), textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start), trailing: Text('+${_s(t['points'])}', textDirection: ui.TextDirection.ltr)),
+                ListTile(dense: true, title: Text(_walletKind(_s(t['node_type']))), subtitle: Text(walletLocalTime(_s(t['time'])), textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start), trailing: Text('+${_s(t['points'])}', textDirection: ui.TextDirection.ltr)),
             ],
             if (!isTrue(d['wallet_enabled']) && !isTrue(d['points_enabled'])) Center(child: Text(tr('Nothing here yet'))),
             const SizedBox(height: 16),
@@ -518,4 +518,18 @@ class WalletTab extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Wallet history times come from the server in UTC ("yyyy-MM-dd HH:mm:ss").
+/// Show them in the device's local time with the offset spelled out.
+String walletLocalTime(String raw, {Duration? offsetOverride}) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})').firstMatch(raw.trim());
+  if (m == null) return raw;
+  final utc = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!), int.parse(m[4]!), int.parse(m[5]!), int.parse(m[6]!));
+  final off = offsetOverride ?? utc.toLocal().timeZoneOffset;
+  final l = utc.add(off);
+  String two(int v) => v.toString().padLeft(2, '0');
+  final sign = off.isNegative ? '-' : '+';
+  final a = off.abs();
+  return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}:${two(l.second)} UTC$sign${two(a.inHours)}:${two(a.inMinutes % 60)}';
 }
