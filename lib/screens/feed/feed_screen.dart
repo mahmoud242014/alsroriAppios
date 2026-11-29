@@ -855,7 +855,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     if (noNewerChoice) {
       final saved = (target == truthReaction) && ((target != null) == truthReacted);
       /* no resend action: the earlier write may still land, the user can pick again on purpose */
-      _toast(saved ? tr('Reaction saved') : tr('Could not save your reaction'));
+      _toast(saved ? tr('Reaction saved') : tr('Your reaction is not currently shown on the post. It may still be saved.'));
     } else {
       await _flush();
     }
