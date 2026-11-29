@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import 'post_detail_screen.dart';
 import 'profile_screen.dart';
 import 'space_screen.dart';
 
@@ -15,7 +16,7 @@ Future<Map<String, dynamic>> Function(Map<String, String> query) profileTabFetch
 String _s(dynamic v) => v == null ? '' : v.toString();
 
 /// The views the site's profile offers that the server's read-only tab route serves.
-const profileTabViews = ['photos', 'albums', 'followers', 'followings', 'pages', 'groups', 'events'];
+const profileTabViews = ['photos', 'albums', 'videos', 'reels', 'followers', 'followings', 'pages', 'groups', 'events'];
 
 String profileTabTitle(String view) {
   switch (view) {
@@ -23,6 +24,10 @@ String profileTabTitle(String view) {
       return tr('Photos');
     case 'albums':
       return tr('Albums');
+    case 'videos':
+      return tr('Videos');
+    case 'reels':
+      return tr('Reels');
     case 'followers':
       return tr('Followers');
     case 'followings':
@@ -157,6 +162,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
 
   Widget _grid() {
     final albums = widget.view == 'albums';
+    final media = widget.view == 'videos' || widget.view == 'reels';
     return GridView.count(
       crossAxisCount: 3,
       mainAxisSpacing: 4,
@@ -166,15 +172,18 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         for (final r in _rows)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            key: Key(albums ? 'ptab_album_${_s(r['album_id'])}' : 'ptab_photo_${_s(r['photo_id'])}'),
-            onTap: albums
+            key: Key(media ? 'ptab_${widget.view}_${_s(r['post_id'])}' : albums ? 'ptab_album_${_s(r['album_id'])}' : 'ptab_photo_${_s(r['photo_id'])}'),
+            onTap: media
+                ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostDetailScreen(postId: _s(r['post_id']))))
+                : albums
                 ? () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => ProfileTabScreen(username: widget.username, view: 'album', albumId: _s(r['album_id']), title: _s(r['title']))))
                 : () => _openPhoto(_s(r['source'])),
             child: Stack(fit: StackFit.expand, children: [
-              _s(albums ? r['cover'] : r['source']).isEmpty
+              (media ? _s(r['thumbnail']) : _s(albums ? r['cover'] : r['source'])).isEmpty
                   ? const ColoredBox(color: Color(0x22888888))
-                  : CachedNetworkImage(imageUrl: _s(albums ? r['cover'] : r['source']), fit: BoxFit.cover),
+                  : CachedNetworkImage(imageUrl: media ? _s(r['thumbnail']) : _s(albums ? r['cover'] : r['source']), fit: BoxFit.cover),
+              if (media) const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 36)),
               if (albums)
                 PositionedDirectional(
                   start: 0,
@@ -211,7 +220,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     } else if (_rows.isEmpty) {
       body = Center(child: Text(tr('Nothing to show here.'), key: const Key('ptab_empty')));
     } else {
-      final grid = widget.view == 'photos' || widget.view == 'albums' || widget.view == 'album';
+      final grid = widget.view == 'photos' || widget.view == 'albums' || widget.view == 'album' || widget.view == 'videos' || widget.view == 'reels';
       final more = _more
           ? Center(child: TextButton(key: const Key('ptab_more'), onPressed: _loading ? null : _next, child: Text(tr('Load more'))))
           : const SizedBox.shrink();
