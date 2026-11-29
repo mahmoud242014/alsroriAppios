@@ -645,5 +645,10 @@
   "This message may already have been delivered. Sending it again could show it twice. Send it again?": "This message may already have been delivered. Sending it again could show it twice. Send it again?",
   "Send again": "Send again",
   "We could not confirm this message was sent. Check the conversation before sending it again.": "We could not confirm this message was sent. Check the conversation before sending it again.",
-  "Not confirmed as sent. Your text is kept. Check the conversation before sending it again.": "Not confirmed as sent. Your text is kept. Check the conversation before sending it again."
+  "Not confirmed as sent. Your text is kept. Check the conversation before sending it again.": "Not confirmed as sent. Your text is kept. Check the conversation before sending it again.",
+  "This comment may already have been posted. Sending it again could show it twice. Send it again?": "This comment may already have been posted. Sending it again could show it twice. Send it again?",
+  "Not confirmed as posted. Your text is kept. Check the comments before sending it again.": "Not confirmed as posted. Your text is kept. Check the comments before sending it again.",
+  "This post may already have been shared. Sharing it again could show it twice. Share it again?": "This post may already have been shared. Sharing it again could show it twice. Share it again?",
+  "Not confirmed as shared. Check your timeline before sharing again.": "Not confirmed as shared. Check your timeline before sharing again.",
+  "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.": "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice."
 }
