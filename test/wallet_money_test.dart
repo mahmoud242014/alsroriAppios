@@ -330,4 +330,40 @@ void main() {
       expect(find.byType(RechargeBankScreen), findsNothing);
     }
   });
+
+  testWidgets(
+      'overview: Forgot PIN tile is inert unless the server flag pin_reset is exactly true; opens the request screen when true; hidden without a PIN; inert while a request is pending',
+      (t) async {
+    Map<String, dynamic> data({bool pinSet = true, bool pending = false}) => {
+          'balance': 20.5,
+          'balance_formatted': 'ج20.50',
+          'pin_set': pinSet,
+          'pin_reset_pending': pending,
+          'withdraw': wd,
+          'recharge': recharge,
+          'convert_sources': []
+        };
+    Future<void> show(Map<String, dynamic> d) => pump(t,
+        Scaffold(body: SingleChildScrollView(child: WalletOverview(data: d))));
+    for (final bad in [false, null, 'true', 1]) {
+      setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': bad});
+      await show(data());
+      await t.tap(find.byKey(const Key('svc_pin_reset')));
+      await t.pumpAndSettle();
+      expect(find.byType(PinResetRequestScreen), findsNothing,
+          reason: 'flag $bad keeps it closed');
+    }
+    setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': true});
+    await show(data(pending: true));
+    await t.tap(find.byKey(const Key('svc_pin_reset')));
+    await t.pumpAndSettle();
+    expect(find.byType(PinResetRequestScreen), findsNothing,
+        reason: 'pending request: inert');
+    await show(data(pinSet: false));
+    expect(find.byKey(const Key('svc_pin_reset')), findsNothing,
+        reason: 'no PIN: nothing to reset');
+    await show(data());
+    await tapKey(t, 'svc_pin_reset');
+    expect(find.byType(PinResetRequestScreen), findsOneWidget);
+  });
 }
