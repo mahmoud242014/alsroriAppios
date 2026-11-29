@@ -104,7 +104,8 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                         decoration: BoxDecoration(
                             color: Colors.black54,
                             borderRadius: BorderRadius.circular(12)),
-                        child: Text('${_index + 1} / ${widget.urls.length}',
+                        child: Text(
+                            '\u2066${_index + 1} / ${widget.urls.length}\u2069',
                             style: const TextStyle(
                                 color: Colors.white, fontSize: 13)),
                       ),
