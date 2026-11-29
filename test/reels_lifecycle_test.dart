@@ -195,4 +195,86 @@ void main() {
         lessThanOrEqualTo(1));
     expect(fake.playingNow, isEmpty);
   });
+
+  group('reel reactions (simulated network)', () {
+    late List<String?> sent;
+    Completer<bool>? gate;
+    bool nextOk = true;
+    setUp(() {
+      sent = [];
+      gate = null;
+      nextOk = true;
+      reelReactRequest = (id, r) {
+        sent.add(r);
+        return gate != null ? gate!.future : Future.value(nextOk);
+      };
+    });
+
+    Finder likeCount(String n) => find.descendant(of: find.byKey(const ValueKey('reel-like')), matching: find.text(n));
+
+    Future<void> holdAndPick(WidgetTester t, String type) async {
+      final g = await t.startGesture(t.getCenter(find.byKey(const ValueKey('reel-like'))));
+      await t.pump(const Duration(milliseconds: 700));
+      await g.moveTo(t.getCenter(find.byKey(Key('reaction_item_$type'))));
+      await t.pump(const Duration(milliseconds: 200));
+      await g.up();
+      await t.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('hold the rail Like, slide to Love: Love is sent and shown at once; tap removes it', (t) async {
+      await show(t, [page(1, active: true)]);
+      await holdAndPick(t, 'love');
+      expect(sent, ['love']);
+      expect(likeCount('1'), findsOneWidget, reason: 'count already counts the reaction');
+      await t.tap(find.byKey(const ValueKey('reel-like')));
+      await t.pump();
+      await t.pump();
+      expect(sent, ['love', null]);
+      expect(likeCount('0'), findsOneWidget);
+    });
+
+    testWidgets('rapid choices while a request is open: latest wins, the middle one is never sent', (t) async {
+      gate = Completer<bool>();
+      await show(t, [page(1, active: true)]);
+      await holdAndPick(t, 'love');
+      await holdAndPick(t, 'wow');
+      await holdAndPick(t, 'sad');
+      expect(sent, ['love'], reason: 'nothing else is sent while the first request is unanswered');
+      final first = gate!;
+      gate = null;
+      first.complete(true);
+      await t.pump();
+      await t.pump();
+      await t.pump();
+      expect(sent, ['love', 'sad']);
+      expect(likeCount('1'), findsOneWidget, reason: 'no double counting');
+    });
+
+    testWidgets('a failed request puts the previous state back', (t) async {
+      nextOk = false;
+      await show(t, [page(1, active: true)]);
+      await holdAndPick(t, 'haha');
+      await t.pump();
+      await t.pump();
+      expect(sent, ['haha']);
+      expect(likeCount('0'), findsOneWidget);
+    });
+
+    testWidgets('double tap sends Like once and never removes a reaction', (t) async {
+      await show(t, [page(1, active: true)]);
+      final target = find.byType(ReelPage);
+      await t.tapAt(t.getCenter(target) - const Offset(100, 0));
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tapAt(t.getCenter(target) - const Offset(100, 0));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump();
+      expect(sent, ['like']);
+      await t.tapAt(t.getCenter(target) - const Offset(100, 0));
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tapAt(t.getCenter(target) - const Offset(100, 0));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(sent, ['like'], reason: 'second double tap does not toggle it off');
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
 }
