@@ -1,3 +1,4 @@
+import '../providers/user_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -113,6 +114,9 @@ void showCommentsSheet(BuildContext context, String postId,
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    clipBehavior: Clip.antiAlias,
     builder: (_) => _CommentsSheet(
         postId: postId, onPosted: onPosted, focusCommentId: focusCommentId),
   );
@@ -259,10 +263,20 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     final body = decodeHtml((c['text_plain'] ?? c['text'] ?? '').toString());
     final repliesCount = int.tryParse('${c['replies'] ?? 0}') ?? 0;
     final loaded = _replies[id];
+    final lineColor = Theme.of(context).colorScheme.outlineVariant;
+    Widget threaded(Widget w) => parentId == null
+        ? w
+        : Container(
+            key: ValueKey('thread-$id'),
+            margin: const EdgeInsetsDirectional.only(start: 34),
+            decoration: BoxDecoration(
+                border: BorderDirectional(
+                    start: BorderSide(color: lineColor, width: 2))),
+            child: w);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
+      threaded(Padding(
         padding:
-            EdgeInsetsDirectional.fromSTEB(parentId == null ? 12 : 52, 6, 4, 0),
+            EdgeInsetsDirectional.fromSTEB(parentId == null ? 12 : 14, 6, 4, 0),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           CircleAvatar(
               radius: parentId == null ? 18 : 14,
@@ -346,7 +360,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
             ]),
           ),
         ]),
-      ),
+      )),
       if (parentId == null && repliesCount > 0 && loaded == null)
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 66),
@@ -384,6 +398,14 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       }
     } catch (_) {}
     if (mounted) setState(() => _loadingMoreComments = false);
+  }
+
+  String get _meName {
+    try {
+      return (ref.read(userProvider)['user_fullname'] ?? '').toString();
+    } catch (_) {
+      return '';
+    }
   }
 
   @override
@@ -508,8 +530,18 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                     child: TextField(
                       controller: _text,
                       decoration: InputDecoration(
-                          hintText: tr('Write a comment'),
-                          border: const OutlineInputBorder(),
+                          hintText: _meName.isEmpty
+                              ? tr('Write a comment')
+                              : '${tr('Comment as')} $_meName',
+                          filled: true,
+                          fillColor: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 10),
                           isDense: true),
                     ),
                   ),
