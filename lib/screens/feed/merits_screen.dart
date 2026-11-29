@@ -92,7 +92,8 @@ class _MeritsTabState extends State<MeritsTab> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr('Your merits this period'), style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
-            Text('${tr('Remaining')}: ${_s(bal['remaining'])} / ${_s(bal['max'])}', key: const Key('merits_remaining')),
+            Text('${tr('Remaining')}: ${_s(bal['remaining'])}', key: const Key('merits_remaining')),
+            Text('${tr('Allowed per period')}: ${_s(bal['max'])}', key: const Key('merits_max')),
             Text('${tr('Sent')}: ${_s(bal['sent'])}', key: const Key('merits_sent')),
             Text('${tr('Received')}: ${_s(bal['received'])}', key: const Key('merits_received')),
             const SizedBox(height: 6),
