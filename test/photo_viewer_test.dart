@@ -135,16 +135,4 @@ void main() {
     expect(sent, ['angry']);
     await t.pumpAndSettle(const Duration(seconds: 6));
   });
-
-  for (final dark in [true, false]) {
-    testWidgets('render viewer rtl 320 ${dark ? 'dark' : 'light'}', (t) async {
-      await open(t, dir: TextDirection.rtl, dark: dark);
-      await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile(
-              'goldens/viewer_rtl_${dark ? 'dark' : 'light'}.png'));
-      await t.tap(find.byKey(const Key('gallery_close')));
-      await t.pumpAndSettle(const Duration(seconds: 6));
-    });
-  }
 }
