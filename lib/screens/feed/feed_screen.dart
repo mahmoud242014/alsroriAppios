@@ -1011,7 +1011,7 @@ class _PostCardState extends ConsumerState<PostCard> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Share')),
-        content: Text(tr('Share this post to your timeline?')),
+        content: Text(shareConfirmText(post['post_id'].toString())),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -1025,19 +1025,14 @@ class _PostCardState extends ConsumerState<PostCard> {
     if (confirmed != true) return;
     if (_shareBusy) return;
     setState(() => _shareBusy = true);
-    var ok = false;
-    try {
-      final response = await sendAPIRequest('feed/post/share',
-          method: 'POST',
-          body: {'id': post['post_id'].toString(), 'message': ''});
-      ok = response['statusCode'] == 200;
-    } catch (_) {
-      ok = false;
-    }
+    final outcome = await shareOutcome(post['post_id'].toString());
     if (!mounted) return;
     setState(() => _shareBusy = false);
-    if (ok) {
+    if (outcome == 'ok') {
       _toast(tr('Post shared to your timeline'));
+      ref.invalidate(feedProvider);
+    } else if (outcome == 'unknown') {
+      _toast(tr('Not confirmed as shared. Check your timeline before sharing again.'));
       ref.invalidate(feedProvider);
     } else {
       _toast(tr('Could not share the post'),
