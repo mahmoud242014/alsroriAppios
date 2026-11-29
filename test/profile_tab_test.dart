@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/profile_tab_screen.dart';
+import 'package:alsrori_app/screens/feed/post_detail_screen.dart';
 
 Map<String, dynamic> ok(List rows, {bool more = false, bool sub = false}) => {
       'statusCode': 200,
@@ -79,5 +80,33 @@ void main() {
     await t.pumpAndSettle();
     expect(asked.last, {'username': 'bob', 'view': 'album', 'offset': '0', 'id': '4'});
     expect(find.byKey(const Key('ptab_photo_7')), findsOneWidget);
+  });
+
+  testWidgets('videos and reels are grids keyed by post, ask the right view, and open the post', (t) async {
+    final asked = <Map<String, String>>[];
+    final opened = <String>[];
+    debugPostLoader = (id) async {
+      opened.add(id);
+      throw 'no network in test';
+    };
+    addTearDown(() => debugPostLoader = null);
+    profileTabFetcher = (q) async {
+      asked.add(q);
+      return q['view'] == 'videos'
+          ? ok([{'video_id': 3, 'post_id': 30, 'source': 'v.mp4', 'thumbnail': ''}])
+          : ok([{'reel_id': 9, 'post_id': 90, 'source': 'r.mp4', 'thumbnail': ''}]);
+    };
+    await pump(t, 'videos');
+    expect(asked.first, {'username': 'bob', 'view': 'videos', 'offset': '0'});
+    expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
+    await t.tap(find.byKey(const Key('ptab_videos_30')));
+    await t.pumpAndSettle();
+    expect(opened, ['30']);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await pump(t, 'reels');
+    expect(asked.last['view'], 'reels');
+    expect(find.byKey(const Key('ptab_reels_90')), findsOneWidget);
+    expect(profileTabViews.contains('videos') && profileTabViews.contains('reels'), true);
   });
 }
