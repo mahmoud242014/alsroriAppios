@@ -346,20 +346,21 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     }
   }
 
-  Widget _opt(Key key, IconData icon, Color color, String label, VoidCallback? onTap, {bool selected = false}) {
+  Widget _opt(Key key, IconData icon, Color color, String label, VoidCallback? onTap, {bool selected = false, String? badge}) {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
       key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        width: 92,
+        width: 100,
         margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
         decoration: BoxDecoration(color: selected ? scheme.primaryContainer : null, borderRadius: BorderRadius.circular(10)),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(icon, color: onTap == null ? Colors.grey : color),
           const SizedBox(height: 4),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: onTap == null ? Colors.grey : null)),
+          if (badge != null) Text(badge, style: const TextStyle(fontSize: 9, color: Colors.grey)),
         ]),
       ),
     );
@@ -551,12 +552,13 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
             ),
             const Divider(height: 1),
             SizedBox(
-              height: 72,
-              child: ListView(
+              height: 76,
+              child: Stack(children: [
+              ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
-                  _opt(const ValueKey('pick-photo'), Icons.photo_library_outlined, const Color(0xFF45BD62), '${tr('Photo')} ${_photos.length}/$_maxPhotos', (_busy || _pollMode || _video != null || _photos.length >= _maxPhotos) ? null : _pick),
+                  _opt(const ValueKey('pick-photo'), Icons.photo_library_outlined, const Color(0xFF45BD62), tr('Photo'), (_busy || _pollMode || _video != null || _photos.length >= _maxPhotos) ? null : _pick, badge: '${_photos.length}/$_maxPhotos'),
                   if (_feelActions.isNotEmpty)
                     _opt(const ValueKey('pick-feeling'), Icons.emoji_emotions_outlined, const Color(0xFFF7B928), tr('Feeling or activity'), _busy ? null : _pickFeeling),
                   if (_canLocation)
@@ -569,6 +571,21 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                     _opt(const ValueKey('pick-reel'), Icons.movie_creation_outlined, const Color(0xFFF7B928), tr('Reel'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel')),
                 ],
               ),
+              PositionedDirectional(
+                end: 0,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  key: const ValueKey('toolbar-cue'),
+                  child: Container(
+                    width: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(gradient: LinearGradient(begin: AlignmentDirectional.centerEnd, end: AlignmentDirectional.centerStart, colors: [Theme.of(context).scaffoldBackgroundColor, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0)])),
+                    child: const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
+                  ),
+                ),
+              ),
+              ]),
             ),
           ],
         ),
