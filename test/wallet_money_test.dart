@@ -154,6 +154,12 @@ void main() {
     await tapKey(t, 'reset_submit');
     expect(calls, isEmpty); // no ID yet
     await tapKey(t, 'reset_doc');
+    await tapKey(t, 'reset_submit'); // WhatsApp is required on the site too
+    expect(find.byKey(const Key('money_error')), findsOneWidget);
+    expect(find.byKey(const ValueKey('unavailable-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('money-review')), findsNothing);
+    expect(calls, isEmpty);
+    await t.enterText(find.byKey(const Key('reset_wa')), '01000000001');
     setWalletCaps({'pin_reset': false});
     await tapKey(t, 'reset_submit');
     expect(find.byKey(const ValueKey('unavailable-dialog')), findsOneWidget);
