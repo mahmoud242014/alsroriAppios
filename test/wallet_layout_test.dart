@@ -27,7 +27,7 @@ void main() {
     final card = tester.getRect(find.byType(Card).first);
     // ignore: avoid_print
     print('card rect: $card');
-    final foot = tester.getRect(find.textContaining('Top-ups'));
+    final foot = tester.getRect(find.textContaining('Top-up and paying'));
     // ignore: avoid_print
     print('footnote rect: $foot');
     expect(card.right, lessThanOrEqualTo(390));
