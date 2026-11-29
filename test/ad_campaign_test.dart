@@ -45,6 +45,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('ad-confirm')), findsOneWidget);
     expect(find.textContaining('E0.05'), findsOneWidget);
+    expect(find.textContaining('E100.00'), findsOneWidget); // budget carries the currency
     expect(calls, isEmpty);
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
