@@ -641,5 +641,9 @@
   "Where are you?": "Where are you?",
   "Feeling or activity": "Feeling or activity",
   "Wallet recharge is not available on Alsrori right now.": "Wallet recharge is not available on Alsrori right now.",
-  "Comment as": "Comment as"
+  "Comment as": "Comment as",
+  "This message may already have been delivered. Sending it again could show it twice. Send it again?": "This message may already have been delivered. Sending it again could show it twice. Send it again?",
+  "Send again": "Send again",
+  "We could not confirm this message was sent. Check the conversation before sending it again.": "We could not confirm this message was sent. Check the conversation before sending it again.",
+  "Not confirmed as sent. Your text is kept. Check the conversation before sending it again.": "Not confirmed as sent. Your text is kept. Check the conversation before sending it again."
 }
