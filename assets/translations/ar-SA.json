@@ -731,5 +731,8 @@
   "Withdrawing points is temporarily unavailable in the app.": "سحب النقاط غير متاح مؤقتًا داخل التطبيق.",
   "Wallet recharge is temporarily unavailable in the app.": "شحن المحفظة غير متاح مؤقتًا داخل التطبيق.",
   "Creating or changing ad campaigns is temporarily unavailable in the app.": "إنشاء الحملات الإعلانية أو تعديلها غير متاح مؤقتًا داخل التطبيق.",
-  "Wallet PIN reset is temporarily unavailable in the app.": "إعادة تعيين رمز المحفظة غير متاح مؤقتًا داخل التطبيق."
+  "Wallet PIN reset is temporarily unavailable in the app.": "إعادة تعيين رمز المحفظة غير متاح مؤقتًا داخل التطبيق.",
+  "Block": "حظر",
+  "User blocked": "تم حظر المستخدم",
+  "Are you sure you want to block this user?": "هل تريد حظر هذا المستخدم؟"
 }
