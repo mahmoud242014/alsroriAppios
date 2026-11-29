@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:auto_route/auto_route.dart' show AutoRouterX;
+import '../../routes/router.gr.dart' show ConversationRoute;
 
 import '../../providers/feed_provider.dart';
 import '../../utilities/functions.dart';
@@ -9,6 +11,21 @@ import 'feed_screen.dart' show PostCard;
 import 'edit_profile_screen.dart';
 import 'friends_screen.dart';
 import 'profile_tab_screen.dart';
+
+/// The user map the conversation header needs, built from a feed/profile payload. Every field the
+/// header reads is a non-null string; nothing is invented (no last seen when the profile has none).
+Map<String, dynamic> chatUserFromProfile(Map p) => {
+      'user_id': '${p['user_id']}',
+      'user_fullname': '${p['user_fullname'] ?? p['user_name'] ?? ''}',
+      'user_picture': '${p['user_picture'] ?? ''}',
+      'user_is_online': '${p['user_is_online'] ?? '0'}',
+      'user_last_seen': '${p['user_last_seen'] ?? ''}',
+    };
+
+/// Opens the one-to-one chat with this profile. Replaceable in tests.
+Future<void> Function(BuildContext context, Map profile) profileOpenChat = (context, p) async {
+  await context.router.push(ConversationRoute(userId: '${p['user_id']}', user: chatUserFromProfile(p)));
+};
 
 /// Another user's (or the viewer's own) profile: cover, avatar, bio, friend
 /// and follow actions, and their posts. Data comes from feed/profile.
@@ -123,6 +140,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
     }
     final buttons = <Widget>[];
+    buttons.add(OutlinedButton.icon(
+      key: const ValueKey('profile-message'),
+      onPressed: _busy ? null : () => profileOpenChat(context, profile),
+      icon: const Icon(Icons.chat_bubble_outline, size: 18),
+      label: Text(tr('Message')),
+    ));
     switch (_friendship) {
       case 'remove':
         buttons.add(OutlinedButton.icon(
