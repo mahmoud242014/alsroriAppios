@@ -12,10 +12,36 @@ typedef AdsPost = Future<Map<String, dynamic>> Function(String path, Map<String,
 Future<Map<String, dynamic>> defaultAdsPost(String path, Map<String, dynamic> body) =>
     sendAPIRequest(path, method: 'POST', body: body);
 
-/// Capability flags from GET feed/wallet. A flag the server sets to false disables that action
-/// in the app; a missing flag is not treated as a refusal (the server still enforces its own gate).
+/// Capability flags from GET feed/wallet. Money actions are allowed only when the server says an
+/// action is true. A missing, malformed, non-boolean or stale flag keeps the action unavailable until a
+/// refresh says otherwise. The server enforces its own gate regardless.
 Map<String, dynamic>? walletCaps;
-bool capBlocked(String key) => walletCaps != null && walletCaps![key] == false;
+DateTime? walletCapsAt;
+const walletCapsTtl = Duration(minutes: 5);
+void setWalletCaps(dynamic caps) {
+  walletCaps = caps is Map ? Map<String, dynamic>.from(caps) : null;
+  walletCapsAt = DateTime.now();
+}
+
+bool _capsStale() => walletCapsAt != null && DateTime.now().difference(walletCapsAt!) > walletCapsTtl;
+bool capBlocked(String key) => walletCaps == null || _capsStale() || walletCaps![key] != true;
+
+/// Replaceable in tests.
+Future<Map<String, dynamic>> Function(String path) capsFetcher = (path) => sendAPIRequest(path);
+
+/// Refreshes the flags when they are unknown or stale, then answers like [capBlocked].
+Future<bool> capBlockedRefreshing(String key) async {
+  if (walletCaps == null || _capsStale()) {
+    try {
+      final r = await capsFetcher('feed/wallet');
+      if (r['statusCode'] == 200) {
+        final d = r['body']['data'];
+        setWalletCaps(d is Map ? d['capabilities'] : null);
+      }
+    } catch (_) {}
+  }
+  return capBlocked(key);
+}
 Future<void> showUnavailable(BuildContext context) async {
   final m = walletCaps?['unavailable_message']?.toString();
   await showDialog<void>(
@@ -138,7 +164,8 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (capBlocked('ads_write')) {
+    if (await capBlockedRefreshing('ads_write')) {
+      if (!mounted) return;
       await showUnavailable(context);
       return;
     }
@@ -270,7 +297,8 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
 /// Stop, resume or delete one of the viewer's own campaigns after an explicit confirmation.
 /// Returns true when the server accepted the change.
 Future<bool> campaignAction(BuildContext context, Map c, String action, {AdsPost? post}) async {
-  if (capBlocked('ads_write')) {
+  if (await capBlockedRefreshing('ads_write')) {
+    if (!context.mounted) return false;
     await showUnavailable(context);
     return false;
   }
