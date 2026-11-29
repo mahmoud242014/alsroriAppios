@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'ad_card.dart' show openAdTarget, adCta;
 
 /// Full-screen sponsored page used inside the Reels pager and the Stories viewer.
 /// Display only: no view or click is reported (billing stays off).
@@ -15,7 +16,8 @@ class FullScreenAd extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = (ad['image'] ?? '').toString();
-    final cta = (ad['cta'] ?? '').toString();
+    final cta = adCta(ad);
+    final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad));
     return Container(
       key: const Key('full_screen_ad'),
       color: Colors.black,
@@ -58,11 +60,11 @@ class FullScreenAd extends StatelessWidget {
               const SizedBox(height: 4),
               Text((ad['title'] ?? '').toString(),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15)),
-              if (cta.isNotEmpty && onTap != null) ...[
+              if (cta.isNotEmpty && tap != null) ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton(key: const Key('ad_cta'), onPressed: onTap, child: Text(cta)),
+                  child: FilledButton(key: const Key('ad_cta'), onPressed: tap, child: Text(cta)),
                 ),
               ],
               const SizedBox(height: 56),
