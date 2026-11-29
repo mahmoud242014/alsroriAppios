@@ -15,7 +15,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:logger/logger.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_image_gallery_saver/flutter_image_gallery_saver.dart';
 import 'package:flutter_html/flutter_html.dart';
 import 'package:html_unescape/html_unescape.dart';
@@ -29,6 +28,7 @@ import '../routes/router.gr.dart';
 import '../providers/system_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/snackbar.dart';
+import '../widgets/in_app_link.dart';
 
 // decodeHtmlEntities
 final HtmlUnescape _htmlUnescape = HtmlUnescape();
@@ -279,12 +279,9 @@ Future<Map<String, dynamic>> getDeviceInfo() async {
 }
 
 // launchURL
-Future<void> launchURL(String url) async {
-  final Uri uri = Uri.parse(url);
-  if (await canLaunchUrl(uri)) {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } else {
-    throw 'Could not launch $url';
+Future<void> launchURL(BuildContext context, String url) async {
+  if (!await openInApp(context, url)) {
+    throw 'Could not open $url';
   }
 }
 
@@ -390,7 +387,7 @@ Widget parsedChatMessage(BuildContext context, String message, bool isCurrentUse
         ),
       },
       onLinkTap: (url, attributes, element) {
-        if (url != null) launchURL(url);
+        if (url != null) launchURL(context, url);
       },
     );
   } else {
