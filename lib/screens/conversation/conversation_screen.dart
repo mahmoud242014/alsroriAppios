@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,6 +31,16 @@ import 'refresh_gate.dart';
 import '../../widgets/voice_note.dart';
 
 @RoutePage()
+
+/// Test seam for the two reads this screen makes (conversation load and the guarded poll).
+typedef ChatScreenApi = Future<Map<String, dynamic>> Function(String endpoint,
+    {Map<String, dynamic>? queryParameters});
+@visibleForTesting
+DateTime Function()? chatRefreshClock;
+@visibleForTesting
+ChatScreenApi chatScreenApi = (endpoint, {queryParameters}) =>
+    sendAPIRequest(endpoint, queryParameters: queryParameters);
+
 class ConversationScreen extends ConsumerStatefulWidget {
   static const routeName = '/conversation';
 
@@ -51,7 +62,7 @@ class ConversationScreen extends ConsumerStatefulWidget {
 class _ConversationScreenState extends ConsumerState<ConversationScreen>
     with WidgetsBindingObserver {
   late final ChatRefreshGate _refreshGate =
-      ChatRefreshGate(action: () => chatHeartbeat());
+      ChatRefreshGate(action: () => chatHeartbeat(), clock: chatRefreshClock);
   final scrollController = ScrollController();
   Timer? heartbeatTimer;
   Map<String, dynamic> conversation = {};
@@ -68,7 +79,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Future<void> getConversation() async {
     final $user = ref.read(userProvider);
     try {
-      final response = await sendAPIRequest(
+      final response = await chatScreenApi(
         'chat/conversation',
         queryParameters: {
           'user_id': widget.userId,
@@ -165,7 +176,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (conversation.isEmpty) return;
     final $user = ref.read(userProvider);
     try {
-      final response = await sendAPIRequest(
+      final response = await chatScreenApi(
         'chat/messages',
         queryParameters: {
           'conversation_id': conversation['conversation_id'],
