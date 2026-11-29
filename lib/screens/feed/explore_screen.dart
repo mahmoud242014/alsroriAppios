@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'ad_campaign_screens.dart' show walletCaps;
+import 'ad_campaign_screens.dart' show setWalletCaps;
 import 'wallet_actions.dart';
 import 'wallet_overview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -451,8 +451,7 @@ final walletProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) as
   final r = await sendAPIRequest('feed/wallet');
   if (r['statusCode'] != 200) throw 'error';
   final d = Map<String, dynamic>.from(r['body']['data'] as Map);
-  final caps = d['capabilities'];
-  walletCaps = caps is Map ? Map<String, dynamic>.from(caps) : null;
+  setWalletCaps(d['capabilities']);
   return d;
 });
 
