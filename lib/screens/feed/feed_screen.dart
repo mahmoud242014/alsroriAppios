@@ -384,13 +384,24 @@ class PostCard extends ConsumerStatefulWidget {
 
   const PostCard({super.key, required this.post, this.photoBuilder, this.galleryProvider});
 
-  /// Sends the wanted reaction (null removes it) and returns the HTTP status. Tests replace it.
+  /// Sends the wanted reaction (null removes it). Returns 200 only for HTTP 200 with status "success",
+  /// the API's own rejection code (400/401/403/404 with status "error"), or 0 for anything else
+  /// (5xx, malformed or non-API body): then the server's state is UNKNOWN. Tests replace it.
   static Future<int?> Function(String postId, String? reaction) reactRequest = (id, r) async {
     final response = r == null
         ? await sendAPIRequest('feed/post/unreact', method: 'POST', body: {'id': id})
         : await sendAPIRequest('feed/post/react', method: 'POST', body: {'id': id, 'reaction': r});
-    return response['statusCode'] as int?;
+    final code = response['statusCode'];
+    final b = response['body'];
+    final st = b is Map ? b['status'] : null;
+    if (code == 200 && st == 'success') return 200;
+    if (code is int && const [400, 401, 403, 404].contains(code) && st == 'error') return code;
+    return 0;
   };
+
+  /// Re-reads one post (GET feed/post) so the real reaction state replaces an unconfirmed one.
+  /// Returns the post map, or null when it could not be read or is not the post asked for.
+  static Future<Map<String, dynamic>?> Function(String postId) readRequest = (id) => postStateReader(id);
   static Duration reactTimeout = const Duration(seconds: 20);
 
   @override
@@ -427,7 +438,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   @override
   void didUpdateWidget(covariant PostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_reactBusy && _late == null) _syncFromPost();
+    if (!_reactBusy && _late == null && !_srvUnknown) _syncFromPost();
   }
 
   void _syncFromPost() {
@@ -440,7 +451,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     _wanted = _reaction;
   }
 
-  void _toast(String message, {VoidCallback? retry}) {
+  void _toast(String message, {VoidCallback? retry, String retryLabel = 'Retry'}) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
@@ -448,7 +459,7 @@ class _PostCardState extends ConsumerState<PostCard> {
       content: Text(message),
       action: retry == null
           ? null
-          : SnackBarAction(label: tr('Retry'), onPressed: retry),
+          : SnackBarAction(label: tr(retryLabel), onPressed: retry),
     ));
   }
 
@@ -693,6 +704,13 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   /* A request that got no answer in time is still alive: it may land after anything we send next.
      So nothing else is sent until it settles; newer choices stay on screen and are sent right after. */
+  /* The server's reaction state is UNKNOWN after a 5xx, malformed answer or exception: the choice stays on
+     screen as unconfirmed, nothing is resent by itself, and the post is re-read. A read that answers late or
+     after a newer choice never overwrites it. */
+  bool _srvUnknown = false;
+  String? _unknownTarget;
+  int _readSeq = 0;
+  bool _reading = false;
   Future<int?>? _late;
   String? _lateTarget;
   ({bool reacted, String? reaction, int count}) _lateBefore = (reacted: false, reaction: null, count: 0);
@@ -718,17 +736,18 @@ class _PostCardState extends ConsumerState<PostCard> {
         _reaction = reaction;
       }
     });
-    if (_late != null) {
-      _toast(tr('Reaction not confirmed yet'));
+    if (_late != null || _srvUnknown) {
+      _toast(tr('Reaction not confirmed yet'), retry: _srvUnknown && !_reading ? _readBack : null, retryLabel: 'Check again');
       return;
     }
     await _flush(retryWith: reaction);
   }
 
   Future<void> _flush({String? retryWith}) async {
-    if (_reactBusy || _late != null || !mounted) return;
+    if (_reactBusy || _late != null || _srvUnknown || !mounted) return;
     _reactBusy = true;
-    var failed = false, unsure = false;
+    var failed = false, unsure = false, unknown = false;
+    String? unknownWant;
     while (mounted) {
       final want = _wanted;
       if (want == _srvReaction && (want != null) == _srvReacted) break;
@@ -740,8 +759,12 @@ class _PostCardState extends ConsumerState<PostCard> {
           _srvReacted = want != null;
           _srvReaction = want;
           _srvCount = _countAfter(before.reacted, before.count, want);
-        } else {
+        } else if (r != null && const [400, 401, 403, 404].contains(r)) {
           failed = true;
+          break;
+        } else {
+          unknown = true;
+          unknownWant = want;
           break;
         }
       } on TimeoutException {
@@ -752,12 +775,17 @@ class _PostCardState extends ConsumerState<PostCard> {
         req.then<void>((r) => _lateDone(r), onError: (_) => _lateDone(null));
         break;
       } catch (_) {
-        failed = true;
+        unknown = true;
+        unknownWant = want;
         break;
       }
     }
     _reactBusy = false;
     if (!mounted) return;
+    if (unknown) {
+      _markUnknown(unknownWant);
+      return;
+    }
     if (failed) {
       setState(() {
         _reacted = _srvReacted;
@@ -771,6 +799,68 @@ class _PostCardState extends ConsumerState<PostCard> {
     }
   }
 
+  /// The answer proved nothing about what the server holds: say so, never resend, and re-read the post.
+  void _markUnknown(String? target) {
+    if (!mounted) return;
+    setState(() {
+      _srvUnknown = true;
+      _unknownTarget = target;
+    });
+    _toast(tr('Reaction not confirmed. Checking the post.'));
+    _readBack();
+  }
+
+  Future<void> _readBack() async {
+    if (_reading) return;
+    _reading = true;
+    final seq = ++_readSeq;
+    Map<String, dynamic>? p;
+    try {
+      p = await PostCard.readRequest(post['post_id'].toString()).timeout(PostCard.reactTimeout);
+    } catch (_) {
+      p = null;
+    }
+    _reading = false;
+    /* stale: a newer read started, or the card is gone */
+    if (!mounted || seq != _readSeq || !_srvUnknown) return;
+    if (p == null) {
+      setState(() {});
+      _toast(tr('Reaction not confirmed. Could not check the post.'), retry: _readBack, retryLabel: 'Check again');
+      return;
+    }
+    final truthReacted = p['i_react'] == true;
+    final truthReaction = truthReacted ? (p['i_reaction']?.toString() ?? 'like') : null;
+    final truthCount = int.tryParse('${p['reactions_total_count'] ?? 0}') ?? 0;
+    final target = _unknownTarget;
+    final noNewerChoice = _wanted == target;
+    setState(() {
+      _srvReacted = truthReacted;
+      _srvReaction = truthReaction;
+      _srvCount = truthCount;
+      _srvUnknown = false;
+      _unknownTarget = null;
+      if (noNewerChoice) {
+        /* no newer choice: show what the server really holds */
+        _reacted = truthReacted;
+        _reaction = truthReaction;
+        _count = truthCount;
+        _wanted = truthReaction;
+      } else {
+        /* a newer choice was made while unsure: keep it on screen, it is sent next */
+        _reacted = _wanted != null;
+        _reaction = _wanted;
+        _count = _countAfter(truthReacted, truthCount, _wanted);
+      }
+    });
+    if (noNewerChoice) {
+      final saved = (target == truthReaction) && ((target != null) == truthReacted);
+      /* no resend action: the earlier write may still land, the user can pick again on purpose */
+      _toast(saved ? tr('Reaction saved') : tr('Could not save your reaction'));
+    } else {
+      await _flush();
+    }
+  }
+
   /// The timed-out request finally answered: now we know what the server holds.
   void _lateDone(int? status) {
     final target = _lateTarget, before = _lateBefore;
@@ -781,6 +871,9 @@ class _PostCardState extends ConsumerState<PostCard> {
       _srvReacted = target != null;
       _srvReaction = target;
       _srvCount = _countAfter(before.reacted, before.count, target);
+    } else if (status == null || !const [400, 401, 403, 404].contains(status)) {
+      _markUnknown(target);
+      return;
     } else {
       _srvReacted = before.reacted;
       _srvReaction = before.reaction;
