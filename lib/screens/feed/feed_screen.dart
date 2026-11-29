@@ -423,7 +423,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   @override
   void didUpdateWidget(covariant PostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_reactBusy) _syncFromPost();
+    if (!_reactBusy && _late == null) _syncFromPost();
   }
 
   void _syncFromPost() {
@@ -680,6 +680,18 @@ class _PostCardState extends ConsumerState<PostCard> {
   String? _srvReaction;
   int _srvCount = 0;
 
+  /* A request that got no answer in time is still alive: it may land after anything we send next.
+     So nothing else is sent until it settles; newer choices stay on screen and are sent right after. */
+  Future<int?>? _late;
+  String? _lateTarget;
+  ({bool reacted, String? reaction, int count}) _lateBefore = (reacted: false, reaction: null, count: 0);
+
+  int _countAfter(bool beforeReacted, int beforeCount, String? target) {
+    if (!beforeReacted && target != null) return beforeCount + 1;
+    if (beforeReacted && target == null) return beforeCount > 0 ? beforeCount - 1 : 0;
+    return beforeCount;
+  }
+
   Future<void> _react(String reaction) async {
     final nowSame = _reacted && _reaction == reaction;
     setState(() {
@@ -695,27 +707,38 @@ class _PostCardState extends ConsumerState<PostCard> {
         _reaction = reaction;
       }
     });
-    if (_reactBusy) return;
+    if (_late != null) {
+      _toast(tr('Reaction not confirmed yet'));
+      return;
+    }
+    await _flush(retryWith: reaction);
+  }
+
+  Future<void> _flush({String? retryWith}) async {
+    if (_reactBusy || _late != null || !mounted) return;
     _reactBusy = true;
     var failed = false, unsure = false;
     while (mounted) {
       final want = _wanted;
       if (want == _srvReaction && (want != null) == _srvReacted) break;
+      final before = (reacted: _srvReacted, reaction: _srvReaction, count: _srvCount);
+      final req = PostCard.reactRequest(post['post_id'].toString(), want);
       try {
-        final r = await PostCard.reactRequest(post['post_id'].toString(), want).timeout(PostCard.reactTimeout);
+        final r = await req.timeout(PostCard.reactTimeout);
         if (r == 200) {
           _srvReacted = want != null;
           _srvReaction = want;
-          _srvCount = _count;
+          _srvCount = _countAfter(before.reacted, before.count, want);
         } else {
           failed = true;
           break;
         }
       } on TimeoutException {
         unsure = true;
-        _srvReacted = want != null;
-        _srvReaction = want;
-        _srvCount = _count;
+        _late = req;
+        _lateTarget = want;
+        _lateBefore = before;
+        req.then<void>((r) => _lateDone(r), onError: (_) => _lateDone(null));
         break;
       } catch (_) {
         failed = true;
@@ -731,10 +754,37 @@ class _PostCardState extends ConsumerState<PostCard> {
         _count = _srvCount;
         _wanted = _srvReaction;
       });
-      _toast(tr('Could not save your reaction'), retry: () => _react(reaction));
+      _toast(tr('Could not save your reaction'), retry: retryWith == null ? null : () => _react(retryWith));
     } else if (unsure) {
       _toast(tr('Reaction not confirmed yet'));
     }
+  }
+
+  /// The timed-out request finally answered: now we know what the server holds.
+  void _lateDone(int? status) {
+    final target = _lateTarget, before = _lateBefore;
+    _late = null;
+    _lateTarget = null;
+    if (!mounted) return;
+    if (status == 200) {
+      _srvReacted = target != null;
+      _srvReaction = target;
+      _srvCount = _countAfter(before.reacted, before.count, target);
+    } else {
+      _srvReacted = before.reacted;
+      _srvReaction = before.reaction;
+      _srvCount = before.count;
+      if (_wanted == target) {
+        setState(() {
+          _reacted = _srvReacted;
+          _reaction = _srvReaction;
+          _count = _srvCount;
+          _wanted = _srvReaction;
+        });
+        _toast(tr('Could not save your reaction'));
+      }
+    }
+    _flush();
   }
 
   final ReactionStripController _strip = ReactionStripController();
