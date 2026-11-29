@@ -343,6 +343,9 @@ List<String> postReactionTypes(Map post, String? mine) {
 }
 
 /// Reaction icon/label/color matching the website's reaction set.
+/// Icon, label and colour of a reaction type (shared with the reels screen).
+(IconData, String, Color) reactionVisuals(String? reaction) => _reactionVisuals(reaction);
+
 (IconData, String, Color) _reactionVisuals(String? reaction) {
   switch (reaction) {
     case 'love':
