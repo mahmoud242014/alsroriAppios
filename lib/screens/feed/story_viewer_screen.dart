@@ -15,6 +15,9 @@ import '../../utilities/functions.dart';
 import '../../widgets/full_screen_ad.dart';
 
 /// Deletes one of the viewer's own story media items. Replaceable in tests.
+/// How long a story delete may take before its outcome is treated as unknown.
+Duration storyDeleteTimeout = const Duration(seconds: 20);
+
 /// POST feed/story/delete {media_id}; the server re-checks ownership.
 Future<Map<String, dynamic>> Function(int mediaId) storyDeleteApi =
     (mediaId) => sendAPIRequest('feed/story/delete', method: 'POST', body: {'media_id': mediaId});
@@ -177,16 +180,36 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       if (mounted) _startTimer();
       return;
     }
-    var ok = false;
+    /* Grounded contract (feed_ctrl_now.php feedStoryDelete): success is HTTP 200, status "success" and
+       data {deleted: true, media_id: <the id asked>}. The API's own rejections are 400/401/403/404 with status
+       "error". The handler unlinks the file before it deletes the rows, so a failure part way can leave the
+       item in place; anything that is not a grounded success or rejection is UNKNOWN. A 404 carrying the API
+       error shape (status "error" plus a message) is the handler's own "Story not found" (NoDataException
+       defaults to 404 and apiError maps it to HTTP 404, includes/exceptions.php + apis/php/utils/functions.php):
+       the item is absent on the server, so it is dropped locally. That is NOT proof this request removed it.
+       A 404 without that shape (a proxy or route miss) stays UNKNOWN. */
+    var ok = false, rejected = false, notFound = false;
     try {
-      final r = await storyDeleteApi(mediaId);
-      ok = r['statusCode'] == 200;
+      final r = await storyDeleteApi(mediaId).timeout(storyDeleteTimeout);
+      final code = r['statusCode'];
+      final b = r['body'];
+      final st = b is Map ? b['status'] : null;
+      final d = b is Map ? b['data'] : null;
+      ok = code == 200 && st == 'success' && d is Map && d['deleted'] == true && d['media_id']?.toString() == mediaId.toString();
+      notFound = code == 404 && st == 'error' && b is Map && b['message'] is String && (b['message'] as String).isNotEmpty;
+      rejected = !notFound && code is int && const [400, 401, 403].contains(code) && st == 'error';
     } catch (_) {}
     if (!mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not delete the story. Try again.'))));
+    if (!ok && !notFound) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(rejected
+              ? tr('Could not delete the story. Try again.')
+              : tr('Not confirmed as deleted. Check your story before deleting again.'))));
       _startTimer();
       return;
+    }
+    if (notFound) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Story not found. It may already be deleted.'))));
     }
     final left = _items..removeAt(_index);
     widget.group['items'] = left;
