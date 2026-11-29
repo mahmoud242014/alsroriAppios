@@ -8,6 +8,7 @@ import '../../utilities/functions.dart';
 import 'feed_screen.dart' show PostCard;
 import 'edit_profile_screen.dart';
 import 'friends_screen.dart';
+import 'profile_tab_screen.dart';
 
 /// Another user's (or the viewer's own) profile: cover, avatar, bio, friend
 /// and follow actions, and their posts. Data comes from feed/profile.
@@ -249,6 +250,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               ),
               _actions(p),
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  key: const ValueKey('profile-tabs'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    for (final v in profileTabViews)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: ActionChip(
+                          key: ValueKey('profile-tab-$v'),
+                          label: Text(profileTabTitle(v)),
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => ProfileTabScreen(username: widget.username, view: v))),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               const Divider(height: 24),
               if (posts.isEmpty)
                 Padding(
