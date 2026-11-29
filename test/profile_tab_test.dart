@@ -57,7 +57,7 @@ void main() {
     expect(find.text('Ev'), findsOneWidget);
   });
 
-  testWidgets('photos open full screen; albums show titles and are not tappable', (t) async {
+  testWidgets('photos open full screen; albums open their photos', (t) async {
     profileTabFetcher = (q) async => ok([{'photo_id': 1, 'source': '', 'blur': 0}]);
     await pump(t, 'photos');
     await t.tap(find.byKey(const Key('ptab_photo_1')));
@@ -66,5 +66,18 @@ void main() {
     profileTabFetcher = (q) async => ok([{'album_id': 4, 'title': 'Trip', 'cover': '', 'photos_count': 3}]);
     await pump(t, 'albums');
     expect(find.text('Trip'), findsOneWidget);
+  });
+
+  testWidgets('tapping an album asks for its photos', (t) async {
+    final asked = <Map<String, String>>[];
+    profileTabFetcher = (q) async {
+      asked.add(q);
+      return q.containsKey('id') ? ok([{'photo_id': 7, 'source': '', 'blur': 0}]) : ok([{'album_id': 4, 'title': 'Trip', 'cover': '', 'photos_count': 3}]);
+    };
+    await pump(t, 'albums');
+    await t.tap(find.byKey(const Key('ptab_album_4')));
+    await t.pumpAndSettle();
+    expect(asked.last, {'username': 'bob', 'view': 'album', 'offset': '0', 'id': '4'});
+    expect(find.byKey(const Key('ptab_photo_7')), findsOneWidget);
   });
 }
