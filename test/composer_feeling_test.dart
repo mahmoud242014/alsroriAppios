@@ -103,4 +103,26 @@ void main() {
       expect(find.byKey(const ValueKey('pick-location')), findsNothing);
     });
   });
+
+  testWidgets('toolbar scroll cue shows while options are hidden and goes away at the end', (t) async {
+    await mockNetworkImagesFor(() async {
+      wire();
+      composerApi = (endpoint, {method, body}) async {
+        if (endpoint == 'feed/modules') return ok({'audience_choice': 0, 'can_add_polls_posts': 1, 'can_upload_videos': 1, 'can_add_reels': 1, 'video_categories': []});
+        if (endpoint == 'feed/composer/options') {
+          return ok({'feelings': [{'action': 'Eating', 'text': 'Eating', 'placeholder': ''}], 'feeling_values': [], 'can_add_location': true});
+        }
+        return {'statusCode': 404, 'body': {}};
+      };
+      t.view.physicalSize = const Size(640, 1600);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(const ProviderScope(child: MaterialApp(home: PostComposerScreen())));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('toolbar-cue')), findsOneWidget);
+      await t.drag(find.byKey(const ValueKey('pick-photo')), const Offset(-2000, 0));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('toolbar-cue')), findsNothing);
+    });
+  });
 }
