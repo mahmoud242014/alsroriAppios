@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart';
 import 'post_detail_screen.dart';
 import 'profile_screen.dart';
+import 'space_screen.dart';
 import '../../widgets/post_engagement.dart' show decodeHtml;
 import 'explore_screen.dart' show stripTags;
 
@@ -216,12 +217,15 @@ class _SiteSearchScreenState extends State<SiteSearchScreen> with SingleTickerPr
             if (tab == 'users' && isTrue(i['user_verified'])) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Icon(Icons.verified, size: 16, color: Color(0xFF1877F2))),
           ]),
           subtitle: sub.isEmpty ? null : Text(sub, maxLines: tab == 'posts' || tab == 'blogs' ? 2 : 1, overflow: TextOverflow.ellipsis),
-          /* people open their profile, posts and blogs open the post screen; pages, groups and events have no detail screen yet */
+          /* people open their profile, posts and blogs open the post screen, pages/groups/events open SpaceScreen (GET feed/space, the site applies its privacy rules); any of them only with a usable id */
           onTap: tab == 'users' && uname.isNotEmpty
               ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: uname)))
               : (tab == 'posts' || tab == 'blogs') && RegExp(r'^[0-9]+$').hasMatch(_idOf(tab, i))
                   ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostDetailScreen(postId: _idOf(tab, i))))
-                  : null,
+                  : (tab == 'pages' || tab == 'groups' || tab == 'events') && isSpaceId(_idOf(tab, i))
+                      ? () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => SpaceScreen(type: tab == 'pages' ? 'page' : tab == 'groups' ? 'group' : 'event', id: _idOf(tab, i))))
+                      : null,
         );
       },
     ));
