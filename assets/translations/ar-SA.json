@@ -756,5 +756,8 @@
   "Reaction not confirmed. Could not check the post.": "لم يتم تأكيد التفاعل. تعذر فحص المنشور.",
   "Reaction saved": "تم حفظ تفاعلك",
   "Not confirmed as deleted. Check your story before deleting again.": "لم يتم تأكيد الحذف. تحقق من قصتك قبل الحذف مرة أخرى.",
-  "Story not found. It may already be deleted.": "القصة غير موجودة. قد تكون محذوفة بالفعل."
+  "Story not found. It may already be deleted.": "القصة غير موجودة. قد تكون محذوفة بالفعل.",
+  "Join to see the posts": "انضم لمشاهدة المنشورات",
+  "going": "سيحضرون",
+  "interested": "مهتمون"
 }
