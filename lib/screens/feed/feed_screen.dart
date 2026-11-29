@@ -533,10 +533,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                 const SizedBox(width: 6),
                 Text('$_count',
                     style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                const Spacer(),
-                Text(
-                    '${post['comments'] ?? 0} ${tr('comments')} · ${post['shares'] ?? 0} ${tr('shares')}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                      '${post['comments'] ?? 0} ${tr('comments')} · ${post['shares'] ?? 0} ${tr('shares')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                ),
               ],
             ),
           ),
