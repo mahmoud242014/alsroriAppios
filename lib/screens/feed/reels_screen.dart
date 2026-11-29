@@ -305,10 +305,10 @@ class _ReelsScreenState extends State<ReelsScreen> {
   }
 }
 
-/// Test hook: replaces the reaction network call. Returns true when the server confirmed.
+/// Test hook: replaces the reaction network call (ok / rejected / unknown).
 @visibleForTesting
-Future<bool> Function(String postId, String? reaction) reelReactRequest =
-    (id, r) => apiReact(id, remove: r == null, reaction: r ?? 'like');
+Future<ReactOutcome> Function(String postId, String? reaction) reelReactRequest =
+    (id, r) => apiReactOutcome(id, remove: r == null, reaction: r ?? 'like');
 
 class ReelPage extends StatefulWidget {
   final dynamic post;
@@ -471,17 +471,42 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         if (prevR == null && t != null) _count = prevC + 1;
         if (prevR != null && t == null) _count = prevC > 0 ? prevC - 1 : 0;
       });
-      final ok = await reelReactRequest(widget.post['post_id'].toString(), t);
+      final id = widget.post['post_id'].toString();
+      final outcome = await reelReactRequest(id, t);
       if (!mounted) return;
-      if (!ok) {
+      if (outcome == ReactOutcome.rejected) {
         setState(() {
           _reaction = prevR;
           _reacted = prevR != null;
           _count = prevC;
         });
         if (!_hasWant) {
-          showSnack(context, tr('Could not save your reaction'),
-              retry: () => _setReaction(t));
+          showSnack(context, tr('Could not save your reaction'), retry: () => _setReaction(t));
+        }
+      } else if (outcome == ReactOutcome.unknown) {
+        /* the server may hold it: keep the choice shown, never resend it, read the real state back */
+        if (!_hasWant) showSnack(context, tr('Reaction not confirmed. Checking the post.'));
+        final truth = await readReactionTruth(id);
+        if (!mounted) return;
+        if (truth != null) {
+          if (!_hasWant) {
+            setState(() {
+              _reaction = truth.reaction;
+              _reacted = truth.reacted;
+              _count = truth.count;
+            });
+            final saved = truth.reaction == t;
+            showSnack(context, saved ? tr('Reaction saved') : tr('Could not save your reaction'));
+          } else {
+            /* a newer choice waits: the truth is the base it is applied to */
+            setState(() {
+              _reaction = truth.reaction;
+              _reacted = truth.reacted;
+              _count = truth.count;
+            });
+          }
+        } else if (!_hasWant) {
+          showSnack(context, tr('Reaction not confirmed. Could not check the post.'));
         }
       }
     }
