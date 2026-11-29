@@ -100,20 +100,28 @@ void main() {
       'reacting in the viewer sends the real reaction and updates the viewer and the card',
       (t) async {
     await open(t);
-    expect(
-        find.descendant(
-            of: find.byKey(const Key('gallery_footer')),
-            matching: find.text('3')),
-        findsOneWidget);
+    // The viewer footer shows the count twice by design: the reactors summary
+    // row and the react button.
+    for (final k in ['viewer_reactors_open', 'viewer_react_button']) {
+      expect(
+          find.descendant(
+              of: find.byKey(Key(k)), matching: find.text('3')),
+          findsOneWidget,
+          reason: k);
+    }
     await t.tap(find.byKey(const Key('viewer_react_button')));
     await t.pump();
     await t.pump();
     expect(sent, ['like']);
-    expect(
-        find.descendant(
-            of: find.byKey(const Key('gallery_footer')),
-            matching: find.text('4')),
-        findsOneWidget);
+    // The viewer footer shows the count twice by design: the reactors summary
+    // row and the react button.
+    for (final k in ['viewer_reactors_open', 'viewer_react_button']) {
+      expect(
+          find.descendant(
+              of: find.byKey(Key(k)), matching: find.text('4')),
+          findsOneWidget,
+          reason: k);
+    }
     await t.tap(find.byKey(const Key('gallery_close')));
     await t.pump(const Duration(milliseconds: 600));
     expect(find.text('Like'), findsOneWidget,
