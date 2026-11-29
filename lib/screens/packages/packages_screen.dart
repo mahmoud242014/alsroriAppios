@@ -65,7 +65,7 @@ class _Body extends ConsumerWidget {
             SizedBox(height: 60),
             ElevatedButton(
               onPressed: () async {
-                await launchURL($system['system_url']);
+                await launchURL(context, $system['system_url']);
               },
               child: Text(tr("Go to our website")),
             ),
