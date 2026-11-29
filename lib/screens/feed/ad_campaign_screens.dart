@@ -12,6 +12,22 @@ typedef AdsPost = Future<Map<String, dynamic>> Function(String path, Map<String,
 Future<Map<String, dynamic>> defaultAdsPost(String path, Map<String, dynamic> body) =>
     sendAPIRequest(path, method: 'POST', body: body);
 
+/// Capability flags from GET feed/wallet. A flag the server sets to false disables that action
+/// in the app; a missing flag is not treated as a refusal (the server still enforces its own gate).
+Map<String, dynamic>? walletCaps;
+bool capBlocked(String key) => walletCaps != null && walletCaps![key] == false;
+Future<void> showUnavailable(BuildContext context) async {
+  final m = walletCaps?['unavailable_message']?.toString();
+  await showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      key: const ValueKey('unavailable-dialog'),
+      content: Text(m != null && m.isNotEmpty ? m : tr('Temporarily unavailable in the app while payment safeguards are reviewed. Your balance and history are unaffected.')),
+      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
+    ),
+  );
+}
+
 String adsErrorText(Map<String, dynamic> r) {
   final b = r['body'];
   final m = (b is Map ? (b['message'] ?? b['error']) : null)?.toString();
@@ -122,6 +138,10 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   }
 
   Future<void> _submit() async {
+    if (capBlocked('ads_write')) {
+      await showUnavailable(context);
+      return;
+    }
     if (_busy || _uploading) return;
     final b = _body();
     final budget = double.tryParse(b['campaign_budget'].toString());
@@ -250,6 +270,10 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
 /// Stop, resume or delete one of the viewer's own campaigns after an explicit confirmation.
 /// Returns true when the server accepted the change.
 Future<bool> campaignAction(BuildContext context, Map c, String action, {AdsPost? post}) async {
+  if (capBlocked('ads_write')) {
+    await showUnavailable(context);
+    return false;
+  }
   final send = post ?? defaultAdsPost;
   final id = c['campaign_id'].toString();
   final msg = {
