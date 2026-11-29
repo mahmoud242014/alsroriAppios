@@ -72,11 +72,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       _sending = false;
       _unsure = true;
     });
-    ScaffoldMessenger.of(context)
-      ..removeCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(tr(
-              'We could not confirm this message was sent. Check the conversation before sending it again.'))));
+    /* no snackbar: it would float over the composer. The inline notice (a live region) carries the warning. */
     try {
       await widget.onCheckDelivery?.call();
     } catch (_) {}
@@ -262,13 +258,26 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_unsure)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                    tr('Not confirmed as sent. Your text is kept. Check the conversation before sending it again.'),
-                    key: const Key('chat_unsure_notice'),
-                    style: const TextStyle(fontSize: 12, color: Colors.orange)),
-              ),
+              Builder(builder: (context) {
+                final dark = Theme.of(context).brightness == Brightness.dark;
+                final fg = dark ? const Color(0xFFFFE08A) : const Color(0xFF664D03);
+                final bg = dark ? const Color(0xFF3D2F0A) : const Color(0xFFFFF3CD);
+                return Semantics(
+                  liveRegion: true,
+                  container: true,
+                  child: Container(
+                    key: const Key('chat_unsure_box'),
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                        tr('Not confirmed as sent. Your text is kept. Check the conversation before sending it again.'),
+                        key: const Key('chat_unsure_notice'),
+                        style: TextStyle(fontSize: 12.5, height: 1.4, color: fg)),
+                  ),
+                );
+              }),
             Row(
               children: [
                 /* Attach Image Button */
