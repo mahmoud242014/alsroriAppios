@@ -376,8 +376,9 @@ List<String> postReactionTypes(Map post, String? mine) {
 class PostCard extends ConsumerStatefulWidget {
   final dynamic post;
   final PhotoBuilder? photoBuilder; // tests render with offline images
+  final ImageProvider Function(String url)? galleryProvider; // same, for the full screen viewer
 
-  const PostCard({super.key, required this.post, this.photoBuilder});
+  const PostCard({super.key, required this.post, this.photoBuilder, this.galleryProvider});
 
   /// Sends the wanted reaction (null removes it) and returns the HTTP status. Tests replace it.
   static Future<int?> Function(String postId, String? reaction) reactRequest = (id, r) async {
@@ -542,7 +543,7 @@ class _PostCardState extends ConsumerState<PostCard> {
             ),
           if (photos.isNotEmpty)
             Stack(alignment: Alignment.center, children: [
-              PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder, onDoubleTap: _doubleTapReact),
+              PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder, onDoubleTap: _doubleTapReact, galleryProvider: widget.galleryProvider, galleryFooter: _viewerFooter, galleryListenable: _viewerTick),
               IgnorePointer(
                 child: AnimatedScale(
                   scale: _burst ? 1.0 : 0.4,
@@ -737,9 +738,65 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 
   final ReactionStripController _strip = ReactionStripController();
+  final ValueNotifier<int> _viewerTick = ValueNotifier<int>(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _viewerTick.value++;
+  }
+
+  /// The post bar of the full screen photo viewer: same data and the same actions as the card.
+  Widget _viewerFooter(BuildContext ctx) {
+    final visuals = _reacted ? _reactionVisuals(_reaction) : (Icons.sentiment_satisfied_alt_outlined, tr('React'), Colors.white);
+    final caption = decodeHtml((post['text_plain'] ?? '').toString());
+    Widget action(IconData icon, String label, VoidCallback? onTap, {Color color = Colors.white}) => TextButton.icon(
+          onPressed: onTap,
+          style: TextButton.styleFrom(foregroundColor: color),
+          icon: Icon(icon, size: 22),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        );
+    return SafeArea(
+      top: false,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Text(post['post_author_name']?.toString() ?? '',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
+        ),
+        if (caption.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+            child: Text(caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+          ),
+        const Spacer(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(children: [
+            Builder(builder: (bctx) {
+              Rect anchor() {
+                final box = bctx.findRenderObject() as RenderBox;
+                return box.localToGlobal(Offset.zero) & box.size;
+              }
+              return GestureDetector(
+                key: const Key('viewer_react_button'),
+                onLongPressStart: (_) => _openStrip(bctx, anchor()),
+                onLongPressMoveUpdate: (d) => _strip.moveTo(d.globalPosition),
+                onLongPressEnd: (d) => _strip.release(d.globalPosition),
+                child: action(visuals.$1, '$_count', () => _react(_reaction ?? 'like'), color: _reacted ? visuals.$3 : Colors.white),
+              );
+            }),
+            action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}', () => _showComments(ctx, ref)),
+            action(Icons.share_outlined, '${post['shares'] ?? 0}', _shareBusy ? null : () => _sharePost(ctx, ref)),
+          ]),
+        ),
+      ]),
+    );
+  }
 
   @override
   void dispose() {
+    _viewerTick.dispose();
     _strip.dismiss();
     super.dispose();
   }
