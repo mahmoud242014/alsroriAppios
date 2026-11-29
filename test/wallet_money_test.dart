@@ -366,4 +366,63 @@ void main() {
     await tapKey(t, 'svc_pin_reset');
     expect(find.byType(PinResetRequestScreen), findsOneWidget);
   });
+
+  testWidgets(
+      'private ID upload: sends nothing to data/upload, returns the opaque token, failure shows an error and no token',
+      (t) async {
+    final sent = <String>[];
+    var resp = <String, dynamic>{
+      'statusCode': 200,
+      'body': {
+        'data': {'token': 'tok_abc'}
+      }
+    };
+    pinIdPicker = () async => '/tmp/id.jpg';
+    pinIdUploadSend = (p) async {
+      sent.add(p);
+      return resp;
+    };
+    String? out;
+    var busy = <bool>[];
+    await pump(
+        t,
+        Scaffold(
+            body: Builder(
+                builder: (c) => TextButton(
+                    key: const Key('go'),
+                    onPressed: () async {
+                      out = await defaultPinIdUploader(c, busy.add);
+                    },
+                    child: const Text('go')))));
+    await tapKey(t, 'go');
+    expect(sent, ['/tmp/id.jpg']);
+    expect(out, 'tok_abc');
+    expect(busy, [true, false]);
+    for (final bad in [
+      <String, dynamic>{'statusCode': 403, 'body': {}},
+      <String, dynamic>{
+        'statusCode': 200,
+        'body': {'data': 'photos/x.jpg'}
+      },
+      <String, dynamic>{
+        'statusCode': 200,
+        'body': {
+          'data': {'token': ''}
+        }
+      }
+    ]) {
+      resp = bad;
+      out = 'unset';
+      await tapKey(t, 'go');
+      expect(out, isNull, reason: '$bad');
+      expect(find.text('Could not upload the ID photo. Try again.'),
+          findsOneWidget);
+    }
+    pinIdPicker = () async => null;
+    sent.clear();
+    out = 'unset';
+    await tapKey(t, 'go');
+    expect(out, isNull);
+    expect(sent, isEmpty);
+  });
 }
