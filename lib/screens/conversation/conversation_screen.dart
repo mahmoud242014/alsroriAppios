@@ -143,7 +143,18 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   }
 
   // API Call: chatHeartbeat
+  bool _heartbeatBusy = false;
   Future<void> chatHeartbeat() async {
+    if (conversation.isEmpty || _heartbeatBusy) return;
+    _heartbeatBusy = true;
+    try {
+      await _chatHeartbeat();
+    } finally {
+      _heartbeatBusy = false;
+    }
+  }
+
+  Future<void> _chatHeartbeat() async {
     if (conversation.isEmpty) return;
     final $user = ref.read(userProvider);
     try {
@@ -591,6 +602,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 conversationId: widget.conversationId,
                 conversation: conversation as Map<String, dynamic>?,
                 user: widget.user,
+                onCheckDelivery: chatHeartbeat,
                 onNewMessage: (data) {
                   if (conversation.isEmpty) {
                     setState(() {
