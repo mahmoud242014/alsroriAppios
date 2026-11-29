@@ -184,10 +184,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
        data {deleted: true, media_id: <the id asked>}. The API's own rejections are 400/401/403/404 with status
        "error". The handler unlinks the file before it deletes the rows, so a failure part way can leave the
        item in place; anything that is not a grounded success or rejection is UNKNOWN. A 404 carrying the API
-       error shape (status "error" plus a message) is the handler's own "Story not found" (NoDataException
+       error shape whose message is exactly the handler's "Story not found" (NoDataException
        defaults to 404 and apiError maps it to HTTP 404, includes/exceptions.php + apis/php/utils/functions.php):
        the item is absent on the server, so it is dropped locally. That is NOT proof this request removed it.
-       A 404 without that shape (a proxy or route miss) stays UNKNOWN. */
+       Any other 404 (another message, a localized message, a proxy or route miss) stays UNKNOWN: fail closed. */
     var ok = false, rejected = false, notFound = false;
     try {
       final r = await storyDeleteApi(mediaId).timeout(storyDeleteTimeout);
@@ -196,7 +196,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       final st = b is Map ? b['status'] : null;
       final d = b is Map ? b['data'] : null;
       ok = code == 200 && st == 'success' && d is Map && d['deleted'] == true && d['media_id']?.toString() == mediaId.toString();
-      notFound = code == 404 && st == 'error' && b is Map && b['message'] is String && (b['message'] as String).isNotEmpty;
+      notFound = code == 404 && st == 'error' && b is Map && b['message'] == 'Story not found';
       rejected = !notFound && code is int && const [400, 401, 403].contains(code) && st == 'error';
     } catch (_) {}
     if (!mounted) return;
