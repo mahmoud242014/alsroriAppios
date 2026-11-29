@@ -1,3 +1,4 @@
+import 'reactors_sheet.dart';
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -589,6 +590,11 @@ class _PostCardState extends ConsumerState<PostCard> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
+                GestureDetector(
+                  key: const Key('post_reactors_open'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _count > 0 ? () => showReactorsSheet(context, post) : null,
+                  child: Row(children: [
                 for (final r in postReactionTypes(post, _reaction))
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 2),
@@ -605,6 +611,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                 const SizedBox(width: 4),
                 Text('$_count',
                     style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  ]),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
