@@ -353,6 +353,9 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     return Stack(fit: StackFit.expand, children: [
       GestureDetector(
         onTap: _tap,
+        onDoubleTap: () {
+          if (!_reacted) _toggleLike();
+        },
         child: Container(
           color: Colors.black,
           child: ready
