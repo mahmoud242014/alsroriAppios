@@ -453,13 +453,12 @@ final walletProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) as
 
 /// Known wallet/points entry kinds get a label; anything else is shown as the site sends it.
 String _walletKind(String k) {
-  const known = {'tip': 'Tip', 'recharge': 'Recharge', 'post': 'Post', 'comment': 'Comment', 'reaction': 'Reaction', 'withdraw': 'Withdraw', 'transfer': 'Transfer'};
-  return known.containsKey(k) ? tr(known[k]!) : k;
+  const known = {'tip': 'Tip', 'recharge': 'Recharge', 'post': 'Post', 'comment': 'Comment', 'reaction': 'Reaction', 'withdraw': 'Withdraw', 'transfer': 'Transfer', 'user': 'Transfer', 'package': 'Package', 'chat': 'Chat payment', 'call': 'Call payment'};
+  return known.containsKey(k) ? tr(known[k]!) : (k.isEmpty ? tr('Transaction') : k);
 }
 
 /// Wallet balance, points and recent history, plus send money and moving
-/// earnings into the wallet (see wallet_actions.dart). Top-up and purchases
-/// with the wallet are done on the website.
+/// earnings into the wallet (see wallet_actions.dart).
 class WalletTab extends ConsumerWidget {
   const WalletTab();
 
@@ -493,7 +492,11 @@ class WalletTab extends ConsumerWidget {
                 ListTile(
                   dense: true,
                   title: Text(_s(t['node_type']).isEmpty ? _s(t['package_name']) : _walletKind(_s(t['node_type']))),
-                  subtitle: Text(_s(t['date']), textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    // counterparty comes from the row's own node_id (user/tip/chat/call); direction from its own type
+                    if (_s(t['user_fullname']).isNotEmpty) Text('${_s(t['type']) == 'out' ? tr('To') : tr('From')}: ${_s(t['user_fullname'])}'),
+                    Align(alignment: AlignmentDirectional.centerStart, child: Text(_s(t['date']), textDirection: ui.TextDirection.ltr)),
+                  ]),
                   trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted'])}', textDirection: ui.TextDirection.ltr),
                 ),
             ],
@@ -509,7 +512,7 @@ class WalletTab extends ConsumerWidget {
             ],
             if (!isTrue(d['wallet_enabled']) && !isTrue(d['points_enabled'])) Center(child: Text(tr('Nothing here yet'))),
             const SizedBox(height: 16),
-            Text(tr('Packages and purchases with the wallet are done on the website.'), style: const TextStyle(color: Colors.grey)),
+            Text(tr('Top-up and paying with the wallet are not available in the app yet.'), style: const TextStyle(color: Colors.grey)),
           ]);
         },
       ),
