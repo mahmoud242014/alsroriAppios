@@ -658,5 +658,10 @@
   "The amount is deducted now. If the admin declines, it is returned.": "يُخصم المبلغ الآن. إذا رفض المسؤول الطلب يعود إليك.",
   "WhatsApp (optional)": "واتساب (اختياري)",
   "Withdrawals are turned off by the site.": "السحب متوقف من إعدادات الموقع.",
-  "Your wallet is credited only after the admin accepts the receipt.": "يُضاف الرصيد لمحفظتك فقط بعد قبول المسؤول للإيصال."
+  "Your wallet is credited only after the admin accepts the receipt.": "يُضاف الرصيد لمحفظتك فقط بعد قبول المسؤول للإيصال.",
+  "Points deducted now": "النقاط المخصومة الآن",
+  "Cash payout after approval": "المبلغ النقدي بعد الموافقة",
+  "Deducted from wallet now": "المخصوم من المحفظة الآن",
+  "If the admin declines, the points are returned to you. Nothing is paid out.": "إذا رفض المسؤول الطلب تعود النقاط إليك ولا يُدفع أي مبلغ.",
+  "If the admin declines, the money is returned to your wallet.": "إذا رفض المسؤول الطلب يعود المبلغ إلى محفظتك."
 }
