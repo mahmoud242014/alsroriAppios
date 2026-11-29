@@ -703,5 +703,12 @@
   "If the admin declines, the points are returned to you. Nothing is paid out.": "إذا رفض المسؤول الطلب تعود النقاط إليك ولا يُدفع أي مبلغ.",
   "If the admin declines, the money is returned to your wallet.": "إذا رفض المسؤول الطلب يعود المبلغ إلى محفظتك.",
   "Enter your full name, phone and WhatsApp number.": "أدخل اسمك الكامل ورقم هاتفك ورقم واتساب.",
-  "WhatsApp": "واتساب"
+  "WhatsApp": "واتساب",
+  "Followers": "المتابعون",
+  "Followings": "يتابعهم",
+  "Albums": "الألبومات",
+  "Nothing to show here.": "لا يوجد شيء لعرضه هنا.",
+  "This content is for subscribers only.": "هذا المحتوى للمشتركين فقط.",
+  "Likes": "الإعجابات",
+  "Members": "الأعضاء"
 }
