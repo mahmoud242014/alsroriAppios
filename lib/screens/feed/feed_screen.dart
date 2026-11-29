@@ -321,6 +321,24 @@ class StoryTray extends ConsumerWidget {
   }
 }
 
+/// The reaction types to draw in a post's count row: the top three present in the post's own
+/// per-type counts, plus the viewer's reaction while the optimistic count has not been reloaded.
+/// With no breakdown at all but a positive total it falls back to a single like badge.
+List<String> postReactionTypes(Map post, String? mine) {
+  const order = ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'];
+  final counts = <String, int>{};
+  final map = post['reactions'];
+  for (final t in order) {
+    final v = (map is Map ? map[t] : null) ?? post['reaction_${t}_count'];
+    final n = int.tryParse('${v ?? 0}') ?? 0;
+    if (n > 0) counts[t] = n;
+  }
+  if (mine != null && order.contains(mine) && !counts.containsKey(mine)) counts[mine] = 1;
+  final types = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  if (types.isEmpty && (int.tryParse('${post['reactions_total_count'] ?? 0}') ?? 0) > 0) return ['like'];
+  return types.take(3).toList();
+}
+
 /// Reaction icon/label/color matching the website's reaction set.
 (IconData, String, Color) _reactionVisuals(String? reaction) {
   switch (reaction) {
@@ -370,6 +388,17 @@ class _PostCardState extends ConsumerState<PostCard> {
   String? _reaction;
   int _count = 0;
   bool _reactBusy = false;
+  bool _burst = false;
+
+  /* Double tap on a photo adds a Like like Facebook. It never removes a reaction the viewer already has
+     (a stray double tap must not undo it); the heart only confirms. */
+  void _doubleTapReact() {
+    if (!_reacted) _react('like');
+    setState(() => _burst = true);
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _burst = false);
+    });
+  }
   bool _shareBusy = false;
 
   @override
@@ -492,7 +521,21 @@ class _PostCardState extends ConsumerState<PostCard> {
                       : const TextStyle(fontSize: 15.5, height: 1.35)),
             ),
           if (photos.isNotEmpty)
-            PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder),
+            Stack(alignment: Alignment.center, children: [
+              PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder, onDoubleTap: _doubleTapReact),
+              IgnorePointer(
+                child: AnimatedScale(
+                  scale: _burst ? 1.0 : 0.4,
+                  duration: const Duration(milliseconds: 220),
+                  child: AnimatedOpacity(
+                    opacity: _burst ? 1 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    child: Icon(_reactionVisuals(_reaction ?? 'like').$1,
+                        key: const Key('post_double_tap_burst'), size: 96, color: Colors.white),
+                  ),
+                ),
+              ),
+            ]),
           if (postMedia(post) != null &&
               (post['post_type'] == 'reel' ||
                   post['post_type'] == 'video' ||
@@ -523,14 +566,19 @@ class _PostCardState extends ConsumerState<PostCard> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                      color: Color(0xFF1877F2), shape: BoxShape.circle),
-                  child:
-                      const Icon(Icons.thumb_up, size: 10, color: Colors.white),
-                ),
-                const SizedBox(width: 6),
+                for (final r in postReactionTypes(post, _reaction))
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 2),
+                    child: Container(
+                      key: Key('post_reaction_badge_$r'),
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                          color: _reactionVisuals(r).$3, shape: BoxShape.circle),
+                      child: Icon(_reactionVisuals(r).$1,
+                          size: 10, color: Colors.white),
+                    ),
+                  ),
+                const SizedBox(width: 4),
                 Text('$_count',
                     style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 const SizedBox(width: 8),
