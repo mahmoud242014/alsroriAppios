@@ -72,6 +72,25 @@ class WalletActions extends StatelessWidget {
             icon: const Icon(Icons.send_rounded),
             label: Text(tr('Send money')),
             onPressed: () async {
+              if (!isTrue(data['pin_set'])) {
+                // site rule: sending money needs the wallet PIN, so setting it comes first
+                final go = await showDialog<bool>(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                          key: const Key('pin_first_dialog'),
+                          title: Text(tr('Set your wallet PIN first')),
+                          content: Text(tr('Sending money needs your 8-digit wallet PIN. Set it now, then send.')),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+                            FilledButton(key: const Key('pin_first_go'), onPressed: () => Navigator.pop(c, true), child: Text(tr('Set wallet PIN'))),
+                          ],
+                        ));
+                if (go == true && context.mounted) {
+                  final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => WalletPinScreen(hasPin: false, post: post)));
+                  if (ok == true) onChanged();
+                }
+                return;
+              }
               final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
                   builder: (_) => SendMoneyScreen(
                         maxLabel: _t(transfer['max_formatted']),
