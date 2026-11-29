@@ -831,6 +831,26 @@ class _PostCardState extends ConsumerState<PostCard> {
             child: Text(caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 14)),
           ),
         const Spacer(),
+        if (_count > 0)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: GestureDetector(
+              key: const Key('viewer_reactors_open'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => showReactorsSheet(ctx, post),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final r in postReactionTypes(post, _reaction))
+                    Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 2),
+                        child: reactionFace(r, 18, fallback: Icon(_reactionVisuals(r).$1, size: 16, color: _reactionVisuals(r).$3))),
+                  const SizedBox(width: 4),
+                  Text('$_count', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                ]),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(children: [
