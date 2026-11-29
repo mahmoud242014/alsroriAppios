@@ -301,6 +301,7 @@
   "shares": "مشاركات",
   "Write a comment": "اكتب تعليقًا",
   "Share this post to your timeline?": "مشاركة هذا المنشور على صفحتك؟",
+  "Check again": "تحقق مرة أخرى",
   "Retry": "إعادة المحاولة",
   "Could not save your reaction": "تعذّر حفظ تفاعلك",
   "Post shared to your timeline": "تمت مشاركة المنشور على صفحتك",
@@ -744,5 +745,10 @@
   "Not confirmed as posted. Your text is kept. Check the comments before sending it again.": "لم يتم تأكيد النشر. نصك محفوظ. تحقق من التعليقات قبل إرساله مرة أخرى.",
   "This post may already have been shared. Sharing it again could show it twice. Share it again?": "قد يكون هذا المنشور شُورِك بالفعل. إعادة المشاركة قد تظهرها مرتين. هل تريد مشاركتها مرة أخرى؟",
   "Not confirmed as shared. Check your timeline before sharing again.": "لم يتم تأكيد المشاركة. تحقق من صفحتك الشخصية قبل المشاركة مرة أخرى.",
-  "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.": "لم يتم تأكيد الحفظ. تعديلك محفوظ هنا. تحقق من التعليق قبل الحفظ مرة أخرى. قد يصل إشعار مرتين لمن ذكرتهم فيه."
+  "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.": "لم يتم تأكيد الحفظ. تعديلك محفوظ هنا. تحقق من التعليق قبل الحفظ مرة أخرى. قد يصل إشعار مرتين لمن ذكرتهم فيه.",
+  "Reaction not confirmed. Checking the post.": "لم يتم تأكيد التفاعل. جارٍ فحص المنشور.",
+  "Reaction not confirmed. Could not check the post.": "لم يتم تأكيد التفاعل. تعذر فحص المنشور.",
+  "Reaction saved": "تم حفظ تفاعلك",
+  "Not confirmed as deleted. Check your story before deleting again.": "لم يتم تأكيد الحذف. تحقق من قصتك قبل الحذف مرة أخرى.",
+  "Story not found. It may already be deleted.": "القصة غير موجودة. قد تكون محذوفة بالفعل."
 }
