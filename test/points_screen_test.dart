@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/points_screen.dart';
 import 'package:alsrori_app/screens/feed/wallet_overview.dart';
+import 'package:alsrori_app/screens/feed/wallet_actions.dart' show pointsLine, WalletActions, SendMoneyScreen, WalletPinScreen;
 
 const points = <String, dynamic>{
   'points': 150187, 'points_per_currency': 100, 'money_value': 1501.87, 'money_value_formatted': 'ج1,501.87', 'daily_limit': 1000, 'remaining_today': 945,
@@ -56,5 +57,28 @@ void main() {
     await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: WalletOverview(data: w2)))));
     expect(find.text('Active'), findsOneWidget);
     expect(find.byKey(const Key('svc_withdraw')), findsNothing);
+  });
+
+  // Exact live-shaped payload (GET feed/wallet convert_sources.points, read 2026-11-29):
+// 150187 points at 100 points per unit is ج1,501.87, the site's own (1/ppc)*points.
+  testWidgets('live-shaped points source: count and money value stay consistent', (t) async {
+    const src = {'source': 'points', 'balance': 1501.8700000000001, 'balance_formatted': 'ج1,501.87', 'points': 150187, 'points_per_currency': 100};
+    expect(pointsLine(src), '150187 points = ج1,501.87');
+    expect((src['points'] as num) / (src['points_per_currency'] as num), closeTo(src['balance'] as num, 1e-9));
+  });
+
+  testWidgets('without a PIN, Send money asks to set the PIN first and does not open the send form', (t) async {
+    t.view.physicalSize = const Size(1200, 3000);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    const w = <String, dynamic>{'pin_set': false, 'balance': 10, 'balance_formatted': 'ج10.00', 'transfer': {'enabled': true, 'max': 5, 'max_formatted': 'ج5.00'}, 'convert_sources': []};
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: WalletActions(data: w, onChanged: () {}))));
+    await t.tap(find.byKey(const Key('wallet_send')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('pin_first_dialog')), findsOneWidget);
+    expect(find.byType(SendMoneyScreen), findsNothing);
+    await t.tap(find.byKey(const Key('pin_first_go')));
+    await t.pumpAndSettle();
+    expect(find.byType(WalletPinScreen), findsOneWidget);
   });
 }
