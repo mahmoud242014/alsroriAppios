@@ -22,9 +22,23 @@ Map<String, dynamic> chatUserFromProfile(Map p) => {
       'user_last_seen': '${p['user_last_seen'] ?? ''}',
     };
 
+/// Blocks a user through the same legacy route the chat info screen uses (user/connect, do=block).
+/// Replaceable in tests. Returns true when the server answered 200.
+Future<bool> Function(String userId) profileBlockApi = (id) async {
+  try {
+    final r = await sendAPIRequest('user/connect',
+        method: 'POST', body: {'do': 'block', 'id': int.parse(id)});
+    return r['statusCode'] == 200;
+  } catch (_) {
+    return false;
+  }
+};
+
 /// Opens the one-to-one chat with this profile. Replaceable in tests.
-Future<void> Function(BuildContext context, Map profile) profileOpenChat = (context, p) async {
-  await context.router.push(ConversationRoute(userId: '${p['user_id']}', user: chatUserFromProfile(p)));
+Future<void> Function(BuildContext context, Map profile) profileOpenChat =
+    (context, p) async {
+  await context.router.push(ConversationRoute(
+      userId: '${p['user_id']}', user: chatUserFromProfile(p)));
 };
 
 /// Another user's (or the viewer's own) profile: cover, avatar, bio, friend
@@ -50,7 +64,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _loadMorePosts() async {
     setState(() => _loadingPosts = true);
     try {
-      final r = await sendAPIRequest('feed/profile', queryParameters: {'username': widget.username, 'offset': '${_postPage + 1}'});
+      final r = await sendAPIRequest('feed/profile', queryParameters: {
+        'username': widget.username,
+        'offset': '${_postPage + 1}'
+      });
       if (r['statusCode'] == 200) {
         final d = Map<String, dynamic>.from(r['body']['data'] ?? {});
         final got = List<dynamic>.from(d['posts'] ?? []);
@@ -62,11 +79,50 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (mounted) setState(() => _loadingPosts = false);
   }
 
+  /// Set once the profile is loaded and it is not the viewer's own.
+  Map<String, dynamic>? _otherUserProfile;
+
+  Future<void> _confirmBlock(Map<String, dynamic> profile) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('block-confirm'),
+        title: Text(tr('Block User')),
+        content: Text(tr('Are you sure you want to block this user?')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              key: const ValueKey('block-yes'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Block'))),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final ok = await profileBlockApi('${profile['user_id']}');
+    if (!mounted) return;
+    if (ok) {
+      _toast(tr('User blocked'));
+      Navigator.of(context).maybePop();
+    } else {
+      _toast(tr('Could not complete the action'),
+          retry: () => _confirmBlock(profile));
+    }
+  }
+
   void _sync(Map<String, dynamic> profile) {
     final key = '${profile['user_id']}';
     if (_syncedFor == key) return;
     _syncedFor = key;
     _friendship = profile['friendship']?.toString();
+    final mine = isTrue(profile['is_me']) || _friendship == 'me';
+    final other = mine ? null : profile;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _otherUserProfile != other)
+        setState(() => _otherUserProfile = other);
+    });
     _following = profile['following']?.toString();
   }
 
@@ -76,7 +132,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     m.hideCurrentSnackBar();
     m.showSnackBar(SnackBar(
       content: Text(message),
-      action: retry == null ? null : SnackBarAction(label: tr('Retry'), onPressed: retry),
+      action: retry == null
+          ? null
+          : SnackBarAction(label: tr('Retry'), onPressed: retry),
     ));
   }
 
@@ -86,7 +144,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     var ok = false;
     try {
       final response = await sendAPIRequest('feed/connect',
-          method: 'POST', body: {'do': action, 'id': profile['user_id'].toString()});
+          method: 'POST',
+          body: {'do': action, 'id': profile['user_id'].toString()});
       ok = response['statusCode'] == 200;
       if (ok) {
         final data = response['body']?['data'];
@@ -100,7 +159,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    if (!ok) _toast(tr('Could not complete the action'), retry: () => _connect(action, profile));
+    if (!ok)
+      _toast(tr('Could not complete the action'),
+          retry: () => _connect(action, profile));
   }
 
   Future<void> _confirmRemove(Map<String, dynamic> profile) async {
@@ -110,8 +171,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         title: Text(tr('Remove friend')),
         content: Text(tr('Remove this person from your friends?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Remove'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Remove'))),
         ],
       ),
     );
@@ -132,7 +197,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             label: Text(tr('Edit profile')),
             onPressed: () async {
               await Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => EditProfileScreen(editable: Map<String, dynamic>.from(ed))));
+                  builder: (_) => EditProfileScreen(
+                      editable: Map<String, dynamic>.from(ed))));
               if (mounted) ref.invalidate(profileProvider(widget.username));
             },
           ),
@@ -198,7 +264,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final async = ref.watch(profileProvider(widget.username));
     return Scaffold(
-      appBar: AppBar(title: Text(widget.username)),
+      appBar: AppBar(title: Text(widget.username), actions: [
+        if (_otherUserProfile != null)
+          PopupMenuButton<String>(
+            key: const ValueKey('profile-menu'),
+            onSelected: (v) {
+              if (v == 'block') _confirmBlock(_otherUserProfile!);
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                  key: const ValueKey('profile-block'),
+                  value: 'block',
+                  child: Text(tr('Block')))
+            ],
+          ),
+      ]),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => _retry(),
@@ -208,8 +288,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           final p = Map<String, dynamic>.from(profile);
           _sync(p);
           final first = (data['posts'] as List?) ?? const [];
-          final seenIds = first.map((e) => (e as Map)['post_id'].toString()).toSet();
-          final posts = [...first, ..._morePosts.where((e) => seenIds.add((e as Map)['post_id'].toString()))];
+          final seenIds =
+              first.map((e) => (e as Map)['post_id'].toString()).toSet();
+          final posts = [
+            ...first,
+            ..._morePosts
+                .where((e) => seenIds.add((e as Map)['post_id'].toString()))
+          ];
           final hasMorePosts = _postsMore ?? (data['has_more'] == true);
           final cover = p['user_cover']?.toString() ?? '';
           final bio = (p['user_biography'] ?? '').toString();
@@ -223,20 +308,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     Positioned.fill(
                       child: cover.isEmpty
-                          ? Container(color: Theme.of(context).colorScheme.surfaceContainerHighest)
-                          : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
+                          ? Container(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest)
+                          : CachedNetworkImage(
+                              imageUrl: cover, fit: BoxFit.cover),
                     ),
                     PositionedDirectional(
                       start: 16,
                       bottom: -44,
                       child: CircleAvatar(
                         radius: 48,
-                        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                        backgroundColor:
+                            Theme.of(context).scaffoldBackgroundColor,
                         child: CircleAvatar(
                           radius: 44,
-                          backgroundImage: (p['user_picture'] ?? '').toString().isEmpty
-                              ? null
-                              : CachedNetworkImageProvider(p['user_picture'].toString()),
+                          backgroundImage:
+                              (p['user_picture'] ?? '').toString().isEmpty
+                                  ? null
+                                  : CachedNetworkImageProvider(
+                                      p['user_picture'].toString()),
                         ),
                       ),
                     ),
@@ -251,27 +343,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Flexible(
                       child: Text(
                         (p['user_fullname'] ?? '').toString(),
-                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.bold),
                       ),
                     ),
                     if (isTrue(p['user_verified']))
                       const Padding(
                         padding: EdgeInsets.only(left: 6),
-                        child: Icon(Icons.verified, size: 20, color: Color(0xFF1877F2)),
+                        child: Icon(Icons.verified,
+                            size: 20, color: Color(0xFF1877F2)),
                       ),
                   ],
                 ),
               ),
               if (bio.isNotEmpty)
-                Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 0), child: Text(bio)),
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    child: Text(bio)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                 child: InkWell(
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => FriendsScreen(userId: p['user_id'].toString(), title: (p['user_fullname'] ?? '').toString()),
+                    builder: (_) => FriendsScreen(
+                        userId: p['user_id'].toString(),
+                        title: (p['user_fullname'] ?? '').toString()),
                   )),
                   child: Text('${p['friends_count'] ?? 0} ${tr('friends')}',
-                      style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontWeight: FontWeight.w600)),
                 ),
               ),
               _actions(p),
@@ -288,8 +388,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: ActionChip(
                           key: ValueKey('profile-tab-$v'),
                           label: Text(profileTabTitle(v)),
-                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => ProfileTabScreen(username: widget.username, view: v))),
+                          onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => ProfileTabScreen(
+                                      username: widget.username, view: v))),
                         ),
                       ),
                   ],
@@ -301,9 +403,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   padding: const EdgeInsets.all(32),
                   child: Center(child: Text(tr('No posts yet'))),
                 ),
-              for (final post in posts) PostCard(key: ValueKey('profile-post-${post['post_id']}'), post: post),
+              for (final post in posts)
+                PostCard(
+                    key: ValueKey('profile-post-${post['post_id']}'),
+                    post: post),
               if (hasMorePosts)
-                Center(child: TextButton(onPressed: _loadingPosts ? null : _loadMorePosts, child: Text(tr('Load more')))),
+                Center(
+                    child: TextButton(
+                        onPressed: _loadingPosts ? null : _loadMorePosts,
+                        child: Text(tr('Load more')))),
             ],
           );
         },
