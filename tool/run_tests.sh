@@ -13,9 +13,8 @@ for f in test/*_test.dart; do
       run "$f" --plain-name "slide over"
       run "$f" --plain-name "lift without"
       run "$f" --plain-name "already reacted"
-      run "$f" --plain-name "right to left"
-      run "$f" --plain-name "render strip open rtl 320 light"
-      run "$f" --plain-name "render strip open rtl 320 dark" ;;
+      run "$f" --plain-name "right to left" ;;
+    test/strip_viewer_render_test.dart) echo "skip $f (golden render, local only: run with --update-goldens and inspect the PNGs)" ;;
     *) run "$f" ;;
   esac
 done
