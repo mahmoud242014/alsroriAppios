@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/feed_provider.dart';
 import '../utilities/functions.dart';
+import 'reaction_art.dart';
 
 /// Best playable URL of a reel/video object from the site: smaller renditions
 /// first (mobile data), original last.
@@ -640,6 +641,69 @@ class _CommentActionsState extends State<_CommentActions> {
             style: const TextStyle(
                 fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey)),
       ),
+      const Spacer(),
+      if (_count > 0)
+        CommentReactionSummary(
+          key: ValueKey('crs-${widget.comment['comment_id']}'),
+          comment: widget.comment,
+          total: _count,
+        ),
     ]);
+  }
+}
+
+const _commentReactionOrder = [
+  'like',
+  'love',
+  'haha',
+  'yay',
+  'wow',
+  'sad',
+  'angry'
+];
+
+/// Per-type reaction counts of one comment: up to three picture chips of the most used types
+/// and the total. Reads the site's own `reaction_<type>_count` fields; when the server sends
+/// none, only the total is shown with the Like picture (it never invents types).
+List<MapEntry<String, int>> commentReactionTypes(Map comment) {
+  final out = <MapEntry<String, int>>[];
+  for (final t in _commentReactionOrder) {
+    final n = int.tryParse('${comment['reaction_${t}_count'] ?? 0}') ?? 0;
+    if (n > 0) out.add(MapEntry(t, n));
+  }
+  out.sort((a, b) => b.value.compareTo(a.value));
+  return out;
+}
+
+class CommentReactionSummary extends StatelessWidget {
+  final Map comment;
+  final int total;
+  const CommentReactionSummary(
+      {super.key, required this.comment, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    var types =
+        commentReactionTypes(comment).map((e) => e.key).take(3).toList();
+    if (types.isEmpty) types = ['like'];
+    return Semantics(
+      label: '$total',
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final t in types)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 2),
+            child: Image.memory(reactionPngBytes(t)!,
+                key: ValueKey('crs-icon-$t'),
+                width: 16,
+                height: 16,
+                gaplessPlayback: true),
+          ),
+        const SizedBox(width: 2),
+        Text('$total',
+            key: const ValueKey('crs-total'),
+            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        const SizedBox(width: 8),
+      ]),
+    );
   }
 }
