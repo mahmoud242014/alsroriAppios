@@ -300,6 +300,7 @@
   "shares": "shares",
   "Write a comment": "Write a comment",
   "Share this post to your timeline?": "Share this post to your timeline?",
+  "Check again": "Check again",
   "Retry": "Retry",
   "Could not save your reaction": "Could not save your reaction",
   "Post shared to your timeline": "Post shared to your timeline",
@@ -650,5 +651,10 @@
   "Not confirmed as posted. Your text is kept. Check the comments before sending it again.": "Not confirmed as posted. Your text is kept. Check the comments before sending it again.",
   "This post may already have been shared. Sharing it again could show it twice. Share it again?": "This post may already have been shared. Sharing it again could show it twice. Share it again?",
   "Not confirmed as shared. Check your timeline before sharing again.": "Not confirmed as shared. Check your timeline before sharing again.",
-  "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.": "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice."
+  "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.": "Not confirmed as saved. Your edit is kept. Check the comment before saving again. People mentioned in it might be notified twice.",
+  "Reaction not confirmed. Checking the post.": "Reaction not confirmed. Checking the post.",
+  "Reaction not confirmed. Could not check the post.": "Reaction not confirmed. Could not check the post.",
+  "Reaction saved": "Reaction saved",
+  "Not confirmed as deleted. Check your story before deleting again.": "Not confirmed as deleted. Check your story before deleting again.",
+  "Story not found. It may already be deleted.": "Story not found. It may already be deleted."
 }
