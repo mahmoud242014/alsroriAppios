@@ -346,6 +346,25 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     }
   }
 
+  Widget _opt(Key key, IconData icon, Color color, String label, VoidCallback? onTap, {bool selected = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 92,
+        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+        decoration: BoxDecoration(color: selected ? scheme.primaryContainer : null, borderRadius: BorderRadius.circular(10)),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: onTap == null ? Colors.grey : color),
+          const SizedBox(height: 4),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: onTap == null ? Colors.grey : null)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
@@ -531,49 +550,26 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
               ),
             ),
             const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF45BD62)),
-              title: Text(tr('Photo')),
-              trailing: Text('${_photos.length}/$_maxPhotos', style: const TextStyle(color: Colors.grey)),
-              onTap: (_busy || _pollMode || _video != null || _photos.length >= _maxPhotos) ? null : _pick,
+            SizedBox(
+              height: 72,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                children: [
+                  _opt(const ValueKey('pick-photo'), Icons.photo_library_outlined, const Color(0xFF45BD62), '${tr('Photo')} ${_photos.length}/$_maxPhotos', (_busy || _pollMode || _video != null || _photos.length >= _maxPhotos) ? null : _pick),
+                  if (_feelActions.isNotEmpty)
+                    _opt(const ValueKey('pick-feeling'), Icons.emoji_emotions_outlined, const Color(0xFFF7B928), tr('Feeling or activity'), _busy ? null : _pickFeeling),
+                  if (_canLocation)
+                    _opt(const ValueKey('pick-location'), Icons.place_outlined, const Color(0xFFF3425F), tr('Location'), _busy ? null : () => setState(() => _locMode = !_locMode), selected: _locMode),
+                  if (_canPoll)
+                    _opt(const ValueKey('pick-poll'), Icons.poll_outlined, const Color(0xFF1877F2), tr('Poll'), (_busy || _photos.isNotEmpty || _video != null) ? null : () => setState(() => _pollMode = !_pollMode), selected: _pollMode),
+                  if (_canVideo)
+                    _opt(const ValueKey('pick-video'), Icons.videocam_outlined, const Color(0xFFF3425F), tr('Video'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('video')),
+                  if (_canReel)
+                    _opt(const ValueKey('pick-reel'), Icons.movie_creation_outlined, const Color(0xFFF7B928), tr('Reel'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel')),
+                ],
+              ),
             ),
-            if (_feelActions.isNotEmpty)
-              ListTile(
-                key: const ValueKey('pick-feeling'),
-                leading: const Icon(Icons.emoji_emotions_outlined, color: Color(0xFFF7B928)),
-                title: Text(tr('Feeling or activity')),
-                onTap: _busy ? null : _pickFeeling,
-              ),
-            if (_canLocation)
-              ListTile(
-                key: const ValueKey('pick-location'),
-                leading: const Icon(Icons.place_outlined, color: Color(0xFFF3425F)),
-                title: Text(tr('Location')),
-                selected: _locMode,
-                onTap: _busy ? null : () => setState(() => _locMode = !_locMode),
-              ),
-            if (_canPoll)
-              ListTile(
-                key: const ValueKey('pick-poll'),
-                leading: const Icon(Icons.poll_outlined, color: Color(0xFF1877F2)),
-                title: Text(tr('Poll')),
-                selected: _pollMode,
-                onTap: (_busy || _photos.isNotEmpty || _video != null) ? null : () => setState(() => _pollMode = !_pollMode),
-              ),
-            if (_canVideo)
-              ListTile(
-                key: const ValueKey('pick-video'),
-                leading: const Icon(Icons.videocam_outlined, color: Color(0xFFF3425F)),
-                title: Text(tr('Video')),
-                onTap: (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('video'),
-              ),
-            if (_canReel)
-              ListTile(
-                key: const ValueKey('pick-reel'),
-                leading: const Icon(Icons.movie_creation_outlined, color: Color(0xFFF7B928)),
-                title: Text(tr('Reel')),
-                onTap: (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel'),
-              ),
           ],
         ),
       ),
