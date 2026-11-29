@@ -12,6 +12,10 @@ import '../../providers/user_provider.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
 
+/// Reads and the publish write of the composer. Replaceable in tests.
+Future<Map<String, dynamic>> Function(String endpoint, {String? method, Map<String, dynamic>? body}) composerApi =
+    (endpoint, {method, body}) => sendAPIRequest(endpoint, method: method ?? 'GET', body: body);
+
 /// New post: text and up to 10 photos, published on the viewer's own timeline.
 /// Audience: public / friends / only me, offered only when the site lets users
 /// choose (feed/modules audience_choice); otherwise the site forces public.
@@ -45,17 +49,100 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   String? _uploadNote;
   bool? _audienceChoice; /* null = not known yet (loading or the read failed) */
   bool _modulesFailed = false;
+  /* feelings and location come from GET feed/composer/options; if that read fails the rows stay hidden */
+  List<Map<String, dynamic>> _feelActions = [];
+  List<Map<String, dynamic>> _feelValues = [];
+  bool _canLocation = false;
+  bool _locMode = false;
+  String? _feelAction;
+  String? _feelValue;
+  String _feelLabel = '';
+  final _locCtl = TextEditingController();
+
+  Future<void> _loadOptions() async {
+    try {
+      final r = await composerApi('feed/composer/options');
+      final d = r['statusCode'] == 200 ? r['body']['data'] : null;
+      if (d is Map && mounted) {
+        setState(() {
+          _feelActions = [for (final x in (d['feelings'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
+          _feelValues = [for (final x in (d['feeling_values'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
+          _canLocation = d['can_add_location'] == true;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _pickFeeling() async {
+    final action = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          for (final a in _feelActions)
+            ListTile(key: ValueKey('feel-action-${a['action']}'), title: Text(a['text'].toString()), onTap: () => Navigator.pop(ctx, a)),
+        ]),
+      ),
+    );
+    if (action == null || !mounted) return;
+    final act = action['action'].toString();
+    String? value;
+    String valueLabel = '';
+    if (act == 'Feeling') {
+      value = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            for (final v in _feelValues)
+              ListTile(key: ValueKey('feel-value-${v['action']}'), title: Text(v['text'].toString()), onTap: () => Navigator.pop(ctx, v['action'].toString())),
+          ]),
+        ),
+      );
+      valueLabel = _feelValues.firstWhere((v) => v['action'] == value, orElse: () => {'text': value})['text'].toString();
+    } else {
+      final c = TextEditingController();
+      value = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              key: const ValueKey('feel-text'),
+              controller: c,
+              autofocus: true,
+              maxLength: 100,
+              decoration: InputDecoration(hintText: (action['placeholder'] ?? '').toString().isEmpty ? action['text'].toString() : action['placeholder'].toString()),
+              onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton(key: const ValueKey('feel-done'), onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('Done'))),
+            ),
+          ]),
+        ),
+      );
+    }
+    if (value == null || value.isEmpty || !mounted) return;
+    setState(() {
+      _feelAction = act;
+      _feelValue = value;
+      _feelLabel = '${action['text']}: ${valueLabel.isEmpty ? value : valueLabel}';
+    });
+  }
 
   @override
   void initState() {
     super.initState();
     _loadModules();
+    _loadOptions();
   }
 
   Future<void> _loadModules() async {
     if (mounted) setState(() => _modulesFailed = false);
     try {
-      final r = await sendAPIRequest('feed/modules');
+      final r = await composerApi('feed/modules');
       final data = r['statusCode'] == 200 ? r['body']['data'] : null;
       final c = data == null ? null : data['audience_choice'];
       if (!mounted) return;
@@ -117,6 +204,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
   @override
   void dispose() {
+    _locCtl.dispose();
     for (final c in _pollCtl) {
       c.dispose();
     }
@@ -224,7 +312,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         videoSource = await _uploadVideo(_video!, _videoKind);
         thumbSource = await _uploadPoster(_video!);
       }
-      final response = await sendAPIRequest('feed/post/publish', method: 'POST', body: {
+      final response = await composerApi('feed/post/publish', method: 'POST', body: {
         'message': _controller.text.trim(),
         'privacy': _privacy,
         if (sources.isNotEmpty) 'photos': sources,
@@ -232,6 +320,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         if (videoSource != null) _videoKind: videoSource,
         if (videoSource != null && _videoKind == 'video') 'video_category': _catId,
         if (videoSource != null && thumbSource != null) 'thumbnail': thumbSource,
+        if (_feelAction != null && _feelValue != null) ...{'feeling_action': _feelAction, 'feeling_value': _feelValue},
+        if (_canLocation && _locMode && _locCtl.text.trim().isNotEmpty) 'location': _locCtl.text.trim(),
       });
       if (response['statusCode'] != 200) {
         if (response['body']?['message']?.toString() == 'audience_not_available') {
@@ -366,6 +456,26 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                           ]),
                       ],
                     ),
+                  if (_feelAction != null && _feelValue != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: InputChip(
+                        key: const ValueKey('feeling-chip'),
+                        label: Text(_feelLabel),
+                        onDeleted: _busy ? null : () => setState(() {
+                          _feelAction = null;
+                          _feelValue = null;
+                        }),
+                      ),
+                    ),
+                  if (_locMode)
+                    TextField(
+                      key: const ValueKey('location-field'),
+                      controller: _locCtl,
+                      maxLength: 200,
+                      enabled: !_busy,
+                      decoration: InputDecoration(prefixIcon: const Icon(Icons.place_outlined), hintText: tr('Where are you?')),
+                    ),
                   if (_pollMode)
                     Column(children: [
                       for (var i = 0; i < _pollCtl.length; i++)
@@ -427,6 +537,21 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
               trailing: Text('${_photos.length}/$_maxPhotos', style: const TextStyle(color: Colors.grey)),
               onTap: (_busy || _pollMode || _video != null || _photos.length >= _maxPhotos) ? null : _pick,
             ),
+            if (_feelActions.isNotEmpty)
+              ListTile(
+                key: const ValueKey('pick-feeling'),
+                leading: const Icon(Icons.emoji_emotions_outlined, color: Color(0xFFF7B928)),
+                title: Text(tr('Feeling or activity')),
+                onTap: _busy ? null : _pickFeeling,
+              ),
+            if (_canLocation)
+              ListTile(
+                key: const ValueKey('pick-location'),
+                leading: const Icon(Icons.place_outlined, color: Color(0xFFF3425F)),
+                title: Text(tr('Location')),
+                selected: _locMode,
+                onTap: _busy ? null : () => setState(() => _locMode = !_locMode),
+              ),
             if (_canPoll)
               ListTile(
                 key: const ValueKey('pick-poll'),
