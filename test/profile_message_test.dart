@@ -73,8 +73,9 @@ void main() {
     Map r(Object? body, [int code = 200]) => {'statusCode': code, 'body': body};
     final okBody = {'status': 'success', 'data': [], 'timestamp': '2026-11-29 10:00:00'};
     expect(connectSucceeded(r(okBody)), isTrue);
-    expect(connectSucceeded(r({'status': 'success'})), isTrue);
-    expect(connectSucceeded(r({'status': 'success', 'data': {}})), isTrue);
+    expect(connectSucceeded(r({'status': 'success'})), isFalse, reason: 'missing data is rejected');
+    expect(connectSucceeded(r({'status': 'success', 'data': null})), isFalse);
+    expect(connectSucceeded(r({'status': 'success', 'data': {}})), isFalse, reason: 'deployed envelope uses an empty list');
     expect(connectSucceeded(r({'callback': "modal('#modal-login')"})), isFalse, reason: 'website login callback');
     expect(connectSucceeded(r({...okBody, 'callback': 'x'})), isFalse);
     expect(connectSucceeded(r([])), isFalse, reason: 'bare empty array is not the token envelope');
