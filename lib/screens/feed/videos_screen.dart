@@ -255,7 +255,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
       showSnack(context, tr('Reaction not confirmed. Could not check the post.'));
     } else {
       final saved = truth.reacted == !snapR;
-      showSnack(context, saved ? tr('Reaction saved') : tr('Could not save your reaction'));
+      showSnack(context, saved ? tr('Reaction saved') : tr('Your reaction is not currently shown on the post. It may still be saved.'));
     }
   }
 
