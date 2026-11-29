@@ -10,7 +10,13 @@ import '../utilities/functions.dart';
 /// first (mobile data), original last.
 String? pickVideoSource(dynamic media) {
   if (media is! Map) return null;
-  for (final k in ['source_720p', 'source_480p', 'source_360p', 'source_240p', 'source']) {
+  for (final k in [
+    'source_720p',
+    'source_480p',
+    'source_360p',
+    'source_240p',
+    'source'
+  ]) {
     final v = media[k]?.toString() ?? '';
     if (v.isNotEmpty) return v;
   }
@@ -28,15 +34,20 @@ void showSnack(BuildContext context, String message, {VoidCallback? retry}) {
   m.hideCurrentSnackBar();
   m.showSnackBar(SnackBar(
     content: Text(message),
-    action: retry == null ? null : SnackBarAction(label: tr('Retry'), onPressed: retry),
+    action: retry == null
+        ? null
+        : SnackBarAction(label: tr('Retry'), onPressed: retry),
   ));
 }
 
-Future<bool> apiReact(String postId, {required bool remove, String reaction = 'like'}) async {
+Future<bool> apiReact(String postId,
+    {required bool remove, String reaction = 'like'}) async {
   try {
     final r = remove
-        ? await sendAPIRequest('feed/post/unreact', method: 'POST', body: {'id': postId})
-        : await sendAPIRequest('feed/post/react', method: 'POST', body: {'id': postId, 'reaction': reaction});
+        ? await sendAPIRequest('feed/post/unreact',
+            method: 'POST', body: {'id': postId})
+        : await sendAPIRequest('feed/post/react',
+            method: 'POST', body: {'id': postId, 'reaction': reaction});
     return r['statusCode'] == 200;
   } catch (_) {
     return false;
@@ -49,24 +60,38 @@ Future<void> sharePostFlow(BuildContext context, String postId) async {
     builder: (ctx) => AlertDialog(
       content: Text(tr('Share this post to your timeline?')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Share'))),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Cancel'))),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Share'))),
       ],
     ),
   );
   if (confirmed != true || !context.mounted) return;
   var ok = false;
   try {
-    final r = await sendAPIRequest('feed/post/share', method: 'POST', body: {'id': postId, 'message': ''});
+    final r = await sendAPIRequest('feed/post/share',
+        method: 'POST', body: {'id': postId, 'message': ''});
     ok = r['statusCode'] == 200;
   } catch (_) {}
   if (!context.mounted) return;
-  showSnack(context, ok ? tr('Post shared to your timeline') : tr('Could not share the post'),
+  showSnack(context,
+      ok ? tr('Post shared to your timeline') : tr('Could not share the post'),
       retry: ok ? null : () => sharePostFlow(context, postId));
 }
 
 String decodeHtml(String t) {
-  const named = {'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'", 'hearts': '\u2665', 'nbsp': ' '};
+  const named = {
+    'amp': '&',
+    'lt': '<',
+    'gt': '>',
+    'quot': '"',
+    'apos': "'",
+    'hearts': '\u2665',
+    'nbsp': ' '
+  };
   return t.replaceAllMapped(RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);'), (m) {
     final e = m.group(1)!;
     if (e.startsWith('#x') || e.startsWith('#X')) {
@@ -83,20 +108,24 @@ String decodeHtml(String t) {
 
 /// Comments bottom sheet for any post id: read, write, replies, like,
 /// edit and delete (own comments, as the server allows).
-void showCommentsSheet(BuildContext context, String postId, {VoidCallback? onPosted, String? focusCommentId}) {
+void showCommentsSheet(BuildContext context, String postId,
+    {VoidCallback? onPosted, String? focusCommentId}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _CommentsSheet(postId: postId, onPosted: onPosted, focusCommentId: focusCommentId),
+    builder: (_) => _CommentsSheet(
+        postId: postId, onPosted: onPosted, focusCommentId: focusCommentId),
   );
 }
 
 class _CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
   final VoidCallback? onPosted;
+
   /// Comment a notification pointed at: shown first and highlighted when it is in the loaded page.
   final String? focusCommentId;
-  const _CommentsSheet({required this.postId, this.onPosted, this.focusCommentId});
+  const _CommentsSheet(
+      {required this.postId, this.onPosted, this.focusCommentId});
 
   @override
   ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
@@ -111,9 +140,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   String? _editId; /* comment id being edited */
   final Map<String, List<dynamic>> _replies = {};
   final Set<String> _loadingReplies = {};
+  final DraggableScrollableController _sheetCtl =
+      DraggableScrollableController();
+  bool _kbOpen = false;
 
   @override
   void dispose() {
+    _sheetCtl.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -121,14 +154,18 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   Future<void> _loadReplies(String commentId) async {
     setState(() => _loadingReplies.add(commentId));
     try {
-      final r = await sendAPIRequest('feed/replies', queryParameters: {'id': commentId});
+      final r = await sendAPIRequest('feed/replies',
+          queryParameters: {'id': commentId});
       if (r['statusCode'] == 200 && mounted) {
         _replies[commentId] = List<dynamic>.from(r['body']['data'] ?? []);
       } else if (mounted) {
-        showSnack(context, tr('Could not load replies'), retry: () => _loadReplies(commentId));
+        showSnack(context, tr('Could not load replies'),
+            retry: () => _loadReplies(commentId));
       }
     } catch (_) {
-      if (mounted) showSnack(context, tr('Could not load replies'), retry: () => _loadReplies(commentId));
+      if (mounted)
+        showSnack(context, tr('Could not load replies'),
+            retry: () => _loadReplies(commentId));
     }
     if (mounted) setState(() => _loadingReplies.remove(commentId));
   }
@@ -143,11 +180,16 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     var ok = false;
     try {
       final r = _editId != null
-          ? await sendAPIRequest('feed/comment/edit', method: 'POST', body: {'id': _editId!, 'message': message})
+          ? await sendAPIRequest('feed/comment/edit',
+              method: 'POST', body: {'id': _editId!, 'message': message})
           : await sendAPIRequest('feed/comment',
               method: 'POST',
               body: _replyToId != null
-                  ? {'id': widget.postId, 'reply_to': _replyToId!, 'message': message}
+                  ? {
+                      'id': widget.postId,
+                      'reply_to': _replyToId!,
+                      'message': message
+                    }
                   : {'id': widget.postId, 'message': message});
       ok = r['statusCode'] == 200;
     } catch (_) {}
@@ -167,7 +209,8 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     } else {
       setState(() {
         _sending = false;
-        _error = tr('Could not post your comment. Your text is kept, tap send to retry.');
+        _error = tr(
+            'Could not post your comment. Your text is kept, tap send to retry.');
       });
     }
   }
@@ -178,99 +221,124 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       builder: (ctx) => AlertDialog(
         content: Text(tr('Delete this comment?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Delete'))),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
     var ok = false;
     try {
-      final r = await sendAPIRequest('feed/comment/delete', method: 'POST', body: {'id': c['comment_id'].toString()});
+      final r = await sendAPIRequest('feed/comment/delete',
+          method: 'POST', body: {'id': c['comment_id'].toString()});
       ok = r['statusCode'] == 200;
     } catch (_) {}
     if (!mounted) return;
     if (ok) {
       if (parentId != null) {
-        setState(() => _replies[parentId]?.removeWhere((e) => e['comment_id'].toString() == c['comment_id'].toString()));
+        setState(() => _replies[parentId]?.removeWhere(
+            (e) => e['comment_id'].toString() == c['comment_id'].toString()));
       }
       ref.invalidate(postCommentsProvider(widget.postId));
     } else {
-      showSnack(context, tr('Could not delete the comment'), retry: () => _delete(c, parentId: parentId));
+      showSnack(context, tr('Could not delete the comment'),
+          retry: () => _delete(c, parentId: parentId));
     }
   }
 
   Widget _tile(Map c, {String? parentId}) {
     final id = c['comment_id'].toString();
-    final name = (c['author_name'] ?? c['comment_author_name'] ?? '').toString();
-    final pic = (c['author_picture'] ?? c['comment_author_picture'] ?? '').toString();
+    final name =
+        (c['author_name'] ?? c['comment_author_name'] ?? '').toString();
+    final pic =
+        (c['author_picture'] ?? c['comment_author_picture'] ?? '').toString();
     final body = decodeHtml((c['text_plain'] ?? c['text'] ?? '').toString());
     final repliesCount = int.tryParse('${c['replies'] ?? 0}') ?? 0;
     final loaded = _replies[id];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(parentId == null ? 12 : 52, 6, 4, 0),
+        padding:
+            EdgeInsetsDirectional.fromSTEB(parentId == null ? 12 : 52, 6, 4, 0),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CircleAvatar(radius: parentId == null ? 18 : 14, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
+          CircleAvatar(
+              radius: parentId == null ? 18 : 14,
+              backgroundImage:
+                  pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
           const SizedBox(width: 8),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Flexible(child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  if (body.isNotEmpty) Text(body),
-                ]),
-              )),
-          if (isTrue(c['edit_comment']) || isTrue(c['delete_comment']))
-            IconButton(
-              key: ValueKey('cm-$id'),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-              padding: EdgeInsets.zero,
-              icon: const Icon(Icons.more_horiz, size: 22),
-              onPressed: () async {
-                final choice = await showModalBottomSheet<String>(
-                  context: context,
-                  builder: (ctx) => SafeArea(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      if (isTrue(c['edit_comment']))
-                        ListTile(
-                            key: const ValueKey('cm-edit'),
-                            leading: const Icon(Icons.edit_outlined),
-                            title: Text(tr('Edit')),
-                            onTap: () => Navigator.pop(ctx, 'edit')),
-                      if (isTrue(c['delete_comment']))
-                        ListTile(
-                            key: const ValueKey('cm-delete'),
-                            leading: const Icon(Icons.delete_outline),
-                            title: Text(tr('Delete')),
-                            onTap: () => Navigator.pop(ctx, 'delete')),
-                    ]),
+                Flexible(
+                    child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(14)),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w600, fontSize: 13)),
+                        if (body.isNotEmpty) Text(body),
+                      ]),
+                )),
+                if (isTrue(c['edit_comment']) || isTrue(c['delete_comment']))
+                  IconButton(
+                    key: ValueKey('cm-$id'),
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 36, height: 36),
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.more_horiz, size: 22),
+                    onPressed: () async {
+                      final choice = await showModalBottomSheet<String>(
+                        context: context,
+                        builder: (ctx) => SafeArea(
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            if (isTrue(c['edit_comment']))
+                              ListTile(
+                                  key: const ValueKey('cm-edit'),
+                                  leading: const Icon(Icons.edit_outlined),
+                                  title: Text(tr('Edit')),
+                                  onTap: () => Navigator.pop(ctx, 'edit')),
+                            if (isTrue(c['delete_comment']))
+                              ListTile(
+                                  key: const ValueKey('cm-delete'),
+                                  leading: const Icon(Icons.delete_outline),
+                                  title: Text(tr('Delete')),
+                                  onTap: () => Navigator.pop(ctx, 'delete')),
+                          ]),
+                        ),
+                      );
+                      if (!mounted || choice == null) return;
+                      if (choice == 'edit') {
+                        setState(() {
+                          _editId = id;
+                          _replyToId = null;
+                          _replyToName = null;
+                          _text.text = body;
+                        });
+                      } else {
+                        _delete(c, parentId: parentId);
+                      }
+                    },
                   ),
-                );
-                if (!mounted || choice == null) return;
-                if (choice == 'edit') {
-                  setState(() {
-                    _editId = id;
-                    _replyToId = null;
-                    _replyToName = null;
-                    _text.text = body;
-                  });
-                } else {
-                  _delete(c, parentId: parentId);
-                }
-              },
-            ),
               ]),
               _CommentActions(
                 key: ValueKey('ca-$id'),
                 comment: c,
                 onReply: () => setState(() {
-                  _replyToId = parentId ?? id; /* replies are one level deep, as on the site */
+                  _replyToId = parentId ??
+                      id; /* replies are one level deep, as on the site */
                   _replyToName = name;
                   _editId = null;
                 }),
@@ -284,11 +352,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           padding: const EdgeInsetsDirectional.only(start: 66),
           child: TextButton(
             key: ValueKey('vr-$id'),
-            onPressed: _loadingReplies.contains(id) ? null : () => _loadReplies(id),
+            onPressed:
+                _loadingReplies.contains(id) ? null : () => _loadReplies(id),
             child: Text('${tr('View replies')} ($repliesCount)'),
           ),
         ),
-      if (loaded != null) for (final r in loaded) _tile(Map.from(r as Map), parentId: id),
+      if (loaded != null)
+        for (final r in loaded) _tile(Map.from(r as Map), parentId: id),
     ]);
   }
 
@@ -299,7 +369,10 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   Future<void> _loadMoreComments() async {
     setState(() => _loadingMoreComments = true);
     try {
-      final r = await sendAPIRequest('feed/comments', queryParameters: {'id': widget.postId, 'offset': '${_commentPage + 1}'});
+      final r = await sendAPIRequest('feed/comments', queryParameters: {
+        'id': widget.postId,
+        'offset': '${_commentPage + 1}'
+      });
       if (r['statusCode'] == 200) {
         final got = List<dynamic>.from(r['body']['data'] ?? []);
         _commentPage += 1;
@@ -316,93 +389,145 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final comments = ref.watch(postCommentsProvider(widget.postId));
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.7,
-      builder: (context, scroll) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Column(children: [
-          Expanded(
-            child: comments.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('$e')),
-              data: (items) {
-                if (items.isEmpty) return Center(child: Text(tr('No comments yet')));
-                final seen = items.map((e) => (e as Map)['comment_id'].toString()).toSet();
-                var all = [...items, ...(_moreComments.where((e) => seen.add((e as Map)['comment_id'].toString())))];
-                final f = widget.focusCommentId;
-                if (f != null) {
-                  final at = all.indexWhere((e) => (e as Map)['comment_id'].toString() == f);
-                  if (at > 0) all = [all[at], ...all.sublist(0, at), ...all.sublist(at + 1)];
-                }
-                return ListView.builder(
-                  controller: scroll,
-                  itemCount: all.length + 1,
-                  itemBuilder: (context, i) {
-                    if (i < all.length) {
-                      final t = _tile(Map.from(all[i] as Map));
-                      if (widget.focusCommentId != null && (all[i] as Map)['comment_id'].toString() == widget.focusCommentId) {
-                        return Container(key: const ValueKey('focused-comment'), color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), child: t);
-                      }
-                      return t;
-                    }
-                    if (!_noMoreComments) {
-                      return Center(child: TextButton(onPressed: _loadingMoreComments ? null : _loadMoreComments, child: Text(tr('Load more'))));
-                    }
-                    return const SizedBox(height: 12);
-                  },
-                );
-              },
-            ),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
-            ),
-          if (_replyToId != null || _editId != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-              child: Row(children: [
-                Expanded(
-                  child: Text(_editId != null ? tr('Editing comment') : '${tr('Replying to')} $_replyToName',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ),
-                IconButton(
-                  key: const ValueKey('cancel-compose'),
-                  icon: const Icon(Icons.close, size: 16),
-                  onPressed: () => setState(() {
-                    _replyToId = null;
-                    _replyToName = null;
-                    _editId = null;
-                    _text.clear();
-                  }),
-                ),
-              ]),
-            ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(children: [
+    /* The keyboard inset is taken OUTSIDE the draggable sheet and the sheet grows to fill what is left,
+       so the comments stay readable above the composer instead of the 70% sheet being squeezed by the keyboard. */
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    if (keyboard > 0 != _kbOpen) {
+      _kbOpen = keyboard > 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_sheetCtl.isAttached) return;
+        _sheetCtl.animateTo(_kbOpen ? 1.0 : 0.7,
+            duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      });
+    }
+    return Padding(
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: DraggableScrollableSheet(
+          controller: _sheetCtl,
+          expand: false,
+          initialChildSize: _kbOpen ? 1.0 : 0.7,
+          builder: (context, scroll) => Padding(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
               Expanded(
-                child: TextField(
-                  controller: _text,
-                  decoration: InputDecoration(
-                      hintText: tr('Write a comment'), border: const OutlineInputBorder(), isDense: true),
+                child: comments.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Center(child: Text('$e')),
+                  data: (items) {
+                    if (items.isEmpty)
+                      return Center(child: Text(tr('No comments yet')));
+                    final seen = items
+                        .map((e) => (e as Map)['comment_id'].toString())
+                        .toSet();
+                    var all = [
+                      ...items,
+                      ...(_moreComments.where(
+                          (e) => seen.add((e as Map)['comment_id'].toString())))
+                    ];
+                    final f = widget.focusCommentId;
+                    if (f != null) {
+                      final at = all.indexWhere(
+                          (e) => (e as Map)['comment_id'].toString() == f);
+                      if (at > 0)
+                        all = [
+                          all[at],
+                          ...all.sublist(0, at),
+                          ...all.sublist(at + 1)
+                        ];
+                    }
+                    return ListView.builder(
+                      controller: scroll,
+                      itemCount: all.length + 1,
+                      itemBuilder: (context, i) {
+                        if (i < all.length) {
+                          final t = _tile(Map.from(all[i] as Map));
+                          if (widget.focusCommentId != null &&
+                              (all[i] as Map)['comment_id'].toString() ==
+                                  widget.focusCommentId) {
+                            return Container(
+                                key: const ValueKey('focused-comment'),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
+                                child: t);
+                          }
+                          return t;
+                        }
+                        if (!_noMoreComments) {
+                          return Center(
+                              child: TextButton(
+                                  onPressed: _loadingMoreComments
+                                      ? null
+                                      : _loadMoreComments,
+                                  child: Text(tr('Load more'))));
+                        }
+                        return const SizedBox(height: 12);
+                      },
+                    );
+                  },
                 ),
               ),
-              IconButton(
-                key: const ValueKey('send-comment'),
-                icon: _sending
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.send),
-                onPressed: _sending ? null : _send,
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  child: Text(_error!,
+                      style: const TextStyle(color: Colors.red, fontSize: 12)),
+                ),
+              if (_replyToId != null || _editId != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                          _editId != null
+                              ? tr('Editing comment')
+                              : '${tr('Replying to')} $_replyToName',
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.grey)),
+                    ),
+                    IconButton(
+                      key: const ValueKey('cancel-compose'),
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () => setState(() {
+                        _replyToId = null;
+                        _replyToName = null;
+                        _editId = null;
+                        _text.clear();
+                      }),
+                    ),
+                  ]),
+                ),
+              const Divider(height: 1),
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      decoration: InputDecoration(
+                          hintText: tr('Write a comment'),
+                          border: const OutlineInputBorder(),
+                          isDense: true),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('send-comment'),
+                    icon: _sending
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.send),
+                    onPressed: _sending ? null : _send,
+                  ),
+                ]),
               ),
             ]),
           ),
-        ]),
-      ),
-    );
+        ));
   }
 }
 
@@ -410,7 +535,8 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
 class _CommentActions extends StatefulWidget {
   final Map comment;
   final VoidCallback onReply;
-  const _CommentActions({super.key, required this.comment, required this.onReply});
+  const _CommentActions(
+      {super.key, required this.comment, required this.onReply});
 
   @override
   State<_CommentActions> createState() => _CommentActionsState();
@@ -418,7 +544,8 @@ class _CommentActions extends StatefulWidget {
 
 class _CommentActionsState extends State<_CommentActions> {
   late bool _liked = isTrue(widget.comment['i_react']);
-  late int _count = int.tryParse('${widget.comment['reactions_total_count'] ?? 0}') ?? 0;
+  late int _count =
+      int.tryParse('${widget.comment['reactions_total_count'] ?? 0}') ?? 0;
   bool _busy = false;
 
   Future<void> _toggle() async {
@@ -431,9 +558,12 @@ class _CommentActionsState extends State<_CommentActions> {
     });
     var ok = false;
     try {
-      final r = await sendAPIRequest('feed/comment/react',
-          method: 'POST',
-          body: {'id': widget.comment['comment_id'].toString(), 'reaction': 'like', if (snapL) 'remove': '1'});
+      final r =
+          await sendAPIRequest('feed/comment/react', method: 'POST', body: {
+        'id': widget.comment['comment_id'].toString(),
+        'reaction': 'like',
+        if (snapL) 'remove': '1'
+      });
       ok = r['statusCode'] == 200;
     } catch (_) {}
     if (!mounted) return;
@@ -444,7 +574,8 @@ class _CommentActionsState extends State<_CommentActions> {
         _count = snapC;
       }
     });
-    if (!ok) showSnack(context, tr('Could not save your reaction'), retry: _toggle);
+    if (!ok)
+      showSnack(context, tr('Could not save your reaction'), retry: _toggle);
   }
 
   @override
@@ -453,15 +584,24 @@ class _CommentActionsState extends State<_CommentActions> {
       TextButton(
         key: ValueKey('cl-${widget.comment['comment_id']}'),
         onPressed: _toggle,
-        style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 8)),
+        style: TextButton.styleFrom(
+            minimumSize: const Size(0, 28),
+            padding: const EdgeInsets.symmetric(horizontal: 8)),
         child: Text(_count > 0 ? '${tr('Like')} · $_count' : tr('Like'),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _liked ? const Color(0xFF1877F2) : Colors.grey)),
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _liked ? const Color(0xFF1877F2) : Colors.grey)),
       ),
       TextButton(
         key: ValueKey('cr-${widget.comment['comment_id']}'),
         onPressed: widget.onReply,
-        style: TextButton.styleFrom(minimumSize: const Size(0, 28), padding: const EdgeInsets.symmetric(horizontal: 8)),
-        child: Text(tr('Reply'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey)),
+        style: TextButton.styleFrom(
+            minimumSize: const Size(0, 28),
+            padding: const EdgeInsets.symmetric(horizontal: 8)),
+        child: Text(tr('Reply'),
+            style: const TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey)),
       ),
     ]);
   }
