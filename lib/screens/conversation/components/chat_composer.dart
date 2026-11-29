@@ -82,8 +82,39 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     } catch (_) {}
   }
 
+  /* After an unknown outcome the same text may already be delivered: sending again can show it twice. */
+  /* a rejection body may be missing, a list or HTML-free text: never throw while reporting it */
+  String _serverMessage(dynamic body) {
+    final m = body is Map ? body['message'] : null;
+    return m is String && m.trim().isNotEmpty ? m : tr('There is something that went wrong!');
+  }
+
+  Future<bool> _confirmResend() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('chat_resend_dialog'),
+        content: Text(tr(
+            'This message may already have been delivered. Sending it again could show it twice. Send it again?')),
+        actions: [
+          TextButton(
+              key: const Key('chat_resend_cancel'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              key: const Key('chat_resend_confirm'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(tr('Send again'))),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Future<void> sendMessage() async {
     if (_sending) return;
+    if (_unsure && !await _confirmResend()) return;
+    if (!mounted || _sending) return;
     final sentText = textMessageController.text;
     final body = <String, dynamic>{
       'message': sentText,
@@ -142,7 +173,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
-          snackBarWarning(response['body']['message']),
+          snackBarWarning(_serverMessage(response['body'])),
         );
     } else {
       ScaffoldMessenger.of(context)
