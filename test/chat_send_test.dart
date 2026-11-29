@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +9,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/providers/system_provider.dart';
 import 'package:alsrori_app/screens/conversation/components/chat_composer.dart';
+
+/* the bundle loader completes only for the first EasyLocalization instance in a test file: read from disk */
+class _DiskAssetLoader extends AssetLoader {
+  const _DiskAssetLoader();
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
+    final code = (locale.countryCode == null || locale.countryCode!.isEmpty)
+        ? locale.languageCode
+        : '${locale.languageCode}-${locale.countryCode}';
+    return Map<String, dynamic>.from(jsonDecode(await File('$path/$code.json').readAsString()) as Map);
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -26,6 +40,7 @@ void main() {
       child: EasyLocalization(
         supportedLocales: const [Locale('en', 'US')],
         path: 'assets/translations',
+        assetLoader: const _DiskAssetLoader(),
         fallbackLocale: const Locale('en', 'US'),
         startLocale: const Locale('en', 'US'),
         child: Builder(
@@ -48,7 +63,10 @@ void main() {
         ),
       ),
     ));
-    await t.pump();
+    for (var i = 0; i < 30 && find.byType(TextField).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+    }
   }
 
   Future<void> type(WidgetTester t, String s) async {
@@ -160,5 +178,36 @@ void main() {
     await noAnswer(t);
     await t.pumpWidget(const SizedBox());
     await disposed(t);
+  });
+
+  Future<void> answered(WidgetTester t, Map<String, dynamic> reply, {required bool unknown}) async {
+    var checks = 0, calls = 0, delivered = 0;
+    chatSendRequest = (b) async {
+      calls++;
+      return reply;
+    };
+    await pump(t, check: () async => checks++, onNew: (_) => delivered++);
+    await type(t, 'hello');
+    await t.tap(sendBtn().first);
+    await t.pump();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(calls, 1, reason: 'never resent by itself');
+    expect(delivered, 0);
+    expect(find.text('hello'), findsOneWidget, reason: 'text is kept');
+    expect(find.byKey(const Key('chat_unsure_notice')), unknown ? findsOneWidget : findsNothing);
+    expect(checks, unknown ? 1 : 0, reason: unknown ? 'delivery re-checked' : 'a known rejection needs no re-check');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
+  }
+
+  testWidgets('HTTP 500: outcome unknown, text kept, notice shown, delivery re-checked, no resend', (t) async {
+    await answered(t, {'statusCode': 500, 'body': {'message': 'boom'}}, unknown: true);
+  });
+  testWidgets('HTTP 200 without the message: outcome unknown, text kept, delivery re-checked', (t) async {
+    await answered(t, {'statusCode': 200, 'body': {'data': []}}, unknown: true);
+  });
+  testWidgets('HTTP 400 with a server message: known rejection, text kept, no unsure notice', (t) async {
+    await answered(t, {'statusCode': 400, 'body': {'message': 'blocked'}}, unknown: false);
   });
 }
