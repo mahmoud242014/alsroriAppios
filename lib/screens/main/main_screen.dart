@@ -1,3 +1,4 @@
+import '../../utilities/keyboard_dismiss.dart';
 import 'dart:ui';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -88,9 +89,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   // POST data/reset (as the site does when notifications are opened). The badge and
   // list change only after the server confirmed; on failure they stay as they were.
   Future<void> resetNotificationsCounter() async {
-    final ok = await markNotificationsSeen((e, b) => sendAPIRequest(e, method: 'POST', body: b));
+    final ok = await markNotificationsSeen(
+        (e, b) => sendAPIRequest(e, method: 'POST', body: b));
     if (!ok || !mounted) return;
-    ref.read(userProvider.notifier).update('user_live_notifications_counter', "0");
+    ref
+        .read(userProvider.notifier)
+        .update('user_live_notifications_counter', "0");
     ref.invalidate(notificationsProvider);
   }
 
@@ -109,7 +113,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   Future<void> registerOneSignalId() async {
     final $user = ref.read(userProvider);
     /* check if oneSignalId is already registered */
-    if ($user.isEmpty || ($user['session_onesignal_user_id'] != null && $user['session_onesignal_user_id'].isNotEmpty)) {
+    if ($user.isEmpty ||
+        ($user['session_onesignal_user_id'] != null &&
+            $user['session_onesignal_user_id'].isNotEmpty)) {
       return;
     }
     /* get oneSignalId */
@@ -126,15 +132,20 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       },
     );
     if (response['statusCode'] == 200) {
-      ref.read(userProvider.notifier).update('session_onesignal_user_id', oneSignalId);
+      ref
+          .read(userProvider.notifier)
+          .update('session_onesignal_user_id', oneSignalId);
     }
   }
 
   // Heartbeat: initHeartbeat
   void initHeartbeat() {
     final $system = ref.read(systemProvider);
-    final heartbeatMinutes = ($system['chat_heartbeat'] != null) ? int.parse($system['chat_heartbeat']) : 5;
-    heartbeatTimer = Timer.periodic(Duration(seconds: heartbeatMinutes), (timer) async {
+    final heartbeatMinutes = ($system['chat_heartbeat'] != null)
+        ? int.parse($system['chat_heartbeat'])
+        : 5;
+    heartbeatTimer =
+        Timer.periodic(Duration(seconds: heartbeatMinutes), (timer) async {
       try {
         // ignore: unused_result
         await ref.refresh(appProvider.future);
@@ -198,13 +209,16 @@ class _MainScreenState extends ConsumerState<MainScreen> {
           if (int.parse($user['user_live_messages_counter']) > 0) {
             resetChatsCounter();
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              ref.read(userProvider.notifier).update('user_live_messages_counter', "0");
+              ref
+                  .read(userProvider.notifier)
+                  .update('user_live_messages_counter', "0");
             });
           }
         }
         // Leaving the notifications tab: same call the site makes (marks them seen, counter 0)
         if (_previousIndex == 2 && currentIndex != 2) {
-          if (int.tryParse('${$user['user_live_notifications_counter']}') != 0) {
+          if (int.tryParse('${$user['user_live_notifications_counter']}') !=
+              0) {
             resetNotificationsCounter();
           }
         }
@@ -214,19 +228,34 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             if (int.parse($user['user_live_calls_counter']) > 0) {
               resetCallsCounter();
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                ref.read(userProvider.notifier).update('user_live_calls_counter', "0");
+                ref
+                    .read(userProvider.notifier)
+                    .update('user_live_calls_counter', "0");
               });
             }
           }
         }
         // Update previous index for next time
+        if (_previousIndex != null && _previousIndex != currentIndex) {
+          /* switching tabs keeps the old tab alive: close its keyboard (drafts stay in their controllers) */
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => KeyboardDismissObserver.dismiss());
+        }
         _previousIndex = currentIndex;
         return FloatingDock(
           activeIndex: tabsRouter.activeIndex,
-          avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null) ? $user['user_picture'].toString() : null,
+          avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null)
+              ? $user['user_picture'].toString()
+              : null,
           onSelect: dockSelect,
-          messagesCounter: ($user.isNotEmpty && $user['user_live_messages_counter'] != null) ? $user['user_live_messages_counter'].toString() : "0",
-          notificationsCounter: ($user.isNotEmpty && $user['user_live_notifications_counter'] != null) ? $user['user_live_notifications_counter'].toString() : "0",
+          messagesCounter:
+              ($user.isNotEmpty && $user['user_live_messages_counter'] != null)
+                  ? $user['user_live_messages_counter'].toString()
+                  : "0",
+          notificationsCounter: ($user.isNotEmpty &&
+                  $user['user_live_notifications_counter'] != null)
+              ? $user['user_live_notifications_counter'].toString()
+              : "0",
         );
       },
     );
@@ -258,12 +287,19 @@ class FloatingDock extends StatelessWidget {
     final bg = isDark
         ? const Color(0xFF1C1E21).withValues(alpha: 0.9)
         : Colors.white.withValues(alpha: 0.9);
-    final iconColor = isDark ? const Color(0xFFE4E6EB) : const Color(0xFF111827);
-    final activeBg = isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08);
-    final borderColor = isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.08);
+    final iconColor =
+        isDark ? const Color(0xFFE4E6EB) : const Color(0xFF111827);
+    final activeBg = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.08);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.1)
+        : Colors.black.withValues(alpha: 0.08);
 
     // key: stable id used by tests; selected: highlighted; onPress: action.
-    Widget item(String key, bool isActive, VoidCallback onPress, Widget icon, Widget activeIcon, {String badge = "0", String? label}) {
+    Widget item(String key, bool isActive, VoidCallback onPress, Widget icon,
+        Widget activeIcon,
+        {String badge = "0", String? label}) {
       final showBadge = badge != "0" && badge.isNotEmpty;
       return Expanded(
         child: Semantics(
@@ -298,8 +334,10 @@ class FloatingDock extends StatelessWidget {
                       top: 0,
                       right: 0,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 1),
+                        constraints:
+                            const BoxConstraints(minWidth: 16, minHeight: 16),
                         decoration: BoxDecoration(
                           color: const Color(0xFFEF4444),
                           borderRadius: BorderRadius.circular(9),
@@ -307,7 +345,11 @@ class FloatingDock extends StatelessWidget {
                         child: Text(
                           badge,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 10, height: 1.1, color: Colors.white, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              fontSize: 10,
+                              height: 1.1,
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),
@@ -320,7 +362,8 @@ class FloatingDock extends StatelessWidget {
     }
 
     // Keyboard open: the bar steps aside so inputs are never covered.
-    if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox.shrink();
+    if (MediaQuery.viewInsetsOf(context).bottom > 0)
+      return const SizedBox.shrink();
 
     return ValueListenableBuilder<String?>(
       valueListenable: homeSection,
@@ -333,26 +376,58 @@ class FloatingDock extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: iconColor, width: active ? 2 : 0),
                 image: (avatarUrl != null && avatarUrl!.isNotEmpty)
-                    ? DecorationImage(image: NetworkImage(avatarUrl!), fit: BoxFit.cover)
+                    ? DecorationImage(
+                        image: NetworkImage(avatarUrl!), fit: BoxFit.cover)
                     : null,
               ),
-              child: (avatarUrl == null || avatarUrl!.isEmpty) ? Icon(Icons.person, size: 18, color: iconColor) : null,
+              child: (avatarUrl == null || avatarUrl!.isEmpty)
+                  ? Icon(Icons.person, size: 18, color: iconColor)
+                  : null,
             );
         return _dockBar(context, bg, borderColor, [
-          item('home', onHome && section == null, () => onSelect(DockItem.home), const Icon(Icons.home_outlined), const Icon(Icons.home), label: tr('Home')),
-          item('reels', onHome && section == 'reels', () => onSelect(DockItem.reels), const Icon(Icons.movie_filter_outlined), const Icon(Icons.movie_filter), label: tr('Reels')),
-          item('explore', onHome && section == 'explore', () => onSelect(DockItem.explore), const Icon(Icons.storefront_outlined), const Icon(Icons.storefront), label: tr('Explore')),
-          item('chats', activeIndex == 1, () => onSelect(DockItem.chats), const Icon(Icons.chat_bubble_outline), const Icon(Icons.chat_bubble),
-              badge: messagesCounter, label: tr('Chats')),
-          item('notifications', activeIndex == 2, () => onSelect(DockItem.notifications), const Icon(Icons.notifications_outlined), const Icon(Icons.notifications),
-              badge: notificationsCounter, label: tr('Notifications')),
-          item('account', activeIndex == 4, () => onSelect(DockItem.account), avatarIcon(false), avatarIcon(true), label: tr('Settings')),
+          item('home', onHome && section == null, () => onSelect(DockItem.home),
+              const Icon(Icons.home_outlined), const Icon(Icons.home),
+              label: tr('Home')),
+          item(
+              'reels',
+              onHome && section == 'reels',
+              () => onSelect(DockItem.reels),
+              const Icon(Icons.movie_filter_outlined),
+              const Icon(Icons.movie_filter),
+              label: tr('Reels')),
+          item(
+              'explore',
+              onHome && section == 'explore',
+              () => onSelect(DockItem.explore),
+              const Icon(Icons.storefront_outlined),
+              const Icon(Icons.storefront),
+              label: tr('Explore')),
+          item(
+              'chats',
+              activeIndex == 1,
+              () => onSelect(DockItem.chats),
+              const Icon(Icons.chat_bubble_outline),
+              const Icon(Icons.chat_bubble),
+              badge: messagesCounter,
+              label: tr('Chats')),
+          item(
+              'notifications',
+              activeIndex == 2,
+              () => onSelect(DockItem.notifications),
+              const Icon(Icons.notifications_outlined),
+              const Icon(Icons.notifications),
+              badge: notificationsCounter,
+              label: tr('Notifications')),
+          item('account', activeIndex == 4, () => onSelect(DockItem.account),
+              avatarIcon(false), avatarIcon(true),
+              label: tr('Settings')),
         ]);
       },
     );
   }
 
-  Widget _dockBar(BuildContext context, Color bg, Color borderColor, List<Widget> children) {
+  Widget _dockBar(BuildContext context, Color bg, Color borderColor,
+      List<Widget> children) {
     return SafeArea(
       top: false,
       child: Padding(
@@ -368,8 +443,14 @@ class FloatingDock extends StatelessWidget {
                 borderRadius: BorderRadius.circular(9999),
                 border: Border.all(color: borderColor, width: 1),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 36, offset: const Offset(0, 16)),
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4)),
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 36,
+                      offset: const Offset(0, 16)),
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4)),
                 ],
               ),
               child: Row(
