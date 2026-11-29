@@ -1,0 +1,79 @@
+import 'dart:ui' as ui;
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import 'points_screen.dart';
+import 'wallet_actions.dart' show walletSourceLabel;
+
+String _s(dynamic v) => v == null ? '' : v.toString();
+bool _on(dynamic v) => v == true || v == 1 || v == '1';
+
+/// The site's wallet page header: security status, limits and the services list.
+/// Everything comes from GET feed/wallet for the signed-in account. Send money, PIN and
+/// moving balances into the wallet live in WalletActions; this lists the rest and says
+/// plainly which ones the app cannot do yet.
+class WalletOverview extends StatelessWidget {
+  final Map<String, dynamic> data;
+  const WalletOverview({super.key, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final transfer = data['transfer'] is Map ? data['transfer'] as Map : const {};
+    final wd = data['withdraw'] is Map ? data['withdraw'] as Map : const {};
+    final pinSet = _on(data['pin_set']);
+    final maxT = transfer['max'] is num ? (transfer['max'] as num).toDouble() : 0.0;
+    final sources = (data['convert_sources'] as List? ?? const []).whereType<Map>().toList();
+    final pending = _on(data['pin_reset_pending']);
+    Widget row(String l, String v, {Key? key}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Flexible(child: Text(l)), const SizedBox(width: 8), Text(v, key: key, style: const TextStyle(fontWeight: FontWeight.w700), textDirection: ui.TextDirection.ltr)]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Wallet Security'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            row(tr('Financial 8-Digit PIN'), pinSet ? tr('Active') : tr('Not Set'), key: const Key('wallet_pin_status')),
+            if (!pinSet) Text(tr('Set up an 8-digit PIN to secure transfers & payments'), style: const TextStyle(color: Colors.grey)),
+            if (pending) Text(tr('A PIN reset request is waiting for review.'), key: const Key('pin_reset_pending'), style: const TextStyle(color: Colors.grey)),
+            if (wd.isNotEmpty) row(tr('Min Withdrawal:'), _s(wd['min_formatted']), key: const Key('wallet_min_withdraw')),
+            if (transfer.isNotEmpty) row(tr('Max Transfer:'), maxT > 0 ? _s(transfer['max_formatted']) : tr('Unlimited'), key: const Key('wallet_max_transfer')),
+          ]),
+        ),
+      ),
+      Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(tr('Wallet Services & Sources'), style: const TextStyle(fontWeight: FontWeight.w700))),
+      ListTile(
+        key: const Key('svc_recharge'),
+        leading: const Icon(Icons.add_circle_outline),
+        title: Text(tr('Recharge Wallet')),
+        subtitle: Text(tr('Not available in the app yet.')),
+      ),
+      if (_on(wd['enabled']))
+        ListTile(
+          key: const Key('svc_withdraw'),
+          leading: const Icon(Icons.payments_outlined),
+          title: Text(tr('Withdraw Funds')),
+          subtitle: Text(tr('Not available in the app yet.')),
+        ),
+      if (_on(data['points_enabled']))
+        ListTile(
+          key: const Key('svc_points'),
+          leading: const Icon(Icons.stars_outlined),
+          title: Text(tr('Points')),
+          subtitle: Text(tr('Earning rules, daily limit, history and conversion')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PointsScreen())),
+        ),
+      for (final s in sources)
+        if (_s(s['source']) != 'points')
+          ListTile(
+            key: Key('svc_${_s(s['source'])}'),
+            leading: const Icon(Icons.savings_outlined),
+            title: Text(walletSourceLabel(_s(s['source']))),
+            trailing: Text(_s(s['balance_formatted']), textDirection: ui.TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+    ]);
+  }
+}
