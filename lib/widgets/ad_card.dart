@@ -1,14 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'in_app_link.dart';
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
-/// browser. Opening a link reports nothing: no view or click is sent to the site.
-Future<bool> openAdTarget(Map ad) async {
-  final u = Uri.tryParse((ad['url'] ?? '').toString());
-  if (u == null || !(u.scheme == 'http' || u.scheme == 'https')) return false;
-  return launchUrl(u, mode: LaunchMode.externalApplication);
+/// app's own link viewer (never the system browser). Opening a link reports nothing: no view or click is sent to the site.
+Future<bool> openAdTarget(Map ad, [BuildContext? context]) async {
+  return openInApp(context, (ad['url'] ?? '').toString());
 }
 
 /// Text shown for the ad body: the feed module sends `description`.
@@ -35,7 +33,7 @@ class AdCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final image = (ad['image'] ?? '').toString();
     final cta = adCta(ad);
-    final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad));
+    final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
     final grey = Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey.shade600;
     return Card(
       key: const Key('ad_card'),
