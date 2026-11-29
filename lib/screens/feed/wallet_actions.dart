@@ -86,7 +86,7 @@ class WalletActions extends StatelessWidget {
             key: Key('convert_${_t(s['source'])}'),
             contentPadding: EdgeInsets.zero,
             title: Text(walletSourceLabel(_t(s['source']))),
-            subtitle: Text(_t(s['balance_formatted']), textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start),
+            subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Text(_t(s['balance_formatted']), textDirection: ui.TextDirection.ltr)),
             trailing: TextButton(
               onPressed: () async {
                 final ok = await convertToWallet(context, s, post);
@@ -238,14 +238,14 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
               ListTile(
                 key: Key('pick_${_t(u['user_id'])}'),
                 title: Text(_name(u)),
-                subtitle: Text('@${_t(u['user_name'])}', textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start),
+                subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Text('@${_t(u['user_name'])}', textDirection: ui.TextDirection.ltr)),
                 onTap: () => setState(() => _to = u),
               ),
           ] else
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(_name(_to!)),
-              subtitle: Text('@${_t(_to!['user_name'])}', textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start),
+              subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Text('@${_t(_to!['user_name'])}', textDirection: ui.TextDirection.ltr)),
               trailing: TextButton(onPressed: () => setState(() => _to = null), child: Text(tr('Change'))),
             ),
           const SizedBox(height: 8),
