@@ -4,7 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
-import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText;
+import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlocked, showUnavailable;
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -91,6 +91,10 @@ class WalletActions extends StatelessWidget {
                 }
                 return;
               }
+              if (capBlocked('transfer')) {
+                await showUnavailable(context);
+                return;
+              }
               final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
                   builder: (_) => SendMoneyScreen(
                         maxLabel: _t(transfer['max_formatted']),
@@ -133,6 +137,10 @@ class WalletActions extends StatelessWidget {
 
 /// Review, confirm, then move [source] into the wallet. Returns true on success.
 Future<bool?> convertToWallet(BuildContext context, Map source, AdsPost post, {bool pinSet = true}) async {
+  if (capBlocked('convert')) {
+    await showUnavailable(context);
+    return null;
+  }
   final needsPin = _t(source['source']) == 'points'; // site rule: PIN for points only
   final pinCtrl = TextEditingController();
   final max = _n(source['balance']);
