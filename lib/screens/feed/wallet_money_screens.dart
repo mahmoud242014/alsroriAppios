@@ -261,7 +261,7 @@ class _PinResetRequestScreenState extends State<PinResetRequestScreen> {
   }
 
   Future<void> _submit() async {
-    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) return setState(() => _err = tr('Enter your full name and phone number.'));
+    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty || _wa.text.trim().isEmpty) return setState(() => _err = tr('Enter your full name, phone and WhatsApp number.'));
     if (_doc == null) return setState(() => _err = tr('Attach a photo of your ID.'));
     setState(() => _err = null);
     if (await capBlockedRefreshing('pin_reset')) {
@@ -295,7 +295,7 @@ class _PinResetRequestScreenState extends State<PinResetRequestScreen> {
         body: ListView(padding: const EdgeInsets.all(16), children: [
           TextField(key: const Key('reset_name'), controller: _name, decoration: InputDecoration(labelText: tr('Full name'))),
           TextField(key: const Key('reset_phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Phone'))),
-          TextField(key: const Key('reset_wa'), controller: _wa, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('WhatsApp (optional)'))),
+          TextField(key: const Key('reset_wa'), controller: _wa, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('WhatsApp'))),
           TextField(key: const Key('reset_notes'), controller: _notes, maxLines: 3, decoration: InputDecoration(labelText: tr('Notes (optional)'))),
           const SizedBox(height: 12),
           OutlinedButton.icon(key: const Key('reset_doc'), onPressed: _uploading ? null : _pick, icon: const Icon(Icons.badge_outlined), label: Text(_doc == null ? tr('Attach ID photo') : tr('ID attached'))),
