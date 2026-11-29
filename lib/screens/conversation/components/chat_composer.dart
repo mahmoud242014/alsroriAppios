@@ -13,6 +13,14 @@ import '../../../utilities/voice_recorder.dart';
 import '../../../widgets/snackbar.dart';
 import '../../../widgets/timer.dart';
 
+/// POST chat/message. Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
+    chatSendRequest =
+    (body) => sendAPIRequest('chat/message', method: 'POST', body: body);
+
+/// How long one send may take before its outcome is treated as unknown.
+Duration chatSendTimeout = const Duration(seconds: 25);
+
 class ChatComposer extends ConsumerStatefulWidget {
   final String? conversationId;
   final Map<String, dynamic>? conversation;
@@ -20,6 +28,9 @@ class ChatComposer extends ConsumerStatefulWidget {
   final List<dynamic>? selectedContacts;
   final Function(Map<String, dynamic>)? onSendMessage;
   final Function(Map<String, dynamic>)? onNewMessage;
+
+  /// Asked to re-read the conversation after a send whose outcome is unknown.
+  final Future<void> Function()? onCheckDelivery;
 
   const ChatComposer({
     super.key,
@@ -29,6 +40,7 @@ class ChatComposer extends ConsumerStatefulWidget {
     this.selectedContacts,
     this.onSendMessage,
     this.onNewMessage,
+    this.onCheckDelivery,
   });
 
   @override
@@ -48,23 +60,59 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   String voiceNoteUrl = '';
 
   // API Call: sendMessage
+  bool _sending = false;
+  bool _unsure = false;
+
   Future<void> sendMessage() async {
-    final response = await sendAPIRequest(
-      'chat/message',
-      method: 'POST',
-      body: {
-        'message': textMessageController.text,
-        if (imageUrl.isNotEmpty) 'photo': imageUrl,
-        if (videoUrl.isNotEmpty) 'video': videoUrl,
-        if (voiceNoteUrl.isNotEmpty) 'voice_note': voiceNoteUrl,
-        if (widget.conversation != null && widget.conversation!.isNotEmpty) 'conversation_id': widget.conversation!['conversation_id'],
-        if ((widget.conversation == null || widget.conversation!.isEmpty) && widget.user != null) 'recipients': [widget.user!['user_id']].toString(),
-        if (widget.selectedContacts != null && widget.selectedContacts!.isNotEmpty)
-          'recipients': widget.selectedContacts!.map((e) => e['user_id']).toList().toString(),
-      },
-    );
+    if (_sending) return;
+    final sentText = textMessageController.text;
+    final body = <String, dynamic>{
+      'message': sentText,
+      if (imageUrl.isNotEmpty) 'photo': imageUrl,
+      if (videoUrl.isNotEmpty) 'video': videoUrl,
+      if (voiceNoteUrl.isNotEmpty) 'voice_note': voiceNoteUrl,
+      if (widget.conversation != null && widget.conversation!.isNotEmpty)
+        'conversation_id': widget.conversation!['conversation_id'],
+      if ((widget.conversation == null || widget.conversation!.isEmpty) &&
+          widget.user != null)
+        'recipients': [widget.user!['user_id']].toString(),
+      if (widget.selectedContacts != null &&
+          widget.selectedContacts!.isNotEmpty)
+        'recipients': widget.selectedContacts!
+            .map((e) => e['user_id'])
+            .toList()
+            .toString(),
+    };
+    setState(() {
+      _sending = true;
+      _unsure = false;
+    });
+    Map<String, dynamic> response;
+    try {
+      response = await chatSendRequest(body).timeout(chatSendTimeout);
+    } catch (_) {
+      /* no answer does not prove the message was not delivered: keep the text, never resend by itself,
+         and ask the conversation to re-read so a delivered message shows up before the user retries */
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _unsure = true;
+      });
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(tr(
+                'We could not confirm this message was sent. Check the conversation before sending it again.'))));
+      try {
+        await widget.onCheckDelivery?.call();
+      } catch (_) {}
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _sending = false);
     if (response['statusCode'] == 200) {
-      if (response['body']['data'] is Map && response['body']['data'].isNotEmpty) {
+      if (response['body']['data'] is Map &&
+          response['body']['data'].isNotEmpty) {
         widget.onNewMessage?.call(response['body']['data']);
         widget.onSendMessage?.call(response['body']['data']);
         setState(() {
@@ -75,7 +123,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
           uploadingVideo = false;
           voiceNoteUrl = '';
           isRecording = false;
-          textMessageController.clear();
+          if (textMessageController.text == sentText)
+            textMessageController.clear();
         });
       }
     } else if (response['statusCode'] != 500) {
@@ -167,203 +216,232 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     return SafeArea(
       child: Container(
         padding: EdgeInsets.only(left: 10, right: 10, bottom: 10),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            /* Attach Image Button */
-            if (isTrue($system['chat_photos_enabled']))
-              if ((imageUrl.isEmpty && !uploadingImage) && (videoUrl.isEmpty && !uploadingVideo))
-                IconButton(
-                  onPressed: () async {
-                    final response = await showImageUploadOptions(
-                      context: context,
-                      setUploadingState: (isUploading) {
-                        setState(() {
-                          uploadingImage = isUploading;
-                        });
-                      },
-                    );
-                    if (response != null) {
-                      setState(() {
-                        imageUrl = response;
-                      });
-                    }
-                  },
-                  icon: SvgPicture.asset(
-                    "assets/images/icons/chat/image.svg",
-                    colorFilter: ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
-                  ),
-                ),
-            if (imageUrl.isNotEmpty)
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(2),
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(40),
-                      border: Border.all(color: xPrimaryColor, width: 1),
-                    ),
-                    child: CircleAvatar(
-                      backgroundImage: NetworkImage("${$system['system_uploads']}/$imageUrl"),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: handleDeleteImage,
-                    icon: Icon(
-                      Icons.delete,
-                      color: Colors.red,
-                      size: 20,
-                    ),
-                  ),
-                ],
+            if (_unsure)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                    tr('Not confirmed as sent. Your text is kept. Check the conversation before sending it again.'),
+                    key: const Key('chat_unsure_notice'),
+                    style: const TextStyle(fontSize: 12, color: Colors.orange)),
               ),
-            if (uploadingImage)
-              Container(
-                margin: const EdgeInsets.only(right: 10),
-                child: SpinKitDoubleBounce(
-                  color: xPrimaryColor,
-                  size: 40,
-                ),
-              ),
-            /* Attach Video Button */
-            if (isTrue($system['chat_videos_enabled']))
-              if ((imageUrl.isEmpty && !uploadingImage) && (videoUrl.isEmpty && !uploadingVideo))
-                IconButton(
-                  onPressed: () async {
-                    final response = await showVideoUploadOptions(
-                      context: context,
-                      setUploadingState: (isUploading) {
-                        setState(() {
-                          uploadingVideo = isUploading;
-                        });
-                      },
-                    );
-                    if (response != null) {
-                      setState(() {
-                        videoUrl = response['videoUrl'];
-                        videoThumbnail = Uint8List.fromList(response['videoThumbnail']);
-                      });
-                    }
-                  },
-                  icon: SvgPicture.asset(
-                    "assets/images/icons/chat/video.svg",
-                    colorFilter: ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
-                  ),
-                ),
-            if (videoUrl.isNotEmpty)
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(2),
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(40),
-                      border: Border.all(color: xPrimaryColor, width: 1),
-                    ),
-                    child: CircleAvatar(
-                      backgroundImage: (videoThumbnail != null && videoThumbnail!.isNotEmpty
-                              ? MemoryImage(videoThumbnail!)
-                              : const AssetImage("assets/images/icons/video_placeholder.png"))
-                          as ImageProvider<Object>,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: handleDeleteVideo,
-                    icon: Icon(
-                      Icons.delete,
-                      color: Colors.red,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-            if (uploadingVideo)
-              Container(
-                margin: const EdgeInsets.only(right: 10),
-                child: SpinKitDoubleBounce(
-                  color: xPrimaryColor,
-                  size: 40,
-                ),
-              ),
-            /* Text Message Input */
-            Expanded(
-              child: Container(
-                padding: EdgeInsets.all(0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3a3b3b) : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(40),
-                ),
-                child: TextField(
-                  controller: textMessageController,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    errorBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-                    hintText: context.tr("Write a message"),
-                    hintStyle: TextStyle(color: Colors.grey),
-                  ),
-                  onChanged: handleTyping,
-                ),
-              ),
-            ),
-            /* Send Message Button */
-            if (isTyping || imageUrl.isNotEmpty || videoUrl.isNotEmpty)
-              IconButton(
-                onPressed: sendMessage,
-                icon: SvgPicture.asset(
-                  "assets/images/icons/chat/send.svg",
-                  colorFilter: ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
-                ),
-              ),
-            /* Voice Note Button */
-            if (isTrue($system['voice_notes_chat_enabled']) && !isTyping && imageUrl.isEmpty && videoUrl.isEmpty)
-              Row(
-                children: [
-                  if (isRecording) ...[
-                    const TimerWidget(),
-                  ],
-                  IconButton(
-                    onPressed: () async {
-                      if (!isRecording) {
-                        await VoiceRecorder().startRecording(
+            Row(
+              children: [
+                /* Attach Image Button */
+                if (isTrue($system['chat_photos_enabled']))
+                  if ((imageUrl.isEmpty && !uploadingImage) &&
+                      (videoUrl.isEmpty && !uploadingVideo))
+                    IconButton(
+                      onPressed: () async {
+                        final response = await showImageUploadOptions(
                           context: context,
-                          setRecordingState: (isRecording) {
+                          setUploadingState: (isUploading) {
                             setState(() {
-                              isRecording = isRecording;
-                            });
-                          },
-                        );
-                      } else {
-                        final response = await VoiceRecorder().stopRecording(
-                          context: context,
-                          setRecordingState: (isRecording) {
-                            setState(() {
-                              isRecording = isRecording;
+                              uploadingImage = isUploading;
                             });
                           },
                         );
                         if (response != null) {
                           setState(() {
-                            voiceNoteUrl = response;
+                            imageUrl = response;
                           });
-                          await sendMessage();
                         }
-                      }
-                    },
-                    icon: SvgPicture.asset(
-                      "assets/images/icons/chat/mic.svg",
-                      colorFilter: ColorFilter.mode(
-                        isRecording ? Colors.red : xPrimaryColor,
-                        BlendMode.srcIn,
+                      },
+                      icon: SvgPicture.asset(
+                        "assets/images/icons/chat/image.svg",
+                        colorFilter:
+                            ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
                       ),
                     ),
+                if (imageUrl.isNotEmpty)
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(40),
+                          border: Border.all(color: xPrimaryColor, width: 1),
+                        ),
+                        child: CircleAvatar(
+                          backgroundImage: NetworkImage(
+                              "${$system['system_uploads']}/$imageUrl"),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: handleDeleteImage,
+                        icon: Icon(
+                          Icons.delete,
+                          color: Colors.red,
+                          size: 20,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                if (uploadingImage)
+                  Container(
+                    margin: const EdgeInsets.only(right: 10),
+                    child: SpinKitDoubleBounce(
+                      color: xPrimaryColor,
+                      size: 40,
+                    ),
+                  ),
+                /* Attach Video Button */
+                if (isTrue($system['chat_videos_enabled']))
+                  if ((imageUrl.isEmpty && !uploadingImage) &&
+                      (videoUrl.isEmpty && !uploadingVideo))
+                    IconButton(
+                      onPressed: () async {
+                        final response = await showVideoUploadOptions(
+                          context: context,
+                          setUploadingState: (isUploading) {
+                            setState(() {
+                              uploadingVideo = isUploading;
+                            });
+                          },
+                        );
+                        if (response != null) {
+                          setState(() {
+                            videoUrl = response['videoUrl'];
+                            videoThumbnail =
+                                Uint8List.fromList(response['videoThumbnail']);
+                          });
+                        }
+                      },
+                      icon: SvgPicture.asset(
+                        "assets/images/icons/chat/video.svg",
+                        colorFilter:
+                            ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
+                      ),
+                    ),
+                if (videoUrl.isNotEmpty)
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(40),
+                          border: Border.all(color: xPrimaryColor, width: 1),
+                        ),
+                        child: CircleAvatar(
+                          backgroundImage: (videoThumbnail != null &&
+                                      videoThumbnail!.isNotEmpty
+                                  ? MemoryImage(videoThumbnail!)
+                                  : const AssetImage(
+                                      "assets/images/icons/video_placeholder.png"))
+                              as ImageProvider<Object>,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: handleDeleteVideo,
+                        icon: Icon(
+                          Icons.delete,
+                          color: Colors.red,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                if (uploadingVideo)
+                  Container(
+                    margin: const EdgeInsets.only(right: 10),
+                    child: SpinKitDoubleBounce(
+                      color: xPrimaryColor,
+                      size: 40,
+                    ),
+                  ),
+                /* Text Message Input */
+                Expanded(
+                  child: Container(
+                    padding: EdgeInsets.all(0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF3a3b3b)
+                          : Colors.grey.shade200,
+                      borderRadius: BorderRadius.circular(40),
+                    ),
+                    child: TextField(
+                      controller: textMessageController,
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+                        hintText: context.tr("Write a message"),
+                        hintStyle: TextStyle(color: Colors.grey),
+                      ),
+                      onChanged: handleTyping,
+                    ),
+                  ),
+                ),
+                /* Send Message Button */
+                if (isTyping || imageUrl.isNotEmpty || videoUrl.isNotEmpty)
+                  IconButton(
+                    onPressed: sendMessage,
+                    icon: SvgPicture.asset(
+                      "assets/images/icons/chat/send.svg",
+                      colorFilter:
+                          ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
+                    ),
+                  ),
+                /* Voice Note Button */
+                if (isTrue($system['voice_notes_chat_enabled']) &&
+                    !isTyping &&
+                    imageUrl.isEmpty &&
+                    videoUrl.isEmpty)
+                  Row(
+                    children: [
+                      if (isRecording) ...[
+                        const TimerWidget(),
+                      ],
+                      IconButton(
+                        onPressed: () async {
+                          if (!isRecording) {
+                            await VoiceRecorder().startRecording(
+                              context: context,
+                              setRecordingState: (isRecording) {
+                                setState(() {
+                                  isRecording = isRecording;
+                                });
+                              },
+                            );
+                          } else {
+                            final response =
+                                await VoiceRecorder().stopRecording(
+                              context: context,
+                              setRecordingState: (isRecording) {
+                                setState(() {
+                                  isRecording = isRecording;
+                                });
+                              },
+                            );
+                            if (response != null) {
+                              setState(() {
+                                voiceNoteUrl = response;
+                              });
+                              await sendMessage();
+                            }
+                          }
+                        },
+                        icon: SvgPicture.asset(
+                          "assets/images/icons/chat/mic.svg",
+                          colorFilter: ColorFilter.mode(
+                            isRecording ? Colors.red : xPrimaryColor,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ],
         ),
       ),
