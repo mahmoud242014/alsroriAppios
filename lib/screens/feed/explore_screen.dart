@@ -15,6 +15,7 @@ import 'job_write_screen.dart';
 import 'course_write_screen.dart';
 import 'product_write_screen.dart';
 import 'forums_screen.dart';
+import 'merits_screen.dart';
 import 'media_library_screen.dart';
 
 /// Read-only browsing of the site's content types that live in the newsfeed
@@ -29,6 +30,7 @@ const _tabs = <List<String>>[
   ['offer', 'Offers'],
   ['poll', 'Polls'],
   ['wallet', 'Wallet'],
+  ['merits', 'Merits'],
   ['forums', 'Forums'],
   ['movies', 'Movies'],
   ['games', 'Games'],
@@ -54,7 +56,7 @@ class ExploreScreen extends StatelessWidget {
           title: Text(tr('Explore')),
           bottom: TabBar(isScrollable: true, tabs: [for (final t in _tabs) Tab(text: tr(t[1]))]),
         ),
-        body: TabBarView(children: [for (final t in _tabs) t[0] == 'wallet' ? const WalletTab() : t[0] == 'forums' ? const ForumsTab() : t[0] == 'movies' ? const MoviesTab() : t[0] == 'games' ? const GamesTab() : _ExploreList(filter: t[0])]),
+        body: TabBarView(children: [for (final t in _tabs) t[0] == 'wallet' ? const WalletTab() : t[0] == 'merits' ? const MeritsTab() : t[0] == 'forums' ? const ForumsTab() : t[0] == 'movies' ? const MoviesTab() : t[0] == 'games' ? const GamesTab() : _ExploreList(filter: t[0])]),
       ),
     );
   }
