@@ -457,8 +457,9 @@ String _walletKind(String k) {
   return known.containsKey(k) ? tr(known[k]!) : k;
 }
 
-/// Read-only wallet balance, points and recent history. Top-up, transfer,
-/// withdraw, tips and purchases are deliberately not in the app.
+/// Wallet balance, points and recent history, plus send money and moving
+/// earnings into the wallet (see wallet_actions.dart). Top-up and purchases
+/// with the wallet are done on the website.
 class WalletTab extends ConsumerWidget {
   const WalletTab();
 
