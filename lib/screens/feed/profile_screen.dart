@@ -35,8 +35,10 @@ bool connectSucceeded(Map r) {
   if (b is! Map) return false;
   if (b.containsKey('callback')) return false;
   if (b['status'] != 'success') return false;
+  /* deployed envelope: data is an empty array. Missing/null/map data is rejected until the website writer
+     verifies an actual alternate shape. */
   final d = b['data'];
-  return d == null || (d is List && d.isEmpty) || (d is Map && d.isEmpty);
+  return d is List && d.isEmpty;
 }
 
 /// Blocks a user. Replaceable in tests. True only on a contract-valid success. Never retried automatically.
