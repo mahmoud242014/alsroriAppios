@@ -4,7 +4,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'wallet_actions.dart';
 import 'wallet_overview.dart';
-import 'points_screen.dart' show PointsScreen;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
@@ -478,8 +477,7 @@ class WalletTab extends ConsumerWidget {
         ]),
         data: (d) {
           final tx = (d['transactions'] as List?) ?? const [];
-          final log = (d['points_log'] as List?) ?? const [];
-          return ListView(padding: const EdgeInsets.all(16), children: [
+                    return ListView(padding: const EdgeInsets.all(16), children: [
             if (isTrue(d['wallet_enabled'])) ...[
               Card(
                 child: ListTile(
@@ -494,28 +492,16 @@ class WalletTab extends ConsumerWidget {
               const SizedBox(height: 8),
               for (final t in tx.cast<Map>())
                 ListTile(
-                  dense: true,
-                  title: Text(_s(t['node_type']).isEmpty ? _s(t['package_name']) : _walletKind(_s(t['node_type']))),
+                  title: Text(_s(t['node_type']).isEmpty ? _s(t['package_name']) : _walletKind(_s(t['node_type'])), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     // counterparty comes from the row's own node_id (user/tip/chat/call); direction from its own type
-                    if (_s(t['user_fullname']).isNotEmpty) Text('${_s(t['type']) == 'out' ? tr('To') : tr('From')}: ${_s(t['user_fullname'])}'),
-                    Align(alignment: AlignmentDirectional.centerStart, child: Text(walletLocalTime(_s(t['date'])), textDirection: ui.TextDirection.ltr)),
+                    if (_s(t['user_fullname']).isNotEmpty) Text('${_s(t['type']) == 'out' ? tr('To') : tr('From')}: ${_s(t['user_fullname'])}', style: const TextStyle(fontSize: 14)),
+                    Align(alignment: AlignmentDirectional.centerStart, child: Text(walletLocalTime(_s(t['date'])), style: const TextStyle(fontSize: 13), textDirection: ui.TextDirection.ltr)),
                   ]),
                   trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted'])}', textDirection: ui.TextDirection.ltr),
                 ),
             ],
-            if (isTrue(d['points_enabled'])) ...[
-              Card(
-                child: ListTile(
-                  title: Text(tr('Points')),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PointsScreen())),
-                  trailing: Text(_s(d['points']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                ),
-              ),
-              for (final t in log.cast<Map>())
-                ListTile(dense: true, title: Text(_walletKind(_s(t['node_type']))), subtitle: Text(walletLocalTime(_s(t['time'])), textDirection: ui.TextDirection.ltr, textAlign: TextAlign.start), trailing: Text('+${_s(t['points'])}', textDirection: ui.TextDirection.ltr)),
-            ],
-            if (!isTrue(d['wallet_enabled']) && !isTrue(d['points_enabled'])) Center(child: Text(tr('Nothing here yet'))),
+            if (!isTrue(d['wallet_enabled'])) Center(child: Text(tr('Nothing here yet'))),
             const SizedBox(height: 16),
             Text(tr('Top-up and paying with the wallet are not available in the app yet.'), style: const TextStyle(color: Colors.grey)),
           ]);
