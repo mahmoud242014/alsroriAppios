@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../main/main_screen.dart' show dockSelect, DockItem;
 import '../../widgets/photo_grid.dart';
+import '../../widgets/reaction_strip.dart';
 import '../../widgets/ad_card.dart';
 import '../../utilities/feed_slots.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -16,6 +18,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import '../../providers/feed_provider.dart';
+import '../../providers/system_provider.dart';
 import '../../utilities/functions.dart';
 import 'story_composer_screen.dart';
 import 'post_composer_screen.dart';
@@ -376,6 +379,15 @@ class PostCard extends ConsumerStatefulWidget {
 
   const PostCard({super.key, required this.post, this.photoBuilder});
 
+  /// Sends the wanted reaction (null removes it) and returns the HTTP status. Tests replace it.
+  static Future<int?> Function(String postId, String? reaction) reactRequest = (id, r) async {
+    final response = r == null
+        ? await sendAPIRequest('feed/post/unreact', method: 'POST', body: {'id': id})
+        : await sendAPIRequest('feed/post/react', method: 'POST', body: {'id': id, 'reaction': r});
+    return response['statusCode'] as int?;
+  };
+  static Duration reactTimeout = const Duration(seconds: 20);
+
   @override
   ConsumerState<PostCard> createState() => _PostCardState();
 }
@@ -417,6 +429,10 @@ class _PostCardState extends ConsumerState<PostCard> {
     _reacted = post['i_react'] == true;
     _reaction = _reacted ? (post['i_reaction']?.toString() ?? 'like') : null;
     _count = int.tryParse('${post['reactions_total_count'] ?? 0}') ?? 0;
+    _srvReacted = _reacted;
+    _srvReaction = _reaction;
+    _srvCount = _count;
+    _wanted = _reaction;
   }
 
   void _toast(String message, {VoidCallback? retry}) {
@@ -493,10 +509,14 @@ class _PostCardState extends ConsumerState<PostCard> {
             subtitle: Row(
               children: [
                 if (time != null)
-                  Text(
-                      timeago.format(time,
-                          locale: Localizations.localeOf(context).languageCode),
-                      style: const TextStyle(fontSize: 12)),
+                  Flexible(
+                    child: Text(
+                        timeago.format(time,
+                            locale: Localizations.localeOf(context).languageCode),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                  ),
                 const SizedBox(width: 4),
                 Icon(
                   post['privacy'] == 'public'
@@ -600,9 +620,18 @@ class _PostCardState extends ConsumerState<PostCard> {
               Expanded(child: Builder(builder: (context) {
                 final reacted = _reacted;
                 final reaction = _reaction;
-                final visuals = _reactionVisuals(reaction);
+                final visuals = reacted
+                    ? _reactionVisuals(reaction)
+                    : (Icons.sentiment_satisfied_alt_outlined, tr('React'), Colors.grey.shade600);
+                Rect anchor() {
+                  final box = context.findRenderObject() as RenderBox;
+                  return box.localToGlobal(Offset.zero) & box.size;
+                }
                 return GestureDetector(
-                  onLongPress: () => _showReactionPicker(context, ref),
+                  key: const Key('post_react_button'),
+                  onLongPressStart: (_) => _openStrip(context, anchor()),
+                  onLongPressMoveUpdate: (d) => _strip.moveTo(d.globalPosition),
+                  onLongPressEnd: (d) => _strip.release(d.globalPosition),
                   child: TextButton.icon(
                     onPressed: () => _react(reaction ?? 'like'),
                     icon: Icon(visuals.$1, size: 20),
@@ -639,76 +668,105 @@ class _PostCardState extends ConsumerState<PostCard> {
     );
   }
 
-  /* optimistic: add (none -> r), change (r1 -> r2), remove (tap the current reaction).
-     The server owns the toggle; on any failure we restore the snapshot and offer Retry. */
+  /* Optimistic and latest-choice-wins. The screen changes at once. One request is in flight at a time;
+     taps made meanwhile only change the wanted state, which is sent when the current request ends
+     (react switches the type, unreact removes: both set a state, so none of this toggles by accident).
+     A definite failure restores the last confirmed state and offers Retry. A request with no answer
+     within the timeout is "not confirmed": the choice stays on screen, is never resent by itself,
+     and the user is told. */
+  String? _wanted; // reaction the user wants now (null = none)
+  bool _srvReacted = false;
+  String? _srvReaction;
+  int _srvCount = 0;
+
   Future<void> _react(String reaction) async {
-    if (_reactBusy) return;
-    final snapReacted = _reacted, snapReaction = _reaction, snapCount = _count;
+    final nowSame = _reacted && _reaction == reaction;
     setState(() {
-      _reactBusy = true;
-      if (snapReacted && snapReaction == reaction) {
+      if (nowSame) {
+        _wanted = null;
         _reacted = false;
         _reaction = null;
-        _count = snapCount > 0 ? snapCount - 1 : 0;
-      } else if (snapReacted) {
-        _reaction = reaction;
+        _count = _count > 0 ? _count - 1 : 0;
       } else {
+        _wanted = reaction;
+        if (!_reacted) _count += 1;
         _reacted = true;
         _reaction = reaction;
-        _count = snapCount + 1;
       }
     });
-    var ok = false;
-    try {
-      /* server react_post SWITCHES the reaction (never toggles off); removal is its own endpoint */
-      final isRemove = snapReacted && snapReaction == reaction;
-      final response = isRemove
-          ? await sendAPIRequest('feed/post/unreact',
-              method: 'POST', body: {'id': post['post_id'].toString()})
-          : await sendAPIRequest('feed/post/react',
-              method: 'POST',
-              body: {'id': post['post_id'].toString(), 'reaction': reaction});
-      ok = response['statusCode'] == 200;
-    } catch (_) {
-      ok = false;
+    if (_reactBusy) return;
+    _reactBusy = true;
+    var failed = false, unsure = false;
+    while (mounted) {
+      final want = _wanted;
+      if (want == _srvReaction && (want != null) == _srvReacted) break;
+      try {
+        final r = await PostCard.reactRequest(post['post_id'].toString(), want).timeout(PostCard.reactTimeout);
+        if (r == 200) {
+          _srvReacted = want != null;
+          _srvReaction = want;
+          _srvCount = _count;
+        } else {
+          failed = true;
+          break;
+        }
+      } on TimeoutException {
+        unsure = true;
+        _srvReacted = want != null;
+        _srvReaction = want;
+        _srvCount = _count;
+        break;
+      } catch (_) {
+        failed = true;
+        break;
+      }
     }
+    _reactBusy = false;
     if (!mounted) return;
-    setState(() {
-      _reactBusy = false;
-      if (!ok) {
-        _reacted = snapReacted;
-        _reaction = snapReaction;
-        _count = snapCount;
-      }
-    });
-    if (!ok)
+    if (failed) {
+      setState(() {
+        _reacted = _srvReacted;
+        _reaction = _srvReaction;
+        _count = _srvCount;
+        _wanted = _srvReaction;
+      });
       _toast(tr('Could not save your reaction'), retry: () => _react(reaction));
+    } else if (unsure) {
+      _toast(tr('Reaction not confirmed yet'));
+    }
   }
 
-  void _showReactionPicker(BuildContext context, WidgetRef ref) {
-    const reactions = ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'];
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(40)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final r in reactions)
-                IconButton(
-                  icon: Icon(_reactionVisuals(r).$1,
-                      color: _reactionVisuals(r).$3),
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    _react(r);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
+  final ReactionStripController _strip = ReactionStripController();
+
+  @override
+  void dispose() {
+    _strip.dismiss();
+    super.dispose();
+  }
+
+  /// The site's reaction order and pictures when its settings are loaded, else the built in set.
+  void _openStrip(BuildContext context, Rect anchor) {
+    var types = const ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+    Map? enabled;
+    try {
+      final sys = ref.read(systemProvider);
+      if (sys['reactions_enabled'] is Map) enabled = sys['reactions_enabled'] as Map;
+    } catch (_) {}
+    if (enabled != null && enabled.isNotEmpty) {
+      final keys = [for (final k in enabled.keys) k.toString()];
+      if (keys.every((k) => const ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'].contains(k))) types = keys;
+    }
+    _strip.show(
+      context,
+      anchor: anchor,
+      types: types,
+      selected: _reacted ? _reaction : null,
+      look: (t) {
+        final v = _reactionVisuals(t);
+        return (icon: v.$1, color: v.$3, label: v.$2);
+      },
+      imageUrl: (t) => enabled?[t] is Map ? '${enabled![t]['image_url'] ?? ''}' : '',
+      onPick: _react,
     );
   }
 
