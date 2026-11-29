@@ -211,7 +211,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                         child: CircleAvatar(
                           radius: 44,
-                          backgroundImage: CachedNetworkImageProvider(p['user_picture']?.toString() ?? ''),
+                          backgroundImage: (p['user_picture'] ?? '').toString().isEmpty
+                              ? null
+                              : CachedNetworkImageProvider(p['user_picture'].toString()),
                         ),
                       ),
                     ),
