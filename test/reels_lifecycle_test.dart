@@ -172,6 +172,26 @@ void main() {
     expect(fake.urls[fake.playingNow.single], contains('r1.mp4'));
   });
 
+  testWidgets(
+      'app to background pauses the playing reel (audio too); resume restarts it only if the user had not paused',
+      (t) async {
+    await show(t, [page(1, active: true), page(2, preload: true)]);
+    expect(fake.playingNow.length, 1);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await t.pump();
+    expect(fake.playingNow, isEmpty, reason: 'nothing plays in the background');
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump();
+    expect(fake.playingNow.length, 1, reason: 'only the active reel resumes, not the preloaded next one');
+    expect(fake.urls[fake.playingNow.single], contains('r1.mp4'));
+    /* hidden screen + background + resume: stays paused */
+    await show(t, [page(1, active: true, visible: false), page(2, preload: true, visible: false)]);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump();
+    expect(fake.playingNow, isEmpty, reason: 'resume must not start a reel that is not on show');
+  });
+
   testWidgets('leaving the screen disposes every player', (t) async {
     await show(t, [page(1, active: true), page(2, preload: true)]);
     await t.pumpWidget(const MaterialApp(home: SizedBox()));
