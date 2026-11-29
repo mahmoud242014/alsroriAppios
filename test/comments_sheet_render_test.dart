@@ -8,25 +8,62 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
+import 'package:alsrori_app/providers/user_provider.dart';
 import 'package:alsrori_app/widgets/post_engagement.dart';
 
 Future<void> _loadFonts() async {
-  final root = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
-  Future<ByteData> bd(String f) async => ByteData.sublistView(await File('$root/$f').readAsBytes());
-  await (FontLoader('Roboto')..addFont(bd('Roboto-Regular.ttf'))..addFont(bd('Roboto-Medium.ttf'))..addFont(bd('Roboto-Bold.ttf'))).load();
-  await (FontLoader('MaterialIcons')..addFont(bd('MaterialIcons-Regular.otf'))).load();
+  final root =
+      '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
+  Future<ByteData> bd(String f) async =>
+      ByteData.sublistView(await File('$root/$f').readAsBytes());
+  await (FontLoader('Roboto')
+        ..addFont(bd('Roboto-Regular.ttf'))
+        ..addFont(bd('Roboto-Medium.ttf'))
+        ..addFont(bd('Roboto-Bold.ttf')))
+      .load();
+  await (FontLoader('MaterialIcons')..addFont(bd('MaterialIcons-Regular.otf')))
+      .load();
   final f = FontLoader('Tajawal');
-  for (final e in Directory('assets/fonts').listSync(recursive: true).whereType<File>().where((e) => e.path.contains('Tajawal') && e.path.endsWith('.ttf'))) {
+  for (final e in Directory('assets/fonts')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((e) => e.path.contains('Tajawal') && e.path.endsWith('.ttf'))) {
     f.addFont(Future.value(ByteData.sublistView(e.readAsBytesSync())));
   }
   await f.load();
 }
 
 final _comments = [
-  {'comment_id': '1', 'author_name': 'مصراوي Masrawy', 'text_plain': 'ضبط المتهم المتسبب في وقوع حادث الطريق الدائري بالوراق', 'replies': '1', 'reactions_total_count': '14', 'time': '2d'},
-  {'comment_id': '2', 'author_name': 'Mahmoud Elgamal', 'text_plain': 'قضية ضبط المتهم شئ بسيط ولكن القضية الرئيسية والهامة هي معرفة السبب الرئيسي والجزري للحريق والانفجار الذي حدث للوقوف عليه وذلك لمنعه مستقبلا وعدم حدوثه', 'replies': '0', 'reactions_total_count': '0'},
-  {'comment_id': '3', 'author_name': 'سنا ابراهيم', 'text_plain': 'ربنا يحفظ الجميع', 'replies': '0', 'reactions_total_count': '2'},
+  {
+    'comment_id': '1',
+    'author_name': 'مصراوي Masrawy',
+    'text_plain': 'ضبط المتهم المتسبب في وقوع حادث الطريق الدائري بالوراق',
+    'replies': '1',
+    'reactions_total_count': '14',
+    'time': '2d'
+  },
+  {
+    'comment_id': '2',
+    'author_name': 'Mahmoud Elgamal',
+    'text_plain':
+        'قضية ضبط المتهم شئ بسيط ولكن القضية الرئيسية والهامة هي معرفة السبب الرئيسي والجزري للحريق والانفجار الذي حدث للوقوف عليه وذلك لمنعه مستقبلا وعدم حدوثه',
+    'replies': '0',
+    'reactions_total_count': '0'
+  },
+  {
+    'comment_id': '3',
+    'author_name': 'سنا ابراهيم',
+    'text_plain': 'ربنا يحفظ الجميع',
+    'replies': '0',
+    'reactions_total_count': '2'
+  },
 ];
+
+class _U extends UserNotifier {
+  @override
+  Map<String, dynamic> build() =>
+      {'user_id': '1', 'user_fullname': 'محمود علي', 'user_picture': ''};
+}
 
 void main() {
   setUpAll(() async {
@@ -37,12 +74,15 @@ void main() {
   });
 
   {
-    testWidgets('comments sheet, Arabic 320 px, keyboard open and reply composer, light then dark', (t) async {
+    testWidgets(
+        'comments sheet, Arabic 320 px, keyboard open and reply composer, light then dark',
+        (t) async {
       final darkN = ValueNotifier(false);
       final prev = FlutterError.onError;
       FlutterError.onError = (d) {
         final m = d.exceptionAsString();
-        if (!m.contains('statusCode') && !m.contains('HttpException')) prev?.call(d);
+        if (!m.contains('statusCode') && !m.contains('HttpException'))
+          prev?.call(d);
       };
       addTearDown(() => FlutterError.onError = prev);
       t.view.devicePixelRatio = 2;
@@ -57,16 +97,32 @@ void main() {
         startLocale: const Locale('ar', 'SA'),
         child: Builder(
           builder: (context) => ProviderScope(
-            overrides: [postCommentsProvider.overrideWith((ref, id) async => _comments)],
-            child: ValueListenableBuilder<bool>(valueListenable: darkN, builder: (context, dark, _) => MaterialApp(
-              locale: context.locale,
-              supportedLocales: context.supportedLocales,
-              localizationsDelegates: context.localizationDelegates,
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(fontFamily: 'Tajawal', useMaterial3: true, brightness: dark ? Brightness.dark : Brightness.light),
-              builder: (c, ch) => RepaintBoundary(key: shot, child: ch!),
-              home: Builder(builder: (ctx) => Scaffold(body: Center(child: ElevatedButton(onPressed: () => showCommentsSheet(ctx, '27'), child: const Text('open'))))),
-            )),
+            overrides: [
+              userProvider.overrideWith(() => _U()),
+              postCommentsProvider.overrideWith((ref, id) async => _comments)
+            ],
+            child: ValueListenableBuilder<bool>(
+                valueListenable: darkN,
+                builder: (context, dark, _) => MaterialApp(
+                      locale: context.locale,
+                      supportedLocales: context.supportedLocales,
+                      localizationsDelegates: context.localizationDelegates,
+                      debugShowCheckedModeBanner: false,
+                      theme: ThemeData(
+                          fontFamily: 'Tajawal',
+                          useMaterial3: true,
+                          brightness:
+                              dark ? Brightness.dark : Brightness.light),
+                      builder: (c, ch) =>
+                          RepaintBoundary(key: shot, child: ch!),
+                      home: Builder(
+                          builder: (ctx) => Scaffold(
+                              body: Center(
+                                  child: ElevatedButton(
+                                      onPressed: () =>
+                                          showCommentsSheet(ctx, '27'),
+                                      child: const Text('open'))))),
+                    )),
           ),
         ),
       ));
@@ -80,10 +136,15 @@ void main() {
         await t.pump(const Duration(milliseconds: 500));
         Future<void> save(String n) async {
           final bytes = await t.runAsync(() async {
-            final b = shot.currentContext!.findRenderObject() as RenderRepaintBoundary;
-            return (await (await b.toImage(pixelRatio: 1.5)).toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+            final b = shot.currentContext!.findRenderObject()
+                as RenderRepaintBoundary;
+            return (await (await b.toImage(pixelRatio: 1.5))
+                    .toByteData(format: ui.ImageByteFormat.png))!
+                .buffer
+                .asUint8List();
           });
-          File('/downloads/comments_${n}_${dark ? 'dark' : 'light'}.png').writeAsBytesSync(bytes!);
+          File('/downloads/comments_${n}_${dark ? 'dark' : 'light'}.png')
+              .writeAsBytesSync(bytes!);
         }
 
         await save('closed');
@@ -93,14 +154,21 @@ void main() {
         t.view.viewInsets = const FakeViewPadding(bottom: 300 * 2.0);
         await t.pump(const Duration(milliseconds: 400));
         final field = find.byType(TextField);
+        expect(find.textContaining('محمود علي'), findsWidgets,
+            reason: 'composer pill says who comments');
         final fieldRect = t.getRect(field);
         final kbTop = 700.0 - 300;
-        expect(fieldRect.bottom, lessThanOrEqualTo(kbTop), reason: 'composer stays above the keyboard');
+        expect(fieldRect.bottom, lessThanOrEqualTo(kbTop),
+            reason: 'composer stays above the keyboard');
         expect(fieldRect.top, greaterThan(0));
-          expect(t.getRect(find.byType(ListView).first).height, greaterThan(250), reason: 'room for comments above the composer with the keyboard open');
+        expect(t.getRect(find.byType(ListView).first).height, greaterThan(250),
+            reason:
+                'room for comments above the composer with the keyboard open');
         expect(find.byKey(const ValueKey('cancel-compose')), findsOneWidget);
         final firstComment = t.getRect(find.text('مصراوي Masrawy'));
-        expect(firstComment.bottom, lessThan(fieldRect.top), reason: 'first visible comment is above the composer, not under it');
+        expect(firstComment.bottom, lessThan(fieldRect.top),
+            reason:
+                'first visible comment is above the composer, not under it');
         await save('keyboard_reply');
 
         t.view.resetViewInsets();
