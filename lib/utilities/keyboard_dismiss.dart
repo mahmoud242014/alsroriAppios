@@ -26,3 +26,13 @@ class KeyboardDismissObserver extends NavigatorObserver {
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
       _maybe(newRoute);
 }
+
+/// Called from the shell's bottom bar builder on every build. When the active tab changed, the
+/// old tab stays alive under the new one, so its focused field would keep the keyboard open.
+/// The unfocus runs after the frame, never inside a build. Controllers are not touched.
+void dismissKeyboardOnTabChange(int? previous, int current) {
+  if (previous != null && previous != current) {
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => KeyboardDismissObserver.dismiss());
+  }
+}
