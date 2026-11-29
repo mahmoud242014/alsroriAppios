@@ -1,11 +1,44 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'dart:io';
+
 import 'package:image_picker/image_picker.dart';
 
+import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
 
 /// Test hook: --dart-define=FX_COVER=<source> skips the picker (web fixture only).
 const _fxAdImage = String.fromEnvironment('FX_COVER');
+const _fxAdVideo = String.fromEnvironment('FX_AD_VIDEO');
+
+/// The pages, groups and events the viewer administers (GET feed/ads/targets). Replaceable in tests.
+Future<Map<String, dynamic>> Function(String path) adsTargetsFetcher = (path) => sendAPIRequest(path);
+
+/// Picks and uploads one ad video through the site's chunked upload. Replaceable in tests.
+Future<String?> Function(BuildContext context, void Function(bool) busy) adVideoPicker = _defaultAdVideoPicker;
+
+Future<String?> _defaultAdVideoPicker(BuildContext context, void Function(bool) busy) async {
+  if (_fxAdVideo.isNotEmpty) return _fxAdVideo;
+  final f = await ImagePicker().pickVideo(source: ImageSource.gallery);
+  if (f == null) return null;
+  busy(true);
+  try {
+    return await uploadChunked(
+      file: File(f.path),
+      type: 'video',
+      send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+    );
+  } on String catch (m) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m)));
+    }
+    return null;
+  } finally {
+    busy(false);
+  }
+}
+
+const adTargetTypes = ['url', 'post', 'page', 'group', 'event'];
 
 typedef AdsPost = Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body);
 
@@ -80,7 +113,10 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   final _c = <String, TextEditingController>{};
   String _bidding = 'click', _placement = 'all', _type = 'url', _gender = 'all', _rel = 'all';
   DateTime? _start, _end;
-  String _image = '';
+  String _image = '', _video = '', _target = '';
+  Map<String, List<Map>>? _targets; // pages / groups / events the viewer administers
+  bool _targetsLoading = false;
+  String? _targetsError;
   bool _allowMessages = true;
   bool _busy = false, _uploading = false;
   String? _error, _reach;
@@ -101,7 +137,12 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
       _bidding = c['campaign_bidding']?.toString() == 'view' ? 'view' : 'click';
       final p = c['ads_placement']?.toString() ?? 'all';
       _placement = const ['newsfeed', 'sidebar', 'reels', 'stories', 'all'].contains(p) ? p : 'all';
-      _type = c['ads_type']?.toString() == 'post' ? 'post' : 'url';
+      final ty = c['ads_type']?.toString() ?? 'url';
+      _type = adTargetTypes.contains(ty) ? ty : 'url';
+      final tid = (_type == 'page' ? c['ads_page'] : _type == 'group' ? c['ads_group'] : _type == 'event' ? c['ads_event'] : null)?.toString() ?? '';
+      _target = int.tryParse(tid) != null ? tid : '';
+      _video = c['ads_video']?.toString() ?? '';
+      if (_type == 'page' || _type == 'group' || _type == 'event') WidgetsBinding.instance.addPostFrameCallback((_) => _loadTargets());
       _gender = c['audience_gender']?.toString() ?? 'all';
       _rel = c['audience_relationship']?.toString() ?? 'all';
       _start = DateTime.tryParse('${c['campaign_start_date']}');
@@ -137,6 +178,44 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     if (src != null && mounted) setState(() => _image = src);
   }
 
+  Future<void> _loadTargets() async {
+    if (_targetsLoading) return;
+    setState(() {
+      _targetsLoading = true;
+      _targetsError = null;
+    });
+    Map<String, List<Map>>? got;
+    String? err;
+    try {
+      final r = await adsTargetsFetcher('feed/ads/targets');
+      final d = r['statusCode'] == 200 && r['body'] is Map ? r['body']['data'] : null;
+      if (d is Map) {
+        got = {for (final k in const ['pages', 'groups', 'events']) k: [for (final e in (d[k] is List ? d[k] as List : const [])) if (e is Map) e]};
+      } else {
+        err = tr('Could not load. Try again later.');
+      }
+    } catch (_) {
+      err = tr('Could not load. Try again later.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _targetsLoading = false;
+      _targets = got ?? _targets;
+      _targetsError = err;
+    });
+  }
+
+  String get _targetKind => _type == 'page' ? 'pages' : _type == 'group' ? 'groups' : 'events';
+  String _targetId(Map e) => '${e[_type == 'page' ? 'page_id' : _type == 'group' ? 'group_id' : 'event_id']}';
+  String _targetName(Map e) => decodeHtmlEntities('${e[_type == 'page' ? 'page_title' : _type == 'group' ? 'group_title' : 'event_title'] ?? e[_type == 'page' ? 'page_name' : _type == 'group' ? 'group_name' : 'event_title'] ?? ''}');
+
+  Future<void> _pickVideo() async {
+    final v = await adVideoPicker(context, (b) {
+      if (mounted) setState(() => _uploading = b);
+    });
+    if (v != null && mounted) setState(() => _video = v);
+  }
+
   Map<String, dynamic> _body() => {
         if (_edit) 'id': widget.campaign!['campaign_id'].toString(),
         'campaign_title': _t('title').text.trim(),
@@ -151,8 +230,12 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         'ads_type': _type,
         'ads_url': _type == 'url' ? _t('url').text.trim() : '',
         'ads_post_url': _type == 'post' ? _t('url').text.trim() : '',
+        if (_type == 'page') 'ads_page': _target,
+        if (_type == 'group') 'ads_group': _target,
+        if (_type == 'event') 'ads_event': _target,
         'ads_placement': _placement,
         'ads_image': _image,
+        'ads_video': _video,
         'ads_allow_messages': _allowMessages ? '1' : '0',
       };
 
@@ -174,6 +257,12 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     final budget = double.tryParse(b['campaign_budget'].toString());
     if (b['campaign_title'].toString().isEmpty || _start == null || _end == null || budget == null || budget <= 0) {
       return setState(() => _error = tr('Fill in the title, both dates and a budget'));
+    }
+    if ((_type == 'page' || _type == 'group' || _type == 'event') && int.tryParse(_target) == null) {
+      return setState(() => _error = tr(_type == 'page' ? 'Choose one of your pages.' : _type == 'group' ? 'Choose one of your groups.' : 'Choose one of your events.'));
+    }
+    if (_type != 'post' && _image.isEmpty && _video.isEmpty) {
+      return setState(() => _error = tr('Add an image or a video for your ad.'));
     }
     final info = widget.info ?? const {};
     final unit = _bidding == 'view' ? info['cost_per_view_formatted'] : info['cost_per_click_formatted'];
@@ -237,6 +326,38 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         ),
       );
 
+  Widget _targetPicker() {
+    if (_targetsLoading) return const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator(key: ValueKey('ad-target-loading')));
+    if (_targetsError != null || _targets == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Expanded(child: Text(_targetsError ?? tr('Could not load. Try again later.'), key: const ValueKey('ad-target-error'))),
+          TextButton(key: const ValueKey('ad-target-retry'), onPressed: _loadTargets, child: Text(tr('Retry'))),
+        ]),
+      );
+    }
+    final items = _targets![_targetKind] ?? const <Map>[];
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(tr(_type == 'page' ? 'You do not manage any pages.' : _type == 'group' ? 'You do not manage any groups.' : 'You do not manage any events.'), key: const ValueKey('ad-target-empty')),
+      );
+    }
+    final ids = [for (final e in items) _targetId(e)];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('ad-target-$_type'),
+        initialValue: ids.contains(_target) ? _target : null,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: tr(_type == 'page' ? 'Page' : _type == 'group' ? 'Group' : 'Event'), border: const OutlineInputBorder()),
+        items: [for (final e in items) DropdownMenuItem(value: _targetId(e), child: Text(_targetName(e), overflow: TextOverflow.ellipsis))],
+        onChanged: (v) => setState(() => _target = v ?? ''),
+      ),
+    );
+  }
+
   Widget _dateBtn(String key, String label, DateTime? d, bool start) => Expanded(
         child: OutlinedButton(
           key: ValueKey(key),
@@ -260,8 +381,13 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         _dd('bidding', 'Pay per', _bidding, {'click': tr('Click'), 'view': tr('View')}, (v) => _bidding = v),
         _dd('placement', 'Where to show', _placement,
             {'all': tr('Everywhere'), 'newsfeed': tr('News feed'), 'sidebar': tr('Sidebar'), 'reels': tr('Reels'), 'stories': tr('Stories')}, (v) => _placement = v),
-        _dd('type', 'Ad target', _type, {'url': tr('Website link'), 'post': tr('One of my posts')}, (v) => _type = v),
-        _tf('url', _type == 'url' ? 'Link (https://...)' : 'Post link', type: TextInputType.url),
+        _dd('type', 'Ad target', _type, {'url': tr('Website link'), 'post': tr('One of my posts'), 'page': tr('One of my pages'), 'group': tr('One of my groups'), 'event': tr('One of my events')}, (v) {
+          _type = v;
+          _target = '';
+          if ((v == 'page' || v == 'group' || v == 'event') && _targets == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTargets());
+        }),
+        if (_type == 'url' || _type == 'post') _tf('url', _type == 'url' ? 'Link (https://...)' : 'Post link', type: TextInputType.url),
+        if (_type == 'page' || _type == 'group' || _type == 'event') _targetPicker(),
         _tf('ads_title', 'Ad title'),
         _tf('desc', 'Ad description', lines: 3),
         OutlinedButton.icon(
@@ -270,6 +396,17 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
           icon: _uploading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo),
           label: Text(_image.isEmpty ? tr('Add an image') : tr('Image added')),
         ),
+        if (_type != 'post') ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('ad-video'),
+            onPressed: _uploading ? null : _pickVideo,
+            icon: const Icon(Icons.videocam_outlined),
+            label: Text(_video.isEmpty ? tr('Add a video') : tr('Video added')),
+          ),
+          if (_placement == 'reels' || _placement == 'stories')
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Reels and Stories ads can use a video. Add a video, an image, or both.'), key: const ValueKey('ad-video-hint'), style: Theme.of(context).textTheme.bodySmall)),
+        ],
         const SizedBox(height: 10),
         _dd('gender', 'Audience gender', _gender, {'all': tr('All'), 'male': tr('Male'), 'female': tr('Female')}, (v) => _gender = v),
         _dd('rel', 'Audience relationship', _rel, {
