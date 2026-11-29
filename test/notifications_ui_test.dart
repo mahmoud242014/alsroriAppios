@@ -1,3 +1,4 @@
+import 'support/exception_drain.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,13 +15,11 @@ import 'package:alsrori_app/screens/notifications/notifications_screen.dart';
 final Map<String, MemoryImage> imgs = {};
 Widget photo(String url, double size) => Image(image: imgs['p/${url.hashCode % 4}']!, fit: BoxFit.cover, width: size, height: size);
 
-void drain(WidgetTester t) {
-  // the avatar network image can't load in tests (known, harmless); layout errors must still fail
-  dynamic ex;
-  while ((ex = t.takeException()) != null) {
-    expect(ex.toString().toLowerCase().contains('overflow'), isFalse, reason: '$ex');
-  }
-}
+void drain(WidgetTester t) => drainExceptions(t);
+
+/// A fixed age relative to the run clock (30 h reads "a day" for the whole window), so the
+/// golden does not drift as the wall clock moves. The old fixed 2026-11-28 date did.
+String _dayAgo() => DateTime.now().toUtc().subtract(const Duration(hours: 30)).toString().split('.').first;
 
 void main() {
   setUpAll(() async {
@@ -46,8 +45,8 @@ void main() {
     t.view.physicalSize = const Size(960, 1700);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    Map<String, dynamic> n(String a, String name, String msg, String url, {String seen = '0', String nodeType = 'post', String time = '2026-11-28 17:31:27'}) =>
-        {'action': a, 'name': name, 'message': msg, 'url': url, 'seen': seen, 'node_type': nodeType, 'time': time, 'user_picture': 'u/$name'};
+    Map<String, dynamic> n(String a, String name, String msg, String url, {String seen = '0', String nodeType = 'post', String? time}) =>
+        {'action': a, 'name': name, 'message': msg, 'url': url, 'seen': seen, 'node_type': nodeType, 'time': time ?? _dayAgo(), 'user_picture': 'u/$name'};
     final items = [
       n('react_love', 'سارة علي', 'تفاعل مع مشاركتك', 'https://x.test/posts/28'),
       n('comment', 'محمود سعيد', 'علّق على مشاركتك', 'https://x.test/posts/24?notify_id=comment_3'),
