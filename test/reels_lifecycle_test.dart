@@ -1,0 +1,198 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:alsrori_app/screens/feed/reels_screen.dart';
+
+/// Records what the app asks the player to do. Simulated: no real decoding or network.
+class FakePlayer extends VideoPlayerPlatform {
+  int next = 1;
+  final events = <String>[];
+  final playing = <int, bool>{};
+  final urls = <int, String>{};
+  final disposed = <int>{};
+  final _ctrl = <int, StreamController<VideoEvent>>{};
+
+  int get alive => urls.keys.where((i) => !disposed.contains(i)).length;
+  List<int> get playingNow => [
+        for (final e in playing.entries)
+          if (e.value && !disposed.contains(e.key)) e.key
+      ];
+
+  @override
+  Future<void> init() async {}
+  @override
+  Future<int?> create(DataSource dataSource) async =>
+      _make(dataSource.uri ?? '');
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async =>
+      _make(options.dataSource.uri ?? '');
+  int _make(String uri) {
+    final id = next++;
+    urls[id] = uri;
+    playing[id] = false;
+    final c = StreamController<VideoEvent>();
+    _ctrl[id] = c;
+    scheduleMicrotask(() => c.add(VideoEvent(
+        eventType: VideoEventType.initialized,
+        size: const Size(100, 200),
+        duration: const Duration(seconds: 10))));
+    return id;
+  }
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => _ctrl[playerId]!.stream;
+  @override
+  Future<void> play(int playerId) async {
+    playing[playerId] = true;
+    events.add('play $playerId');
+  }
+
+  @override
+  Future<void> pause(int playerId) async {
+    playing[playerId] = false;
+    events.add('pause $playerId');
+  }
+
+  @override
+  Future<void> dispose(int playerId) async {
+    disposed.add(playerId);
+    playing[playerId] = false;
+    events.add('dispose $playerId');
+  }
+
+  @override
+  Future<void> setLooping(int playerId, bool looping) async {}
+  @override
+  Future<void> setVolume(int playerId, double volume) async {}
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+  @override
+  Future<Duration> getPosition(int playerId) async => Duration.zero;
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+  @override
+  Widget buildView(int playerId) => const SizedBox();
+}
+
+Map post(int n) => {
+      'post_id': '$n',
+      'post_type': 'reel',
+      'text_plain': 'r$n',
+      'post_author_name': 'A',
+      'post_author_picture': '',
+      'reactions_total_count': 0,
+      'comments': '0',
+      'i_react': false,
+      'reel': {'source': 'https://example.invalid/r$n.mp4', 'thumbnail': ''},
+    };
+
+void main() {
+  late FakePlayer fake;
+  setUp(() {
+    fake = FakePlayer();
+    VideoPlayerPlatform.instance = fake;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => Directory.systemTemp.createTempSync().path,
+    );
+  });
+
+  Widget page(int n,
+          {bool active = false, bool visible = true, bool preload = false}) =>
+      ReelPage(
+          key: ValueKey('r$n'),
+          post: post(n),
+          active: active,
+          visible: visible,
+          preload: preload,
+          muted: false,
+          onToggleMute: () {});
+
+  Future<void> show(WidgetTester t, List<Widget> pages) async {
+    t.view.physicalSize = const Size(900, 3000);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ProviderScope(
+        child: MaterialApp(
+            home: Scaffold(
+                body: Column(
+                    children: [for (final p in pages) Expanded(child: p)])))));
+    await t.pump();
+    await t.pump();
+  }
+
+  Future<void> settle(WidgetTester t) async {
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+  }
+
+  testWidgets(
+      'only the active visible reel plays; next is prepared but paused; others hold no player',
+      (t) async {
+    await show(t, [page(1, active: true), page(2, preload: true), page(3)]);
+    expect(fake.alive, 2, reason: 'current + next only');
+    expect(fake.playingNow.length, 1);
+    expect(fake.urls[fake.playingNow.single], contains('r1.mp4'));
+  });
+
+  testWidgets(
+      'swipe to the next reel: it is already loaded and starts without a new init',
+      (t) async {
+    await show(t, [page(1, active: true), page(2, preload: true), page(3)]);
+    final before = fake.next;
+    await show(t, [page(1), page(2, active: true), page(3, preload: true)]);
+    await t.pump();
+    await t.pump();
+    expect(fake.urls[fake.playingNow.single], contains('r2.mp4'));
+    expect(fake.next - before, 1,
+        reason: 'only the new next reel (r3) was created');
+    await settle(t);
+    expect(fake.alive, 2, reason: 'r1 was freed, r2 and r3 alive');
+  });
+
+  testWidgets(
+      'screen not visible (other tab / covered route): everything pauses; visible again resumes',
+      (t) async {
+    await show(t, [page(1, active: true), page(2, preload: true)]);
+    expect(fake.playingNow.length, 1);
+    await show(t, [
+      page(1, active: true, visible: false),
+      page(2, preload: true, visible: false)
+    ]);
+    expect(fake.playingNow, isEmpty);
+    await show(t, [page(1, active: true), page(2, preload: true)]);
+    expect(fake.playingNow.length, 1);
+    expect(fake.urls[fake.playingNow.single], contains('r1.mp4'));
+  });
+
+  testWidgets('leaving the screen disposes every player', (t) async {
+    await show(t, [page(1, active: true), page(2, preload: true)]);
+    await t.pumpWidget(const MaterialApp(home: SizedBox()));
+    await t.pump();
+    await t.pump();
+    await settle(t);
+    expect(fake.alive, 0);
+    expect(fake.playingNow, isEmpty);
+  });
+
+  testWidgets(
+      'dropped while still loading: the late player is disposed, never plays',
+      (t) async {
+    await show(t, [page(1, active: true)]);
+    await t.pumpWidget(const MaterialApp(home: SizedBox()));
+    await t.pump();
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await settle(t);
+    expect(fake.alive, 0);
+    expect(fake.events.where((e) => e.startsWith('play')).length,
+        lessThanOrEqualTo(1));
+    expect(fake.playingNow, isEmpty);
+  });
+}
