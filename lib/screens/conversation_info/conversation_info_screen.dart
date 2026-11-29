@@ -1,3 +1,4 @@
+import '../feed/profile_screen.dart' show profileBlockSupported, profileBlockApi;
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -51,24 +52,17 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
       return;
     }
     setState(() => isBlocking = true);
-    final response = await sendAPIRequest(
-      'user/connect',
-      method: 'POST',
-      body: {
-        'do': 'block',
-        'id': int.parse(rawUserId.toString()),
-      },
-    );
+    final ok = await profileBlockApi(rawUserId.toString());
     setState(() => isBlocking = false);
     if (!mounted) return;
-    if (response['statusCode'] == 200) {
+    if (ok) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(snackBarMessage(tr('User blocked')));
     } else {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
-        ..showSnackBar(snackBarError(response['body']['message']));
+        ..showSnackBar(snackBarError(tr('Could not complete the action')));
     }
   }
 
@@ -207,7 +201,7 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
                 ),
               ),
               // Privacy actions
-              if (!isGroup)
+              if (!isGroup && profileBlockSupported)
                 MenuTile(
                   onTab: isBlocking ? () {} : blockUser,
                   title: isBlocking ? tr('Blocking...') : tr('Block User'),
