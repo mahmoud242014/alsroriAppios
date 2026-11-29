@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
+import 'package:alsrori_app/modals/report_modal.dart';
 
 Future<void> pumpProfile(WidgetTester t, Map<String, dynamic> profile) async {
   await t.pumpWidget(ProviderScope(
@@ -68,20 +69,27 @@ void main() {
         reason: 'no block menu on your own profile');
   });
 
-  test('blockResponseValid: needs explicit data.blocked true and matching user_id', () {
-    Map ok(Object body, [int code = 200]) => {'statusCode': code, 'body': body};
-    expect(blockResponseValid(ok({'data': {'blocked': true, 'user_id': 42}}), '42'), isTrue);
-    expect(blockResponseValid(ok({'data': {'blocked': true, 'already_blocked': true, 'user_id': 42}}), '42'), isTrue);
-    expect(blockResponseValid(ok({'data': {'blocked': true, 'user_id': 43}}), '42'), isFalse);
-    expect(blockResponseValid(ok({'data': {'blocked': 'true', 'user_id': 42}}), '42'), isFalse);
-    expect(blockResponseValid(ok([]), '42'), isFalse, reason: 'legacy empty-array success is not accepted');
-    expect(blockResponseValid(ok({'callback': "modal('#modal-login')"}), '42'), isFalse);
-    expect(blockResponseValid(ok({'data': {'blocked': true, 'user_id': 42}}, 401), '42'), isFalse);
-    expect(blockResponseValid({'statusCode': 200}, '42'), isFalse);
+  test('connectSucceeded: needs HTTP 200 + status success + empty data; callback/malformed are failures', () {
+    Map r(Object? body, [int code = 200]) => {'statusCode': code, 'body': body};
+    final okBody = {'status': 'success', 'data': [], 'timestamp': '2026-11-29 10:00:00'};
+    expect(connectSucceeded(r(okBody)), isTrue);
+    expect(connectSucceeded(r({'status': 'success'})), isTrue);
+    expect(connectSucceeded(r({'status': 'success', 'data': {}})), isTrue);
+    expect(connectSucceeded(r({'callback': "modal('#modal-login')"})), isFalse, reason: 'website login callback');
+    expect(connectSucceeded(r({...okBody, 'callback': 'x'})), isFalse);
+    expect(connectSucceeded(r([])), isFalse, reason: 'bare empty array is not the token envelope');
+    expect(connectSucceeded(r(null)), isFalse);
+    expect(connectSucceeded(r('ok')), isFalse);
+    expect(connectSucceeded(r({'status': 'error', 'message': 'x'})), isFalse);
+    expect(connectSucceeded(r({'status': 'success', 'data': [1]})), isFalse, reason: 'unexpected data payload');
+    for (final c in [400, 403, 404, 500]) {
+      expect(connectSucceeded(r({'status': 'error', 'message': 'no'}, c)), isFalse);
+      expect(connectSucceeded(r(okBody, c)), isFalse, reason: 'status $c is never success');
+    }
+    expect(connectSucceeded({'statusCode': 200}), isFalse);
   });
 
-  testWidgets('Block menu is hidden by default (no token route yet)', (t) async {
-    expect(profileBlockSupported, isFalse);
+  testWidgets('menu offers Report (opens the report sheet for handle user) and Block', (t) async {
     await pumpProfile(t, {
       'user_id': '2',
       'user_fullname': 'X Y',
@@ -89,12 +97,20 @@ void main() {
       'friendship': 'none',
       'is_me': false
     });
-    expect(find.byKey(const ValueKey('profile-menu')), findsNothing);
+    expect(find.byKey(const ValueKey('profile-menu')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('profile-menu')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('profile-block')), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-report')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('profile-report')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    final m = t.widget<ReportContentModal>(find.byType(ReportContentModal));
+    expect(m.handle, 'user');
+    expect(m.id, '2');
   });
 
   group('block from the profile menu', () {
-    setUp(() => profileBlockSupported = true);
-    tearDown(() => profileBlockSupported = false);
     Future<void> openMenu(WidgetTester t) async {
       await t.tap(find.byKey(const ValueKey('profile-menu')));
       await t.pumpAndSettle();
@@ -131,7 +147,7 @@ void main() {
       expect(sent, ['9']);
     });
 
-    testWidgets('failed block keeps the profile and offers Retry', (t) async {
+    testWidgets('failed block keeps the profile, shows an error and offers no retry', (t) async {
       final old = profileBlockApi;
       var calls = 0;
       profileBlockApi = (id) async {
@@ -152,7 +168,9 @@ void main() {
       await t.pumpAndSettle();
       expect(calls, 1);
       expect(find.text('X Y'), findsOneWidget, reason: 'still on the profile');
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing,
+          reason: 'no blind retry: the server may have applied the block');
+      expect(find.text('Could not complete the action'), findsOneWidget);
     });
   });
 }
