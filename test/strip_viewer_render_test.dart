@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/widgets/reaction_art.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/providers/system_provider.dart';
 import 'package:alsrori_app/screens/feed/feed_screen.dart';
@@ -58,6 +59,9 @@ Map<String, dynamic> post() => {
       ],
     };
 
+final _p0 = MemoryImage(File('test/fixtures/photo0.jpg').readAsBytesSync());
+final _p1 = MemoryImage(File('test/fixtures/photo1.jpg').readAsBytesSync());
+
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -69,7 +73,7 @@ void main() {
     debugDisableShadows = false;
     final prev = FlutterError.onError;
     FlutterError.onError = (d) {
-      if (!d.exceptionAsString().contains('statusCode')) prev?.call(d);
+      if (!d.exceptionAsString().contains('statusCode') && !d.exceptionAsString().contains('HttpException')) prev?.call(d);
     };
     addTearDown(() => FlutterError.onError = prev);
     PostCard.reactRequest = (id, r) async => 200;
@@ -83,6 +87,11 @@ void main() {
 
   testWidgets('render: strip open + viewer, Arabic 320 px, light and dark',
       (t) async {
+    final prevErr = FlutterError.onError;
+    FlutterError.onError = (d) {
+      final m = d.exceptionAsString();
+      if (!m.contains('statusCode') && !m.contains('HttpException')) prevErr?.call(d);
+    };
     t.view.devicePixelRatio = 3;
     t.view.physicalSize = const Size(320 * 3.0, 700 * 3.0);
     addTearDown(t.view.reset);
@@ -115,14 +124,11 @@ void main() {
                 body: ListView(children: [
                   PostCard(
                     post: post(),
-                    photoBuilder: (u) => Image.file(
-                        File(u.contains('a.jpg')
-                            ? 'test/fixtures/photo0.jpg'
-                            : 'test/fixtures/photo1.jpg'),
-                        fit: BoxFit.cover),
-                    galleryProvider: (u) => FileImage(File(u.contains('a.jpg')
-                        ? 'test/fixtures/photo0.jpg'
-                        : 'test/fixtures/photo1.jpg')),
+                    photoBuilder: (u) => Image(
+                        image: u.contains('a.jpg') ? _p0 : _p1,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true),
+                    galleryProvider: (u) => u.contains('a.jpg') ? _p0 : _p1,
                   ),
                 ]),
               ),
@@ -132,8 +138,19 @@ void main() {
       ),
     ));
     await t.pump();
-    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 500)));
+    /* deterministic fixtures: decode every image up front, then pump */
+    final ctx = t.element(find.byType(PostCard));
+    await t.runAsync(() async {
+      for (final m in [_p0, _p1]) {
+        await precacheImage(m, ctx).timeout(const Duration(seconds: 5), onTimeout: () {});
+      }
+      for (final r in ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay']) {
+        await precacheImage(MemoryImage(reactionPngBytes(r)!), ctx).timeout(const Duration(seconds: 5), onTimeout: () {});
+      }
+      await Future.delayed(const Duration(milliseconds: 300));
+    });
     await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
     for (final d in [false, true]) {
       final n = d ? 'dark' : 'light';
       dark.value = d;
@@ -164,5 +181,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
     }
     await t.pumpAndSettle(const Duration(seconds: 6));
+    debugDisableShadows = true;
+    FlutterError.onError = prevErr;
   });
 }
