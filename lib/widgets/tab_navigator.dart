@@ -10,12 +10,25 @@ final ValueNotifier<String?> homeSection = ValueNotifier<String?>(null);
 final GlobalKey<NavigatorState> homeNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'homeNavigator');
 
+/// Route name for screens that fill the whole display (photo viewer, video player, reels
+/// opened from a post). On the home tab they hide the floating bottom bar so it does not
+/// sit over the picture or the video controls.
+const String kMediaRoute = '/media';
+
+/// True while a [kMediaRoute] screen is on top of the home tab.
+final ValueNotifier<bool> homeFullScreen = ValueNotifier<bool>(false);
+
+Route<T> mediaRoute<T>(WidgetBuilder builder) => MaterialPageRoute<T>(
+    settings: const RouteSettings(name: kMediaRoute), builder: builder);
+
 class _SectionObserver extends NavigatorObserver {
   void _sync(Route<dynamic>? top) {
     final name = top?.settings.name;
     // Notify after the frame: observers fire during navigation.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      homeSection.value = (name == null || name == '/') ? null : name;
+      homeFullScreen.value = name == kMediaRoute;
+      homeSection.value =
+          (name == null || name == '/' || name == kMediaRoute) ? null : name;
     });
   }
 
