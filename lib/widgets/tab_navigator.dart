@@ -23,6 +23,40 @@ final ValueNotifier<bool> homeFullScreen = ValueNotifier<bool>(false);
 
 int _mediaRoutesAlive = 0;
 
+/// Live media routes. The shell dock hides only for one that is on screen: a route kept alive
+/// under an inactive tab does not hide the dock of the tab the user is looking at.
+final Set<MediaPageRoute> _liveMediaRoutes = <MediaPageRoute>{};
+
+@visibleForTesting
+int get debugMediaRoutesAlive => _mediaRoutesAlive;
+
+/// A context is shown unless a retained tab keeps it offstage or with its tickers off.
+bool _shown(BuildContext c) {
+  var shown = TickerMode.of(c);
+  if (!shown) return false;
+  c.visitAncestorElements((e) {
+    final w = e.widget;
+    /* IndexedStack keeps a retained tab alive with focus excluded; a covered route is offstage */
+    if ((w is Offstage && w.offstage) || (w is ExcludeFocus && w.excluding)) {
+      shown = false;
+      return false;
+    }
+    return true;
+  });
+  return shown;
+}
+
+/// True when a live media route is shown (its subtree is not under a disabled-ticker tab).
+bool mediaRouteOnScreen() {
+  for (final r in _liveMediaRoutes) {
+    final c = r.subtreeContext;
+    if (c == null) continue;
+    if (!c.mounted) continue;
+    if (_shown(c)) return true;
+  }
+  return false;
+}
+
 void _mediaRoutesChanged(int delta) {
   _mediaRoutesAlive += delta;
   if (_mediaRoutesAlive < 0) _mediaRoutesAlive = 0;
@@ -42,6 +76,7 @@ class MediaPageRoute<T> extends MaterialPageRoute<T> {
   void _release() {
     if (!_counted) return;
     _counted = false;
+    _liveMediaRoutes.remove(this);
     _mediaRoutesChanged(-1);
   }
 
@@ -50,6 +85,7 @@ class MediaPageRoute<T> extends MaterialPageRoute<T> {
     super.install();
     if (!_counted) {
       _counted = true;
+      _liveMediaRoutes.add(this);
       _mediaRoutesChanged(1);
     }
   }
