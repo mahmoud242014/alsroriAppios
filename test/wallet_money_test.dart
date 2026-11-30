@@ -368,6 +368,34 @@ void main() {
   });
 
   testWidgets(
+      'overview: closing the PIN request screen re-reads the wallet once (read-only), even when the request was refused',
+      (t) async {
+    setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': true});
+    var reads = 0;
+    await pump(
+        t,
+        Scaffold(
+            body: SingleChildScrollView(
+                child: WalletOverview(
+                    onChanged: () => reads++,
+                    data: {
+                      'balance': 1,
+                      'balance_formatted': '1',
+                      'pin_set': true,
+                      'pin_reset_pending': false,
+                      'withdraw': wd,
+                      'recharge': recharge,
+                      'convert_sources': []
+                    }))));
+    await tapKey(t, 'svc_pin_reset');
+    expect(find.byType(PinResetRequestScreen), findsOneWidget);
+    expect(reads, 0, reason: 'nothing re-read while the screen is open');
+    t.state<NavigatorState>(find.byType(Navigator)).pop();
+    await t.pumpAndSettle();
+    expect(reads, 1);
+  });
+
+  testWidgets(
       'private ID upload: sends nothing to data/upload, returns the opaque token, failure shows an error and no token',
       (t) async {
     final sent = <String>[];
