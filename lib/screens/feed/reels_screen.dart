@@ -18,7 +18,7 @@ import '../../providers/system_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
-import '../../widgets/tab_navigator.dart' show homeFullScreen;
+import '../../widgets/tab_navigator.dart' show homeFullScreen, homeNavigatorKey;
 
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
 /// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
@@ -109,6 +109,12 @@ class _ReelsScreenState extends State<ReelsScreen> {
   double _dockReserve(BuildContext context) {
     if (shellTabs == null || homeFullScreen.value || MediaQuery.viewInsetsOf(context).bottom > 0)
       return 0;
+    /* Opened on the app root (for example a reel post opened from a notification) while the
+       shell exists: the shell dock is under that screen, so there is nothing to clear. */
+    if (homeNavigatorKey.currentState != null &&
+        Navigator.of(context, rootNavigator: true) == Navigator.of(context)) {
+      return 0;
+    }
     return RootDockOverlay.barHeight + MediaQuery.viewPaddingOf(context).bottom;
   }
 
@@ -222,6 +228,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Padding(
+        key: const Key('reels_dock_reserve'),
         /* the video area ends above the floating dock (not drawn under it) */
         padding: EdgeInsets.only(bottom: _dockReserve(context)),
         child: MediaQuery.removePadding(
