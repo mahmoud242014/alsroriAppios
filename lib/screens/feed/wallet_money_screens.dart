@@ -51,23 +51,38 @@ Future<String?> Function() pinIdPicker = () async =>
 /// Returns the token, or null (cancel or failure; failure shows an error snackbar, never a file name or URL).
 Future<String?> defaultPinIdUploader(
     BuildContext context, void Function(bool) busy) async {
-  final path = await pinIdPicker();
+  void say(String m) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  String? path;
+  try {
+    path = await pinIdPicker();
+  } catch (_) {
+    say(tr('Could not open your photos. Check the photo permission in Settings.'));
+    return null;
+  }
   if (path == null || !context.mounted) return null;
   busy(true);
   String? token;
+  String? why; // the server's own reason, when it gave one
   try {
     final r = await pinIdUploadSend(path);
-    final d = r['body'] is Map ? r['body']['data'] : null;
+    final b = r['body'];
+    final d = b is Map ? b['data'] : null;
     final t = d is Map ? d['token'] : null;
-    if (r['statusCode'] == 200 && t is String && t.isNotEmpty) token = t;
+    if (r['statusCode'] == 200 && t is String && t.isNotEmpty) {
+      token = t;
+    } else if (b is Map && b['message'] is String) {
+      final m = (b['message'] as String).trim();
+      if (m.isNotEmpty && m.length <= 200) why = m;
+    }
   } catch (_) {}
   busy(false);
-  if (token == null && context.mounted) {
-    ScaffoldMessenger.of(context)
-      ..removeCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(tr('Could not upload the ID photo. Try again.'))));
-  }
+  if (token == null) say(why ?? tr('Could not upload the ID photo. Try again.'));
   return token;
 }
 
