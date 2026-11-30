@@ -262,18 +262,48 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
 /// Hides the shell dock while a photo, video or reels screen opened from a post fills the home
 /// tab (see [homeFullScreen]); every other screen and the other tabs keep it.
-class ShellDockGate extends StatelessWidget {
+class ShellDockGate extends StatefulWidget {
   final int activeIndex;
   final Widget child;
   const ShellDockGate({super.key, required this.activeIndex, required this.child});
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        valueListenable: homeFullScreen,
-        builder: (_, hide, child) =>
-            hide ? const SizedBox.shrink() : child!,
-        child: child,
-      );
+  State<ShellDockGate> createState() => _ShellDockGateState();
+}
+
+class _ShellDockGateState extends State<ShellDockGate> {
+  bool _hide = false;
+
+  void _check() {
+    if (!mounted) return;
+    final h = homeFullScreen.value && mediaRouteOnScreen();
+    if (h != _hide) setState(() => _hide = h);
+  }
+
+  void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+
+  @override
+  void initState() {
+    super.initState();
+    homeFullScreen.addListener(_later);
+    _later();
+  }
+
+  @override
+  void didUpdateWidget(ShellDockGate old) {
+    super.didUpdateWidget(old);
+    /* a tab switch: look again once the new tab is laid out */
+    _later();
+  }
+
+  @override
+  void dispose() {
+    homeFullScreen.removeListener(_later);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _hide ? const SizedBox.shrink() : widget.child;
 }
 
 /// Floating glass bottom dock, matching the website's mobile floating dock
