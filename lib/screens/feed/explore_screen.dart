@@ -491,7 +491,7 @@ class WalletTab extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              WalletOverview(data: d),
+              WalletOverview(data: d, onChanged: () => ref.invalidate(walletProvider)),
               const SizedBox(height: 8),
               WalletActions(data: d, onChanged: () => ref.invalidate(walletProvider)),
               const SizedBox(height: 8),
