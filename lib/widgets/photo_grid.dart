@@ -1,3 +1,4 @@
+import 'tab_navigator.dart' show mediaRoute;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'photo_gallery.dart';
@@ -50,8 +51,8 @@ class PostPhotosGrid extends StatelessWidget {
       key: Key('photo_tile_$i'),
       behavior: HitTestBehavior.opaque,
       onDoubleTap: onDoubleTap,
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => PhotoGalleryScreen(
+      onTap: () => Navigator.of(context).push(mediaRoute(
+          (_) => PhotoGalleryScreen(
               urls: _urls,
               initialIndex: i,
               providerFor: galleryProvider,
