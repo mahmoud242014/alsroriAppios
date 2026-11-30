@@ -424,5 +424,25 @@ void main() {
     await tapKey(t, 'go');
     expect(out, isNull);
     expect(sent, isEmpty);
+
+    /* the server's own reason is shown when it gives one (upload route refusal) */
+    pinIdPicker = () async => '/tmp/id.jpg';
+    resp = {
+      'statusCode': 400,
+      'body': {'message': 'Upload is temporarily unavailable, please try again later'}
+    };
+    out = 'unset';
+    await tapKey(t, 'go');
+    expect(out, isNull);
+    expect(find.text('Upload is temporarily unavailable, please try again later'), findsOneWidget);
+
+    /* a picker that throws (for example a denied photo permission) is caught and explained */
+    pinIdPicker = () async => throw Exception('denied');
+    sent.clear();
+    out = 'unset';
+    await tapKey(t, 'go');
+    expect(out, isNull);
+    expect(sent, isEmpty);
+    expect(find.text('Could not open your photos. Check the photo permission in Settings.'), findsOneWidget);
   });
 }
