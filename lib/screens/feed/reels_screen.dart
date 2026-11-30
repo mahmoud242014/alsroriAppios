@@ -18,6 +18,7 @@ import '../../providers/system_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
+import '../../widgets/tab_navigator.dart' show homeFullScreen;
 
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
 /// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
@@ -106,7 +107,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
 
   /// Height the floating dock takes at the bottom (0 when the shell's dock is not on screen or the keyboard is open).
   double _dockReserve(BuildContext context) {
-    if (shellTabs == null || MediaQuery.viewInsetsOf(context).bottom > 0)
+    if (shellTabs == null || homeFullScreen.value || MediaQuery.viewInsetsOf(context).bottom > 0)
       return 0;
     return RootDockOverlay.barHeight + MediaQuery.viewPaddingOf(context).bottom;
   }
@@ -116,11 +117,17 @@ class _ReelsScreenState extends State<ReelsScreen> {
   @override
   void initState() {
     super.initState();
+    homeFullScreen.addListener(_dockChanged);
     _load();
+  }
+
+  void _dockChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    homeFullScreen.removeListener(_dockChanged);
     _secAnim?.removeStatusListener(_secStatus);
     try {
       shellTabs?.removeListener(_recheckVisible);
