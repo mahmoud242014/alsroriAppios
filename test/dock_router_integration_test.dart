@@ -61,7 +61,7 @@ void main() {
         dockPopToMain = () => router.popUntil((r) => r.settings.name == 'MainRoute');
         return RootDockOverlay(
           listenable: Listenable.merge([router, signal.tick]),
-          showOn: () => const {'ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute'}.contains(router.topRoute.name),
+          showOn: () => dockOverlayShows(router.topRoute.name, signal),
           user: const {},
           activeIndex: () => const {'ConversationRoute', 'ConversationInfoRoute'}.contains(router.topRoute.name) ? 1 : null,
           child: child ?? const SizedBox.shrink(),
