@@ -17,7 +17,10 @@ bool _on(dynamic v) => v == true || v == 1 || v == '1';
 /// plainly which ones the app cannot do yet.
 class WalletOverview extends StatelessWidget {
   final Map<String, dynamic> data;
-  const WalletOverview({super.key, required this.data});
+  /// Called after the PIN request screen closes, so the wallet is re-read (GET only) and the
+  /// pending tile shows what the site now says, including after an "already pending" refusal.
+  final VoidCallback? onChanged;
+  const WalletOverview({super.key, required this.data, this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -135,8 +138,10 @@ class WalletOverview extends StatelessWidget {
               : const Icon(Icons.chevron_right),
           onTap: capBlocked('pin_reset') || pending
               ? null
-              : () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const PinResetRequestScreen())),
+              : () => Navigator.of(context)
+                  .push(MaterialPageRoute(
+                      builder: (_) => const PinResetRequestScreen()))
+                  .then((_) => onChanged?.call()),
         ),
       if (_on(data['points_enabled']))
         ListTile(
