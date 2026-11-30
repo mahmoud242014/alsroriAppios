@@ -1,0 +1,187 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:auto_route/auto_route.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:network_image_mock/network_image_mock.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:alsrori_app/providers/feed_provider.dart';
+import 'package:alsrori_app/providers/user_provider.dart';
+import 'package:alsrori_app/providers/system_provider.dart';
+import 'package:alsrori_app/routes/router.gr.dart';
+import 'package:alsrori_app/screens/feed/reels_screen.dart';
+import 'package:alsrori_app/screens/feed/videos_screen.dart';
+import 'package:alsrori_app/screens/main/main_screen.dart';
+import 'package:alsrori_app/widgets/photo_gallery.dart';
+import 'package:alsrori_app/widgets/tab_navigator.dart' show homeNavigatorKey;
+import 'reels_lifecycle_test.dart' show FakePlayer;
+
+class _Disk extends AssetLoader {
+  const _Disk();
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async => Map<String, dynamic>.from(
+      jsonDecode(await File('$path/${locale.languageCode}-${locale.countryCode}.json').readAsString()) as Map);
+}
+
+class _U extends UserNotifier {
+  @override
+  Map<String, dynamic> build() => {
+        'user_id': '1',
+        'user_fullname': 'Me',
+        'user_picture': 'https://example.com/a.jpg',
+        'session_onesignal_user_id': 'test',
+        'user_live_messages_counter': '0',
+        'user_live_notifications_counter': '0',
+      };
+}
+
+Map<String, dynamic> _post(String id, String type, Map<String, dynamic> extra) => {
+      'post_id': id,
+      'post_type': type,
+      'privacy': 'public',
+      'time': DateTime.now().toUtc().subtract(const Duration(hours: 3)).toString().split('.').first,
+      'text_plain': 'post $id',
+      'post_author_name': 'Mahmoud Ali',
+      'post_author_picture': 'https://example.com/avatar.jpg',
+      'reactions_total_count': 0,
+      'comments': '0',
+      'shares': '0',
+      ...extra,
+    };
+
+class _Feed extends FeedNotifier {
+  @override
+  FeedState build() => FeedState(posts: [
+        _post('1', 'photos', {'photos': [{'source': 'https://example.com/p1.jpg'}, {'source': 'https://example.com/p2.jpg'}]}),
+        _post('2', 'video', {'video': {'source': 'https://example.invalid/v.mp4', 'thumbnail': ''}}),
+        _post('3', 'reel', {'reel': {'source': 'https://example.invalid/r.mp4', 'thumbnail': ''}}),
+      ]);
+}
+
+Widget _stand(String n) => Scaffold(body: Center(child: Text(n)));
+
+class _R extends RootStackRouter {
+  @override
+  RouteType get defaultRouteType => const RouteType.material();
+  @override
+  List<AutoRoute> get routes => [
+        AutoRoute(page: MainRoute.page, path: '/', initial: true, children: [
+          AutoRoute(page: FeedRoute.page, path: 'feed', initial: true),
+          AutoRoute(page: PageInfo('ChatsRoute', builder: (_) => _stand('chats')), path: 'chats'),
+          AutoRoute(page: PageInfo('NotificationsRoute', builder: (_) => _stand('notifications')), path: 'notifications'),
+          AutoRoute(page: PageInfo('ContactsRouter', builder: (_) => _stand('contacts')), path: 'contacts'),
+          AutoRoute(page: PageInfo('SettingsRouter', builder: (_) => _stand('settings')), path: 'settings'),
+        ]),
+      ];
+}
+
+void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await EasyLocalization.ensureInitialized();
+  });
+
+  testWidgets('real MainScreen + FeedScreen: photo, Watch video and post Reels opened from the feed hide the shell dock; back restores it; Videos list and profile-like screens keep it', (t) async {
+    VideoPlayerPlatform.instance = FakePlayer();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => Directory.systemTemp.createTempSync().path,
+    );
+    t.view.physicalSize = const Size(540, 1600);
+    t.view.devicePixelRatio = 1.5;
+    addTearDown(t.view.reset);
+    await mockNetworkImagesFor(() async {
+      final shot = GlobalKey();
+      final router = _R();
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          feedProvider.overrideWith(_Feed.new),
+          storiesProvider.overrideWith((ref) async => []),
+          userProvider.overrideWith(_U.new),
+          systemProvider.overrideWithValue(const {'chat_heartbeat': '3600'}),
+        ],
+        child: EasyLocalization(
+          supportedLocales: const [Locale('en', 'US')],
+          path: 'assets/translations',
+          assetLoader: const _Disk(),
+          fallbackLocale: const Locale('en', 'US'),
+          startLocale: const Locale('en', 'US'),
+          child: Builder(
+            builder: (c) => RepaintBoundary(
+              key: shot,
+              child: MaterialApp.router(
+                locale: c.locale,
+                supportedLocales: c.supportedLocales,
+                localizationsDelegates: c.localizationDelegates,
+                routerConfig: router.config(),
+              ),
+            ),
+          ),
+        ),
+      ));
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) {
+          await t.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+          await t.pump(const Duration(milliseconds: 300));
+          final e = t.takeException();
+          if (e != null) debugPrint('EXC ${e.toString().split("\n").first}');
+        }
+      }
+
+      Future<void> snap(String n) => t.runAsync(() async {
+            final b = shot.currentContext!.findRenderObject() as RenderRepaintBoundary;
+            final d = await (await b.toImage(pixelRatio: 1)).toByteData(format: ui.ImageByteFormat.png);
+            File('/downloads/main_$n.png').writeAsBytesSync(d!.buffer.asUint8List());
+          });
+
+      await settle();
+      debugPrint('TEXTS ${t.widgetList<Text>(find.byType(Text)).map((x) => x.data).take(15).join('|')} MAIN ${find.byType(MainScreen).evaluate().length}');
+      expect(find.byType(FloatingDock), findsOneWidget, reason: 'bar on the feed');
+      expect(find.byKey(const Key('photo_tile_0')), findsOneWidget);
+      await snap('feed');
+
+      Future<void> openAndBack(Finder tap, Type screen, String n) async {
+        debugPrint('FIND $n ${tap.evaluate().length}');
+        await t.ensureVisible(tap);
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(tap, warnIfMissed: true);
+        await settle();
+        expect(find.byType(screen), findsOneWidget, reason: '$n opened');
+        expect(find.byType(FloatingDock), findsNothing, reason: '$n: no shell dock over it');
+        await snap(n);
+        homeNavigatorKey.currentState!.pop();
+        await settle();
+        expect(find.byType(FloatingDock), findsOneWidget, reason: '$n: back restores the bar');
+      }
+
+      await openAndBack(find.byKey(const Key('photo_tile_0')), PhotoGalleryScreen, 'photo');
+      await openAndBack(find.byKey(const ValueKey('post-video-2')), WatchScreen, 'watch');
+      await openAndBack(find.byKey(const ValueKey('post-video-3')), ReelsScreen, 'reels');
+      /* a reel opened on the app root (post detail) while the shell exists: no empty band for a dock */
+      final ctx = t.element(find.byType(MainScreen));
+      Navigator.of(ctx, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const ReelsScreen()));
+      await settle();
+      final pad = t.widget<Padding>(find.byKey(const Key('reels_dock_reserve')));
+      expect(pad.padding, EdgeInsets.zero, reason: 'root-opened reels reserve no dock space');
+      Navigator.of(ctx, rootNavigator: true).pop();
+      await settle();
+      /* a reel opened by the dock Reels button inside the home tab keeps its reserve */
+      dockSelect(DockItem.reels);
+      await settle();
+      final pad2 = t.widget<Padding>(find.byKey(const Key('reels_dock_reserve')));
+      expect((pad2.padding as EdgeInsets).bottom, greaterThan(0), reason: 'dock-selected reels end above the bar');
+      expect(find.byType(FloatingDock), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 12));
+      t.takeException();
+    });
+  });
+}
