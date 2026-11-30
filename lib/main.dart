@@ -115,11 +115,8 @@ class MyApp extends ConsumerWidget {
                 return RootDockOverlay(
                   listenable:
                       Listenable.merge([appRouter, dockRouteSignal.tick]),
-                  showOn: () => const {
-                    'ConversationRoute',
-                    'ConversationInfoRoute',
-                    'StoryViewerRoute'
-                  }.contains(appRouter.topRoute.name),
+                  showOn: () => dockOverlayShows(
+                      appRouter.topRoute.name, dockRouteSignal),
                   user: $user,
                   activeIndex: () => const {
                     'ConversationRoute',
