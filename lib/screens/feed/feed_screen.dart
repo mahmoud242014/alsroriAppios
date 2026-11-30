@@ -578,8 +578,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                   post['post_type'] == 'combo'))
             InkWell(
               key: ValueKey('post-video-${post['post_id']}'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => post['post_type'] == 'reel'
+              onTap: () => Navigator.of(context).push(mediaRoute(
+                  (_) => post['post_type'] == 'reel'
                       ? ReelsScreen(startPostId: post['post_id'].toString())
                       : WatchScreen(post: post))),
               child: AspectRatio(
