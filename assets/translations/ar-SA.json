@@ -759,5 +759,6 @@
   "Story not found. It may already be deleted.": "القصة غير موجودة. قد تكون محذوفة بالفعل.",
   "Join to see the posts": "انضم لمشاهدة المنشورات",
   "going": "سيحضرون",
-  "interested": "مهتمون"
+  "interested": "مهتمون",
+  "Could not open your photos. Check the photo permission in Settings.": "تعذر فتح الصور. تحقق من إذن الصور في الإعدادات."
 }
