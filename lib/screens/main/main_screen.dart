@@ -271,7 +271,7 @@ class ShellDockGate extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
         valueListenable: homeFullScreen,
         builder: (_, hide, child) =>
-            hide && activeIndex == 0 ? const SizedBox.shrink() : child!,
+            hide ? const SizedBox.shrink() : child!,
         child: child,
       );
 }
