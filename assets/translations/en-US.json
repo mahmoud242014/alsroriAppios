@@ -665,5 +665,6 @@
   "Story not found. It may already be deleted.": "Story not found. It may already be deleted.",
   "Join to see the posts": "Join to see the posts",
   "going": "going",
-  "interested": "interested"
+  "interested": "interested",
+  "Could not open your photos. Check the photo permission in Settings.": "Could not open your photos. Check the photo permission in Settings."
 }
