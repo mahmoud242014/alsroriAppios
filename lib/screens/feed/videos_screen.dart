@@ -1,7 +1,14 @@
+import '../../widgets/tab_navigator.dart' show mediaRoute;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:video_player/video_player.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../providers/feed_provider.dart';
+import '../../widgets/ad_card.dart';
+import '../../utilities/feed_slots.dart';
+import '../../providers/user_provider.dart';
 
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
@@ -10,6 +17,10 @@ import 'reels_screen.dart';
 
 /// Watch: browsable list of video posts (feed/posts?filter=video), with a
 /// Reels shortcut. Tapping a video opens the native player page.
+/// Tests replace this; production calls the site API.
+Future<Map<String, dynamic>> Function(String, {Map<String, dynamic>? queryParameters}) videosListSend =
+    (path, {queryParameters}) => sendAPIRequest(path, queryParameters: queryParameters);
+
 class VideosScreen extends StatefulWidget {
   const VideosScreen({super.key});
 
@@ -47,7 +58,7 @@ class _VideosScreenState extends State<VideosScreen> {
       _error = false;
     });
     try {
-      final r = await sendAPIRequest('feed/posts', queryParameters: {'filter': 'video'});
+      final r = await videosListSend('feed/posts', queryParameters: {'filter': 'video'});
       if (r['statusCode'] != 200) throw 'status';
       if (!mounted) return;
       setState(() {
@@ -70,7 +81,7 @@ class _VideosScreenState extends State<VideosScreen> {
     if (_more || !_hasMore) return;
     _more = true;
     try {
-      final r = await sendAPIRequest('feed/posts', queryParameters: {'filter': 'video', 'offset': '${_page + 1}'});
+      final r = await videosListSend('feed/posts', queryParameters: {'filter': 'video', 'offset': '${_page + 1}'});
       if (r['statusCode'] == 200 && mounted) {
         final known = _posts.map((p) => p['post_id'].toString()).toSet();
         final more = List<dynamic>.from(r['body']['data'] ?? []).where((p) => !known.contains(p['post_id'].toString()));
@@ -91,7 +102,7 @@ class _VideosScreenState extends State<VideosScreen> {
         title: Text(tr('Videos')),
         actions: [
           TextButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReelsScreen())),
+            onPressed: () => Navigator.of(context).push(mediaRoute((_) => const ReelsScreen())),
             icon: const Icon(Icons.movie_filter_outlined),
             label: Text(tr('Reels')),
           ),
@@ -111,12 +122,25 @@ class _VideosScreenState extends State<VideosScreen> {
                   ? Center(child: Text(tr('No videos yet')))
                   : RefreshIndicator(
                       onRefresh: _load,
-                      child: ListView.builder(
-                        controller: _scroll,
-                        padding: const EdgeInsets.only(bottom: 96),
-                        itemCount: _posts.length,
-                        itemBuilder: (context, i) => _VideoCard(post: _posts[i]),
-                      ),
+                      child: Consumer(builder: (context, ref, _) {
+                        /* The server has no "videos" placement. The list reuses the newsfeed
+                           placement, so it shows ads only when that placement is live (ADS_LIVE
+                           build flag) and returns ads, and never for an ads-free user. */
+                        final ads = ref.watch(feedAdsProvider);
+                        final showAds = ads.isNotEmpty && !isAdsFreeUser(ref.watch(userProvider));
+                        return ListView.builder(
+                          controller: _scroll,
+                          padding: const EdgeInsets.only(bottom: 96),
+                          itemCount: feedSlotCount(_posts.length, showAds),
+                          itemBuilder: (context, i) {
+                            final slot = feedSlotAt(i, showAds);
+                            if (slot.isAd) {
+                              return AdCard(key: const Key('video_list_ad'), ad: ads[slot.index % ads.length]);
+                            }
+                            return _VideoCard(post: _posts[slot.index]);
+                          },
+                        );
+                      }),
                     ),
     );
   }
@@ -132,7 +156,7 @@ class _VideoCard extends StatelessWidget {
     final thumb = (media?['thumbnail'] ?? '').toString();
     final text = (post['text_plain'] ?? '').toString();
     return InkWell(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WatchScreen(post: post))),
+      onTap: () => Navigator.of(context).push(mediaRoute((_) => WatchScreen(post: post))),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
