@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/main/main_screen.dart';
+import 'tab_navigator.dart' show kMediaRoute;
 
 /// Shows the floating bottom bar over screens that live above the shell
 /// (chat conversation, story viewer) and reserves its height, so message
@@ -96,7 +97,8 @@ class DockRouteSignal extends NavigatorObserver {
   /// in settings; plain routes have none. The router's own top route does not change when such a
   /// route is pushed, so without this the overlay dock was drawn over photos, videos and reels
   /// opened from a chat or a story.
-  bool get plainOnTop => top != null && top!.settings.name == null;
+  bool get plainOnTop => top != null &&
+      (top!.settings.name == null || top!.settings.name == kMediaRoute);
 
   void _bump() {
     final b = WidgetsBinding.instance;
