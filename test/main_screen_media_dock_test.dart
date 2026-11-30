@@ -16,11 +16,15 @@ import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/providers/user_provider.dart';
 import 'package:alsrori_app/providers/system_provider.dart';
 import 'package:alsrori_app/routes/router.gr.dart';
+import 'package:alsrori_app/screens/feed/post_detail_screen.dart';
 import 'package:alsrori_app/screens/feed/reels_screen.dart';
 import 'package:alsrori_app/screens/feed/videos_screen.dart';
 import 'package:alsrori_app/screens/main/main_screen.dart';
 import 'package:alsrori_app/widgets/photo_gallery.dart';
-import 'package:alsrori_app/widgets/tab_navigator.dart' show homeNavigatorKey;
+import 'package:alsrori_app/widgets/tab_navigator.dart' show homeNavigatorKey, TabNavigator;
+import 'package:alsrori_app/screens/notifications/notifications_screen.dart' show notificationsNavigatorKey;
+import 'package:alsrori_app/widgets/photo_grid.dart';
+import 'dart:typed_data';
 import 'reels_lifecycle_test.dart' show FakePlayer;
 
 class _Disk extends AssetLoader {
@@ -67,6 +71,23 @@ class _Feed extends FeedNotifier {
 
 Widget _stand(String n) => Scaffold(body: Center(child: Text(n)));
 
+Widget _grid(String tag) => Scaffold(
+    body: ListView(children: [
+      Text('grid $tag'),
+      SizedBox(
+          height: 200,
+          child: PostPhotosGrid(
+              photos: const [{'source': 'https://example.com/p1.jpg'}, {'source': 'https://example.com/p2.jpg'}],
+              photoBuilder: (u) => Container(color: Colors.teal),
+              galleryProvider: (_) => MemoryImage(Uint8List.fromList(List<int>.filled(8, 0))))),
+    ]));
+
+/* Notifications tab: its own TabNavigator, like the app. */
+Widget _notifTab() => TabNavigator(navigatorKey: notificationsNavigatorKey, root: (_) => _grid('notif'));
+
+/* Settings (Account) tab: a plain nested Navigator, like the AutoRouter the Profile tab uses. */
+Widget _settingsTab() => Navigator(onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _grid('settings')));
+
 class _R extends RootStackRouter {
   @override
   RouteType get defaultRouteType => const RouteType.material();
@@ -75,9 +96,9 @@ class _R extends RootStackRouter {
         AutoRoute(page: MainRoute.page, path: '/', initial: true, children: [
           AutoRoute(page: FeedRoute.page, path: 'feed', initial: true),
           AutoRoute(page: PageInfo('ChatsRoute', builder: (_) => _stand('chats')), path: 'chats'),
-          AutoRoute(page: PageInfo('NotificationsRoute', builder: (_) => _stand('notifications')), path: 'notifications'),
+          AutoRoute(page: PageInfo('NotificationsRoute', builder: (_) => _notifTab()), path: 'notifications'),
           AutoRoute(page: PageInfo('ContactsRouter', builder: (_) => _stand('contacts')), path: 'contacts'),
-          AutoRoute(page: PageInfo('SettingsRouter', builder: (_) => _stand('settings')), path: 'settings'),
+          AutoRoute(page: PageInfo('SettingsRouter', builder: (_) => _settingsTab()), path: 'settings'),
         ]),
       ];
 }
@@ -165,10 +186,49 @@ void main() {
       await openAndBack(find.byKey(const Key('photo_tile_0')), PhotoGalleryScreen, 'photo');
       await openAndBack(find.byKey(const ValueKey('post-video-2')), WatchScreen, 'watch');
       await openAndBack(find.byKey(const ValueKey('post-video-3')), ReelsScreen, 'reels');
+      /* other tabs: media opened from their own navigators hides the shell dock too */
+      Future<void> tabCheck(DockItem item, String tag, {bool detail = false}) async {
+        dockSelect(item);
+        await settle();
+        expect(find.text('grid $tag'), findsOneWidget, reason: '$tag tab shown');
+        expect(find.byType(FloatingDock), findsOneWidget, reason: '$tag tab keeps the bar');
+        if (detail) {
+          notificationsNavigatorKey.currentState!.push(MaterialPageRoute(
+              builder: (_) => PostDetailScreen(postId: '9', loader: (_) async => _post('9', 'photos', {'photos': [{'source': 'https://example.com/d1.jpg'}]}))));
+          await settle();
+          expect(find.byType(PostDetailScreen), findsOneWidget);
+          expect(find.byType(FloatingDock), findsOneWidget, reason: 'post detail itself keeps the bar');
+        }
+        final tile = find.byKey(const Key('photo_tile_0')).last;
+        await t.tap(tile);
+        await settle();
+        expect(find.byType(PhotoGalleryScreen), findsOneWidget, reason: '$tag photo opened');
+        expect(find.byType(FloatingDock), findsNothing, reason: '$tag${detail ? ' post detail' : ''}: no shell dock over the photo');
+        await snap('tab_$tag${detail ? '_detail' : ''}');
+        Navigator.of(t.element(find.byType(PhotoGalleryScreen))).pop();
+        await settle();
+        expect(find.byType(FloatingDock), findsOneWidget, reason: '$tag back restores the bar');
+        if (detail) {
+          notificationsNavigatorKey.currentState!.pop();
+          await settle();
+        }
+      }
+
+      await tabCheck(DockItem.notifications, 'notif');
+      await tabCheck(DockItem.notifications, 'notif', detail: true);
+      await tabCheck(DockItem.account, 'settings');
+      dockSelect(DockItem.home);
+      await settle();
+      expect(find.byType(FloatingDock), findsOneWidget, reason: 'switching back to home keeps the bar');
+      expect(find.byKey(const Key('photo_tile_0')), findsOneWidget);
+
       /* a reel opened on the app root (post detail) while the shell exists: no empty band for a dock */
       final ctx = t.element(find.byType(MainScreen));
-      Navigator.of(ctx, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const ReelsScreen()));
+      Navigator.of(ctx, rootNavigator: true).push(MaterialPageRoute(
+          builder: (_) => PostDetailScreen(postId: '3', loader: (_) async => {'post_type': 'reel', 'reel': {'source': 'x'}})));
       await settle();
+      expect(find.byType(PostDetailScreen), findsOneWidget);
+      expect(find.byType(ReelsScreen), findsOneWidget, reason: 'the real post detail opens the real reel player');
       final pad = t.widget<Padding>(find.byKey(const Key('reels_dock_reserve')));
       expect(pad.padding, EdgeInsets.zero, reason: 'root-opened reels reserve no dock space');
       Navigator.of(ctx, rootNavigator: true).pop();
