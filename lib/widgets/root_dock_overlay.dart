@@ -87,17 +87,36 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
 /// during a build.
 class DockRouteSignal extends NavigatorObserver {
   final ValueNotifier<int> tick = ValueNotifier<int>(0);
+
+  /// The route on top of the root navigator, tracked from the observer callbacks.
+  Route? top;
+
+  /// True while a route that is not a router page (a plain MaterialPageRoute such as a photo viewer,
+  /// a video, reels or a profile, or a dialog or sheet) sits on top. Router pages carry their route name
+  /// in settings; plain routes have none. The router's own top route does not change when such a
+  /// route is pushed, so without this the overlay dock was drawn over photos, videos and reels
+  /// opened from a chat or a story.
+  bool get plainOnTop => top != null && top!.settings.name == null;
+
   void _bump() {
     final b = WidgetsBinding.instance;
     b.addPostFrameCallback((_) => tick.value++);
     b.scheduleFrame();
   }
   @override
-  void didPush(Route route, Route? previousRoute) => _bump();
+  void didPush(Route route, Route? previousRoute) { top = route; _bump(); }
   @override
-  void didPop(Route route, Route? previousRoute) => _bump();
+  void didPop(Route route, Route? previousRoute) { top = previousRoute; _bump(); }
   @override
-  void didRemove(Route route, Route? previousRoute) => _bump();
+  void didRemove(Route route, Route? previousRoute) { if (identical(top, route)) top = previousRoute; _bump(); }
   @override
-  void didReplace({Route? newRoute, Route? oldRoute}) => _bump();
+  void didReplace({Route? newRoute, Route? oldRoute}) { if (identical(top, oldRoute)) top = newRoute; _bump(); }
 }
+
+/// Router pages over which the shell's bar is drawn by the overlay.
+const Set<String> dockOverlayRoutes = {'ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute'};
+
+/// The overlay dock shows only when one of those pages is really on top, not when a plain route
+/// (photo, video, reels, profile, dialog) was pushed over it.
+bool dockOverlayShows(String? topRouterRoute, DockRouteSignal signal) =>
+    dockOverlayRoutes.contains(topRouterRoute) && !signal.plainOnTop;
