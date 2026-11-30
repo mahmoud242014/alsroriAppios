@@ -238,24 +238,42 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         // Update previous index for next time
         dismissKeyboardOnTabChange(_previousIndex, currentIndex);
         _previousIndex = currentIndex;
-        return FloatingDock(
-          activeIndex: tabsRouter.activeIndex,
-          avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null)
-              ? $user['user_picture'].toString()
-              : null,
-          onSelect: dockSelect,
-          messagesCounter:
-              ($user.isNotEmpty && $user['user_live_messages_counter'] != null)
+        return ShellDockGate(
+            activeIndex: tabsRouter.activeIndex,
+            child: FloatingDock(
+              activeIndex: tabsRouter.activeIndex,
+              avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null)
+                  ? $user['user_picture'].toString()
+                  : null,
+              onSelect: dockSelect,
+              messagesCounter: ($user.isNotEmpty &&
+                      $user['user_live_messages_counter'] != null)
                   ? $user['user_live_messages_counter'].toString()
                   : "0",
-          notificationsCounter: ($user.isNotEmpty &&
-                  $user['user_live_notifications_counter'] != null)
-              ? $user['user_live_notifications_counter'].toString()
-              : "0",
-        );
+              notificationsCounter: ($user.isNotEmpty &&
+                      $user['user_live_notifications_counter'] != null)
+                  ? $user['user_live_notifications_counter'].toString()
+                  : "0",
+            ));
       },
     );
   }
+}
+
+/// Hides the shell dock while a photo, video or reels screen opened from a post fills the home
+/// tab (see [homeFullScreen]); every other screen and the other tabs keep it.
+class ShellDockGate extends StatelessWidget {
+  final int activeIndex;
+  final Widget child;
+  const ShellDockGate({super.key, required this.activeIndex, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: homeFullScreen,
+        builder: (_, hide, child) =>
+            hide && activeIndex == 0 ? const SizedBox.shrink() : child!,
+        child: child,
+      );
 }
 
 /// Floating glass bottom dock, matching the website's mobile floating dock
