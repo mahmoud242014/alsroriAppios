@@ -15,18 +15,67 @@ final GlobalKey<NavigatorState> homeNavigatorKey =
 /// sit over the picture or the video controls.
 const String kMediaRoute = '/media';
 
-/// True while a [kMediaRoute] screen is on top of the home tab.
+/// True while any [kMediaRoute] screen is alive, on any tab or on the app root. The shell dock
+/// hides while it is true. Tracked by the route itself (see [MediaPageRoute]) so every tab
+/// navigator is covered, including the nested ones the Profile and Contacts tabs use.
+/// (The name is kept from when only the home tab was covered.)
 final ValueNotifier<bool> homeFullScreen = ValueNotifier<bool>(false);
 
-Route<T> mediaRoute<T>(WidgetBuilder builder) => MaterialPageRoute<T>(
-    settings: const RouteSettings(name: kMediaRoute), builder: builder);
+int _mediaRoutesAlive = 0;
+
+void _mediaRoutesChanged(int delta) {
+  _mediaRoutesAlive += delta;
+  if (_mediaRoutesAlive < 0) _mediaRoutesAlive = 0;
+  /* routes install and dispose while the navigator builds: notify after the frame */
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    homeFullScreen.value = _mediaRoutesAlive > 0;
+  });
+  WidgetsBinding.instance.ensureVisualUpdate();
+}
+
+class MediaPageRoute<T> extends MaterialPageRoute<T> {
+  MediaPageRoute({required super.builder})
+      : super(settings: const RouteSettings(name: kMediaRoute));
+
+  bool _counted = false;
+
+  void _release() {
+    if (!_counted) return;
+    _counted = false;
+    _mediaRoutesChanged(-1);
+  }
+
+  @override
+  void install() {
+    super.install();
+    if (!_counted) {
+      _counted = true;
+      _mediaRoutesChanged(1);
+    }
+  }
+
+  /* the bar returns as soon as the screen is popped, not after its exit animation */
+  @override
+  bool didPop(T? result) {
+    final r = super.didPop(result);
+    _release();
+    return r;
+  }
+
+  @override
+  void dispose() {
+    _release();
+    super.dispose();
+  }
+}
+
+Route<T> mediaRoute<T>(WidgetBuilder builder) => MediaPageRoute<T>(builder: builder);
 
 class _SectionObserver extends NavigatorObserver {
   void _sync(Route<dynamic>? top) {
     final name = top?.settings.name;
     // Notify after the frame: observers fire during navigation.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      homeFullScreen.value = name == kMediaRoute;
       homeSection.value =
           (name == null || name == '/' || name == kMediaRoute) ? null : name;
     });
