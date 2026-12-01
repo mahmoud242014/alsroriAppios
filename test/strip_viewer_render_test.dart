@@ -137,7 +137,10 @@ void main() {
         ),
       ),
     ));
+    // translations load over real async file I/O; give it real time before pumping
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 800)));
     await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
     /* deterministic fixtures: decode every image up front, then pump */
     final ctx = t.element(find.byType(PostCard));
     await t.runAsync(() async {
