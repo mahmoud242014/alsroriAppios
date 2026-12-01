@@ -147,6 +147,8 @@ void main() {
           ),
         ),
       ));
+      // translations load over real async file I/O; give it real time before pumping
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
       for (final dark in [false, true]) {
