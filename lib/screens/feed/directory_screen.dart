@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
+import 'space_create_screen.dart';
 import 'space_screen.dart';
 
 /// Test seam: replaces the GET feed/directory first-page call (type, scope).
@@ -28,17 +29,33 @@ class DirectoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(tr('Discover')),
-          bottom: TabBar(tabs: [Tab(text: tr('Pages')), Tab(text: tr('Groups')), Tab(text: tr('Events'))]),
-        ),
-        body: const TabBarView(children: [
-          _DirectoryList(type: 'pages'),
-          _DirectoryList(type: 'groups'),
-          _DirectoryList(type: 'events'),
-        ]),
-      ),
+      child: Builder(builder: (context) {
+        /* create page/group/event for the tab on screen; the form itself asks the server
+           (create_options) and stays hidden unless can_create is exactly 1 */
+        const types = ['page', 'group', 'event'];
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(tr('Discover')),
+            actions: [
+              IconButton(
+                key: const Key('directory_create'),
+                tooltip: tr('Create'),
+                icon: const Icon(Icons.add),
+                onPressed: () {
+                  final i = DefaultTabController.of(context).index;
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => SpaceCreateScreen(type: types[i])));
+                },
+              ),
+            ],
+            bottom: TabBar(tabs: [Tab(text: tr('Pages')), Tab(text: tr('Groups')), Tab(text: tr('Events'))]),
+          ),
+          body: const TabBarView(children: [
+            _DirectoryList(type: 'pages'),
+            _DirectoryList(type: 'groups'),
+            _DirectoryList(type: 'events'),
+          ]),
+        );
+      }),
     );
   }
 }
