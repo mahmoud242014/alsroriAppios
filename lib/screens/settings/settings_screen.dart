@@ -15,6 +15,7 @@ import '../../utilities/functions.dart';
 import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
 import '../feed/account_overview_screens.dart';
+import 'settings_edit_screens.dart';
 import '../feed/friends_screen.dart';
 import '../feed/videos_screen.dart';
 import '../feed/directory_screen.dart';
@@ -168,7 +169,8 @@ class _BodyState extends ConsumerState<_Body> {
           ),
         );
 
-    Widget row(IconData icon, String label, VoidCallback onTap, {Color? color}) => ListTile(
+    Widget row(IconData icon, String label, VoidCallback onTap, {Color? color, String? key}) => ListTile(
+          key: key == null ? null : Key(key),
           dense: true,
           leading: Icon(icon, color: color ?? ink),
           title: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color ?? ink)),
@@ -258,6 +260,8 @@ class _BodyState extends ConsumerState<_Body> {
             if (_sections.isNotEmpty) const SizedBox(height: 10),
             group(Icons.settings_outlined, tr('Settings & privacy'), [
               row(Icons.tune_outlined, tr('My settings'), () => _push(const MySettingsScreen())),
+              row(Icons.lock_outline, tr('Privacy'), () => _push(const PrivacySettingsScreen()), key: 'row_privacy'),
+              row(Icons.notifications_outlined, tr('Notifications'), () => _push(const NotificationsSettingsScreen()), key: 'row_notifications'),
               row(Icons.language, tr('Language'), () => context.router.push(const SettingsLanguagesRoute())),
               row(Icons.brightness_6_outlined, tr('Appearance'), () => context.router.push(const SettingsThemeRoute())),
               row(Icons.block, tr('Blocking'), () => context.router.push(const SettingsBlockingRoute())),
