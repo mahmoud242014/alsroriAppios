@@ -405,8 +405,44 @@ class PostCard extends ConsumerStatefulWidget {
   static Future<Map<String, dynamic>?> Function(String postId) readRequest = (id) => postStateReader(id);
   static Duration reactTimeout = const Duration(seconds: 20);
 
+  /// Post menu actions (save, hide, pin, comments). Same outcome model as reactions: 200 with status
+  /// success is ok (data returned), 400/401/403/404 with status error is a known refusal (its message
+  /// is shown), anything else is UNKNOWN: the screen keeps its state, says it is not confirmed and
+  /// offers an explicit retry. Nothing is ever resent automatically. Tests replace it.
+  static Future<PostActionResult> Function(String endpoint, Map<String, dynamic> body) menuRequest = (endpoint, body) async {
+    try {
+      final r = await sendAPIRequest(endpoint, method: 'POST', body: body);
+      final code = r['statusCode'];
+      final b = r['body'];
+      final st = b is Map ? b['status'] : null;
+      if (code == 200 && st == 'success') return PostActionResult.ok(b['data'] is Map ? Map<String, dynamic>.from(b['data'] as Map) : const {});
+      if (code is int && const [400, 401, 403, 404].contains(code) && st == 'error') {
+        return PostActionResult.refused(b['message'] is String ? b['message'] as String : '');
+      }
+    } catch (_) {}
+    return const PostActionResult.unknown();
+  };
+
   @override
   ConsumerState<PostCard> createState() => _PostCardState();
+}
+
+enum PostActionKind { ok, refused, unknown }
+
+class PostActionResult {
+  final PostActionKind kind;
+  final Map<String, dynamic> data;
+  final String message;
+  const PostActionResult.ok(this.data)
+      : kind = PostActionKind.ok,
+        message = '';
+  const PostActionResult.refused(this.message)
+      : kind = PostActionKind.refused,
+        data = const {};
+  const PostActionResult.unknown()
+      : kind = PostActionKind.unknown,
+        data = const {},
+        message = '';
 }
 
 class _PostCardState extends ConsumerState<PostCard> {
@@ -430,15 +466,101 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
   bool _shareBusy = false;
 
+  /* post menu state: confirmed server values only (set from the post, then from a 200 answer) */
+  bool _saved = false;
+  bool _pinned = false;
+  bool _commentsOff = false;
+  bool _hidden = false;
+  bool _menuBusy = false;
+
+  void _syncMeta() {
+    _saved = isTrue(post['i_save']);
+    _pinned = isTrue(post['pinned']);
+    _commentsOff = isTrue(post['comments_disabled']);
+  }
+
+  /* one menu request at a time per card; the caller supplies what to do with a confirmed answer */
+  Future<void> _menuAction(String endpoint, Map<String, dynamic> body, bool Function(Map<String, dynamic> data) onOk,
+      {required String okMessage}) async {
+    if (_menuBusy) return;
+    setState(() => _menuBusy = true);
+    final res = await PostCard.menuRequest(endpoint, body);
+    if (!mounted) return;
+    setState(() => _menuBusy = false);
+    switch (res.kind) {
+      case PostActionKind.ok:
+        /* a 200 whose data does not show the asked state is not a confirmation */
+        var confirmed = false;
+        setState(() => confirmed = onOk(res.data));
+        if (confirmed) {
+          _toast(tr(okMessage));
+        } else {
+          _toast(tr('Not confirmed. The site did not answer clearly. Check before trying again.'),
+              retry: () => _menuAction(endpoint, body, onOk, okMessage: okMessage));
+        }
+      case PostActionKind.refused:
+        _toast(res.message.isNotEmpty ? res.message : tr('Could not complete the action'));
+      case PostActionKind.unknown:
+        _toast(tr('Not confirmed. The site did not answer clearly. Check before trying again.'),
+            retry: () => _menuAction(endpoint, body, onOk, okMessage: okMessage));
+    }
+  }
+
+  void _toggleSave() {
+    final want = !_saved;
+    _menuAction('feed/post/save', {'post_id': '${post['post_id']}', 'save': want ? 1 : 0}, (d) {
+          if (d['i_save'] != want) return false;
+          _saved = want;
+          return true;
+        },
+        okMessage: want ? 'Post saved' : 'Post removed from saved');
+  }
+
+  void _togglePin() {
+    final want = !_pinned;
+    _menuAction('feed/post/pin', {'post_id': '${post['post_id']}', 'pin': want ? 1 : 0}, (d) {
+          if (d['pinned'] != want) return false;
+          _pinned = want;
+          return true;
+        },
+        okMessage: want ? 'Post pinned' : 'Post unpinned');
+  }
+
+  void _toggleComments() {
+    final enable = _commentsOff;
+    _menuAction('feed/post/comments_toggle', {'post_id': '${post['post_id']}', 'enable': enable ? 1 : 0},
+        (d) {
+          final off = d['comments_disabled'] == true || d['comments_disabled'] == '1' || d['comments_disabled'] == 1;
+          if (off == enable) return false;
+          _commentsOff = off;
+          return true;
+        },
+        okMessage: enable ? 'Comments turned on' : 'Comments turned off');
+  }
+
+  void _hidePost() {
+    _menuAction('feed/post/hide', {'post_id': '${post['post_id']}'}, (d) {
+          if (d['hidden'] != true) return false;
+          _hidden = true;
+          return true;
+        },
+        okMessage: 'Post hidden');
+  }
+
   @override
   void initState() {
     super.initState();
     _syncFromPost();
+    _syncMeta();
   }
 
   @override
   void didUpdateWidget(covariant PostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!_menuBusy &&
+        (oldWidget.post['i_save'] != post['i_save'] || oldWidget.post['pinned'] != post['pinned'] || oldWidget.post['comments_disabled'] != post['comments_disabled'])) {
+      _syncMeta();
+    }
     if (!_reactBusy && _late == null && !_srvUnknown) _syncFromPost();
   }
 
@@ -474,6 +596,7 @@ class _PostCardState extends ConsumerState<PostCard> {
       time = convertedTime(timeRaw); /* the site stores UTC */
     } catch (_) {}
 
+    if (_hidden) return const SizedBox.shrink(key: Key('post_hidden'));
     return Card(
       margin: const EdgeInsets.only(top: 8),
       elevation: 0,
@@ -509,20 +632,37 @@ class _PostCardState extends ConsumerState<PostCard> {
                   ),
               ],
             ),
-            trailing: isTrue(post['manage_post'])
-                ? PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_horiz),
-                    onSelected: (v) => v == 'edit'
-                        ? _editPost(context, ref)
-                        : _deletePost(context, ref),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                          value: 'edit', child: Text(tr('Edit post'))),
-                      PopupMenuItem(
-                          value: 'delete', child: Text(tr('Delete post'))),
-                    ],
-                  )
-                : null,
+            trailing: PopupMenuButton<String>(
+              key: const Key('post_menu'),
+              icon: const Icon(Icons.more_horiz),
+              enabled: !_menuBusy,
+              onSelected: (v) {
+                switch (v) {
+                  case 'edit':
+                    _editPost(context, ref);
+                  case 'delete':
+                    _deletePost(context, ref);
+                  case 'save':
+                    _toggleSave();
+                  case 'hide':
+                    _hidePost();
+                  case 'pin':
+                    _togglePin();
+                  case 'comments':
+                    _toggleComments();
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'save', child: Text(_saved ? tr('Unsave post') : tr('Save post'))),
+                if (isTrue(post['manage_post'])) ...[
+                  PopupMenuItem(value: 'pin', child: Text(_pinned ? tr('Unpin post') : tr('Pin post'))),
+                  PopupMenuItem(value: 'comments', child: Text(_commentsOff ? tr('Turn on comments') : tr('Turn off comments'))),
+                  PopupMenuItem(value: 'edit', child: Text(tr('Edit post'))),
+                  PopupMenuItem(value: 'delete', child: Text(tr('Delete post'))),
+                ] else
+                  PopupMenuItem(value: 'hide', child: Text(tr('Hide post'))),
+              ],
+            ),
             subtitle: Row(
               children: [
                 if (time != null)
@@ -534,6 +674,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12)),
                   ),
+                if (_pinned) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.push_pin, key: Key('post_pinned_icon'), size: 12, color: Colors.grey)),
+                if (_saved) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.bookmark, key: Key('post_saved_icon'), size: 12, color: Colors.grey)),
                 const SizedBox(width: 4),
                 Icon(
                   post['privacy'] == 'public'
