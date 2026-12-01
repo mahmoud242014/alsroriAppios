@@ -18,6 +18,7 @@ import '../feed/account_overview_screens.dart';
 import '../feed/friends_screen.dart';
 import '../feed/videos_screen.dart';
 import '../feed/directory_screen.dart';
+import '../feed/feed_sections_screen.dart';
 import '../feed/profile_screen.dart';
 import '../main/main_screen.dart';
 
@@ -71,6 +72,15 @@ class _Body extends ConsumerStatefulWidget {
 }
 
 class _BodyState extends ConsumerState<_Body> {
+  @override
+  void initState() {
+    super.initState();
+    /* only sections the server reports as exactly on are listed; a failed read lists none */
+    loadAvailableSections().then((l) {
+      if (mounted) setState(() => _sections = l);
+    });
+  }
+
   bool uploadingImage = false;
 
   // API Call: deleteProfilePicture
@@ -116,6 +126,16 @@ class _BodyState extends ConsumerState<_Body> {
       ref.read(userProvider.notifier).update('user_picture_default', false);
     }
   }
+
+  List<String> _sections = const [];
+
+  IconData _sectionIcon(String s) => const {
+        'popular': Icons.local_fire_department_outlined,
+        'discover': Icons.explore_outlined,
+        'saved': Icons.bookmark_border,
+        'scheduled': Icons.schedule,
+        'memories': Icons.history,
+      }[s]!;
 
   void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
 
@@ -230,6 +250,12 @@ class _BodyState extends ConsumerState<_Body> {
               children: shortcuts,
             ),
             const SizedBox(height: 14),
+            if (_sections.isNotEmpty)
+              group(Icons.dynamic_feed_outlined, tr('More feeds'), [
+                for (final sec in _sections)
+                  row(_sectionIcon(sec), feedSectionTitle(sec), () => _push(FeedSectionScreen(section: sec))),
+              ], key: 'group_sections'),
+            if (_sections.isNotEmpty) const SizedBox(height: 10),
             group(Icons.settings_outlined, tr('Settings & privacy'), [
               row(Icons.tune_outlined, tr('My settings'), () => _push(const MySettingsScreen())),
               row(Icons.language, tr('Language'), () => context.router.push(const SettingsLanguagesRoute())),
