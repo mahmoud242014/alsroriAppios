@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import 'feed_screen.dart' show PostCard;
+import 'post_composer_screen.dart';
 
 /// key = "type|id" where type is page | group | event
 /// Test seam: replaces the GET feed/space call (type, id) -> response map like sendAPIRequest returns.
@@ -69,6 +70,26 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
     } else {
       ref.invalidate(_spaceProvider(_key));
     }
+  }
+
+  /* Posting inside a space: the server re-checks membership/admin and forces public privacy.
+     Offered only when the read state says the viewer is in: a group's approved member (admins
+     are members too) or an event's going/interested viewer. Pages post as their admins only and
+     the read carries no admin flag, so no page entry is shown rather than a likely 403. */
+  bool _canPostIn(Map info) {
+    final cur = _state ?? (info['i_am_in'] ?? 'off').toString();
+    if (widget.type == 'group') return cur == 'approved' || cur == 'on';
+    if (widget.type == 'event') return cur == 'going' || cur == 'interested';
+    return false;
+  }
+
+  Future<void> _write(Map info) async {
+    final r = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => PostComposerScreen(spaceType: widget.type, spaceId: widget.id, spaceTitle: decodeHtml('${info['title']}')),
+      ),
+    );
+    if (r != null) ref.invalidate(_spaceProvider(_key));
   }
 
   Widget _buttons(Map info) {
@@ -149,6 +170,16 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
                 const SizedBox(height: 12),
                 _buttons(info),
+                if (_canPostIn(info))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      key: const Key('space_write'),
+                      onPressed: () => _write(info),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: Text(tr('Write post')),
+                    ),
+                  ),
               ]),
             ),
             const Divider(height: 1),
