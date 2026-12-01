@@ -158,7 +158,10 @@ void main() {
         ),
       ),
     ));
+    // translations load over real async file I/O; give it real time before pumping
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 800)));
     await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
     final ctx = t.element(find.byType(PostCard));
     await t.runAsync(() async {
       for (final m in [_p0, _p1]) {
