@@ -54,6 +54,8 @@ void main() {
           ),
         )),
       ));
+      // translations load over real async file I/O; give it real time before settling
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
       await tester.pumpAndSettle(const Duration(milliseconds: 100));
       await tester.runAsync(() => precacheImage(photo, tester.element(find.byType(Scaffold))));
       await tester.pump();
