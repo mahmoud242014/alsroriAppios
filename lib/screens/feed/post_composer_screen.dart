@@ -23,7 +23,13 @@ class PostComposerScreen extends ConsumerStatefulWidget {
   /// Optional quick action chosen on the feed: 'photo', 'video' or 'poll'.
   final String? initialAction;
 
-  const PostComposerScreen({super.key, this.initialAction});
+  /// Optional space target (Batch 4): post inside a page the viewer admins or a group/event
+  /// the viewer belongs to. The server forces public privacy and re-checks membership/admin.
+  final String? spaceType; /* page | group | event */
+  final String? spaceId;
+  final String? spaceTitle;
+
+  const PostComposerScreen({super.key, this.initialAction, this.spaceType, this.spaceId, this.spaceTitle});
 
   @override
   ConsumerState<PostComposerScreen> createState() => _PostComposerScreenState();
@@ -223,6 +229,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     super.dispose();
   }
 
+  bool get _inSpace => widget.spaceType != null && widget.spaceId != null;
   bool get _canPost => !_busy && _audienceChoice != null && ((_pollMode ? (_controller.text.trim().isNotEmpty && _pollOptions.length >= 2) : (_controller.text.trim().isNotEmpty || _photos.isNotEmpty || _video != null)) && (_video == null || _videoKind == 'reel' || _catId != null));
 
   Future<void> _pick() async {
@@ -325,7 +332,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
       }
       final response = await composerApi('feed/post/publish', method: 'POST', body: {
         'message': _controller.text.trim(),
-        'privacy': _privacy,
+        'privacy': _inSpace ? 'public' : _privacy, /* the server forces public inside a space */
+        if (_inSpace) ...{'space_type': widget.spaceType, 'space_id': widget.spaceId},
         if (sources.isNotEmpty) 'photos': sources,
         if (_pollMode) 'poll_options': _pollOptions,
         if (videoSource != null) _videoKind: videoSource,
@@ -417,6 +425,20 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text((user['user_fullname'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (_inSpace)
+                              Row(key: const ValueKey('space-chip'), children: [
+                                const Icon(Icons.public, size: 13, color: Colors.grey),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '${tr('Public')} · ${widget.spaceTitle ?? widget.spaceType}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                  ),
+                                ),
+                              ])
+                            else
                             _audienceChoice == true
                                 ? PopupMenuButton<String>(
                                     key: const ValueKey('audience-menu'),
