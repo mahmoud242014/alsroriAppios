@@ -108,6 +108,8 @@ void main() {
       await t.pumpWidget(app(StoryViewerScreen(initialGroup: 0, groups: [
         mine([11, 12])
       ])));
+      // translations load over real async file I/O; give it real time before pumping
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
       await settle(t);
       expect(find.text('cap 11'), findsOneWidget);
       // cancel: nothing is sent
