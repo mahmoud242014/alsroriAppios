@@ -6,6 +6,9 @@ import '../../widgets/post_engagement.dart';
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
 
+/// Test hook: replaces the forums API call with an offline fixture.
+Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? query)? debugForumsApi;
+
 /// Read-only forums: forum tree, a forum's threads and a thread's replies.
 /// New thread and reply go through feed/forums/thread|reply (the site's own forum rules). Editing and deleting are NOT in the app.
 class ForumsTab extends StatefulWidget {
@@ -84,7 +87,8 @@ class _PagedState extends State<_Paged> {
       _err = false;
     });
     try {
-      final r = await sendAPIRequest('feed/forums', queryParameters: {...widget.query, 'offset': '$_off'});
+      final q = {...widget.query, 'offset': '$_off'};
+      final r = debugForumsApi != null ? await debugForumsApi!('feed/forums', q) : await sendAPIRequest('feed/forums', queryParameters: q);
       if (r['statusCode'] != 200) throw 'error';
       final d = Map<String, dynamic>.from(r['body']['data'] as Map);
       _head = d;
