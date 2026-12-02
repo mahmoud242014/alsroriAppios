@@ -736,5 +736,7 @@
   "Not confirmed as deleted. Check your albums before trying again.": "Not confirmed as deleted. Check your albums before trying again.",
   "Add a photo": "Add a photo",
   "Record a voice note": "Record a voice note",
-  "Voice note": "Voice note"
+  "Voice note": "Voice note",
+  "Skip Ad": "Skip Ad",
+  "ad_in": "Ad in {}"
 }
