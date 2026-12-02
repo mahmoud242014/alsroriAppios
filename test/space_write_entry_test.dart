@@ -13,6 +13,8 @@ Map<String, dynamic> space(String type, String iamIn) => ok({
       'has_more': false,
     });
 
+Map<String, dynamic> info(int canPost) => ok({'type': 'group', 'id': 5, 'title': 'Cairo group', 'can_post': canPost, 'i_admin': 0, 'i_member': 1, 'membership': 'approved', 'publish_enabled': 1});
+
 void main() {
   setUp(() {
     composerApi = (endpoint, {method, body}) async {
@@ -23,38 +25,52 @@ void main() {
   });
   tearDown(() {
     debugSpaceLoader = null;
+    debugSpaceInfoLoader = null;
   });
 
-  Future<void> pumpSpace(WidgetTester t, String type, String iamIn) async {
+  Future<void> pumpSpace(WidgetTester t, String type, Future<Map<String, dynamic>> Function() infoAnswer) async {
     await t.pumpWidget(const SizedBox()); /* drop the previous screen and provider scope */
     await t.pump();
     t.view.physicalSize = const Size(900, 1800);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    debugSpaceLoader = (ty, id) async => space(ty, iamIn);
+    debugSpaceLoader = (ty, id) async => space(ty, 'approved');
+    debugSpaceInfoLoader = (ty, id) async => infoAnswer();
     await t.pumpWidget(ProviderScope(child: MaterialApp(home: SpaceScreen(type: type, id: '5'))));
     await t.pumpAndSettle();
   }
 
-  testWidgets('write entry: approved group member and going event viewer see it, outsider and page do not', (t) async {
+  testWidgets('write entry follows feed/space/info can_post only', (t) async {
     await mockNetworkImagesFor(() async {
-      await pumpSpace(t, 'group', 'approved');
+      await pumpSpace(t, 'group', () async => info(1));
       expect(find.byKey(const Key('space_write')), findsOneWidget);
-      await pumpSpace(t, 'group', 'off');
+      await pumpSpace(t, 'group', () async => info(0));
       expect(find.byKey(const Key('space_write')), findsNothing);
-      await pumpSpace(t, 'event', 'going');
+      /* a page admin finally gets the page posting entry: the answer, not a client guess */
+      await pumpSpace(t, 'page', () async => ok({'type': 'page', 'id': 5, 'can_post': 1, 'i_admin': 1, 'i_member': 1}));
       expect(find.byKey(const Key('space_write')), findsOneWidget);
-      await pumpSpace(t, 'event', 'off');
+      await pumpSpace(t, 'page', () async => ok({'type': 'page', 'id': 5, 'can_post': 0, 'i_admin': 0, 'i_member': 1}));
       expect(find.byKey(const Key('space_write')), findsNothing);
-      /* a liked page still cannot post: pages post as admins only and the read has no admin flag */
-      await pumpSpace(t, 'page', 'on');
+    });
+  });
+
+  testWidgets('no answer, a missing data map or a 404 means no write entry', (t) async {
+    await mockNetworkImagesFor(() async {
+      await pumpSpace(t, 'group', () async => {'statusCode': 404, 'body': {'status': 'error', 'message': 'Group not found'}});
+      expect(find.byKey(const Key('space_write')), findsNothing);
+      await pumpSpace(t, 'group', () async => {'statusCode': 200, 'body': {'status': 'success'}});
+      expect(find.byKey(const Key('space_write')), findsNothing);
+      await pumpSpace(t, 'group', () async => ok({'type': 'group', 'id': 5}));
+      expect(find.byKey(const Key('space_write')), findsNothing);
+      /* a truthy string is not the site's 1: fail closed */
+      await pumpSpace(t, 'group', () async => ok({'type': 'group', 'id': 5, 'can_post': 'yes'}));
       expect(find.byKey(const Key('space_write')), findsNothing);
     });
   });
 
   testWidgets('tapping write opens the composer aimed at the space', (t) async {
     await mockNetworkImagesFor(() async {
-      await pumpSpace(t, 'group', 'approved');
+      await pumpSpace(t, 'group', () async => info(1));
       await t.tap(find.byKey(const Key('space_write')));
       await t.pumpAndSettle();
       expect(find.byType(PostComposerScreen), findsOneWidget);
