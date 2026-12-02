@@ -19,7 +19,10 @@ Future<Map?> _get(String path) async {
 }
 
 Future<Map?> loadSettings() => _get('feed/settings');
-Future<Map?> loadCampaigns() => _get('feed/ads/campaigns');
+
+/// Test hook: replaces the campaigns loader with an offline fixture.
+Future<Map?> Function()? debugCampaignsLoader;
+Future<Map?> loadCampaigns() => debugCampaignsLoader != null ? debugCampaignsLoader!() : _get('feed/ads/campaigns');
 
 class _ReadOnlyNote extends StatelessWidget {
   const _ReadOnlyNote();
