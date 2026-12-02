@@ -297,7 +297,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
                               reelAdEvery -
                               1
                           : s.index;
-                      if (postIdx >= _posts.length - 2) _loadMore();
+                      if (postIdx >= _posts.length - 4) _loadMore(); /* two reels earlier: the next page lands before the swipe reaches it (M48 lag) */
                     },
                     itemBuilder: (context, i) {
                       final s =
