@@ -817,5 +817,16 @@
   "Who can see my groups?": "من يمكنه رؤية مجموعاتي؟",
   "Who can see my events?": "من يمكنه رؤية فعالياتي؟",
   "Email me about timeline posts": "راسلني عن منشورات اليوميات",
-  "Email me about profile visits": "راسلني عن زيارات الملف الشخصي"
+  "Email me about profile visits": "راسلني عن زيارات الملف الشخصي",
+  "Album title (optional)": "عنوان الألبوم (اختياري)",
+  "Creates a new album with these photos": "ينشئ ألبومًا جديدًا بهذه الصور",
+  "Album name": "اسم الألبوم",
+  "Rename album": "إعادة تسمية الألبوم",
+  "Delete album": "حذف الألبوم",
+  "Delete this album?": "حذف هذا الألبوم؟",
+  "Not confirmed as saved. Check the album before trying again.": "لم يتم تأكيد الحفظ. راجع الألبوم قبل المحاولة مرة أخرى.",
+  "Not confirmed as deleted. Check your albums before trying again.": "لم يتم تأكيد الحذف. راجع ألبوماتك قبل المحاولة مرة أخرى.",
+  "Add a photo": "إضافة صورة",
+  "Record a voice note": "تسجيل مقطع صوتي",
+  "Voice note": "مقطع صوتي"
 }
