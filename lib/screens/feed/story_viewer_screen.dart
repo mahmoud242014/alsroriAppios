@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderSubscription;
 
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
@@ -49,11 +50,16 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   late final PageController _pageController;
   late int _currentGroup;
   List<Map> _ads = const [];
+  ProviderSubscription<List<Map>>? _adsSub;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _ads = adsForContext(context, storiesAdsProvider);
+    /* the placement fetch lands after the first frame: subscribe once so late ads still appear */
+    _adsSub ??= listenPlacementAds(context, storiesAdsProvider, (ads) {
+      if (mounted) setState(() => _ads = ads);
+    });
   }
 
   int get _pageCount => feedSlotCount(widget.groups.length, _ads.isNotEmpty, every: storyAdEvery);
@@ -69,6 +75,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
   @override
   void dispose() {
+    _adsSub?.close();
     _pageController.dispose();
     super.dispose();
   }
