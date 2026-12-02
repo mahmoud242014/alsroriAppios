@@ -45,12 +45,17 @@ String stripTags(String html) => decodeHtml(html
     .trim());
 
 class ExploreScreen extends StatelessWidget {
-  const ExploreScreen({super.key});
+  /// Optional tab filter key (e.g. 'wallet', 'merits') to open on that tab;
+  /// used when a notification deep-links to a hosted tab.
+  final String initialTab;
+  const ExploreScreen({super.key, this.initialTab = ''});
 
   @override
   Widget build(BuildContext context) {
+    final initial = _tabs.indexWhere((t) => t[0] == initialTab);
     return DefaultTabController(
       length: _tabs.length,
+      initialIndex: initial < 0 ? 0 : initial,
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr('Explore')),
