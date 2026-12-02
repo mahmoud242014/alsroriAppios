@@ -725,5 +725,16 @@
   "Who can see my groups?": "Who can see my groups?",
   "Who can see my events?": "Who can see my events?",
   "Email me about timeline posts": "Email me about timeline posts",
-  "Email me about profile visits": "Email me about profile visits"
+  "Email me about profile visits": "Email me about profile visits",
+  "Album title (optional)": "Album title (optional)",
+  "Creates a new album with these photos": "Creates a new album with these photos",
+  "Album name": "Album name",
+  "Rename album": "Rename album",
+  "Delete album": "Delete album",
+  "Delete this album?": "Delete this album?",
+  "Not confirmed as saved. Check the album before trying again.": "Not confirmed as saved. Check the album before trying again.",
+  "Not confirmed as deleted. Check your albums before trying again.": "Not confirmed as deleted. Check your albums before trying again.",
+  "Add a photo": "Add a photo",
+  "Record a voice note": "Record a voice note",
+  "Voice note": "Voice note"
 }
