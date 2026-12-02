@@ -116,7 +116,9 @@ final notificationsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) as
 });
 
 /// Single post comments.
-final postCommentsProvider = FutureProvider.autoDispose.family<List<dynamic>, String>((ref, postId) async {
+/* kept alive per post: reopening a sheet shows the cached list at once, and the sheet
+   revalidates in the background (M48 lag). Memory grows with opened posts, bounded by use. */
+final postCommentsProvider = FutureProvider.family<List<dynamic>, String>((ref, postId) async {
   final response = await sendAPIRequest('feed/comments', queryParameters: {'id': postId});
   if (response['statusCode'] != 200) return [];
   return List<dynamic>.from(response['body']['data'] ?? []);
