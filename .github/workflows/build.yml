@@ -21,7 +21,8 @@ jobs:
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          channel: "stable"
+          flutter-version: 3.35.7
+          channel: stable
           cache: true
 
       - name: Install Dependencies
@@ -45,7 +46,8 @@ jobs:
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          channel: "stable"
+          flutter-version: 3.35.7
+          channel: stable
           cache: true
 
       - name: Configure iOS Settings for CI
