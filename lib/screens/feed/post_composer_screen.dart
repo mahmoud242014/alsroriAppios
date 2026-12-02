@@ -72,6 +72,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   String? _feelValue;
   String _feelLabel = '';
   final _locCtl = TextEditingController();
+  final _albumCtl = TextEditingController();
 
   Future<void> _loadOptions() async {
     try {
@@ -222,6 +223,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   void dispose() {
     _toolCtl.dispose();
     _locCtl.dispose();
+    _albumCtl.dispose();
     for (final c in _pollCtl) {
       c.dispose();
     }
@@ -251,6 +253,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
       _video = File(f.path);
       _videoKind = kind;
       _photos.clear();
+      _albumCtl.clear();
       if (kind == 'video' && _cats.length == 1) _catId = _cats.first['id'] as int?;
     });
   }
@@ -340,6 +343,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         if (videoSource != null && _videoKind == 'video') 'video_category': _catId,
         if (videoSource != null && thumbSource != null) 'thumbnail': thumbSource,
         if (_feelAction != null && _feelValue != null) ...{'feeling_action': _feelAction, 'feeling_value': _feelValue},
+        if (_albumCtl.text.trim().isNotEmpty && sources.isNotEmpty && !_inSpace) 'album_title': _albumCtl.text.trim(), /* the site turns a photo post with a title into an album */
         if (_canLocation && _locMode && _locCtl.text.trim().isNotEmpty) 'location': _locCtl.text.trim(),
       });
       if (response['statusCode'] != 200) {
@@ -508,6 +512,22 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                             ),
                           ]),
                       ],
+                    ),
+                  if (_photos.isNotEmpty && _video == null && !_pollMode && !_inSpace)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: TextField(
+                        key: const ValueKey('composer-album-title'),
+                        controller: _albumCtl,
+                        maxLength: 255,
+                        decoration: InputDecoration(
+                          labelText: tr('Album title (optional)'),
+                          helperText: tr('Creates a new album with these photos'),
+                          counterText: '',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
                     ),
                   if (_feelAction != null && _feelValue != null)
                     Align(
