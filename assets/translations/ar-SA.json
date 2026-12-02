@@ -828,5 +828,7 @@
   "Not confirmed as deleted. Check your albums before trying again.": "لم يتم تأكيد الحذف. راجع ألبوماتك قبل المحاولة مرة أخرى.",
   "Add a photo": "إضافة صورة",
   "Record a voice note": "تسجيل مقطع صوتي",
-  "Voice note": "مقطع صوتي"
+  "Voice note": "مقطع صوتي",
+  "Skip Ad": "تخطي الإعلان",
+  "ad_in": "إعلان بعد {}"
 }
