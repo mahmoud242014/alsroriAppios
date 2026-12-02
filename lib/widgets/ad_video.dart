@@ -8,7 +8,16 @@ import 'package:video_player/video_player.dart';
 class AdVideo extends StatefulWidget {
   final String url;
   final bool active;
-  const AdVideo({super.key, required this.url, this.active = true});
+
+  /// Called once after the first load AND one retry both fail (or the init
+  /// times out), so the parent can swap in a non-video fallback instead of
+  /// leaving a silent black page.
+  final void Function()? onFailed;
+
+  /// Test seam: how long initialize may take before it counts as failed.
+  static Duration initTimeout = const Duration(seconds: 10);
+
+  const AdVideo({super.key, required this.url, this.active = true, this.onFailed});
 
   @override
   State<AdVideo> createState() => _AdVideoState();
@@ -18,6 +27,7 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
   VideoPlayerController? _c;
   bool _ready = false;
   bool _foreground = true;
+  int _attempts = 0;
 
   bool get _on => widget.active && _foreground;
 
@@ -28,13 +38,25 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
     _init();
   }
 
+  /* onFailed must never fire synchronously: initState runs during the parent's
+     build, and the parent setStates on it (swap in the fallback) */
+  void _notifyFailed() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onFailed?.call();
+    });
+  }
+
   Future<void> _init() async {
     final uri = Uri.tryParse(widget.url);
-    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) return;
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+      _notifyFailed();
+      return;
+    }
+    _attempts++;
     final c = VideoPlayerController.networkUrl(uri);
     _c = c;
     try {
-      await c.initialize();
+      await c.initialize().timeout(AdVideo.initTimeout);
       if (!mounted || _c != c) {
         if (_c != c) await c.dispose();
         return;
@@ -45,8 +67,18 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
       setState(() => _ready = true);
       if (_on) await c.play();
     } catch (_) {
-      /* no video: the image (if any) stays */
-      if (mounted && _c == c) setState(() => _ready = false);
+      /* one retry, then the parent swaps in its fallback (M46: a stalled or
+         failed init used to leave a silent black page) */
+      if (!mounted || _c != c) return;
+      if (_attempts < 2) {
+        /* never await dispose here: a stuck platform teardown must not block the retry */
+        c.dispose().catchError((_) {});
+        if (_c == c) _c = null;
+        _init();
+      } else {
+        setState(() => _ready = false);
+        _notifyFailed();
+      }
     }
   }
 
