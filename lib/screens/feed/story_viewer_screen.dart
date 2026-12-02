@@ -496,5 +496,5 @@ class _StoryAdPageState extends State<_StoryAdPage> {
 
   @override
   Widget build(BuildContext context) =>
-      FullScreenAd(ad: widget.ad, onClose: widget.onFinished, active: widget.current && !_covered);
+      FullScreenAd(ad: widget.ad, onClose: widget.onFinished, active: widget.current && !_covered, placement: 'stories');
 }
