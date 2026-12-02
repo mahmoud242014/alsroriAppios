@@ -284,7 +284,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
                         return FullScreenAd(
                             key: ValueKey('reel-ad-${s.index}'),
                             active: i == _current && _visible,
-                            ad: _ads[s.index % _ads.length]);
+                            ad: _ads[s.index % _ads.length],
+                            placement: 'reels');
                       }
                       return ReelPage(
                         key: ValueKey('reel-${_posts[s.index]['post_id']}'),
