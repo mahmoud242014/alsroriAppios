@@ -28,6 +28,7 @@ Map? mapPlacementAd(dynamic raw) {
   if (title.isEmpty && text.isEmpty && image.isEmpty && video.isEmpty) return null;
   return {
     'id': 'campaign-$id',
+    'campaign_id': id, /* billing events post this raw id to feed/ads/impression and feed/ads/click */
     'advertiser_name': s('advertiser_name', 80),
     'title': title,
     'text': text,
