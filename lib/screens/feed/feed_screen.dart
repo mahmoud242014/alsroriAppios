@@ -624,7 +624,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (post['post_author_verified']?.toString() == '1')
+                if (isTrue(post['post_author_verified']))
                   const Padding(
                     padding: EdgeInsets.only(left: 4),
                     child: Icon(Icons.verified,
