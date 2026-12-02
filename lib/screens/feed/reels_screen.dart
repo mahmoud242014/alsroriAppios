@@ -10,6 +10,8 @@ import '../../utilities/functions.dart';
 import '../../utilities/feed_slots.dart';
 import '../../providers/feed_provider.dart';
 import '../../widgets/full_screen_ad.dart';
+import '../../utilities/reel_midroll.dart';
+import '../../widgets/reel_midroll_ad.dart';
 import '../../widgets/post_engagement.dart';
 import 'profile_screen.dart';
 import 'feed_screen.dart' show reactionVisuals;
@@ -63,6 +65,20 @@ class _ReelsScreenState extends State<ReelsScreen> {
   int _current = 0;
   bool _muted = false;
   List<Map> _ads = const [];
+
+  /* mid-reel in-stream ads: one session per screen, each campaign plays once per the site rule */
+  final ReelMidrollSession _midrollSession = ReelMidrollSession();
+
+  /// The first reels ad this session has not played yet, or null.
+  Map? _midrollAd() {
+    for (final a in _ads) {
+      final id = (a['campaign_id'] ?? '').toString();
+      final hasMedia = (a['video'] ?? '').toString().isNotEmpty ||
+          (a['image'] ?? '').toString().isNotEmpty;
+      if (id.isNotEmpty && hasMedia && !_midrollSession.shown(id)) return a;
+    }
+    return null;
+  }
 
   /* Reels play only while this screen is really on show: not under another tab of the shell
      (those stay alive offstage), not with TickerMode off, not under a route pushed above it. */
@@ -301,6 +317,9 @@ class _ReelsScreenState extends State<ReelsScreen> {
                         preload: i == _current + 1,
                         muted: _muted,
                         onToggleMute: () => setState(() => _muted = !_muted),
+                        midrollAd: i == _current ? _midrollAd() : null,
+                        onMidrollShown: (ad) => _midrollSession
+                            .markShown((ad['campaign_id'] ?? '').toString()),
                       );
                     },
                   )),
@@ -343,6 +362,12 @@ class ReelPage extends StatefulWidget {
   final bool preload;
   final bool muted;
   final VoidCallback onToggleMute;
+
+  /// The mid-reel ad this session still owes, when this is the current reel.
+  final Map? midrollAd;
+
+  /// Called when the mid-roll ad actually starts (the screen marks the campaign shown).
+  final void Function(Map ad)? onMidrollShown;
   const ReelPage(
       {super.key,
       required this.post,
@@ -350,7 +375,9 @@ class ReelPage extends StatefulWidget {
       this.visible = true,
       this.preload = false,
       required this.muted,
-      required this.onToggleMute});
+      required this.onToggleMute,
+      this.midrollAd,
+      this.onMidrollShown});
 
   @override
   State<ReelPage> createState() => _ReelPageState();
@@ -359,6 +386,8 @@ class ReelPage extends StatefulWidget {
 class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   VideoPlayerController? _c;
   bool _failed = false;
+  ReelMidrollConfig? _midrollCfg;
+  bool _midrollDone = false;
   bool _userPaused = false;
   bool _reacted = false;
   String? _reaction;
@@ -425,9 +454,21 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
       if (!mounted || _c != c) return;
       setState(() {});
       if (_on && !_userPaused) await c.play();
+      _loadMidroll(c);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
+  }
+
+  /* mid-reel ad settings come from the site (reels_config); the video duration gets
+     the trigger second precomputed. No config, disabled, no ad owed, or a stale
+     controller all leave the reel alone. */
+  Future<void> _loadMidroll(VideoPlayerController c) async {
+    if (_midrollCfg != null || _midrollDone || widget.midrollAd == null) return;
+    final cfg = await reelsAdConfigLoader(c.value.duration.inSeconds);
+    if (!mounted || _c != c || cfg == null || !cfg.enabled) return;
+    if (widget.midrollAd == null) return;
+    setState(() => _midrollCfg = cfg);
   }
 
   @override
@@ -453,6 +494,10 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
       } else {
         c?.pause();
       }
+    }
+    if (widget.midrollAd != old.midrollAd && widget.midrollAd != null) {
+      final cc = _c;
+      if (cc != null && cc.value.isInitialized) _loadMidroll(cc);
     }
     if (widget.preload && !old.preload && c == null && !widget.active) _init();
     if (!widget.active && !widget.preload && c != null) {
@@ -787,6 +832,24 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                   playedColor: Colors.white,
                   bufferedColor: Colors.white24,
                   backgroundColor: Colors.white10)),
+        ),
+      if (_midrollCfg != null &&
+          !_midrollDone &&
+          widget.midrollAd != null &&
+          ready)
+        ReelMidrollAd(
+          reel: c,
+          config: _midrollCfg!,
+          ad: widget.midrollAd!,
+          placement: 'reels',
+          onAdStarted: () => widget.onMidrollShown?.call(widget.midrollAd!),
+          onReelPause: () => c.pause(),
+          onReelResume: () {
+            if (_on && !_userPaused) c.play();
+          },
+          onFinished: () {
+            if (mounted) setState(() => _midrollDone = true);
+          },
         ),
     ]);
   }
