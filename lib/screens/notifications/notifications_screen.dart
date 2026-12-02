@@ -14,9 +14,15 @@ import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/tab_navigator.dart';
+import '../feed/account_overview_screens.dart';
+import '../feed/affiliates_screen.dart';
+import '../feed/explore_screen.dart';
+import '../feed/forums_screen.dart';
+import '../feed/points_screen.dart';
 import '../feed/post_detail_screen.dart';
 import '../feed/profile_screen.dart';
 import '../feed/space_screen.dart';
+import '../../widgets/photo_gallery.dart';
 
 /// Visual kind of a notification, taken from the site's own action names.
 class NotifStyle {
@@ -256,6 +262,51 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       return;
     case NotifTarget.space:
       _push(context, (_) => SpaceScreen(type: t.spaceType, id: t.id));
+      return;
+    case NotifTarget.photo:
+      // resolve the photo to its owning post (or bare image) through the site,
+      // then open the post, scrolling to the comment when the payload named one
+      final q = {'id': t.id};
+      if (t.commentId.isNotEmpty) q['comment_id'] = t.commentId;
+      Map<String, dynamic> r;
+      try {
+        r = await _api('feed/photo/resolve', q);
+      } catch (_) {
+        r = {'statusCode': 0};
+      }
+      if (!context.mounted) return;
+      final code = r['statusCode'];
+      final d = code == 200 && r['body']?['data'] is Map ? r['body']!['data'] as Map : const <String, dynamic>{};
+      final pid = (d['post_id'] ?? '').toString();
+      final cid = (d['comment_id'] ?? '').toString();
+      final img = (d['image'] ?? '').toString();
+      if (RegExp(r'^\d+$').hasMatch(pid)) {
+        _push(context, (_) => PostDetailScreen(postId: pid, openComments: t.openComments || cid.isNotEmpty, focusCommentId: cid.isEmpty ? null : cid));
+      } else if (code == 200 && img.isNotEmpty) {
+        _push(context, (_) => PhotoGalleryScreen(urls: [img]));
+      } else if (code == 404 || code == 400) {
+        say('This photo is not available');
+      } else {
+        say('Could not open this notification');
+      }
+      return;
+    case NotifTarget.forumThread:
+      _push(context, (_) => ThreadScreen(threadId: t.id));
+      return;
+    case NotifTarget.wallet:
+      _push(context, (_) => const ExploreScreen(initialTab: 'wallet'));
+      return;
+    case NotifTarget.merits:
+      _push(context, (_) => const ExploreScreen(initialTab: 'merits'));
+      return;
+    case NotifTarget.points:
+      _push(context, (_) => const PointsScreen());
+      return;
+    case NotifTarget.affiliates:
+      _push(context, (_) => const AffiliatesScreen());
+      return;
+    case NotifTarget.adsCampaigns:
+      _push(context, (_) => const MyCampaignsScreen());
       return;
     case NotifTarget.spaceByName:
       Map<String, dynamic> r;
