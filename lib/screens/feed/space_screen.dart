@@ -18,6 +18,24 @@ Future<Map<String, dynamic>> Function(String type, String id)? debugSpaceLoader;
 @visibleForTesting
 Future<Map<String, dynamic>> Function(String action, String id)? debugConnectSender;
 
+/// Test seam: replaces the GET feed/space/info call (type, id) -> response map like sendAPIRequest returns.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String type, String id)? debugSpaceInfoLoader;
+
+/* Composer visibility is the server's answer only: GET feed/space/info says can_post (a page admin,
+   an approved group member or an event member, with the space's publish switch applied; an admin can
+   always post). No answer, a 400 or a 404 (module off / space gone) means no entry, never a client-side
+   membership guess. */
+final _spaceInfoProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, key) async {
+  final p = key.split('|');
+  final r = debugSpaceInfoLoader != null
+      ? await debugSpaceInfoLoader!(p[0], p[1])
+      : await sendAPIRequest('feed/space/info', queryParameters: {'type': p[0], 'id': p[1]});
+  if (r['statusCode'] != 200) return const {};
+  final d = r['body'] is Map ? r['body']['data'] : null;
+  return d is Map ? Map<String, dynamic>.from(d) : const {};
+}, retry: (_, __) => null);
+
 /// A page, group or event id the site accepts: a positive integer (the server rejects empty and non-numeric ids with 400).
 bool isSpaceId(Object? id) => RegExp(r'^[1-9][0-9]*$').hasMatch((id ?? '').toString());
 
@@ -31,7 +49,8 @@ final _spaceProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, S
 }, retry: (_, __) => null /* a 404/400 is the site's answer (secret, disabled, bad id): show it, never re-ask on a timer */);
 
 /// Page, group or event detail: header, join/like/go actions and its posts.
-/// Reads GET feed/space (the site applies secret/closed/locked rules: 404 or locked=true). Posting inside a page/group/event and admin tools are not in the app yet.
+/// Reads GET feed/space (the site applies secret/closed/locked rules: 404 or locked=true).
+/// The composer entry follows GET feed/space/info can_post only. Admin tools are not in the app yet.
 class SpaceScreen extends ConsumerStatefulWidget {
   final String type;
   final String id;
@@ -72,16 +91,6 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
     }
   }
 
-  /* Posting inside a space: the server re-checks membership/admin and forces public privacy.
-     Offered only when the read state says the viewer is in: a group's approved member (admins
-     are members too) or an event's going/interested viewer. Pages post as their admins only and
-     the read carries no admin flag, so no page entry is shown rather than a likely 403. */
-  bool _canPostIn(Map info) {
-    final cur = _state ?? (info['i_am_in'] ?? 'off').toString();
-    if (widget.type == 'group') return cur == 'approved' || cur == 'on';
-    if (widget.type == 'event') return cur == 'going' || cur == 'interested';
-    return false;
-  }
 
   Future<void> _write(Map info) async {
     final r = await Navigator.of(context).push<String>(
@@ -89,7 +98,10 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
         builder: (_) => PostComposerScreen(spaceType: widget.type, spaceId: widget.id, spaceTitle: decodeHtml('${info['title']}')),
       ),
     );
-    if (r != null) ref.invalidate(_spaceProvider(_key));
+    if (r != null) {
+      ref.invalidate(_spaceProvider(_key));
+      ref.invalidate(_spaceInfoProvider(_key));
+    }
   }
 
   Widget _buttons(Map info) {
@@ -170,7 +182,7 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
                 const SizedBox(height: 12),
                 _buttons(info),
-                if (_canPostIn(info))
+                if (isTrue(ref.watch(_spaceInfoProvider(_key)).value?['can_post']))
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: OutlinedButton.icon(
