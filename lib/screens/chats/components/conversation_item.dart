@@ -123,12 +123,19 @@ class ConversationItem extends StatelessWidget {
                 ),
           title: Row(
             children: [
-              Text(
-                conversation['name'],
-                style: TextStyle(
-                  fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
+              Flexible(
+                child: Text(
+                  conversation['name'],
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
+                  ),
                 ),
               ),
+              if (isTrue(conversation['user_verified'])) ...[
+                const SizedBox(width: 4),
+                const Icon(Icons.verified, size: 15, color: Color(0xFF1877F2)),
+              ],
               if (!isTrue(conversation['seen'])) ...[
                 const SizedBox(width: 5),
                 Icon(Icons.circle, size: 10, color: xPrimaryColor),
