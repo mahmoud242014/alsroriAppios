@@ -1,11 +1,26 @@
 /// Where a notification leads inside the app. Resolved from the fields the
 /// site's own notification payload carries (action, node_type, node_url, url,
 /// conversation_id, story_id), never from the display text.
-enum NotifTarget { post, profile, conversation, story, space, spaceByName, none }
+enum NotifTarget {
+  post,
+  profile,
+  conversation,
+  story,
+  space,
+  spaceByName,
+  photo,
+  forumThread,
+  wallet,
+  merits,
+  points,
+  affiliates,
+  adsCampaigns,
+  none
+}
 
 class NotificationTarget {
   final NotifTarget kind;
-  final String id; // post id, username, conversation id, story id, space id
+  final String id; // post id, username, conversation id, story id, space id, photo id, thread id
   final String spaceType; // page | group | event
   final bool openComments;
   /// Comment (or reply) id from notify_id=comment_N, when the payload carries one.
@@ -15,18 +30,44 @@ class NotificationTarget {
   bool get opens => kind != NotifTarget.none;
 }
 
-const _profileActions = {'friend_add', 'friend_accept', 'follow', 'poke', 'subscribe_user', 'subscribe_profile', 'gift'};
+const _profileActions = {
+  'friend_add',
+  'friend_accept',
+  'follow',
+  'poke',
+  'subscribe_user',
+  'subscribe_profile',
+  'gift',
+  'profile_visit',
+  // mention with node_type story lands on the mentioner's profile, exactly like
+  // the site (url = /username); post/comment mentions carry /posts or /photos
+  // URLs and are handled by those branches before this one is reached.
+  'mention',
+};
 const _commentActions = {'comment', 'reply'};
 const _commentNodes = {'post_comment', 'post_reply'};
+const _photoCommentNodes = {'photo_comment', 'photo_reply'};
 
 bool _numeric(String s) => RegExp(r'^\d+$').hasMatch(s);
+
+/// notify_id=comment_N from the payload URL, when present and numeric.
+String _commentId(Map n) {
+  try {
+    final nid = Uri.parse((n['url'] ?? '').toString()).queryParameters['notify_id'] ?? '';
+    return nid.startsWith('comment_') && _numeric(nid.substring(8)) ? nid.substring(8) : '';
+  } catch (_) {
+    return '';
+  }
+}
 
 NotificationTarget resolveNotificationTarget(Map n) {
   final action = (n['action'] ?? '').toString();
   final nodeType = (n['node_type'] ?? '').toString();
   final nodeUrl = (n['node_url'] ?? '').toString();
 
-  if (action == 'react_story' || nodeType == 'story') {
+  // mentions in a story are excluded: the site routes them to the mentioner's
+  // profile (url = /username), not to the story viewer.
+  if ((action == 'react_story' || nodeType == 'story') && action != 'mention') {
     final id = (n['story_id'] ?? nodeUrl).toString();
     return _numeric(id) ? NotificationTarget(NotifTarget.story, id) : NotificationTarget.none;
   }
@@ -37,18 +78,42 @@ NotificationTarget resolveNotificationTarget(Map n) {
   try {
     seg = Uri.parse((n['url'] ?? '').toString()).pathSegments.where((s) => s.isNotEmpty).toList();
   } catch (_) {}
-  if (seg.isEmpty) return NotificationTarget.none;
+  if (seg.isEmpty) {
+    // merit_sent / merits_reminder carry the bare home URL; route them by action.
+    if (action == 'merit_sent' || action == 'merits_reminder') {
+      return const NotificationTarget(NotifTarget.merits);
+    }
+    return NotificationTarget.none;
+  }
 
   switch (seg[0]) {
     case 'posts':
       if (seg.length >= 2 && _numeric(seg[1])) {
-        final nid = Uri.parse((n['url'] ?? '').toString()).queryParameters['notify_id'] ?? '';
-        final cid = nid.startsWith('comment_') && _numeric(nid.substring(8)) ? nid.substring(8) : '';
+        final cid = _commentId(n);
         return NotificationTarget(NotifTarget.post, seg[1], '', _commentActions.contains(action) || _commentNodes.contains(nodeType), cid);
+      }
+      return NotificationTarget.none;
+    case 'photos':
+      // resolved through GET feed/photo/resolve (photo -> owning post, image, comment)
+      if (seg.length >= 2 && _numeric(seg[1])) {
+        final cid = _commentId(n);
+        final commentish = _commentActions.contains(action) || _commentNodes.contains(nodeType) || _photoCommentNodes.contains(nodeType);
+        return NotificationTarget(NotifTarget.photo, seg[1], '', commentish, cid);
       }
       return NotificationTarget.none;
     case 'messages':
       return seg.length >= 2 && _numeric(seg[1]) ? NotificationTarget(NotifTarget.conversation, seg[1]) : NotificationTarget.none;
+    case 'forums':
+      return seg.length >= 3 && seg[1] == 'thread' && _numeric(seg[2]) ? NotificationTarget(NotifTarget.forumThread, seg[2]) : NotificationTarget.none;
+    case 'wallet':
+      // /wallet and /wallet/payments: read-only wallet overview
+      return const NotificationTarget(NotifTarget.wallet);
+    case 'settings':
+      if (seg.length >= 2 && seg[1] == 'points') return const NotificationTarget(NotifTarget.points);
+      if (seg.length >= 2 && seg[1] == 'affiliates') return const NotificationTarget(NotifTarget.affiliates);
+      return NotificationTarget.none;
+    case 'ads':
+      return seg.length == 1 ? const NotificationTarget(NotifTarget.adsCampaigns) : NotificationTarget.none;
     case 'events':
       return seg.length >= 2 && _numeric(seg[1]) ? NotificationTarget(NotifTarget.space, seg[1], 'event') : NotificationTarget.none;
     case 'pages':
@@ -60,7 +125,7 @@ NotificationTarget resolveNotificationTarget(Map n) {
       }
       return NotificationTarget.none;
     default:
-      // photos and admin pages have no native screen.
+      // admin panel, market orders, support tickets and unknowns have no native screen.
       if (seg.length == 1 && _profileActions.contains(action) && !_numeric(seg[0])) {
         return NotificationTarget(NotifTarget.profile, seg[0]);
       }
