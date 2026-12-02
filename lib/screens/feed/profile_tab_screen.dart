@@ -3,7 +3,9 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
 import 'feed_screen.dart' show PostCard;
 import 'post_detail_screen.dart';
@@ -13,6 +15,14 @@ import 'space_screen.dart';
 /// GET feed/profile/tab. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, String> query) profileTabFetcher =
     (q) => sendAPIRequest('feed/profile/tab', queryParameters: q);
+
+/// POST feed/album/edit {album_id, title}. Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) albumEditor =
+    (body) => sendAPIRequest('feed/album/edit', method: 'POST', body: body);
+
+/// POST feed/album/delete {album_id}. Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) albumDeleter =
+    (body) => sendAPIRequest('feed/album/delete', method: 'POST', body: body);
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 
@@ -100,6 +110,79 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   void _next() {
     _page += 1;
     _load();
+  }
+
+  String? _renamedTitle;
+
+  void _albumSnack(String m) {
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  /* The tab rows carry no manage flags: the site answers edit/delete with its own 403/404/400
+     (a system album's 400 says it can't be deleted). A missing or odd answer is unknown: the
+     change may be stored, so re-read before retrying; nothing is auto-resent. */
+  Future<void> _renameAlbum() async {
+    final cur = _renamedTitle ?? widget.title ?? '';
+    final ctl = TextEditingController(text: cur);
+    final title = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: TextField(key: const Key('album_rename_field'), controller: ctl, maxLength: 255, decoration: InputDecoration(labelText: tr('Album name'))),
+        actions: [
+          TextButton(key: const Key('album_rename_cancel'), onPressed: () => Navigator.of(ctx).pop(), child: Text(tr('Cancel'))),
+          TextButton(key: const Key('album_rename_ok'), onPressed: () => Navigator.of(ctx).pop(ctl.text.trim()), child: Text(tr('Save'))),
+        ],
+      ),
+    );
+    if (title == null || title.isEmpty || title == cur || !mounted) return;
+    Map<String, dynamic> r;
+    try {
+      r = await albumEditor({'album_id': widget.albumId!, 'title': title});
+    } catch (_) {
+      r = {'statusCode': 0};
+    }
+    if (!mounted) return;
+    final code = r['statusCode'];
+    final b = r['body'];
+    if (code == 200 && b is Map && b['status'] == 'success') {
+      setState(() => _renamedTitle = title);
+    } else if (code is int && const [400, 401, 403, 404].contains(code) && b is Map && b['status'] == 'error') {
+      _albumSnack((b['message'] ?? tr('Could not complete the action')).toString());
+    } else {
+      _albumSnack(tr('Not confirmed as saved. Check the album before trying again.'));
+    }
+  }
+
+  Future<void> _deleteAlbum() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(tr('Delete this album?')),
+        actions: [
+          TextButton(key: const Key('album_delete_cancel'), onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('Cancel'))),
+          TextButton(key: const Key('album_delete_confirm'), onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    Map<String, dynamic> r;
+    try {
+      r = await albumDeleter({'album_id': widget.albumId!});
+    } catch (_) {
+      r = {'statusCode': 0};
+    }
+    if (!mounted) return;
+    final code = r['statusCode'];
+    final b = r['body'];
+    if (code == 200 && b is Map && b['status'] == 'success') {
+      Navigator.of(context).pop(true);
+    } else if (code is int && const [400, 401, 403, 404].contains(code) && b is Map && b['status'] == 'error') {
+      _albumSnack((b['message'] ?? tr('Could not complete the action')).toString());
+    } else {
+      _albumSnack(tr('Not confirmed as deleted. Check your albums before trying again.'));
+    }
   }
 
   void _openPhoto(String url) {
@@ -207,7 +290,14 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                 ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostDetailScreen(postId: _s(r['post_id']))))
                 : albums
                 ? () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => ProfileTabScreen(username: widget.username, view: 'album', albumId: _s(r['album_id']), title: _s(r['title']))))
+                    builder: (_) => ProfileTabScreen(username: widget.username, view: 'album', albumId: _s(r['album_id']), title: _s(r['title'])))).then((back) {
+                      /* a deleted album pops with true: drop the stale rows and re-read the list */
+                      if (back == true) {
+                        _rows.clear();
+                        _page = 0;
+                        _load();
+                      }
+                    })
                 : () => _openPhoto(_s(r['source'])),
             child: Stack(fit: StackFit.expand, children: [
               (media ? _s(r['thumbnail']) : _s(albums ? r['cover'] : r['source'])).isEmpty
@@ -261,6 +351,26 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           ? Column(children: [Expanded(child: _grid()), more])
           : ListView(children: [for (final r in _rows) _row(r), more]);
     }
-    return Scaffold(appBar: AppBar(title: Text(widget.title ?? profileTabTitle(widget.view))), body: body);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_renamedTitle ?? widget.title ?? profileTabTitle(widget.view)),
+        actions: [
+          if (widget.view == 'album' && widget.albumId != null)
+            Consumer(builder: (context, ref, _) {
+              final own = (ref.watch(userProvider)['user_name'] ?? '').toString() == widget.username;
+              if (!own) return const SizedBox.shrink();
+              return PopupMenuButton<String>(
+                key: const Key('album_manage'),
+                onSelected: (v) => v == 'rename' ? _renameAlbum() : _deleteAlbum(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'rename', key: const Key('album_rename'), child: Text(tr('Rename album'))),
+                  PopupMenuItem(value: 'delete', key: const Key('album_delete'), child: Text(tr('Delete album'))),
+                ],
+              );
+            }),
+        ],
+      ),
+      body: body,
+    );
   }
 }
