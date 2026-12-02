@@ -208,3 +208,20 @@ List<Map> adsForContext(BuildContext context, Provider<List<Map>> source) {
     return const [];
   }
 }
+
+/// Subscribe a screen to late-arriving placement ads. The placement route resolves
+/// after the first frame, so a one-time read misses it: the first stories/reels open
+/// after app start rendered no ads (M44 fix). The ads-free gate is applied on every
+/// update. Returns null when there is no provider scope (no ads, as before).
+ProviderSubscription<List<Map>>? listenPlacementAds(
+    BuildContext context, Provider<List<Map>> source, void Function(List<Map> ads) apply) {
+  try {
+    final container = ProviderScope.containerOf(context, listen: false);
+    return container.listen<List<Map>>(source, (prev, next) {
+      final user = container.read(userProvider);
+      apply(isAdsFreeUser(user) ? const <Map>[] : next);
+    });
+  } catch (_) {
+    return null;
+  }
+}
