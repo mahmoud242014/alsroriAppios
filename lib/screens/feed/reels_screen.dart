@@ -770,6 +770,11 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                               fontWeight: FontWeight.bold,
                               fontSize: 15)),
                     ),
+                    if (isTrue(post['post_author_verified'])) ...[
+                      const SizedBox(width: 4),
+                      const Icon(Icons.verified,
+                          size: 15, color: Color(0xFF1877F2)),
+                    ],
                   ]),
                 ),
                 if (text.isNotEmpty)
