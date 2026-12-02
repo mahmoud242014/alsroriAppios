@@ -4,9 +4,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../providers/feed_provider.dart';
 import '../utilities/functions.dart';
+import '../utilities/voice_recorder.dart';
 import 'reaction_art.dart';
 
 /// Best playable URL of a reel/video object from the site: smaller renditions
@@ -224,6 +226,15 @@ void showCommentsSheet(BuildContext context, String postId,
   );
 }
 
+/// Comment photo attach: pick and upload, return the caller's own pending source. Replaceable in tests.
+@visibleForTesting
+Future<String?> Function(BuildContext context)? commentPhotoUploader;
+
+/// Comment voice note attach: first call starts recording, the second stops and uploads,
+/// returning the caller's own pending source. Replaceable in tests.
+@visibleForTesting
+Future<String?> Function(BuildContext context)? commentVoiceUploader;
+
 class _CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
   final VoidCallback? onPosted;
@@ -247,6 +258,9 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   String? _replyToId; /* parent comment id when replying */
   String? _replyToName;
   String? _editId; /* comment id being edited */
+  String _photo = ''; /* own pending upload source attached to the next comment */
+  String _voice = '';
+  bool _recording = false;
   final Map<String, List<dynamic>> _replies = {};
   final Set<String> _loadingReplies = {};
   final DraggableScrollableController _sheetCtl =
@@ -300,11 +314,41 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     return ok == true;
   }
 
+  Future<void> _attachPhoto() async {
+    final up = commentPhotoUploader ??
+        (ctx) async {
+          final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+          if (x == null) return null;
+          return uploadImage(context: ctx, file: x, handle: 'x-image', multiple: false, setUploadingState: (_) {});
+        };
+    final src = await up(context);
+    if (src != null && src.isNotEmpty && mounted) setState(() => _photo = src);
+  }
+
+  Future<void> _attachVoice() async {
+    final up = commentVoiceUploader ??
+        (ctx) async {
+          final rec = VoiceRecorder();
+          if (!rec.isRecording) {
+            await rec.startRecording(context: ctx, setRecordingState: (v) {
+              if (mounted) setState(() => _recording = v);
+            });
+            return null;
+          }
+          return rec.stopRecording(context: ctx, setRecordingState: (v) {
+            if (mounted) setState(() => _recording = v);
+          });
+        };
+    final src = await up(context);
+    if (src != null && src.isNotEmpty && mounted) setState(() => _voice = src);
+  }
+
   Future<void> _send() async {
     final message = _text.text.trim();
-    if (message.isEmpty || _sending) return;
     final editing = _editId != null;
-    final key = '${_replyToId ?? ''}|$message';
+    /* the site asks for text or media: no empty comment leaves the phone; an edit stays text-only */
+    if (_sending || (message.isEmpty && (editing || (_photo.isEmpty && _voice.isEmpty)))) return;
+    final key = '${_replyToId ?? ''}|$message|$_photo|$_voice';
     if (!editing && _unsureKeys.contains(key) && !await _confirmResend()) return;
     if (!mounted || _sending) return;
     setState(() {
@@ -320,8 +364,8 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
               : commentSender(
                   'feed/comment',
                   _replyToId != null
-                      ? {'id': widget.postId, 'reply_to': _replyToId!, 'message': message}
-                      : {'id': widget.postId, 'message': message}))
+                      ? {'id': widget.postId, 'reply_to': _replyToId!, 'message': message, if (_photo.isNotEmpty) 'photo': _photo, if (_voice.isNotEmpty) 'voice_note': _voice}
+                      : {'id': widget.postId, 'message': message, if (_photo.isNotEmpty) 'photo': _photo, if (_voice.isNotEmpty) 'voice_note': _voice}))
           .timeout(commentSendTimeout);
       final code = r['statusCode'];
       final body = r['body'];
@@ -348,6 +392,8 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         _replyToId = null;
         _replyToName = null;
         _editId = null;
+        _photo = '';
+        _voice = '';
       });
       ref.invalidate(postCommentsProvider(widget.postId));
       if (parent != null) _loadReplies(parent);
@@ -671,6 +717,25 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   child: Text(_error!,
                       style: const TextStyle(color: Colors.red, fontSize: 12)),
                 ),
+              if (_photo.isNotEmpty || _voice.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Row(children: [
+                    if (_photo.isNotEmpty)
+                      InputChip(
+                          key: const Key('comment_photo_chip'),
+                          avatar: const Icon(Icons.photo, size: 16),
+                          label: Text(tr('Photo')),
+                          onDeleted: _sending ? null : () => setState(() => _photo = '')),
+                    if (_photo.isNotEmpty && _voice.isNotEmpty) const SizedBox(width: 8),
+                    if (_voice.isNotEmpty)
+                      InputChip(
+                          key: const Key('comment_voice_chip'),
+                          avatar: const Icon(Icons.mic, size: 16),
+                          label: Text(tr('Voice note')),
+                          onDeleted: _sending ? null : () => setState(() => _voice = '')),
+                  ]),
+                ),
               if (_replyToId != null || _editId != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
@@ -700,6 +765,20 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(children: [
+                  if (_editId == null) ...[
+                    IconButton(
+                      key: const ValueKey('comment_attach_photo'),
+                      tooltip: tr('Add a photo'),
+                      icon: const Icon(Icons.photo_camera_outlined),
+                      onPressed: _sending ? null : _attachPhoto,
+                    ),
+                    IconButton(
+                      key: const ValueKey('comment_attach_voice'),
+                      tooltip: tr('Record a voice note'),
+                      icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none),
+                      onPressed: _sending ? null : _attachVoice,
+                    ),
+                  ],
                   Expanded(
                     child: TextField(
                       controller: _text,
