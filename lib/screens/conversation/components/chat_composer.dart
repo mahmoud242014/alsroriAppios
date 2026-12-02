@@ -18,6 +18,12 @@ Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
     chatSendRequest =
     (body) => sendAPIRequest('chat/message', method: 'POST', body: body);
 
+/// POST chat/conversation: creates a conversation with one or more recipients (2+ = group chat).
+/// A first message or media is required by the site. Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
+    chatConversationCreate =
+    (body) => sendAPIRequest('chat/conversation', method: 'POST', body: body);
+
 /// How long one send may take before its outcome is treated as unknown.
 Duration chatSendTimeout = const Duration(seconds: 25);
 
@@ -112,22 +118,20 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     if (_unsure && !await _confirmResend()) return;
     if (!mounted || _sending) return;
     final sentText = textMessageController.text;
+    final isNew = (widget.conversation == null || widget.conversation!.isEmpty) &&
+        (widget.user != null || (widget.selectedContacts?.isNotEmpty ?? false));
+    /* the site refuses an empty first message: no text, photo, video or voice note, no request */
+    if (isNew && sentText.trim().isEmpty && imageUrl.isEmpty && videoUrl.isEmpty && voiceNoteUrl.isEmpty) return;
     final body = <String, dynamic>{
       'message': sentText,
       if (imageUrl.isNotEmpty) 'photo': imageUrl,
       if (videoUrl.isNotEmpty) 'video': videoUrl,
       if (voiceNoteUrl.isNotEmpty) 'voice_note': voiceNoteUrl,
-      if (widget.conversation != null && widget.conversation!.isNotEmpty)
-        'conversation_id': widget.conversation!['conversation_id'],
-      if ((widget.conversation == null || widget.conversation!.isEmpty) &&
-          widget.user != null)
-        'recipients': [widget.user!['user_id']].toString(),
-      if (widget.selectedContacts != null &&
-          widget.selectedContacts!.isNotEmpty)
-        'recipients': widget.selectedContacts!
-            .map((e) => e['user_id'])
-            .toList()
-            .toString(),
+      if (!isNew) 'conversation_id': widget.conversation!['conversation_id'],
+      if (isNew && widget.selectedContacts != null && widget.selectedContacts!.isNotEmpty)
+        'recipients': widget.selectedContacts!.map((e) => e['user_id']).toList(),
+      if (isNew && (widget.selectedContacts == null || widget.selectedContacts!.isEmpty) && widget.user != null)
+        'recipients': [widget.user!['user_id']],
     };
     setState(() {
       _sending = true;
@@ -135,7 +139,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     });
     Map<String, dynamic> response;
     try {
-      response = await chatSendRequest(body).timeout(chatSendTimeout);
+      response = await (isNew ? chatConversationCreate(body) : chatSendRequest(body)).timeout(chatSendTimeout);
     } catch (_) {
       await _outcomeUnknown();
       return;
