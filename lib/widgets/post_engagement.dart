@@ -261,11 +261,31 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   String _photo = ''; /* own pending upload source attached to the next comment */
   String _voice = '';
   bool _recording = false;
+  /* confirmed sends shown instantly, before the quiet re-read lands (M48 lag):
+     cleared when the refreshed server list arrives - the rows are stored by then */
+  final List<Map<String, dynamic>> _sentLocal = [];
+  List<dynamic>? _lastItems; /* last loaded list: kept on screen during a refresh */
   final Map<String, List<dynamic>> _replies = {};
   final Set<String> _loadingReplies = {};
   final DraggableScrollableController _sheetCtl =
       DraggableScrollableController();
   bool _kbOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    /* the provider is kept alive: a reopen shows the cached list instantly and this
+       revalidates in the background; the first open just fetches (M48 lag).
+       Deferred past the first frame: invalidating inside initState marks the
+       provider scope dirty while the sheet is still mounting (build phase).
+       Only a reopen revalidates: when the provider still has no value the
+       first fetch is already in flight, so invalidating would just double it. */
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(postCommentsProvider(widget.postId)).hasValue) {
+        ref.invalidate(postCommentsProvider(widget.postId));
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -395,6 +415,24 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         _photo = '';
         _voice = '';
       });
+      if (parent == null) {
+        final me = ref.read(userProvider);
+        setState(() => _sentLocal.insert(0, {
+              'comment_id': 'local-${DateTime.now().microsecondsSinceEpoch}',
+              'author_name': (me['user_fullname'] ?? '').toString(),
+              'author_picture': (me['user_picture'] ?? '').toString(),
+              'author_id': (me['user_id'] ?? '').toString(),
+              'user_id': (me['user_id'] ?? '').toString(),
+              'author_verified': me['user_verified'],
+              'text_plain': message,
+              'text': message,
+              'replies': '0',
+              'reactions_total_count': '0',
+              'edit_comment': true,
+              'delete_comment': true,
+            }));
+      }
+      /* quiet re-read: the cached list stays on screen while it refreshes */
       ref.invalidate(postCommentsProvider(widget.postId));
       if (parent != null) _loadReplies(parent);
       widget.onPosted?.call();
@@ -514,7 +552,8 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                         if (body.isNotEmpty) Text(body),
                       ]),
                 )),
-                if (isTrue(c['edit_comment']) || isTrue(c['delete_comment']))
+                if (!id.startsWith('local-') &&
+                    (isTrue(c['edit_comment']) || isTrue(c['delete_comment'])))
                   IconButton(
                     key: ValueKey('cm-$id'),
                     visualDensity: VisualDensity.compact,
@@ -557,8 +596,9 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                     },
                   ),
               ]),
-              _CommentActions(
-                key: ValueKey('ca-$id'),
+              if (!id.startsWith('local-'))
+                _CommentActions(
+                  key: ValueKey('ca-$id'),
                 comment: c,
                 onReply: () => setState(() {
                   _replyToId = parentId ??
@@ -618,9 +658,58 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     }
   }
 
+  Widget _commentsList(List<dynamic> items, ScrollController scroll) {
+    if (items.isEmpty && _sentLocal.isEmpty)
+      return Center(child: Text(tr('No comments yet')));
+    final seen = items.map((e) => (e as Map)['comment_id'].toString()).toSet();
+    var all = [
+      ..._sentLocal,
+      ...items,
+      ...(_moreComments.where((e) => seen.add((e as Map)['comment_id'].toString())))
+    ];
+    final f = widget.focusCommentId;
+    if (f != null) {
+      final at = all.indexWhere((e) => (e as Map)['comment_id'].toString() == f);
+      if (at > 0)
+        all = [all[at], ...all.sublist(0, at), ...all.sublist(at + 1)];
+    }
+    return ListView.builder(
+      controller: scroll,
+      itemCount: all.length + 1,
+      itemBuilder: (context, i) {
+        if (i < all.length) {
+          final t = _tile(Map.from(all[i] as Map));
+          if (widget.focusCommentId != null &&
+              (all[i] as Map)['comment_id'].toString() == widget.focusCommentId) {
+            return Container(
+                key: const ValueKey('focused-comment'),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                child: t);
+          }
+          return t;
+        }
+        if (!_noMoreComments) {
+          return Center(
+              child: TextButton(
+                  onPressed: _loadingMoreComments ? null : _loadMoreComments,
+                  child: Text(tr('Load more'))));
+        }
+        return const SizedBox(height: 12);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final comments = ref.watch(postCommentsProvider(widget.postId));
+    ref.listen(postCommentsProvider(widget.postId), (prev, next) {
+      /* the re-read landed: stored sends are in it, drop the local copies.
+         An in-flight refresh re-emits the previous data with isRefreshing
+         set, so only clear once the fetch actually settles. */
+      if (next is AsyncData && !next.isRefreshing && _sentLocal.isNotEmpty && mounted) {
+        setState(() => _sentLocal.clear());
+      }
+    });
     /* The keyboard inset is taken OUTSIDE the draggable sheet and the sheet grows to fill what is left,
        so the comments stay readable above the composer instead of the 70% sheet being squeezed by the keyboard. */
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -643,61 +732,18 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
             child: Column(children: [
               Expanded(
                 child: comments.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Center(child: Text('$e')),
+                  loading: () {
+                    /* a refresh keeps the cached list on screen (M48 lag) */
+                    if (_lastItems != null) return _commentsList(_lastItems!, scroll);
+                    return const Center(child: CircularProgressIndicator());
+                  },
+                  error: (e, _) {
+                    if (_lastItems != null) return _commentsList(_lastItems!, scroll);
+                    return Center(child: Text('$e'));
+                  },
                   data: (items) {
-                    if (items.isEmpty)
-                      return Center(child: Text(tr('No comments yet')));
-                    final seen = items
-                        .map((e) => (e as Map)['comment_id'].toString())
-                        .toSet();
-                    var all = [
-                      ...items,
-                      ...(_moreComments.where(
-                          (e) => seen.add((e as Map)['comment_id'].toString())))
-                    ];
-                    final f = widget.focusCommentId;
-                    if (f != null) {
-                      final at = all.indexWhere(
-                          (e) => (e as Map)['comment_id'].toString() == f);
-                      if (at > 0)
-                        all = [
-                          all[at],
-                          ...all.sublist(0, at),
-                          ...all.sublist(at + 1)
-                        ];
-                    }
-                    return ListView.builder(
-                      controller: scroll,
-                      itemCount: all.length + 1,
-                      itemBuilder: (context, i) {
-                        if (i < all.length) {
-                          final t = _tile(Map.from(all[i] as Map));
-                          if (widget.focusCommentId != null &&
-                              (all[i] as Map)['comment_id'].toString() ==
-                                  widget.focusCommentId) {
-                            return Container(
-                                key: const ValueKey('focused-comment'),
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.12),
-                                child: t);
-                          }
-                          return t;
-                        }
-                        if (!_noMoreComments) {
-                          return Center(
-                              child: TextButton(
-                                  onPressed: _loadingMoreComments
-                                      ? null
-                                      : _loadMoreComments,
-                                  child: Text(tr('Load more'))));
-                        }
-                        return const SizedBox(height: 12);
-                      },
-                    );
+                    _lastItems = items;
+                    return _commentsList(items, scroll);
                   },
                 ),
               ),
