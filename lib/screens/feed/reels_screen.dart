@@ -15,7 +15,7 @@ import 'profile_screen.dart';
 import 'feed_screen.dart' show reactionVisuals;
 import '../../widgets/reaction_strip.dart';
 import '../../providers/system_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope, ProviderSubscription;
 import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
 import '../../widgets/tab_navigator.dart' show homeFullScreen, homeNavigatorKey;
@@ -54,6 +54,7 @@ class ReelsScreen extends StatefulWidget {
 class _ReelsScreenState extends State<ReelsScreen> {
   final PageController _pager = PageController();
   List<dynamic> _posts = [];
+  ProviderSubscription<List<Map>>? _adsSub;
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = false;
@@ -91,6 +92,10 @@ class _ReelsScreenState extends State<ReelsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _ads = adsForContext(context, reelsAdsProvider);
+    /* the placement fetch lands after the first frame: subscribe once so late ads still appear */
+    _adsSub ??= listenPlacementAds(context, reelsAdsProvider, (ads) {
+      if (mounted) setState(() => _ads = ads);
+    });
     if (!_tabListening) {
       _tabListening = true;
       try {
@@ -133,6 +138,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
 
   @override
   void dispose() {
+    _adsSub?.close();
     homeFullScreen.removeListener(_dockChanged);
     _secAnim?.removeStatusListener(_secStatus);
     try {
