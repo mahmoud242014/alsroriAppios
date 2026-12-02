@@ -6,7 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
+import 'package:alsrori_app/screens/feed/account_overview_screens.dart';
+import 'package:alsrori_app/screens/feed/affiliates_screen.dart';
+import 'package:alsrori_app/screens/feed/explore_screen.dart';
 import 'package:alsrori_app/screens/feed/feed_screen.dart' show PostCard;
+import 'package:alsrori_app/screens/feed/forums_screen.dart';
+import 'package:alsrori_app/screens/feed/merits_screen.dart';
+import 'package:alsrori_app/screens/feed/points_screen.dart';
 import 'package:alsrori_app/screens/feed/post_detail_screen.dart';
 import 'package:alsrori_app/screens/feed/reels_screen.dart';
 import 'package:alsrori_app/screens/feed/space_screen.dart';
@@ -58,6 +64,12 @@ void main() {
     final spaceCalls = <String>[];
     debugNotificationsApi = (endpoint, q) async {
       spaceCalls.add('$endpoint ${q ?? {}}');
+      if (endpoint == 'feed/photo/resolve') {
+        final id = q?['id'];
+        if (id == '3') return {'statusCode': 200, 'body': {'data': {'photo_id': '3', 'image': 'https://example.com/p3.jpg', 'post_id': '51', 'comment_id': null}}};
+        if (id == '5') return {'statusCode': 200, 'body': {'data': {'photo_id': '5', 'image': 'https://example.com/p5.jpg', 'post_id': '24', 'comment_id': q?['comment_id'] == '9' ? '9' : null}}};
+        return {'statusCode': 404, 'body': {}};
+      }
       final name = q?['name'];
       if (name == 'my-group') return {'statusCode': 200, 'body': {'data': {'type': 'group', 'id': '9'}}};
       if (name == 'gone-page') return {'statusCode': 404, 'body': {}};
@@ -70,10 +82,20 @@ void main() {
       if (endpoint == 'feed/posts') return {'statusCode': 200, 'body': {'data': [reel('5'), reel('6')], 'has_more': false}};
       if (q?['id'] == '77') return {'statusCode': 200, 'body': {'data': reel('77')}};
       return {'statusCode': 404, 'body': {}};
-    };    addTearDown(() {
+    };    final origMerits = meritsFetcher;
+    final origAffiliates = affiliatesFetcher;
+    debugForumsApi = (endpoint, q) async => {'statusCode': 200, 'body': {'data': {'thread': {'title': 'موضوع ترحيب', 'author_name': 'الإدارة', 'text_plain': 'أول موضوع'}, 'replies': [{'author_name': 'U1', 'text_plain': 'أول رد'}], 'has_more': false}}};
+    meritsFetcher = (q) async => {'statusCode': 200, 'body': {'data': {'balance': {'max': 10, 'sent': 3, 'remaining': 7, 'received': 2}, 'cycle': {'start_date': '2026-11-01', 'end_date': '2026-11-30'}, 'categories': [], 'top_users': [], 'ranking': []}}};
+    affiliatesFetcher = (o) async => {'statusCode': 200, 'body': {'data': {'link': 'https://x.test/?ref=a', 'balance': 12.5, 'balance_formatted': 'ج12.50', 'type': 'registration', 'payment_type': 'fixed', 'levels': [], 'affiliates': []}, 'has_more': false}};
+    debugCampaignsLoader = () async => {'campaigns': [{'campaign_id': 7, 'campaign_title': 'حملة تجريبية', 'campaign_is_active': true}], 'wallet_balance_formatted': 'ج10.00'};
+    addTearDown(() {
       debugPostLoader = null;
       debugReelsApi = null;
       debugNotificationsApi = null;
+      debugForumsApi = null;
+      meritsFetcher = origMerits;
+      affiliatesFetcher = origAffiliates;
+      debugCampaignsLoader = null;
     });
     final items = [
       n('react_love', 'A', 'https://x.test/posts/28'),
@@ -82,6 +104,14 @@ void main() {
       n('comment', 'C', 'https://x.test/posts/77?notify_id=comment_31'),
       n('react_love', 'G', 'https://x.test/posts/404'),
       n('react_like', 'P', 'https://x.test/photos/3', nodeType: 'photo'),
+      n('comment', 'PC', 'https://x.test/photos/5?notify_id=comment_9', nodeType: 'photo'),
+      n('react_like', 'PN', 'https://x.test/photos/4', nodeType: 'photo'),
+      n('money_sent', 'W', 'https://x.test/wallet'),
+      n('merit_sent', 'M', 'https://x.test'),
+      n('forum_reply', 'F', 'https://x.test/forums/thread/12'),
+      n('points_withdrawal_approved', 'PT', 'https://x.test/settings/points/payments'),
+      n('affiliates_withdrawal_declined', 'AF', 'https://x.test/settings/affiliates/payments'),
+      n('ads_campaign_approved', 'AD', 'https://x.test/ads'),
       n('group_join', 'GJ', 'https://x.test/groups/my-group', nodeType: 'group'),
       n('page_invitation', 'PG', 'https://x.test/pages/gone-page', nodeType: 'page'),
       n('group_invitation', 'GE', 'https://x.test/groups/boom', nodeType: 'group'),
@@ -98,6 +128,16 @@ void main() {
                 {'comment_id': '31', 'text_plain': 'target', 'author_name': 'U2', 'replies': '0'},
               ]),
           postCommentsProvider('24').overrideWith((ref) async => []),
+          walletProvider.overrideWith((ref) async => <String, dynamic>{
+                'wallet_enabled': true, 'balance': 928.5, 'balance_formatted': 'ج928.50', 'pin_set': true,
+                'transfer': {'enabled': true, 'max': 5, 'max_formatted': 'ج5.00'},
+                'convert_sources': const [], 'transactions': const [], 'points_log': const [],
+              }),
+          pointsProvider.overrideWith((ref) async => <String, dynamic>{
+                'points': 150187, 'points_per_currency': 100, 'money_value': 1501.87, 'money_value_formatted': 'ج1,501.87',
+                'daily_limit': 1000, 'remaining_today': 945, 'rules': const [], 'transfer_to_wallet': true,
+                'withdraw': const {'enabled': false}, 'withdrawals': const [], 'transactions': const [],
+              }),
         ],
         child: MaterialApp.router(routerConfig: RouterConfig(
           routeInformationProvider: PlatformRouteInformationProvider(initialRouteInformation: RouteInformation(uri: Uri.parse('/'))),
@@ -108,7 +148,7 @@ void main() {
       ));
       await t.pump();
       await t.pump(const Duration(milliseconds: 200));
-      expect(find.byKey(const ValueKey('unread-dot')), findsNWidgets(9));
+      expect(find.byKey(const ValueKey('unread-dot')), findsNWidgets(17));
 
       // 1. reaction on a post -> real PostDetail with a real PostCard
       await t.tap(find.textContaining('A x').first);
@@ -178,12 +218,41 @@ void main() {
       notificationsNavigatorKey.currentState!.pop();
       await t.pump(const Duration(milliseconds: 400));
 
-      // 5. no native screen (photo) -> message, no navigation
+      // 5. photo notification -> resolved to its owning post through the site, real PostDetail opens
       await t.tap(find.textContaining('P x').first);
       await t.pump();
-      await t.pump(const Duration(milliseconds: 300));
-      expect(find.textContaining("can't be opened"), findsWidgets);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(spaceCalls.last, 'feed/photo/resolve {id: 3}');
+      expect(loaded.last, '51');
+      expect(find.byType(PostDetailScreen), findsOneWidget);
+      expect(find.text('post body 51'), findsOneWidget);
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
       expect(find.byType(NotificationsList), findsOneWidget);
+
+      // 5b. photo comment -> owning post with its comments sheet, focused comment requested
+      await t.tap(find.textContaining('PC x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(spaceCalls.last, 'feed/photo/resolve {id: 5, comment_id: 9}');
+      expect(loaded.last, '24');
+      expect(find.byType(BottomSheet), findsOneWidget);
+      t.takeException();
+      Navigator.of(t.element(find.byType(BottomSheet))).pop();
+      await t.pump(const Duration(milliseconds: 600));
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump(const Duration(milliseconds: 400));
+
+      // 5c. photo gone -> honest not-available, no navigation
+      await t.tap(find.textContaining('PN x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('This photo is not available'), findsWidgets);
+      expect(find.byType(NotificationsList), findsOneWidget);
+      ScaffoldMessenger.of(t.element(find.byType(Scaffold).first)).clearSnackBars();
+      await t.pump(const Duration(seconds: 1));
 
       // 6. group notification: slug resolved to id through the lookup, then the real space screen
       await t.tap(find.textContaining('GJ x').first);
@@ -212,6 +281,69 @@ void main() {
       expect(spaceCalls.last, 'feed/space/resolve {type: group, name: boom}');
       expect(find.text('Could not open this notification'), findsWidgets);
       expect(find.byType(SpaceScreen), findsNothing);
+      ScaffoldMessenger.of(t.element(find.byType(Scaffold).first)).clearSnackBars();
+      await t.pump(const Duration(seconds: 1));
+
+      // 8. wallet notice -> Explore screen opened on the wallet tab (read-only view)
+      await t.tap(find.textContaining('W x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(ExploreScreen), findsOneWidget);
+      expect(find.byType(WalletTab), findsOneWidget);
+      expect(find.text('ج928.50'), findsWidgets);
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+
+      // 9. merit notice -> Explore screen opened on the merits tab
+      await t.tap(find.textContaining('M x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(ExploreScreen), findsOneWidget);
+      expect(find.byType(MeritsTab), findsOneWidget);
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+
+      // 10. forum reply -> the real thread screen with the thread header
+      await t.tap(find.textContaining('F x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(ThreadScreen), findsOneWidget);
+      expect(find.text('أول موضوع'), findsOneWidget);
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+
+      // 11. points withdrawal result -> the points screen
+      await t.tap(find.textContaining('PT x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(PointsScreen), findsOneWidget);
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+
+      // 12. affiliates withdrawal result -> the affiliates screen
+      await t.tap(find.textContaining('AF x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(AffiliatesScreen), findsOneWidget);
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+
+      // 13. ads campaign result -> my campaigns screen with the campaign listed
+      await t.tap(find.textContaining('AD x').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.byType(MyCampaignsScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('campaign-7')), findsOneWidget);
+      notificationsNavigatorKey.currentState!.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byType(NotificationsList), findsOneWidget);
+
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 11));
       t.takeException();
