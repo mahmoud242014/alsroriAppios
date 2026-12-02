@@ -498,9 +498,19 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600, fontSize: 13)),
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Flexible(
+                              child: Text(name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13))),
+                          if (isTrue(c['author_verified'])) ...[
+                            const SizedBox(width: 3),
+                            const Icon(Icons.verified,
+                                size: 13, color: Color(0xFF1877F2)),
+                          ],
+                        ]),
                         if (body.isNotEmpty) Text(body),
                       ]),
                 )),
