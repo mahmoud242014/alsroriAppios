@@ -1,37 +1,86 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../utilities/ad_billing.dart';
 import 'ad_card.dart' show openAdTarget, adCta;
 import 'ad_video.dart';
 
 /// Full-screen sponsored page used inside the Reels pager and the Stories viewer.
-/// Display only: no view or click is reported (billing stays off).
-class FullScreenAd extends StatelessWidget {
+/// With a [placement] ('stories' or 'reels') and a real campaign_id the page bills through
+/// the site's own routes: one impression the first time the page is actually on screen
+/// (never on an off-screen build, never twice for one page), one click per real CTA tap.
+/// A null placement (offline fixtures, previews) or a fixture ad bills nothing.
+class FullScreenAd extends StatefulWidget {
   final Map ad;
   final VoidCallback? onTap;
   final VoidCallback? onClose; // stories show a close/skip control
   final Widget Function(String url)? imageBuilder;
 
-  /// False while the page is not the one on screen (the video pauses).
+  /// False while the page is not the one on screen (the video pauses, no impression is billed).
   final bool active;
 
-  const FullScreenAd({super.key, required this.ad, this.onTap, this.onClose, this.imageBuilder, this.active = true});
+  /// Billing placement the site records ('stories' | 'reels'). Null means display only.
+  final String? placement;
+
+  const FullScreenAd({super.key, required this.ad, this.onTap, this.onClose, this.imageBuilder, this.active = true, this.placement});
+
+  @override
+  State<FullScreenAd> createState() => _FullScreenAdState();
+}
+
+class _FullScreenAdState extends State<FullScreenAd> {
+  bool _impressionSent = false;
+
+  String get _campaignId => (widget.ad['campaign_id'] ?? '').toString();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeBillImpression());
+  }
+
+  @override
+  void didUpdateWidget(covariant FullScreenAd oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) _maybeBillImpression();
+  }
+
+  void _maybeBillImpression() {
+    if (_impressionSent || !mounted || !widget.active) return;
+    final placement = widget.placement;
+    if (placement == null || _campaignId.isEmpty) return;
+    _impressionSent = true;
+    billAdImpression(campaignId: _campaignId, placement: placement, eventId: newAdEventId());
+  }
+
+  void _billClick() {
+    final placement = widget.placement;
+    if (placement == null || _campaignId.isEmpty) return;
+    billAdClick(campaignId: _campaignId, eventId: newAdEventId());
+  }
 
   @override
   Widget build(BuildContext context) {
+    final ad = widget.ad;
     final image = (ad['image'] ?? '').toString();
     final video = (ad['video'] ?? '').toString();
     final cta = adCta(ad);
-    final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
+    final rawTap = widget.onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
+    final tap = rawTap == null
+        ? null
+        : () {
+            _billClick();
+            rawTap();
+          };
     return Container(
       key: const Key('full_screen_ad'),
       color: Colors.black,
       child: Stack(fit: StackFit.expand, children: [
         if (image.isNotEmpty)
-          imageBuilder != null
-              ? imageBuilder!(image)
+          widget.imageBuilder != null
+              ? widget.imageBuilder!(image)
               : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover),
-        if (video.isNotEmpty) AdVideo(key: ValueKey('ad-video-$video'), url: video, active: active),
+        if (video.isNotEmpty) AdVideo(key: ValueKey('ad-video-$video'), url: video, active: widget.active),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -53,11 +102,11 @@ class FullScreenAd extends StatelessWidget {
                   child: Text(tr('Sponsored'), style: const TextStyle(color: Colors.white, fontSize: 12)),
                 ),
                 const Spacer(),
-                if (onClose != null)
+                if (widget.onClose != null)
                   IconButton(
                     key: const Key('ad_close'),
                     icon: const Icon(Icons.close, color: Colors.white),
-                    onPressed: onClose,
+                    onPressed: widget.onClose,
                   ),
               ]),
               const Spacer(),
