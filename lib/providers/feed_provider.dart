@@ -135,10 +135,14 @@ final profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, 
 /// offline previews only) supplies one fixture ad so the layout can be exercised.
 const _adsFixture = bool.fromEnvironment('FX_ADS_FIXTURE');
 
-/// Production ad serving is OFF unless the app is built with --dart-define=ADS_LIVE=true.
-/// The server route (GET /feed/ads/placement) is non-billing; billing policy for app
-/// views and clicks is not approved yet, so release builds leave this flag off.
-const _adsLive = bool.fromEnvironment('ADS_LIVE');
+/// Production ad serving for stories and reels, approved by the owner. ON unless the app is
+/// built with --dart-define=ADS_LIVE=false. The placement route (GET /feed/ads/placement) is
+/// free; impressions and clicks bill through feed/ads/impression and feed/ads/click with a
+/// unique event id per display or tap (the server dedupes it). The newsfeed placement stays
+/// off until feed cards get real visibility billing (ADS_FEED_LIVE), so no view campaign
+/// delivers unbilled there.
+const _adsLive = bool.fromEnvironment('ADS_LIVE', defaultValue: true);
+const _adsFeedLive = bool.fromEnvironment('ADS_FEED_LIVE');
 
 class PlacementAdsNotifier extends Notifier<List<Map>> {
   final String place;
@@ -159,6 +163,7 @@ class PlacementAdsNotifier extends Notifier<List<Map>> {
       ];
     }
     if (!_adsLive) return const [];
+    if (place == 'newsfeed' && !_adsFeedLive) return const [];
     Future.microtask(_load);
     return const [];
   }
