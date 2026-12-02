@@ -343,7 +343,16 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: username)));
                 },
           leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '')),
-          title: Text((post['post_author_name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+          title: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+                child: Text((post['post_author_name'] ?? '').toString(),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600))),
+            if (isTrue(post['post_author_verified'])) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.verified, size: 14, color: Color(0xFF1877F2)),
+            ],
+          ]),
           subtitle: Text('${post['views'] ?? 0} ${tr('views')}'),
         ),
         if ((post['text_plain'] ?? '').toString().isNotEmpty)
