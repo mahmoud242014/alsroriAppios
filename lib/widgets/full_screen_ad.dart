@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../utilities/ad_billing.dart';
-import 'ad_card.dart' show openAdTarget, adCta;
+import 'ad_card.dart' show openAdTarget, adCta, adBody;
 import 'ad_video.dart';
 
 /// Full-screen sponsored page used inside the Reels pager and the Stories viewer.
@@ -30,6 +30,8 @@ class FullScreenAd extends StatefulWidget {
 
 class _FullScreenAdState extends State<FullScreenAd> {
   bool _impressionSent = false;
+  bool _videoFailed = false; /* AdVideo gave up after its retry */
+  bool _posterFailed = false; /* the poster image failed to load */
 
   String get _campaignId => (widget.ad['campaign_id'] ?? '').toString();
 
@@ -76,11 +78,55 @@ class _FullScreenAdState extends State<FullScreenAd> {
       key: const Key('full_screen_ad'),
       color: Colors.black,
       child: Stack(fit: StackFit.expand, children: [
-        if (image.isNotEmpty)
+        if (image.isNotEmpty && !_posterFailed)
           widget.imageBuilder != null
               ? widget.imageBuilder!(image)
-              : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover),
-        if (video.isNotEmpty) AdVideo(key: ValueKey('ad-video-$video'), url: video, active: widget.active),
+              : CachedNetworkImage(
+                  imageUrl: image,
+                  fit: BoxFit.cover,
+                  errorWidget: (context, url, error) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && !_posterFailed) setState(() => _posterFailed = true);
+                    });
+                    return const SizedBox.shrink();
+                  },
+                ),
+        if (video.isNotEmpty && !_videoFailed)
+          AdVideo(
+            key: ValueKey('ad-video-$video'),
+            url: video,
+            active: widget.active,
+            onFailed: () {
+              if (mounted) setState(() => _videoFailed = true);
+            },
+          ),
+        /* M46: never leave a featureless black page - when neither the poster
+           nor the video can show, present the ad as text + CTA instead. */
+        if ((video.isNotEmpty && _videoFailed || video.isEmpty) && (image.isEmpty || _posterFailed))
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.play_circle_outline, color: Colors.white54, size: 56),
+                const SizedBox(height: 16),
+                Text((ad['title'] ?? '').toString(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                if (adBody(ad).isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(adBody(ad),
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                ],
+                if (cta.isNotEmpty && tap != null) ...[
+                  const SizedBox(height: 16),
+                  FilledButton(key: const Key('ad_fallback_cta'), onPressed: tap, child: Text(cta)),
+                ],
+              ]),
+            ),
+          ),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
