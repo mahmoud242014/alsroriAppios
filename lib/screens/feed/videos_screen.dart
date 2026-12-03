@@ -215,22 +215,31 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _init() async {
-    final url = pickVideoSource(postMedia(widget.post));
-    if (url == null) {
+    final urls = pickVideoSources(postMedia(widget.post));
+    if (urls.isEmpty) {
       setState(() => _failed = true);
       return;
     }
     setState(() => _failed = false);
-    final c = VideoPlayerController.networkUrl(Uri.parse(url));
-    _c = c;
-    try {
-      await c.initialize();
+    /* each rendition the site lists, smallest first, with a time limit per try */
+    for (final url in urls) {
       if (!mounted) return;
-      setState(() {});
-      await c.play();
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      final c = VideoPlayerController.networkUrl(Uri.parse(url));
+      _c = c;
+      try {
+        await c.initialize().timeout(const Duration(seconds: 20));
+        if (!mounted) return;
+        setState(() {});
+        await c.play();
+        return;
+      } catch (_) {
+        if (_c == c) _c = null;
+        try {
+          await c.dispose();
+        } catch (_) {}
+      }
     }
+    if (mounted) setState(() => _failed = true);
   }
 
   @override
@@ -301,7 +310,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(tr('Could not play this video'), style: const TextStyle(color: Colors.white)),
                       const SizedBox(height: 8),
-                      OutlinedButton(onPressed: () { _c?.dispose(); _c = null; _init(); }, child: Text(tr('Retry'))),
+                      OutlinedButton(key: const Key('video_retry'), style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)), onPressed: () { _c?.dispose(); _c = null; _init(); }, child: Text(tr('Retry'), style: const TextStyle(color: Colors.white))),
                     ]),
                   )
                 : !ready
