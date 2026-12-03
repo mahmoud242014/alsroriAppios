@@ -57,9 +57,15 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
         final reserve = keyboard ? 0.0 : barHeight + safe;
         String c(String k) => (user.isNotEmpty && user[k] != null) ? user[k].toString() : '0';
         return Stack(children: [
-          // Same surface as the app's screens, so nothing black shows under the reserved strip.
-          Positioned.fill(child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)),
-          Positioned.fill(bottom: reserve, child: MediaQuery.removePadding(context: context, removeBottom: !keyboard, child: child)),
+          // Edge to edge: the screen fills the display; the dock floats over it and scroll views
+          // get its height as bottom padding.
+          Positioned.fill(
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                  padding: MediaQuery.of(context).padding.copyWith(bottom: keyboard ? MediaQuery.of(context).padding.bottom : reserve)),
+              child: child,
+            ),
+          ),
           if (!keyboard)
             Positioned(
               left: 0,
