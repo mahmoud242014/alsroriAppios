@@ -834,5 +834,14 @@
   "Choose one of your posts or paste its link.": "اختر أحد منشوراتك أو الصق رابط المنشور.",
   "You have no posts yet.": "لا توجد منشورات لديك بعد.",
   "Photo post": "منشور صورة",
-  "Video post": "منشور فيديو"
+  "Video post": "منشور فيديو",
+  "Send gift": "أرسل هدية",
+  "Gift sent": "تم إرسال الهدية",
+  "Gifts received": "الهدايا المستلمة",
+  "No gifts yet.": "لا توجد هدايا بعد.",
+  "Your points": "نقاطك",
+  "Choose a gift": "اختر هدية",
+  "Gifts are not available right now.": "الهدايا غير متاحة الآن.",
+  "You cannot send gifts right now.": "لا يمكنك إرسال الهدايا الآن.",
+  "Send this gift to {}? It costs {} points and they leave your balance right away.": "أرسل هذه الهدية إلى {}؟ تكلفتها {} نقطة وتُخصم من رصيدك فورًا."
 }
