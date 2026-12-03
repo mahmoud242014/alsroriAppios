@@ -843,5 +843,10 @@
   "Choose a gift": "اختر هدية",
   "Gifts are not available right now.": "الهدايا غير متاحة الآن.",
   "You cannot send gifts right now.": "لا يمكنك إرسال الهدايا الآن.",
-  "Send this gift to {}? It costs {} points and they leave your balance right away.": "أرسل هذه الهدية إلى {}؟ تكلفتها {} نقطة وتُخصم من رصيدك فورًا."
+  "Send this gift to {}? It costs {} points and they leave your balance right away.": "أرسل هذه الهدية إلى {}؟ تكلفتها {} نقطة وتُخصم من رصيدك فورًا.",
+  "Pokes": "الكزّات",
+  "Poke": "كزّ",
+  "Poke back": "ردّ الكزّة",
+  "Poked": "تمت الكزّة",
+  "Check your connection and try again": "تحقق من اتصالك وحاول مرة أخرى"
 }
