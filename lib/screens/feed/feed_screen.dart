@@ -26,6 +26,8 @@ import 'post_composer_screen.dart';
 import 'profile_screen.dart';
 import 'site_search_screen.dart';
 import '../../widgets/post_engagement.dart';
+import '../../widgets/feed_video_preview.dart';
+import '../../widgets/shared_post_origin.dart';
 import 'reels_screen.dart';
 import 'videos_screen.dart';
 import '../../providers/user_provider.dart';
@@ -699,6 +701,31 @@ class _PostCardState extends ConsumerState<PostCard> {
                       ? const TextStyle(fontSize: 22, height: 1.3)
                       : const TextStyle(fontSize: 15.5, height: 1.35)),
             ),
+          if (post['post_type'] == 'shared')
+            /* A share carries the original post in `origin` (absolute URLs);
+               without it the card showed only the sharer's line. The site
+               drops the share when the original is gone or invisible, so a
+               missing origin here is unexpected: show a quiet notice. */
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: post['origin'] is Map
+                  ? SharedPostOrigin(
+                      origin: post['origin'] as Map,
+                      photoBuilder: widget.photoBuilder)
+                  : Container(
+                      key: const Key('shared_origin_missing'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(tr('This post is not available'),
+                          style: const TextStyle(
+                              fontSize: 13, color: Colors.grey)),
+                    ),
+            ),
           if (photos.isNotEmpty)
             Stack(alignment: Alignment.center, children: [
               PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder, onDoubleTap: _doubleTapReact, galleryProvider: widget.galleryProvider, galleryFooter: _viewerFooter, galleryListenable: _viewerTick),
@@ -718,27 +745,40 @@ class _PostCardState extends ConsumerState<PostCard> {
               (post['post_type'] == 'reel' ||
                   post['post_type'] == 'video' ||
                   post['post_type'] == 'combo'))
-            InkWell(
+            AspectRatio(
               key: ValueKey('post-video-${post['post_id']}'),
-              onTap: () => Navigator.of(context).push(mediaRoute(
-                  (_) => post['post_type'] == 'reel'
-                      ? ReelsScreen(startPostId: post['post_id'].toString())
-                      : WatchScreen(post: post))),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Stack(fit: StackFit.expand, children: [
-                  Container(color: Colors.black),
-                  if ((postMedia(post)?['thumbnail'] ?? '')
-                      .toString()
-                      .isNotEmpty)
-                    CachedNetworkImage(
-                        imageUrl: postMedia(post)!['thumbnail'].toString(),
-                        fit: BoxFit.cover),
-                  const Center(
-                      child: Icon(Icons.play_circle_fill,
-                          color: Colors.white70, size: 56)),
-                ]),
-              ),
+              aspectRatio: 16 / 9,
+              child: pickVideoSource(postMedia(post)) != null
+                  /* Facebook-style muted autoplay preview; the poster stays
+                     behind it so the frame is never a flat black box. */
+                  ? FeedVideoPreview(
+                      videoUrl: pickVideoSource(postMedia(post))!,
+                      posterUrl: (postMedia(post)?['thumbnail'] ?? '').toString().isNotEmpty
+                          ? postMedia(post)!['thumbnail'].toString()
+                          : null,
+                      onTap: () => Navigator.of(context).push(mediaRoute(
+                          (_) => post['post_type'] == 'reel'
+                              ? ReelsScreen(startPostId: post['post_id'].toString())
+                              : WatchScreen(post: post))),
+                    )
+                  : InkWell(
+                      onTap: () => Navigator.of(context).push(mediaRoute(
+                          (_) => post['post_type'] == 'reel'
+                              ? ReelsScreen(startPostId: post['post_id'].toString())
+                              : WatchScreen(post: post))),
+                      child: Stack(fit: StackFit.expand, children: [
+                        Container(color: Colors.black),
+                        if ((postMedia(post)?['thumbnail'] ?? '')
+                            .toString()
+                            .isNotEmpty)
+                          CachedNetworkImage(
+                              imageUrl: postMedia(post)!['thumbnail'].toString(),
+                              fit: BoxFit.cover),
+                        const Center(
+                            child: Icon(Icons.play_circle_fill,
+                                color: Colors.white70, size: 56)),
+                      ]),
+                    ),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
