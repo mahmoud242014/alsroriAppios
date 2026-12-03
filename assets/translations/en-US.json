@@ -374,6 +374,7 @@
   "views": "views",
   "Pause": "Pause",
   "Play": "Play",
+  "Could not load comments": "Could not load comments",
   "Could not load replies": "Could not load replies",
   "Delete this comment?": "Delete this comment?",
   "Could not delete the comment": "Could not delete the comment",
