@@ -32,6 +32,10 @@ class _Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AutoTabsScaffold(
         extendBody: true,
+        transitionBuilder: (context, child, animation) => FadeTransition(
+          opacity: animation,
+          child: ShellDockInset(child: child),
+        ),
         routes: [for (final n in ['T0', 'T1', 'T2', 'T3', 'T4']) PageRouteInfo(n)],
         bottomNavigationBuilder: (_, tabsRouter) {
           shellTabs = tabsRouter;
@@ -105,6 +109,9 @@ void main() {
   testWidgets('shell tab page: a plain route over the shell has no dock, popping restores the shell dock only', (t) async {
     await boot(t);
     expect(docks(), 1);
+    final pad = t.widget<Padding>(find.byKey(const Key('shell_dock_inset')));
+    expect((pad.padding as EdgeInsets).bottom, RootDockOverlay.barHeight,
+        reason: 'tab content reserved above the shell dock');
     await t.tap(find.byKey(const Key('push_plain')));
     await t.pumpAndSettle();
     expect(docks(), 0);
