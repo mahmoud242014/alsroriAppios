@@ -16,6 +16,15 @@ import '../../utilities/feed_slots.dart';
 import '../../providers/feed_provider.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/full_screen_ad.dart';
+import '../../widgets/reaction_strip.dart' show reactionFace;
+import 'feed_screen.dart' show reactionVisuals;
+
+/// POST feed/story/react {media_id, story_id?, reaction}. Replaceable in tests.
+Future<Map<String, dynamic>> Function(String, Map<String, dynamic>) storyReactor =
+    (path, body) => sendAPIRequest(path, method: 'POST', body: body);
+
+/// The site's reaction set, in site order.
+const storyReactionTypes = ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'];
 
 /// Deletes one of the viewer's own story media items. Replaceable in tests.
 /// How long a story delete may take before its outcome is treated as unknown.
@@ -145,8 +154,46 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   bool _videoReady = false;
   bool _videoEnded = false;
   double _videoProgress = 0;
+  final Map<int, String> _picked = {};
+  final Map<int, String> _inFlight = {};
 
   List<dynamic> get _items => List<dynamic>.from(widget.group['items'] ?? []);
+
+  /* POST feed/story/react. The pick shows only after a definitive 200/success;
+     a 400 shows the site's message; an unknown outcome changes nothing and
+     never auto-resends (the viewer taps again). */
+  Future<void> _react(int mediaId, int storyId, String type) async {
+    if (_inFlight.containsKey(mediaId)) return;
+    _inFlight[mediaId] = type;
+    String? msg;
+    var ok = false;
+    try {
+      final r = await storyReactor('feed/story/react', {
+        'media_id': mediaId,
+        if (storyId > 0) 'story_id': storyId,
+        'reaction': type,
+      });
+      final b = r['body'];
+      if (r['statusCode'] == 200 && b is Map && b['status'] == 'success') {
+        ok = true;
+      } else if (b is Map && b['message'] != null) {
+        msg = b['message'].toString();
+      } else {
+        msg = tr('Something went wrong');
+      }
+    } catch (_) {
+      msg = tr('Check your connection and try again');
+    }
+    _inFlight.remove(mediaId);
+    if (!mounted) return;
+    setState(() {
+      if (ok) _picked[mediaId] = type;
+    });
+    if (msg != null) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  }
 
   @override
   void initState() {
@@ -315,6 +362,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     final isMe = widget.group['is_me'] == true;
     final viewsCount = item['views_count'] is int ? item['views_count'] as int : 0;
     final mediaId = item['media_id'] is int ? item['media_id'] as int : int.tryParse('${item['media_id']}') ?? 0;
+    final storyId = int.tryParse('${item['story_id'] ?? widget.group['story_id'] ?? 0}') ?? 0;
 
     return GestureDetector(
       onTapUp: (details) {
@@ -538,6 +586,47 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                         ),
                       if (caption.isNotEmpty)
                         Text(caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+          /* someone else's story: the site's reaction set, bottom right (after the caption so it is tappable) */
+          if (!isMe && mediaId > 0)
+            Positioned(
+              right: 12,
+              bottom: (caption.isNotEmpty || hasAudio) ? 96 : 24,
+              child: SafeArea(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final type in storyReactionTypes)
+                        Container(
+                          key: _picked[mediaId] == type
+                              ? Key('story_react_picked_$type')
+                              : null,
+                          decoration: _picked[mediaId] == type
+                              ? const BoxDecoration(
+                                  color: Colors.white24, shape: BoxShape.circle)
+                              : null,
+                          child: IconButton(
+                            key: Key('story_react_$type'),
+                            visualDensity: VisualDensity.compact,
+                            tooltip: reactionVisuals(type).$2,
+                            onPressed: () => _react(mediaId, storyId, type),
+                            icon: reactionFace(type, 22,
+                                fallback: Icon(reactionVisuals(type).$1,
+                                    size: 22, color: reactionVisuals(type).$3)),
+                          ),
+                        ),
                     ],
                   ),
                 ),
