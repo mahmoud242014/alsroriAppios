@@ -43,7 +43,7 @@ void dockSelect(DockItem item) {
       break;
     case DockItem.reels:
       tabs?.setActiveIndex(0);
-      openHomeSection('reels', (_) => const ReelsScreen());
+      openHomeSection('reels', (_) => const ReelsScreen(hideDock: true));
       break;
     case DockItem.explore:
       tabs?.setActiveIndex(0);
