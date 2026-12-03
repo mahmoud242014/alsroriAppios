@@ -62,7 +62,7 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
         return;
       }
       await c.setLooping(true);
-      await c.setVolume(0); /* ads never start with sound */
+      await c.setVolume(1); /* user asked for ad sound (voice note Dec 3) */
       if (!mounted || _c != c) return;
       setState(() => _ready = true);
       if (_on) await c.play();
@@ -120,7 +120,7 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
     final size = c.value.size;
     return SizedBox.expand(
       child: FittedBox(
-        fit: BoxFit.cover,
+        fit: BoxFit.contain, /* show the full creative, letterboxed (voice note Dec 3) */
         clipBehavior: Clip.hardEdge,
         child: SizedBox(width: size.width <= 0 ? 1 : size.width, height: size.height <= 0 ? 1 : size.height, child: VideoPlayer(c)),
       ),
