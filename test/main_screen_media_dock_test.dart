@@ -261,8 +261,8 @@ void main() {
       dockSelect(DockItem.reels);
       await settle();
       final pad2 = t.widget<Padding>(find.byKey(const Key('reels_dock_reserve')));
-      expect((pad2.padding as EdgeInsets).bottom, greaterThan(0), reason: 'dock-selected reels end above the bar');
-      expect(find.byType(FloatingDock), findsOneWidget);
+      expect((pad2.padding as EdgeInsets).bottom, 0, reason: 'dock-selected reels fill the screen');
+      expect(find.byType(FloatingDock), findsNothing, reason: 'dock hidden on reels');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 12));
       t.takeException();
