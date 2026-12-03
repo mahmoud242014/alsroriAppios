@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
 import 'package:alsrori_app/screens/feed/wallet_actions.dart';
 
@@ -58,32 +59,43 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('send money: gated, unknown and stale flags show the message and open no form', (t) async {
-    for (final caps in <dynamic>[
-      {'transfer': false, 'unavailable_message': 'Temporarily unavailable test'},
-      null,
-      {'transfer': 'true'},
-    ]) {
-      setWalletCaps(caps);
+  testWidgets('send money follows the site status switch (feed/money/status), not wallet capabilities', (t) async {
+    final fetched = <String>[];
+    Map<String, dynamic> body(Object? flag) => {'statusCode': 200, 'body': {'data': {'transfers_app_enabled': flag, 'gifts_app_enabled': 1}}};
+    final answers = <Future<Map<String, dynamic>> Function()>[
+      () async => body(0),
+      () async => body('yes'),
+      () async => {'statusCode': 500, 'body': {}},
+      () async => throw Exception('offline'),
+    ];
+    for (final a in answers) {
+      moneyStatusFetcher = (path) {
+        fetched.add(path);
+        return a();
+      };
+      setWalletCaps({'transfer': true}); /* capabilities saying yes must not open a closed switch */
       await pumpW(t, WalletActions(data: walletData, onChanged: () {}, post: fake, transfersAppEnabled: true));
       await t.tap(find.byKey(const Key('wallet_send')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('unavailable-dialog')), findsOneWidget);
-      // the dialog names the action that was closed (send), not only the generic text
-      expect(find.byKey(const ValueKey('unavailable-reason')), findsOneWidget);
-      expect(find.text('Sending money is temporarily unavailable in the app.'), findsOneWidget);
       expect(find.byType(SendMoneyScreen), findsNothing);
       await t.tap(find.byType(TextButton).last);
       await t.pumpAndSettle();
     }
     expect(calls, isEmpty);
-    // allowed
-    setWalletCaps({'transfer': true});
-    await pumpW(t, WalletActions(data: walletData, onChanged: () {}, post: fake, transfersAppEnabled: true));
-    await t.tap(find.byKey(const Key('wallet_send')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('unavailable-dialog')), findsNothing);
-    expect(find.byType(SendMoneyScreen), findsOneWidget);
+    expect(fetched.toSet(), {'feed/money/status'});
+    // switch on: opens the form even though the wallet payload carries no capabilities at all
+    for (final caps in <dynamic>[null, {'transfer': false}]) {
+      setWalletCaps(caps);
+      moneyStatusFetcher = (path) async => body(1);
+      await pumpW(t, WalletActions(data: walletData, onChanged: () {}, post: fake, transfersAppEnabled: true));
+      await t.tap(find.byKey(const Key('wallet_send')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('unavailable-dialog')), findsNothing);
+      expect(find.byType(SendMoneyScreen), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    }
+    expect(calls, isEmpty, reason: 'opening the form sends nothing');
   });
 
   testWidgets('convert: gated or unknown shows the message and posts nothing', (t) async {
