@@ -9,6 +9,8 @@ import '../../providers/feed_provider.dart';
 import '../../utilities/functions.dart';
 import 'feed_screen.dart' show PostCard;
 import 'edit_profile_screen.dart';
+import 'money_gifts.dart';
+import 'wallet_actions.dart' show openSendMoneyTo;
 import 'friends_screen.dart';
 import 'profile_tab_screen.dart';
 import '../../modals/report_modal.dart';
@@ -226,14 +228,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _actions(Map<String, dynamic> profile) {
+    /* GET feed/money/status app switches: send UI stays hidden unless the flag is 1 */
+    final money = ref.watch(moneyStatusProvider).value ?? const MoneyStatus();
     if (isTrue(profile['is_me']) || _friendship == 'me') {
       final ed = profile['editable'];
       if (ed is! Map) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(
             key: const ValueKey('edit-profile'),
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: Text(tr('Edit profile')),
@@ -244,10 +247,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               if (mounted) ref.invalidate(profileProvider(widget.username));
             },
           ),
-        ),
+          if (money.gifts)
+            OutlinedButton.icon(
+              key: const ValueKey('profile-gifts-received'),
+              icon: const Icon(Icons.card_giftcard, size: 18),
+              label: Text(tr('Gifts received')),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const ReceivedGiftsScreen())),
+            ),
+        ]),
       );
     }
     final buttons = <Widget>[];
+    if (money.transfers)
+      buttons.add(OutlinedButton.icon(
+        key: const ValueKey('profile-send-money'),
+        onPressed: _busy ? null : () => openSendMoneyTo(context, profile),
+        icon: const Icon(Icons.payments_outlined, size: 18),
+        label: Text(tr('Send money')),
+      ));
+    if (money.gifts)
+      buttons.add(OutlinedButton.icon(
+        key: const ValueKey('profile-send-gift'),
+        onPressed: () => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom),
+            child: SendGiftSheet(to: profile),
+          ),
+        ),
+        icon: const Icon(Icons.card_giftcard, size: 18),
+        label: Text(tr('Send gift')),
+      ));
     buttons.add(OutlinedButton.icon(
       key: const ValueKey('profile-message'),
       onPressed: _busy ? null : () => profileOpenChat(context, profile),
