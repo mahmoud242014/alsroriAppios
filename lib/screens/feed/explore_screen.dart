@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'ad_campaign_screens.dart' show setWalletCaps;
+import 'money_gifts.dart' show MoneyStatus, moneyStatusProvider;
 import 'wallet_actions.dart';
 import 'wallet_overview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -476,6 +477,7 @@ class WalletTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(walletProvider);
+    final money = ref.watch(moneyStatusProvider).value ?? const MoneyStatus();
     return RefreshIndicator(
       onRefresh: () async => ref.refresh(walletProvider.future),
       child: async.when(
@@ -498,7 +500,7 @@ class WalletTab extends ConsumerWidget {
               const SizedBox(height: 8),
               WalletOverview(data: d, onChanged: () => ref.invalidate(walletProvider)),
               const SizedBox(height: 8),
-              WalletActions(data: d, onChanged: () => ref.invalidate(walletProvider)),
+              WalletActions(data: d, onChanged: () => ref.invalidate(walletProvider), transfersAppEnabled: money.transfers),
               const SizedBox(height: 8),
               for (final t in tx.cast<Map>())
                 ListTile(
