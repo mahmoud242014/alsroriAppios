@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
+import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 
 /// Test hook: --dart-define=FX_COVER=<source> skips the picker (web fixture only).
 const _fxAdImage = String.fromEnvironment('FX_COVER');
@@ -67,6 +68,17 @@ bool capBlocked(String key) => walletCaps == null || _capsStale() || walletCaps!
 Future<Map<String, dynamic>> Function(String path) capsFetcher = (path) => sendAPIRequest(path);
 
 /// Refreshes the flags when they are unknown or stale, then answers like [capBlocked].
+/// Campaign create/edit/status/delete are closed only when GET feed/money/status says
+/// ads_app_enabled is not 1 (read fresh). An unreadable answer counts as closed.
+/// The older check against GET feed/wallet capabilities.ads_write is gone: the site never sent it.
+Future<bool> adsWriteClosed() async {
+  try {
+    return !MoneyStatus.fromBody(await moneyStatusFetcher('feed/money/status')).ads;
+  } catch (_) {
+    return true;
+  }
+}
+
 Future<bool> capBlockedRefreshing(String key) async {
   if (walletCaps == null || _capsStale()) {
     try {
@@ -324,7 +336,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (await capBlockedRefreshing('ads_write')) {
+    if (await adsWriteClosed()) {
       if (!mounted) return;
       await showUnavailable(context, 'ads_write');
       return;
@@ -556,7 +568,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
 /// Stop, resume or delete one of the viewer's own campaigns after an explicit confirmation.
 /// Returns true when the server accepted the change.
 Future<bool> campaignAction(BuildContext context, Map c, String action, {AdsPost? post}) async {
-  if (await capBlockedRefreshing('ads_write')) {
+  if (await adsWriteClosed()) {
     if (!context.mounted) return false;
     await showUnavailable(context, 'ads_write');
     return false;
