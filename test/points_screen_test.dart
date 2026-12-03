@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalletCaps;
 import 'package:alsrori_app/screens/feed/points_screen.dart';
@@ -19,7 +20,10 @@ const points = <String, dynamic>{
 };
 
 void main() {
-  setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
+  setUp(() {
+    setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true});
+    moneyStatusFetcher = (path) async => {'statusCode': 200, 'body': {'data': {'ads_app_enabled': 1, 'transfers_app_enabled': 1}}};
+  });
   testWidgets('points page shows balance, money value, limit, rules and signed history', (t) async {
     t.view.physicalSize = const Size(1200, 6000);
     t.view.devicePixelRatio = 3;
