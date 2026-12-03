@@ -375,6 +375,7 @@
   "views": "مشاهدة",
   "Pause": "إيقاف مؤقت",
   "Play": "تشغيل",
+  "Could not load comments": "تعذّر تحميل التعليقات",
   "Could not load replies": "تعذّر تحميل الردود",
   "Delete this comment?": "حذف هذا التعليق؟",
   "Could not delete the comment": "تعذّر حذف التعليق",
