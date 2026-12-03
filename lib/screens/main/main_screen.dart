@@ -18,6 +18,7 @@ import '../../utilities/functions.dart';
 import '../../providers/feed_provider.dart';
 import '../../utilities/notification_seen.dart';
 import '../../widgets/tab_navigator.dart';
+import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
 import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
 import '../feed/explore_screen.dart';
@@ -194,6 +195,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     final $user = ref.watch(userProvider);
     return AutoTabsScaffold(
       extendBody: true,
+      /* Keep every tab's content above the floating dock: the inset wraps the
+         tab body (not the dock) and collapses exactly when the dock hides. */
+      transitionBuilder: (context, child, animation) => FadeTransition(
+        opacity: animation,
+        child: ShellDockInset(child: child),
+      ),
       routes: [
         FeedRoute(),
         ChatsRoute(),
@@ -304,6 +311,59 @@ class _ShellDockGateState extends State<ShellDockGate> {
 
   @override
   Widget build(BuildContext context) => _hide ? const SizedBox.shrink() : widget.child;
+}
+
+/// Reserves the floating dock's height at the bottom of every tab, so list
+/// ends, CTAs and input rows are never under it. Collapses while a media route
+/// fills the home tab, exactly when [ShellDockGate] hides the dock itself.
+class ShellDockInset extends StatefulWidget {
+  final Widget child;
+  const ShellDockInset({super.key, required this.child});
+
+  @override
+  State<ShellDockInset> createState() => _ShellDockInsetState();
+}
+
+class _ShellDockInsetState extends State<ShellDockInset> {
+  bool _shown = true;
+
+  void _check() {
+    if (!mounted) return;
+    final shown = !(homeFullScreen.value && mediaRouteOnScreen());
+    if (shown != _shown) setState(() => _shown = shown);
+  }
+
+  void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+
+  @override
+  void initState() {
+    super.initState();
+    homeFullScreen.addListener(_later);
+    _later();
+  }
+
+  @override
+  void didUpdateWidget(ShellDockInset old) {
+    super.didUpdateWidget(old);
+    _later();
+  }
+
+  @override
+  void dispose() {
+    homeFullScreen.removeListener(_later);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        key: const Key('shell_dock_inset'),
+        padding: EdgeInsets.only(
+            bottom: _shown
+                ? RootDockOverlay.barHeight +
+                    MediaQuery.viewPaddingOf(context).bottom
+                : 0),
+        child: widget.child,
+      );
 }
 
 /// Floating glass bottom dock, matching the website's mobile floating dock
