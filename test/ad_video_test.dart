@@ -48,10 +48,10 @@ void main() {
     await t.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('a video ad opens that exact url, muted, looping, and plays while active', (t) async {
+  testWidgets('a video ad opens that exact url, with sound, looping, and plays while active', (t) async {
     await show(t, const FullScreenAd(ad: _ad));
     expect(fake.urls.values.toList(), ['https://example.invalid/ad.mp4']);
-    expect(fake.volumes.values.single, 0);
+    expect(fake.volumes.values.single, 1.0); /* user asked for ad sound (voice note Dec 3) */
     expect(fake.looping.values.single, true);
     expect(fake.playingNow.length, 1);
     await t.pumpWidget(const SizedBox());
@@ -135,7 +135,7 @@ void main() {
   });
 
   for (final f in [const Size(100, 200), const Size(200, 100), const Size(160, 90), const Size(90, 160)]) {
-    testWidgets('simulated ${f.width.toInt()}x${f.height.toInt()} frame covers the whole 320x566 ad page (BoxFit.cover)', (t) async {
+    testWidgets('simulated ${f.width.toInt()}x${f.height.toInt()} frame fits fully visible inside the 320x566 ad page (BoxFit.contain)', (t) async {
       fake.frame = f;
       t.view.physicalSize = const Size(320, 566);
       t.view.devicePixelRatio = 1;
@@ -143,11 +143,13 @@ void main() {
       await show(t, const FullScreenAd(ad: _ad));
       final tl = t.getTopLeft(find.byType(VideoPlayer));
       final br = t.getBottomRight(find.byType(VideoPlayer));
-      expect(tl.dx, lessThanOrEqualTo(0.01));
-      expect(tl.dy, lessThanOrEqualTo(0.01));
-      expect(br.dx, greaterThanOrEqualTo(320 - 0.01));
-      expect(br.dy, greaterThanOrEqualTo(566 - 0.01));
-      // aspect ratio preserved (no stretching)
+      /* contain: the whole creative is visible, letterboxed and centered, aspect preserved */
+      final scale = [320 / f.width, 566 / f.height].reduce((a, b) => a < b ? a : b);
+      final w = f.width * scale, h = f.height * scale;
+      expect(br.dx - tl.dx, closeTo(w, 0.5));
+      expect(br.dy - tl.dy, closeTo(h, 0.5));
+      expect(tl.dx, closeTo((320 - w) / 2, 0.5));
+      expect(tl.dy, closeTo((566 - h) / 2, 0.5));
       expect((br.dx - tl.dx) / (br.dy - tl.dy), closeTo(f.width / f.height, 0.001));
       await t.pumpWidget(const SizedBox());
     });
