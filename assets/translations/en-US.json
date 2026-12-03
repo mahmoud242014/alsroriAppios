@@ -742,5 +742,15 @@
   "Choose one of your posts or paste its link.": "Choose one of your posts or paste its link.",
   "You have no posts yet.": "You have no posts yet.",
   "Photo post": "Photo post",
-  "Video post": "Video post"
+  "Video post": "Video post",
+  "Send gift": "Send gift",
+  "Gift sent": "Gift sent",
+  "Gifts received": "Gifts received",
+  "No gifts yet.": "No gifts yet.",
+  "Your points": "Your points",
+  "Load more": "Load more",
+  "Choose a gift": "Choose a gift",
+  "Gifts are not available right now.": "Gifts are not available right now.",
+  "You cannot send gifts right now.": "You cannot send gifts right now.",
+  "Send this gift to {}? It costs {} points and they leave your balance right away.": "Send this gift to {}? It costs {} points and they leave your balance right away."
 }
