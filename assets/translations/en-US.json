@@ -752,5 +752,10 @@
   "Choose a gift": "Choose a gift",
   "Gifts are not available right now.": "Gifts are not available right now.",
   "You cannot send gifts right now.": "You cannot send gifts right now.",
-  "Send this gift to {}? It costs {} points and they leave your balance right away.": "Send this gift to {}? It costs {} points and they leave your balance right away."
+  "Send this gift to {}? It costs {} points and they leave your balance right away.": "Send this gift to {}? It costs {} points and they leave your balance right away.",
+  "Pokes": "Pokes",
+  "Poke": "Poke",
+  "Poke back": "Poke back",
+  "Poked": "Poked",
+  "Check your connection and try again": "Check your connection and try again"
 }
