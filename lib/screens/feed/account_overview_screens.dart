@@ -162,7 +162,7 @@ class MySettingsScreen extends StatelessWidget {
           final notifs = (d['notifications'] as Map?) ?? {};
           final sec = (d['security'] as Map?) ?? {};
           final name = '${account['user_firstname'] ?? ''} ${account['user_lastname'] ?? ''}'.trim();
-          return ListView(padding: EdgeInsets.only(bottom: 110 + MediaQuery.paddingOf(context).bottom), children: [
+          return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
             const _ReadOnlyNote(),
             _Section(tr('Account'), [
               if (name.isNotEmpty) _row(tr('Name'), name),
@@ -238,7 +238,7 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
         loader: widget.loader ?? loadCampaigns,
         builder: (d) {
           final list = (d['campaigns'] as List?) ?? const [];
-          return ListView(padding: EdgeInsets.only(bottom: 110 + MediaQuery.paddingOf(context).bottom), children: [
+          return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
