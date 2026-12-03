@@ -28,6 +28,18 @@ String? pickVideoSource(dynamic media) {
   return null;
 }
 
+/// Every distinct playable URL of a reel/video, in the same order as [pickVideoSource]. The player tries them
+/// in turn, so one missing rendition does not leave the reel unplayable.
+List<String> pickVideoSources(dynamic media) {
+  if (media is! Map) return const [];
+  final out = <String>[];
+  for (final k in ['source_720p', 'source_480p', 'source_360p', 'source_240p', 'source']) {
+    final v = media[k]?.toString() ?? '';
+    if (v.isNotEmpty && !out.contains(v)) out.add(v);
+  }
+  return out;
+}
+
 /// The reel/video media map of a post, or null.
 Map? postMedia(dynamic post) {
   final m = post['reel'] ?? post['video'];
@@ -218,6 +230,8 @@ void showCommentsSheet(BuildContext context, String postId,
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    /* above the shell's floating dock, so the composer is never covered by it */
+    useRootNavigator: true,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     clipBehavior: Clip.antiAlias,
@@ -739,7 +753,17 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   },
                   error: (e, _) {
                     if (_lastItems != null) return _commentsList(_lastItems!, scroll);
-                    return Center(child: Text('$e'));
+                    return Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr('Could not load comments'), key: const Key('comments_load_error')),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          key: const Key('comments_retry'),
+                          onPressed: () => ref.invalidate(postCommentsProvider(widget.postId)),
+                          child: Text(tr('Retry')),
+                        ),
+                      ]),
+                    );
                   },
                   data: (items) {
                     _lastItems = items;
