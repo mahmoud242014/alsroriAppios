@@ -10,12 +10,15 @@ final _off = ValueNotifier<bool>(false);
 
 void main() {
   double inset(WidgetTester t) {
-    final p = t.widget<Padding>(
-        find.byKey(const Key('shell_dock_inset'), skipOffstage: false));
-    return (p.padding as EdgeInsets).bottom;
+    /* edge to edge: nothing is reserved; the dock height arrives as media-query bottom padding */
+    final q = t.widget<MediaQuery>(find.descendant(
+        of: find.byKey(const Key('shell_dock_inset'), skipOffstage: false),
+        matching: find.byType(MediaQuery, skipOffstage: false),
+        skipOffstage: false).first);
+    return q.data.padding.bottom;
   }
 
-  testWidgets('tab content is reserved above the dock', (t) async {
+  testWidgets('dock height reaches scroll views as bottom padding (nothing reserved)', (t) async {
     t.view.physicalSize = const Size(360, 700);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -25,6 +28,7 @@ void main() {
     await t.pump(); /* the post-frame visibility check */
     expect(inset(t), RootDockOverlay.barHeight,
         reason: 'safe area is 0 in tests, so the reserve is the bar height');
+    expect(t.getSize(find.byType(Center).first).height, 700, reason: 'content fills the whole screen, nothing reserved under the dock');
   });
 
   testWidgets('a media route on the home tab collapses the inset, popping restores it',
