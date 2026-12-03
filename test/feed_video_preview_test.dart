@@ -1,0 +1,132 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+import 'package:alsrori_app/widgets/feed_video_preview.dart';
+
+/// Records what the app asks the player to do. Simulated: no real decoding or network.
+class _FakePlayer extends VideoPlayerPlatform {
+  int next = 1;
+  bool failCreate = false;
+  final urls = <int, String>{};
+  final volumes = <int, double>{};
+  final looping = <int, bool>{};
+  final playing = <int, bool>{};
+  final disposed = <int>{};
+  final _ctrl = <int, StreamController<VideoEvent>>{};
+
+  @override
+  Future<void> init() async {}
+  @override
+  Future<int?> create(DataSource dataSource) async => _make(dataSource.uri ?? '');
+  @override
+  Future<int?> createWithOptions(VideoCreationOptions options) async =>
+      _make(options.dataSource.uri ?? '');
+  int _make(String uri) {
+    if (failCreate) throw StateError('no decoder');
+    final id = next++;
+    urls[id] = uri;
+    playing[id] = false;
+    final c = StreamController<VideoEvent>();
+    _ctrl[id] = c;
+    scheduleMicrotask(() => c.add(VideoEvent(
+        eventType: VideoEventType.initialized,
+        size: const Size(160, 90),
+        duration: const Duration(seconds: 10))));
+    return id;
+  }
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) => _ctrl[playerId]!.stream;
+  @override
+  Future<void> play(int playerId) async { playing[playerId] = true; }
+  @override
+  Future<void> pause(int playerId) async { playing[playerId] = false; }
+  @override
+  Future<void> setVolume(int playerId, double volume) async { volumes[playerId] = volume; }
+  @override
+  Future<void> setLooping(int playerId, bool loop) async { looping[playerId] = loop; }
+  @override
+  Future<void> dispose(int playerId) async { disposed.add(playerId); playing[playerId] = false; }
+  @override
+  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {}
+  @override
+  Future<Duration> getPosition(int playerId) async => Duration.zero;
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async {}
+  @override
+  Widget buildView(int playerId) => const SizedBox();
+  @override
+  Widget buildViewWithOptions(VideoViewOptions options) => const SizedBox();
+}
+
+void main() {
+  setUpAll(() {
+    VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 30; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+    }
+  }
+
+  testWidgets('a visible feed video autoplays muted and looping (GIF-like preview)', (t) async {
+    final fake = _FakePlayer();
+    VideoPlayerPlatform.instance = fake;
+    await t.pumpWidget(const MaterialApp(
+      home: Scaffold(body: FeedVideoPreview(videoUrl: 'http://x.test/v.mp4')),
+    ));
+    await settle(t);
+    expect(fake.urls.values, contains('http://x.test/v.mp4'));
+    final id = fake.urls.keys.first;
+    expect(fake.volumes[id], 0.0, reason: 'feed previews stay muted');
+    expect(fake.looping[id], isTrue);
+    expect(fake.playing[id], isTrue, reason: 'autoplays while on screen');
+    expect(find.byIcon(Icons.volume_off), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('scrolling the video off screen frees the player', (t) async {
+    final fake = _FakePlayer();
+    VideoPlayerPlatform.instance = fake;
+    final ctrl = ScrollController();
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        /* a big cacheExtent keeps the video MOUNTED while fully off screen, so only
+           the visibility callback can free its player (unmount would mask a miss) */
+        body: ListView(controller: ctrl, cacheExtent: 2000, children: const [
+          SizedBox(height: 400, child: FeedVideoPreview(videoUrl: 'http://x.test/v.mp4')),
+          SizedBox(height: 2000),
+        ]),
+      ),
+    ));
+    await settle(t);
+    expect(fake.urls, isNotEmpty);
+    final id = fake.urls.keys.first;
+    expect(fake.disposed, isNot(contains(id)));
+    ctrl.jumpTo(700);
+    await settle(t);
+    expect(fake.disposed, contains(id), reason: 'an off-screen feed video must not hold a player');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a video that cannot load keeps the poster/icon state and never throws', (t) async {
+    final fake = _FakePlayer()..failCreate = true;
+    VideoPlayerPlatform.instance = fake;
+    FeedVideoPreview.initTimeout = const Duration(milliseconds: 300);
+    addTearDown(() => FeedVideoPreview.initTimeout = const Duration(seconds: 10));
+    await t.pumpWidget(const MaterialApp(
+      home: Scaffold(body: FeedVideoPreview(videoUrl: 'http://x.test/bad.mp4')),
+    ));
+    await settle(t);
+    expect(t.takeException(), isNull);
+    expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+}
