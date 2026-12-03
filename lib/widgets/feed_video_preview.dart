@@ -1,0 +1,157 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+
+/// Facebook-style inline feed video: a muted, looping autoplay preview while the
+/// post is mostly on screen (GIF-like), the poster behind it so the frame is
+/// never a flat black box. A tap opens the full player with sound.
+class FeedVideoPreview extends StatefulWidget {
+  final String videoUrl;
+  final String? posterUrl;
+  final VoidCallback? onTap;
+
+  const FeedVideoPreview({super.key, required this.videoUrl, this.posterUrl, this.onTap});
+
+  /// Test seam: how long an initialize may take before it counts as failed.
+  @visibleForTesting
+  static Duration initTimeout = const Duration(seconds: 10);
+
+  @override
+  State<FeedVideoPreview> createState() => _FeedVideoPreviewState();
+}
+
+class _FeedVideoPreviewState extends State<FeedVideoPreview> {
+  VideoPlayerController? _c;
+  bool _ready = false;
+  bool _failed = false;
+  bool _visible = false;
+  int _attempts = 0;
+  String? _posterFile;
+  static final Map<String, String?> _posterCache = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPoster();
+  }
+
+  Future<void> _loadPoster() async {
+    if ((widget.posterUrl ?? '').isNotEmpty) return;
+    if (_posterCache.containsKey(widget.videoUrl)) {
+      _posterFile = _posterCache[widget.videoUrl];
+      if (mounted) setState(() {});
+      return;
+    }
+    try {
+      final f = await VideoThumbnail.thumbnailFile(video: widget.videoUrl, imageFormat: ImageFormat.JPEG, quality: 60);
+      _posterCache[widget.videoUrl] = f;
+      _posterFile = f;
+      if (mounted) setState(() {});
+    } catch (_) {
+      _posterCache[widget.videoUrl] = null; /* no poster: the icon state stays, same as before */
+    }
+  }
+
+  Future<void> _start() async {
+    if (_ready || _failed) {
+      if (_ready) _c?.play();
+      return;
+    }
+    if (_c != null) return; /* init in flight */
+    _attempts++;
+    final c = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
+    _c = c;
+    try {
+      await c.initialize().timeout(FeedVideoPreview.initTimeout);
+      if (!mounted || _c != c) {
+        if (_c != c) await c.dispose();
+        return;
+      }
+      await c.setLooping(true);
+      await c.setVolume(0); /* feed previews are muted by design */
+      if (!mounted || _c != c) return;
+      setState(() => _ready = true);
+      if (_visible) await c.play();
+    } catch (_) {
+      if (!mounted || _c != c) return;
+      if (_attempts < 2) {
+        c.dispose().catchError((_) {}); /* never await: a stuck teardown must not block the retry */
+        _c = null;
+        if (_visible) _start();
+      } else {
+        c.dispose().catchError((_) {});
+        _c = null;
+        setState(() => _failed = true); /* poster + icon stay, a tap still opens the full player */
+      }
+    }
+  }
+
+  void _stop() {
+    final c = _c;
+    if (c == null) return;
+    c.pause();
+    c.dispose().catchError((_) {});
+    _c = null;
+    if (_ready && mounted) setState(() => _ready = false);
+  }
+
+  void _onVisibility(VisibilityInfo info) {
+    final v = info.visibleFraction >= 0.6;
+    if (info.visibleFraction <= 0.2) {
+      _visible = false;
+      _stop(); /* fully off screen: free the player, the feed can hold many videos */
+    } else if (v != _visible) {
+      _visible = v;
+      if (v) _start();
+    }
+  }
+
+  @override
+  void dispose() {
+    final c = _c;
+    _c = null;
+    c?.dispose().catchError((_) {});
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    return VisibilityDetector(
+      key: Key('feed-video-vis-${widget.videoUrl}'),
+      onVisibilityChanged: _onVisibility,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Stack(fit: StackFit.expand, children: [
+          Container(color: Colors.black),
+          if ((widget.posterUrl ?? '').isNotEmpty)
+            CachedNetworkImage(imageUrl: widget.posterUrl!, fit: BoxFit.cover)
+          else if (_posterFile != null)
+            Image.file(File(_posterFile!), fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          if (_ready && c != null)
+            Center(
+              child: AspectRatio(
+                aspectRatio: c.value.aspectRatio > 0 ? c.value.aspectRatio : 16 / 9,
+                child: VideoPlayer(c),
+              ),
+            ),
+          if (!_ready)
+            const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
+          if (_ready)
+            const Positioned(
+              right: 8,
+              bottom: 8,
+              child: Icon(Icons.volume_off, color: Colors.white70, size: 18),
+            ),
+        ]),
+      ),
+    );
+  }
+}
