@@ -14,6 +14,10 @@ const _fxAdVideo = String.fromEnvironment('FX_AD_VIDEO');
 /// The pages, groups and events the viewer administers (GET feed/ads/targets). Replaceable in tests.
 Future<Map<String, dynamic>> Function(String path) adsTargetsFetcher = (path) => sendAPIRequest(path);
 
+/// The viewer's own posts for the post target picker (GET feed/ads/my_posts). Replaceable in tests.
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> query) adsMyPostsFetcher =
+    (path, query) => sendAPIRequest(path, queryParameters: query);
+
 /// Picks and uploads one ad video through the site's chunked upload. Replaceable in tests.
 Future<String?> Function(BuildContext context, void Function(bool) busy) adVideoPicker = _defaultAdVideoPicker;
 
@@ -130,8 +134,9 @@ String _fmtDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.t
 
 /// Create or edit an ad campaign through feed/ads/campaign(/edit), which runs the
 /// site's own campaign rules. The server checks the wallet balance, the minimum
-/// budget and the approval setting. Pages, groups and events as ad targets are not
-/// in the app yet (link and post targets only). Nothing is charged by saving:
+/// budget and the approval setting. A target is picked from the viewer's own
+/// pages, groups, events or posts (feed/ads/targets, feed/ads/my_posts), or a
+/// link is pasted. Nothing is charged by saving:
 /// the site bills the wallet per view or click once the campaign runs.
 class CampaignFormScreen extends StatefulWidget {
   final Map? campaign;
@@ -150,6 +155,9 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   Map<String, List<Map>>? _targets; // pages / groups / events the viewer administers
   bool _targetsLoading = false;
   String? _targetsError;
+  List<Map>? _myPosts; // the viewer's own posts, for the post target picker
+  bool _myPostsLoading = false;
+  String? _myPostsError;
   bool _allowMessages = true;
   bool _busy = false, _uploading = false;
   String? _error, _reach;
@@ -176,6 +184,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
       _target = int.tryParse(tid) != null ? tid : '';
       _video = c['ads_video']?.toString() ?? '';
       if (_type == 'page' || _type == 'group' || _type == 'event') WidgetsBinding.instance.addPostFrameCallback((_) => _loadTargets());
+      if (_type == 'post') WidgetsBinding.instance.addPostFrameCallback((_) => _loadMyPosts());
       _gender = c['audience_gender']?.toString() ?? 'all';
       _rel = c['audience_relationship']?.toString() ?? 'all';
       _start = DateTime.tryParse('${c['campaign_start_date']}');
@@ -238,6 +247,41 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     });
   }
 
+  Future<void> _loadMyPosts() async {
+    if (_myPostsLoading) return;
+    setState(() {
+      _myPostsLoading = true;
+      _myPostsError = null;
+    });
+    List<Map>? got;
+    String? err;
+    try {
+      final r = await adsMyPostsFetcher('feed/ads/my_posts', {'offset': '0'});
+      final d = r['statusCode'] == 200 && r['body'] is Map ? r['body']['data'] : null;
+      if (d is List) {
+        got = [for (final e in d) if (e is Map) e];
+      } else {
+        err = tr('Could not load. Try again later.');
+      }
+    } catch (_) {
+      err = tr('Could not load. Try again later.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _myPostsLoading = false;
+      _myPosts = got ?? _myPosts;
+      _myPostsError = err;
+    });
+  }
+
+  String _myPostLabel(Map e) {
+    final tx = decodeHtmlEntities('${e['text'] ?? ''}').trim();
+    if (tx.isNotEmpty) return tx.length <= 60 ? tx : '${tx.substring(0, 60)}…';
+    if (isTrue(e['has_video'])) return tr('Video post');
+    if (isTrue(e['has_photo'])) return tr('Photo post');
+    return tr('Post');
+  }
+
   String get _targetKind => _type == 'page' ? 'pages' : _type == 'group' ? 'groups' : 'events';
   String _targetId(Map e) => '${e[_type == 'page' ? 'page_id' : _type == 'group' ? 'group_id' : 'event_id']}';
   String _targetName(Map e) => decodeHtmlEntities('${e[_type == 'page' ? 'page_title' : _type == 'group' ? 'group_title' : 'event_title'] ?? e[_type == 'page' ? 'page_name' : _type == 'group' ? 'group_name' : 'event_title'] ?? ''}');
@@ -293,6 +337,9 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     }
     if ((_type == 'page' || _type == 'group' || _type == 'event') && int.tryParse(_target) == null) {
       return setState(() => _error = tr(_type == 'page' ? 'Choose one of your pages.' : _type == 'group' ? 'Choose one of your groups.' : 'Choose one of your events.'));
+    }
+    if (_type == 'post' && _t('url').text.trim().isEmpty) {
+      return setState(() => _error = tr('Choose one of your posts or paste its link.'));
     }
     if (_type != 'post' && _image.isEmpty && _video.isEmpty) {
       return setState(() => _error = tr('Add an image or a video for your ad.'));
@@ -391,6 +438,43 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     );
   }
 
+  /// The viewer's own posts (GET feed/ads/my_posts): picking one fills the
+  /// post link below; the link field stays for a link the picker cannot list.
+  Widget _myPostsPicker() {
+    if (_myPostsLoading) return const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator(key: ValueKey('ad-myposts-loading')));
+    if (_myPostsError != null || _myPosts == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Expanded(child: Text(_myPostsError ?? tr('Could not load. Try again later.'), key: const ValueKey('ad-myposts-error'))),
+          TextButton(key: const ValueKey('ad-myposts-retry'), onPressed: _loadMyPosts, child: Text(tr('Retry'))),
+        ]),
+      );
+    }
+    final items = [for (final e in _myPosts!) if ('${e['url'] ?? ''}'.isNotEmpty) e];
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(tr('You have no posts yet.'), key: const ValueKey('ad-myposts-empty')),
+      );
+    }
+    final current = _t('url').text.trim();
+    final urls = [for (final e in items) '${e['url']}'];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<String>(
+        key: const ValueKey('ad-myposts'),
+        initialValue: urls.contains(current) ? current : null,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: tr('One of my posts'), border: const OutlineInputBorder()),
+        items: [for (final e in items) DropdownMenuItem(value: '${e['url']}', child: Text(_myPostLabel(e), overflow: TextOverflow.ellipsis))],
+        onChanged: (v) => setState(() {
+          if (v != null) _t('url').text = v;
+        }),
+      ),
+    );
+  }
+
   Widget _dateBtn(String key, String label, DateTime? d, bool start) => Expanded(
         child: OutlinedButton(
           key: ValueKey(key),
@@ -404,7 +488,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     final info = widget.info ?? const {};
     return Scaffold(
       appBar: AppBar(title: Text(_edit ? tr('Edit campaign') : tr('New campaign'))),
-      body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 110 + MediaQuery.paddingOf(context).bottom), children: [
+      body: ListView(padding: const EdgeInsets.all(16), children: [
         if (info['wallet_balance_formatted'] != null)
           Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('${tr('Wallet balance')}: ${info['wallet_balance_formatted']}', style: const TextStyle(fontWeight: FontWeight.w700))),
         _tf('title', 'Campaign title'),
@@ -418,8 +502,13 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
           _type = v;
           _target = '';
           if ((v == 'page' || v == 'group' || v == 'event') && _targets == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTargets());
+          if (v == 'post' && _myPosts == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMyPosts());
         }),
-        if (_type == 'url' || _type == 'post') _tf('url', _type == 'url' ? 'Link (https://...)' : 'Post link', type: TextInputType.url),
+        if (_type == 'url') _tf('url', 'Link (https://...)', type: TextInputType.url),
+        if (_type == 'post') ...[
+          _myPostsPicker(),
+          _tf('url', 'Post link', type: TextInputType.url),
+        ],
         if (_type == 'page' || _type == 'group' || _type == 'event') _targetPicker(),
         _tf('ads_title', 'Ad title'),
         _tf('desc', 'Ad description', lines: 3),
