@@ -74,7 +74,7 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     const w = <String, dynamic>{'pin_set': false, 'balance': 10, 'balance_formatted': 'ج10.00', 'transfer': {'enabled': true, 'max': 5, 'max_formatted': 'ج5.00'}, 'convert_sources': []};
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: WalletActions(data: w, onChanged: () {}))));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: WalletActions(data: w, onChanged: () {}, transfersAppEnabled: true))));
     await t.tap(find.byKey(const Key('wallet_send')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('pin_first_dialog')), findsOneWidget);
