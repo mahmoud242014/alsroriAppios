@@ -1,0 +1,404 @@
+import 'dart:ui' as ui;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../common/config.dart' show apiURL;
+import '../../utilities/functions.dart';
+import 'ad_campaign_screens.dart' show AdsPost, adsErrorText, defaultAdsPost;
+
+String _s(dynamic v) => v == null ? '' : v.toString();
+double _n(dynamic v) => v is num ? v.toDouble() : (double.tryParse(_s(v)) ?? 0);
+bool _on(dynamic v) => v == true || v == 1 || v == '1';
+String _plain(double v) =>
+    (v - v.roundToDouble()).abs() < 1e-9 ? v.round().toString() : v.toString();
+
+/// The site's gift images can come back as site-relative paths.
+String giftImageUrl(dynamic v) {
+  final u = _s(v);
+  if (u.isEmpty) return '';
+  return u.startsWith('http') ? u : '$apiURL/$u';
+}
+
+/// App switches from GET feed/money/status. A missing, malformed or failed fetch
+/// stays OFF: send UI is hidden unless the *_app_enabled flag is 1. The server
+/// enforces its own gate regardless; these flags only decide visibility.
+class MoneyStatus {
+  final bool transfers, gifts;
+  const MoneyStatus({this.transfers = false, this.gifts = false});
+  factory MoneyStatus.fromBody(Map<String, dynamic> r) {
+    if (r['statusCode'] != 200 || r['body'] is! Map) return const MoneyStatus();
+    final d = (r['body'] as Map)['data'];
+    if (d is! Map) return const MoneyStatus();
+    return MoneyStatus(
+      transfers: _on(d['transfers_app_enabled']),
+      gifts: _on(d['gifts_app_enabled']),
+    );
+  }
+}
+
+/// Replaceable in tests.
+Future<Map<String, dynamic>> Function(String path) moneyStatusFetcher =
+    (path) => sendAPIRequest(path);
+
+final moneyStatusProvider = FutureProvider.autoDispose<MoneyStatus>((ref) async {
+  try {
+    return MoneyStatus.fromBody(await moneyStatusFetcher('feed/money/status'));
+  } catch (_) {
+    return const MoneyStatus();
+  }
+});
+
+/// Replaceable in tests.
+Future<Map<String, dynamic>> Function(String path) giftsFetcher =
+    (path) => sendAPIRequest(path);
+
+/// Replaceable in tests.
+Future<Map<String, dynamic>> Function(String path, Map<String, String> query)
+    giftsReceivedFetcher =
+    (path, query) => sendAPIRequest(path, queryParameters: query);
+
+/// Send a gift to another user from their profile. Gifts cost POINTS (GET feed/gifts
+/// carries the catalog and the viewer's balance). One event_id per send action: created
+/// on the first attempt and reused only when the user explicitly retries the same gift
+/// after a failure. Never auto-resend after an unknown outcome; the server answers
+/// replay:true when a retry lands twice, which reads as success.
+class SendGiftSheet extends StatefulWidget {
+  final Map to;
+  final AdsPost post;
+  const SendGiftSheet({super.key, required this.to, this.post = defaultAdsPost});
+  @override
+  State<SendGiftSheet> createState() => SendGiftSheetState();
+}
+
+class SendGiftSheetState extends State<SendGiftSheet> {
+  bool _loading = true, _failed = false, _busy = false, _canSend = false;
+  double _viewerPoints = 0;
+  List<Map> _gifts = [];
+  Map? _picked;
+  String? _err;
+  String? _eventId;
+  String _eventKey = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final r = await giftsFetcher('feed/gifts');
+      if (!mounted) return;
+      final d = r['statusCode'] == 200 && r['body'] is Map
+          ? (r['body'] as Map)['data']
+          : null;
+      if (d is! Map || !_on(d['app_enabled'])) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _canSend = _on(d['can_send']);
+        _viewerPoints = _n(d['viewer_points']);
+        _gifts = (d['gifts'] as List? ?? const []).whereType<Map>().toList();
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  String get _toName {
+    final f = _s(widget.to['user_fullname']);
+    return f.isEmpty ? _s(widget.to['user_name']) : f;
+  }
+
+  Future<void> _send() async {
+    if (_busy || _picked == null) return;
+    final giftId = _s(_picked!['gift_id']);
+    final pts = _n(_picked!['points']);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        key: const ValueKey('gift-confirm'),
+        title: Text(tr('Confirm')),
+        content: Text(tr(
+                'Send this gift to {}? It costs {} points and they leave your balance right away.')
+            .replaceFirst('{}', _toName)
+            .replaceFirst('{}', _plain(pts))),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(tr('Cancel'))),
+          FilledButton(
+              key: const ValueKey('gift_confirm'),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(tr('Send gift'))),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    final key = '${_s(widget.to['user_id'])}|$giftId';
+    if (_eventId == null || _eventKey != key) {
+      _eventId = getGUID();
+      _eventKey = key;
+    }
+    Map<String, dynamic> r;
+    try {
+      r = await widget.post('feed/gift/send', {
+        'user_id': _s(widget.to['user_id']),
+        'gift_id': giftId,
+        'event_id': _eventId!,
+      });
+    } catch (_) {
+      /* unknown outcome: no auto-resend; the user's explicit retry reuses the same event_id */
+      r = const {'statusCode': 0, 'body': <String, dynamic>{}};
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r['statusCode'] == 200) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('Gift sent'))));
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _err = adsErrorText(r));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const SizedBox(
+          height: 240, child: Center(child: CircularProgressIndicator()));
+    }
+    if (_failed) {
+      return SizedBox(
+        height: 200,
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('Gifts are not available right now.')),
+            TextButton(
+                key: const Key('gifts_retry'),
+                onPressed: _load,
+                child: Text(tr('Retry'))),
+          ]),
+        ),
+      );
+    }
+    if (!_canSend) {
+      return SizedBox(
+          height: 160,
+          child: Center(child: Text(tr('You cannot send gifts right now.'))));
+    }
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Text(tr('Choose a gift'),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Text('${tr('Your points')}: ${_plain(_viewerPoints)}',
+                  key: const Key('gifts_viewer_points')),
+            ]),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              children: [
+                for (final g in _gifts)
+                  InkWell(
+                    key: Key('gift_${_s(g['gift_id'])}'),
+                    onTap: () => setState(() => _picked = g),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          width: 2,
+                          color: _picked == g
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.transparent,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      child: Column(children: [
+                        Expanded(
+                          child: giftImageUrl(g['image']).isEmpty
+                              ? const Icon(Icons.card_giftcard, size: 40)
+                              : CachedNetworkImage(
+                                  imageUrl: giftImageUrl(g['image']),
+                                  fit: BoxFit.contain,
+                                  placeholder: (_, __) => const Icon(
+                                      Icons.card_giftcard,
+                                      size: 40),
+                                  errorWidget: (_, __, ___) => const Icon(
+                                      Icons.card_giftcard,
+                                      size: 40),
+                                ),
+                        ),
+                        Text('${_plain(_n(g['points']))} ${tr('points')}',
+                            style: const TextStyle(fontSize: 12)),
+                      ]),
+                    ),
+                  ),
+              ],
+            ),
+            if (_err != null)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_err!,
+                      style:
+                          TextStyle(color: Theme.of(context).colorScheme.error))),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('gift_go'),
+              onPressed: _busy || _picked == null ? null : _send,
+              child: Text(_busy ? tr('Sending...') : tr('Send gift')),
+            ),
+          ]),
+    );
+  }
+}
+
+/// The viewer's own received gifts (GET feed/gifts/received), paged by offset.
+class ReceivedGiftsScreen extends StatefulWidget {
+  final Future<Map<String, dynamic>> Function(String, Map<String, String>)?
+      fetcher;
+  const ReceivedGiftsScreen({super.key, this.fetcher});
+  @override
+  State<ReceivedGiftsScreen> createState() => ReceivedGiftsScreenState();
+}
+
+class ReceivedGiftsScreenState extends State<ReceivedGiftsScreen> {
+  final _items = <Map>[];
+  bool _loading = true, _failed = false, _hasMore = false, _more = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({bool more = false}) async {
+    setState(() {
+      if (more) {
+        _more = true;
+      } else {
+        _loading = true;
+      }
+      _failed = false;
+    });
+    try {
+      final r = await (widget.fetcher ?? giftsReceivedFetcher)(
+          'feed/gifts/received', {'offset': '${_items.length}'});
+      if (!mounted) return;
+      final b = r['body'];
+      final d = r['statusCode'] == 200 && b is Map ? b['data'] : null;
+      if (d is! List) {
+        setState(() {
+          _loading = false;
+          _more = false;
+          _failed = true;
+        });
+        return;
+      }
+      setState(() {
+        _items.addAll(d.whereType<Map>());
+        _hasMore = _on((b as Map)['has_more']);
+        _loading = false;
+        _more = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _more = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Gifts received'))),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _failed
+              ? Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(tr('Could not load')),
+                  TextButton(
+                      key: const Key('gifts_received_retry'),
+                      onPressed: _load,
+                      child: Text(tr('Retry'))),
+                ]))
+              : ListView(padding: const EdgeInsets.all(8), children: [
+                  if (_items.isEmpty)
+                    Padding(
+                        padding: const EdgeInsets.only(top: 120),
+                        child: Center(child: Text(tr('No gifts yet.')))),
+                  for (final g in _items)
+                    ListTile(
+                      key: Key('gift_received_${_s(g['id'])}'),
+                      leading: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: giftImageUrl(g['image']).isEmpty
+                            ? const Icon(Icons.card_giftcard)
+                            : CachedNetworkImage(
+                                imageUrl: giftImageUrl(g['image']),
+                                fit: BoxFit.contain,
+                                errorWidget: (_, __, ___) =>
+                                    const Icon(Icons.card_giftcard),
+                              ),
+                      ),
+                      title: Text(_s(g['user_fullname']).isEmpty
+                          ? _s(g['user_name'])
+                          : _s(g['user_fullname'])),
+                      subtitle: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                            '+${_plain(_n(g['points']))} ${tr('points')}',
+                            textDirection: ui.TextDirection.ltr),
+                      ),
+                    ),
+                  if (_hasMore)
+                    Center(
+                      child: _more
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: CircularProgressIndicator())
+                          : TextButton(
+                              key: const Key('gifts_received_more'),
+                              onPressed: () => _load(more: true),
+                              child: Text(tr('Load more'))),
+                    ),
+                ]),
+    );
+  }
+}
