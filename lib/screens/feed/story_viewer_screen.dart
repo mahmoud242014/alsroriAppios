@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:video_player/video_player.dart';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -139,6 +141,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   int _index = 0;
   Timer? _timer;
+  VideoPlayerController? _vc;
+  bool _videoReady = false;
+  bool _videoEnded = false;
+  double _videoProgress = 0;
 
   List<dynamic> get _items => List<dynamic>.from(widget.group['items'] ?? []);
 
@@ -151,14 +157,71 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    final c = _vc;
+    _vc = null;
+    c?.dispose().catchError((_) {});
     super.dispose();
+  }
+
+  void _stopVideo() {
+    final c = _vc;
+    _vc = null;
+    c?.dispose().catchError((_) {});
+    _videoReady = false;
+    _videoEnded = false;
+    _videoProgress = 0;
+  }
+
+  void _onVideoTick() {
+    final c = _vc;
+    if (c == null || !mounted) return;
+    final v = c.value;
+    if (!v.isInitialized) return;
+    final d = v.duration.inMilliseconds;
+    final p = d > 0 ? v.position.inMilliseconds / d : 0.0;
+    if ((p - _videoProgress).abs() >= 0.01) {
+      setState(() => _videoProgress = p.clamp(0.0, 1.0));
+    }
+    if (!_videoEnded && d > 0 && v.position >= v.duration) {
+      _videoEnded = true;
+      _next(); /* a finished video story advances like a finished photo */
+    }
+  }
+
+  Future<void> _startVideo(String url) async {
+    _stopVideo();
+    final c = VideoPlayerController.networkUrl(Uri.parse(url));
+    _vc = c;
+    try {
+      await c.initialize().timeout(const Duration(seconds: 10));
+      if (!mounted || _vc != c) {
+        if (_vc != c) await c.dispose();
+        return;
+      }
+      c.addListener(_onVideoTick);
+      setState(() => _videoReady = true);
+      await c.play(); /* stories play with sound, like the site */
+    } catch (_) {
+      if (!mounted || _vc != c) return;
+      /* an unplayable video story must not hang on black: fall back to the
+         photo cadence so the viewer still advances */
+      _stopVideo();
+      _timer = Timer(_photoDuration, _next);
+    }
   }
 
   void _startTimer() {
     _timer?.cancel();
     final item = _items.isNotEmpty ? _items[_index] : null;
     if (item != null && item['type'] == 'photo') {
+      _stopVideo();
       _timer = Timer(_photoDuration, _next);
+    } else if (item != null &&
+        item['type'] == 'video' &&
+        (item['src']?.toString() ?? '').isNotEmpty) {
+      _startVideo(item['src'].toString());
+    } else {
+      _stopVideo();
     }
   }
 
@@ -268,14 +331,30 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               /* swipe up opens the viewers sheet, swipe down closes the viewer */
               if (velocity < -300) {
                 _timer?.cancel();
-                showStoryViewersSheet(context, mediaId).then((_) => _startTimer());
+                _vc?.pause();
+                showStoryViewersSheet(context, mediaId).then((_) {
+                  if (_vc != null) {
+                    _vc?.play();
+                  } else {
+                    _startTimer();
+                  }
+                });
               } else if (velocity > 300) {
                 Navigator.of(context).maybePop();
               }
             }
           : null,
-      onLongPressStart: (_) => _timer?.cancel(),
-      onLongPressEnd: (_) => _startTimer(),
+      onLongPressStart: (_) {
+        _timer?.cancel();
+        _vc?.pause();
+      },
+      onLongPressEnd: (_) {
+        if (_vc != null) {
+          _vc?.play();
+        } else {
+          _startTimer();
+        }
+      },
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -284,14 +363,18 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
             Container(
               color: Colors.black,
               alignment: Alignment.center,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.play_circle_outline, color: Colors.white70, size: 72),
-                  const SizedBox(height: 8),
-                  Text(tr('Video item'), style: TextStyle(color: Colors.white54)),
-                ],
-              ),
+              child: _videoReady && _vc != null
+                  ? AspectRatio(
+                      aspectRatio:
+                          _vc!.value.aspectRatio > 0 ? _vc!.value.aspectRatio : 9 / 16,
+                      child: VideoPlayer(_vc!),
+                    )
+                  : const Center(
+                      child: SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(
+                              color: Colors.white70, strokeWidth: 2))),
             )
           else
             InteractiveViewer(
@@ -320,12 +403,25 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                         height: 3,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(2),
-                          color: i < _index
-                              ? Colors.white
-                              : i == _index
-                                  ? Colors.white70
-                                  : Colors.white30,
+                          color: i < _index ? Colors.white : Colors.white30,
                         ),
+                        /* the current video item fills with playback position */
+                        child: i == _index
+                            ? LayoutBuilder(
+                                builder: (context, bc) => Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Container(
+                                    width: bc.maxWidth *
+                                        (_items[_index]['type'] == 'video' ? _videoProgress : 1.0),
+                                    height: 3,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(2),
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : null,
                       ),
                     ),
                 ],
