@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalletCaps;
 import 'package:alsrori_app/screens/feed/wallet_actions.dart';
 
@@ -14,7 +15,10 @@ const data = {
 };
 
 void main() {
-  setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
+  setUp(() {
+    setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true});
+    moneyStatusFetcher = (path) async => {'statusCode': 200, 'body': {'data': {'ads_app_enabled': 1, 'transfers_app_enabled': 1}}};
+  });
   late List<List<dynamic>> calls;
   int changed = 0;
   Map<String, dynamic> reply = {'statusCode': 200, 'body': {'data': {}}};
