@@ -83,7 +83,7 @@ class _FullScreenAdState extends State<FullScreenAd> {
               ? widget.imageBuilder!(image)
               : CachedNetworkImage(
                   imageUrl: image,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.contain, /* full creative, letterboxed */
                   errorWidget: (context, url, error) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (mounted && !_posterFailed) setState(() => _posterFailed = true);
