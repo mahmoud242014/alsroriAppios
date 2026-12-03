@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalletCaps;
@@ -23,7 +24,10 @@ const campaigns = {
 };
 
 void main() {
-  setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
+  setUp(() {
+    setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true});
+    moneyStatusFetcher = (path) async => {'statusCode': 200, 'body': {'data': {'ads_app_enabled': 1, 'transfers_app_enabled': 1}}};
+  });
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     TestWidgetsFlutterBinding.ensureInitialized();
