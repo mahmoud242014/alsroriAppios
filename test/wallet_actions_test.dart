@@ -48,7 +48,7 @@ void main() {
   });
 
   testWidgets('only real functions show: send, top-up link, sources with a balance', (t) async {
-    await pump(t, WalletActions(data: data, onChanged: () {}, post: fake));
+    await pump(t, WalletActions(data: data, onChanged: () {}, post: fake, transfersAppEnabled: true));
     expect(find.byKey(const Key('wallet_send')), findsOneWidget);
     expect(find.byKey(const Key('wallet_topup')), findsNothing); // nothing opens outside the app
     expect(find.byKey(const Key('wallet_pin')), findsOneWidget);
@@ -127,7 +127,10 @@ void main() {
     await t.pumpAndSettle();
     expect(calls.length, 1);
     expect(calls[0][0], 'feed/wallet/transfer');
-    expect(calls[0][1], {'user_id': '7', 'amount': '3', 'wallet_pin': '12345678'});
+    expect(calls[0][1]['user_id'], '7');
+    expect(calls[0][1]['amount'], '3');
+    expect(calls[0][1]['wallet_pin'], '12345678');
+    expect(calls[0][1]['event_id'] as String, matches(RegExp(r'^[A-Za-z0-9_-]{8,64}$')));
     expect(find.text('There is no enough credit'), findsOneWidget);
   });
 
