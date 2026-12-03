@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlockedRefreshing, setWalletCaps, showUnavailable;
+import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -93,7 +94,7 @@ class WalletActions extends StatelessWidget {
                 }
                 return;
               }
-              if (await capBlockedRefreshing('transfer')) {
+              if (await transferClosed()) {
                 if (!context.mounted) return;
                 await showUnavailable(context, 'transfer');
                 return;
@@ -396,7 +397,7 @@ Future<void> openSendMoneyTo(BuildContext context, Map to,
         builder: (_) => WalletPinScreen(hasPin: false, post: post)));
     if (ok != true || !context.mounted) return;
   }
-  if (await capBlockedRefreshing('transfer')) {
+  if (await transferClosed()) {
     if (!context.mounted) return;
     await showUnavailable(context, 'transfer');
     return;
@@ -495,4 +496,17 @@ class _WalletPinScreenState extends State<WalletPinScreen> {
           FilledButton(key: const Key('pin_save'), onPressed: _busy ? null : _save, child: Text(_busy ? tr('Sending...') : tr('Save'))),
         ]),
       );
+}
+
+
+/// Send money is closed only when the site's own switch says so: GET feed/money/status transfers_app_enabled
+/// (read fresh). An unreadable answer also counts as closed. This replaces the older check against
+/// GET feed/wallet capabilities.transfer, which the site does not send, so it blocked every send.
+/// The server enforces its own gate on the transfer itself.
+Future<bool> transferClosed() async {
+  try {
+    return !MoneyStatus.fromBody(await moneyStatusFetcher('feed/money/status')).transfers;
+  } catch (_) {
+    return true;
+  }
 }
