@@ -830,5 +830,9 @@
   "Record a voice note": "تسجيل مقطع صوتي",
   "Voice note": "مقطع صوتي",
   "Skip Ad": "تخطي الإعلان",
-  "ad_in": "إعلان بعد {}"
+  "ad_in": "إعلان بعد {}",
+  "Choose one of your posts or paste its link.": "اختر أحد منشوراتك أو الصق رابط المنشور.",
+  "You have no posts yet.": "لا توجد منشورات لديك بعد.",
+  "Photo post": "منشور صورة",
+  "Video post": "منشور فيديو"
 }
