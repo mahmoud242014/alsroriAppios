@@ -142,7 +142,7 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
         if (video.isNotEmpty)
           AdVideo(key: ValueKey('midroll-video-$video'), url: video, active: true)
         else if (image.isNotEmpty)
-          CachedNetworkImage(imageUrl: image, fit: BoxFit.cover),
+          CachedNetworkImage(imageUrl: image, fit: BoxFit.contain /* full creative, letterboxed */),
         SafeArea(
           child: Align(
             alignment: Alignment.topRight,
