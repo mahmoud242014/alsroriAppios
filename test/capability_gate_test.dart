@@ -65,7 +65,7 @@ void main() {
       {'transfer': 'true'},
     ]) {
       setWalletCaps(caps);
-      await pumpW(t, WalletActions(data: walletData, onChanged: () {}, post: fake));
+      await pumpW(t, WalletActions(data: walletData, onChanged: () {}, post: fake, transfersAppEnabled: true));
       await t.tap(find.byKey(const Key('wallet_send')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('unavailable-dialog')), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
     expect(calls, isEmpty);
     // allowed
     setWalletCaps({'transfer': true});
-    await pumpW(t, WalletActions(data: walletData, onChanged: () {}, post: fake));
+    await pumpW(t, WalletActions(data: walletData, onChanged: () {}, post: fake, transfersAppEnabled: true));
     await t.tap(find.byKey(const Key('wallet_send')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('unavailable-dialog')), findsNothing);
