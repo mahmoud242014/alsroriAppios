@@ -109,9 +109,8 @@ void main() {
   testWidgets('shell tab page: a plain route over the shell has no dock, popping restores the shell dock only', (t) async {
     await boot(t);
     expect(docks(), 1);
-    final pad = t.widget<Padding>(find.byKey(const Key('shell_dock_inset')));
-    expect((pad.padding as EdgeInsets).bottom, RootDockOverlay.barHeight,
-        reason: 'tab content reserved above the shell dock');
+    final q = t.widget<MediaQuery>(find.descendant(of: find.byKey(const Key('shell_dock_inset')), matching: find.byType(MediaQuery)).first);
+    expect(q.data.padding.bottom, RootDockOverlay.barHeight, reason: 'dock height is bottom padding for scroll views');
     await t.tap(find.byKey(const Key('push_plain')));
     await t.pumpAndSettle();
     expect(docks(), 0);
