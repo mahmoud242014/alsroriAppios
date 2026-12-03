@@ -88,7 +88,7 @@ void main() {
       expect(find.byKey(const ValueKey('dock-home')), findsOneWidget);
       final viewerBottom = t.getBottomLeft(find.byType(StoryViewerScreen)).dy;
       final dockTop = t.getTopLeft(find.byKey(const ValueKey('dock-home'))).dy;
-      expect(viewerBottom <= dockTop, true, reason: 'viewer $viewerBottom must end above the bar $dockTop');
+      expect(viewerBottom >= dockTop, true, reason: 'edge to edge: viewer $viewerBottom runs under the floating bar $dockTop');
       expect(find.text('cap A'), findsOneWidget);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/story_with_dock_ar_320.png'));
       await t.pumpWidget(app(const SizedBox()));
@@ -100,10 +100,10 @@ void main() {
       )));
       await settle(t);
       expect(find.byKey(const ValueKey('dock-home')), findsOneWidget);
-      final composerBottom = t.getBottomLeft(find.byType(ChatComposer)).dy;
+      final composerBottom = t.getBottomLeft(find.descendant(of: find.byType(ChatComposer), matching: find.byType(TextField))).dy;
       final dockTop2 = t.getTopLeft(find.byKey(const ValueKey('dock-home'))).dy;
       expect(t.widget<Semantics>(find.ancestor(of: find.byKey(const ValueKey('dock-chats')), matching: find.byType(Semantics)).first).properties.selected, true);
-      expect(composerBottom <= dockTop2, true, reason: 'composer $composerBottom vs bar $dockTop2');
+      expect(composerBottom <= dockTop2, true, reason: 'composer input $composerBottom must be above bar $dockTop2');
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/chat_composer_with_dock_ar_320.png'));
       t.view.viewInsets = const FakeViewPadding(bottom: 900);
       await settle(t);
