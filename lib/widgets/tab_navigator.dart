@@ -46,8 +46,43 @@ bool _shown(BuildContext c) {
   return shown;
 }
 
+/// Screens that are not routes of their own (the Reels section) but must fill the screen with the dock hidden.
+final Set<BuildContext> _dockHiders = <BuildContext>{};
+
+/// Wrap a full-screen section in this: while it is on screen the floating dock is hidden, exactly as for a
+/// media route, and it returns when the section is closed or covered by another tab.
+class HidesDock extends StatefulWidget {
+  final Widget child;
+  const HidesDock({super.key, required this.child});
+
+  @override
+  State<HidesDock> createState() => _HidesDockState();
+}
+
+class _HidesDockState extends State<HidesDock> {
+  @override
+  void initState() {
+    super.initState();
+    _dockHiders.add(context);
+    _mediaRoutesChanged(1);
+  }
+
+  @override
+  void dispose() {
+    _dockHiders.remove(context);
+    _mediaRoutesChanged(-1);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// True when a live media route is shown (its subtree is not under a disabled-ticker tab).
 bool mediaRouteOnScreen() {
+  for (final c in _dockHiders) {
+    if (c.mounted && _shown(c)) return true;
+  }
   for (final r in _liveMediaRoutes) {
     final c = r.subtreeContext;
     if (c == null) continue;
