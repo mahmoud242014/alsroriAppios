@@ -20,7 +20,7 @@ import '../../providers/system_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope, ProviderSubscription;
 import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
-import '../../widgets/tab_navigator.dart' show homeFullScreen, homeNavigatorKey, mediaRouteOnScreen;
+import '../../widgets/tab_navigator.dart' show HidesDock, homeFullScreen, homeNavigatorKey, mediaRouteOnScreen;
 
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
 /// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
@@ -43,11 +43,16 @@ class ReelsScreen extends StatefulWidget {
   /// ([focusCommentId] highlights that comment when it is in the first page).
   final bool openComments;
   final String? focusCommentId;
+
+  /// The Reels section opened from the dock fills the screen with the dock hidden. A reel opened
+  /// from a post is already a media route, which hides the dock by itself.
+  final bool hideDock;
   const ReelsScreen(
       {super.key,
       this.startPostId,
       this.openComments = false,
-      this.focusCommentId});
+      this.focusCommentId,
+      this.hideDock = false});
 
   @override
   State<ReelsScreen> createState() => _ReelsScreenState();
@@ -251,7 +256,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final screen = Scaffold(
       backgroundColor: Colors.black,
       body: Padding(
         key: const Key('reels_dock_reserve'),
@@ -347,6 +352,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
         ),
       ),
     );
+    return widget.hideDock ? HidesDock(child: screen) : screen;
   }
 }
 
@@ -354,6 +360,14 @@ class _ReelsScreenState extends State<ReelsScreen> {
 @visibleForTesting
 Future<ReactOutcome> Function(String postId, String? reaction) reelReactRequest =
     (id, r) => apiReactOutcome(id, remove: r == null, reaction: r ?? 'like');
+
+/// Time allowed for one rendition to start before the next one is tried.
+@visibleForTesting
+Duration reelInitTimeout = const Duration(seconds: 20);
+
+/* .mov files can keep their index at the end, so they need longer before a try is given up */
+Duration reelInitTimeoutFor(String url) =>
+    Uri.tryParse(url)?.path.toLowerCase().endsWith('.mov') == true ? reelInitTimeout * 2 : reelInitTimeout;
 
 class ReelPage extends StatefulWidget {
   final dynamic post;
@@ -437,31 +451,41 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     if (mounted && _on && !_userPaused) c?.play();
   }
 
+  /* Try each rendition the site lists, smallest first, with a time limit per try. A hung or
+     failing source moves on to the next one; only when all fail does the reel show the error. */
   Future<void> _init() async {
-    final url = pickVideoSource(postMedia(widget.post));
-    if (url == null) {
+    final urls = pickVideoSources(postMedia(widget.post));
+    if (urls.isEmpty) {
       setState(() => _failed = true);
       return;
     }
     setState(() => _failed = false);
-    final c = VideoPlayerController.networkUrl(Uri.parse(url));
-    _c = c;
-    try {
-      await c.initialize();
-      if (!mounted || _c != c) {
-        /* left (or dropped) while loading: nothing may keep running */
-        if (_c != c) await c.dispose();
+    for (final url in urls) {
+      if (!mounted) return;
+      final c = VideoPlayerController.networkUrl(Uri.parse(url));
+      _c = c;
+      try {
+        await c.initialize().timeout(reelInitTimeoutFor(url));
+        if (!mounted || _c != c) {
+          /* left (or dropped) while loading: nothing may keep running */
+          if (_c != c) await c.dispose();
+          return;
+        }
+        await c.setLooping(true);
+        await c.setVolume(widget.muted ? 0 : 1);
+        if (!mounted || _c != c) return;
+        setState(() {});
+        if (_on && !_userPaused) await c.play();
+        _loadMidroll(c);
         return;
+      } catch (_) {
+        if (_c == c) _c = null;
+        try {
+          await c.dispose();
+        } catch (_) {}
       }
-      await c.setLooping(true);
-      await c.setVolume(widget.muted ? 0 : 1);
-      if (!mounted || _c != c) return;
-      setState(() {});
-      if (_on && !_userPaused) await c.play();
-      _loadMidroll(c);
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
     }
+    if (mounted) setState(() => _failed = true);
   }
 
   /* mid-reel ad settings come from the site (reels_config); the video duration gets
@@ -697,7 +721,14 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                 )
               : (thumb.isNotEmpty
                   ? CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover)
-                  : const SizedBox.expand()),
+                  : const DecoratedBox(
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFF1B2A2F), Color(0xFF05080A)])),
+                      child: SizedBox.expand(
+                          child: Icon(Icons.play_circle_outline, color: Colors.white24, size: 72)))),
         ),
       ),
       IgnorePointer(
@@ -725,12 +756,17 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                 style: const TextStyle(color: Colors.white)),
             const SizedBox(height: 8),
             OutlinedButton(
+              key: const Key('reel_retry'),
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white70)),
               onPressed: () {
                 _c?.dispose();
                 _c = null;
                 _init();
               },
-              child: Text(tr('Retry')),
+              child: Text(tr('Retry'),
+                  style: const TextStyle(color: Colors.white)),
             ),
           ]),
         ),
