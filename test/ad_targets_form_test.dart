@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
 
 const info = {'wallet_balance_formatted': 'E933.50', 'cost_per_click_formatted': 'E0.05', 'cost_per_view_formatted': 'E0.01'};
@@ -9,7 +10,10 @@ Map<String, dynamic> targets(List pages, [List groups = const [], List events = 
     };
 
 void main() {
-  setUp(() => setWalletCaps({'ads_write': true}));
+  setUp(() {
+    setWalletCaps({'ads_write': true});
+    moneyStatusFetcher = (path) async => {'statusCode': 200, 'body': {'data': {'ads_app_enabled': 1, 'transfers_app_enabled': 1}}};
+  });
   late List<List<dynamic>> calls;
   setUp(() {
     calls = [];
