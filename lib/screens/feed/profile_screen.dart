@@ -10,6 +10,7 @@ import '../../utilities/functions.dart';
 import 'feed_screen.dart' show PostCard;
 import 'edit_profile_screen.dart';
 import 'money_gifts.dart';
+import 'pokes_screen.dart';
 import 'wallet_actions.dart' show openSendMoneyTo;
 import 'friends_screen.dart';
 import 'profile_tab_screen.dart';
@@ -75,6 +76,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   String? _friendship;
   String? _following;
   bool _busy = false;
+  bool _poked = false;
+  PokeAttempt? _pokeAttempt;
   String? _syncedFor;
   final List<dynamic> _morePosts = [];
   int _postPage = 0;
@@ -182,6 +185,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     ));
   }
 
+  /* One poke per direction ever (server rule). The event id survives retries of
+     the same action only; any definitive answer (200/400) ends the action. */
+  Future<void> _poke(Map<String, dynamic> profile) async {
+    if (_busy || _poked) return;
+    setState(() => _busy = true);
+    final uid = profile['user_id'].toString();
+    var attempt = _pokeAttempt;
+    if (attempt == null || attempt.userId != uid) {
+      attempt = PokeAttempt(uid);
+      _pokeAttempt = attempt;
+    }
+    try {
+      final err = await sendPoke(attempt.userId, attempt.eventId);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        if (err == null) _poked = true;
+      });
+      if (err != null) {
+        _pokeAttempt = null;
+        _toast(err);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _toast(tr('Check your connection and try again'),
+          retry: () => _poke(profile));
+    }
+  }
+
   Future<void> _connect(String action, Map<String, dynamic> profile) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -255,6 +288,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => const ReceivedGiftsScreen())),
             ),
+          if (ref.watch(pokesEnabledProvider).value ?? false)
+            OutlinedButton.icon(
+              key: const ValueKey('profile-pokes'),
+              icon: const Icon(Icons.waving_hand, size: 18),
+              label: Text(tr('Pokes')),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PokesScreen())),
+            ),
         ]),
       );
     }
@@ -280,6 +321,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         icon: const Icon(Icons.card_giftcard, size: 18),
         label: Text(tr('Send gift')),
+      ));
+    if (ref.watch(pokesEnabledProvider).value ?? false)
+      buttons.add(OutlinedButton.icon(
+        key: const ValueKey('profile-poke'),
+        onPressed: _busy || _poked ? null : () => _poke(profile),
+        icon: const Icon(Icons.waving_hand_outlined, size: 18),
+        label: Text(_poked ? tr('Poked') : tr('Poke')),
       ));
     buttons.add(OutlinedButton.icon(
       key: const ValueKey('profile-message'),
