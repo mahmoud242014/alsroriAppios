@@ -4,7 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
-import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlockedRefreshing, showUnavailable;
+import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlockedRefreshing, setWalletCaps, showUnavailable;
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -57,13 +57,15 @@ class WalletActions extends StatelessWidget {
   final Map<String, dynamic> data;
   final VoidCallback onChanged;
   final AdsPost post;
-  const WalletActions({super.key, required this.data, required this.onChanged, this.post = defaultAdsPost});
+  /// GET feed/money/status transfers_app_enabled. Send UI stays hidden unless the flag is 1.
+  final bool transfersAppEnabled;
+  const WalletActions({super.key, required this.data, required this.onChanged, this.post = defaultAdsPost, this.transfersAppEnabled = false});
 
   @override
   Widget build(BuildContext context) {
     final transfer = data['transfer'] is Map ? data['transfer'] as Map : const {};
     final sources = ((data['convert_sources'] as List?) ?? const []).whereType<Map>().toList();
-    final canSend = isTrue(transfer['enabled']);
+    final canSend = isTrue(transfer['enabled']) && transfersAppEnabled;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (canSend)
@@ -206,7 +208,9 @@ class SendMoneyScreen extends StatefulWidget {
   final double max, balance;
   final AdsPost post;
   final Future<List<Map>> Function(String query)? search;
-  const SendMoneyScreen({super.key, required this.maxLabel, required this.max, required this.balance, required this.balanceLabel, this.post = defaultAdsPost, this.search});
+  /// Pre-chosen recipient (send money from a user's profile). Still changeable.
+  final Map? to;
+  const SendMoneyScreen({super.key, required this.maxLabel, required this.max, required this.balance, required this.balanceLabel, this.post = defaultAdsPost, this.search, this.to});
   @override
   State<SendMoneyScreen> createState() => _SendMoneyScreenState();
 }
@@ -217,6 +221,17 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
   Map? _to;
   bool _busy = false, _searching = false;
   String? _err;
+  /* one event_id per send action: created on the first attempt, reused only when the user
+     explicitly retries the same recipient+amount after a failure. Never auto-resend after an
+     unknown outcome; the server answers replay:true when a retry lands twice. */
+  String? _eventId;
+  String _eventKey = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _to = widget.to;
+  }
 
   Future<List<Map>> _defaultSearch(String q) async {
     final r = await sendAPIRequest('chat/contacts', queryParameters: {'query': q, 'offset': '0'});
@@ -261,7 +276,18 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     );
     if (sure != true || !mounted) return;
     setState(() => _busy = true);
-    final r = await widget.post('feed/wallet/transfer', {'user_id': _t(_to!['user_id']), 'amount': _plain(amount), 'wallet_pin': normalizePin(_pin.text)});
+    final ekey = '${_t(_to!['user_id'])}|${_plain(amount)}';
+    if (_eventId == null || _eventKey != ekey) {
+      _eventId = getGUID();
+      _eventKey = ekey;
+    }
+    Map<String, dynamic> r;
+    try {
+      r = await widget.post('feed/wallet/transfer', {'user_id': _t(_to!['user_id']), 'amount': _plain(amount), 'wallet_pin': normalizePin(_pin.text), 'event_id': _eventId!});
+    } catch (_) {
+      /* unknown outcome: no auto-resend; the user's explicit retry reuses the same event_id */
+      r = const {'statusCode': 0, 'body': <String, dynamic>{}};
+    }
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['statusCode'] == 200) {
@@ -317,6 +343,75 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
       );
 }
 
+
+/// Replaceable in tests.
+Future<Map<String, dynamic>> Function(String path) walletGet =
+    (path) => sendAPIRequest(path);
+
+/// Send money from another user's profile: read the wallet first (balance, limits, PIN
+/// status, capability flags), then the same SendMoneyScreen the wallet tab uses, with the
+/// recipient already chosen.
+Future<void> openSendMoneyTo(BuildContext context, Map to,
+    {AdsPost post = defaultAdsPost}) async {
+  void say(String m) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Map<String, dynamic>? d;
+  try {
+    final r = await walletGet('feed/wallet');
+    if (r['statusCode'] == 200 &&
+        r['body'] is Map &&
+        (r['body'] as Map)['data'] is Map) {
+      d = Map<String, dynamic>.from((r['body'] as Map)['data'] as Map);
+      setWalletCaps(d['capabilities']);
+    }
+  } catch (_) {}
+  if (!context.mounted) return;
+  if (d == null) return say(tr('Could not load'));
+  if (!isTrue(d['pin_set'])) {
+    // site rule: sending money needs the wallet PIN, so setting it comes first
+    final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+              key: const Key('pin_first_dialog'),
+              title: Text(tr('Set your wallet PIN first')),
+              content: Text(tr(
+                  'Sending money needs your 8-digit wallet PIN. Set it now, then send.')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(c, false),
+                    child: Text(tr('Cancel'))),
+                FilledButton(
+                    key: const Key('pin_first_go'),
+                    onPressed: () => Navigator.pop(c, true),
+                    child: Text(tr('Set wallet PIN'))),
+              ],
+            ));
+    if (go != true || !context.mounted) return;
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => WalletPinScreen(hasPin: false, post: post)));
+    if (ok != true || !context.mounted) return;
+  }
+  if (await capBlockedRefreshing('transfer')) {
+    if (!context.mounted) return;
+    await showUnavailable(context, 'transfer');
+    return;
+  }
+  final transfer = d['transfer'] is Map ? d['transfer'] as Map : const {};
+  await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => SendMoneyScreen(
+            maxLabel: _t(transfer['max_formatted']),
+            max: _n(transfer['max']),
+            balance: _n(d!['balance']),
+            balanceLabel: _t(d['balance_formatted']),
+            post: post,
+            to: to,
+          )));
+}
 
 /// The site asks for the 8-digit wallet PIN before a transfer or a points conversion.
 /// It is typed into an obscured field, sent once with the request and never stored or logged.
