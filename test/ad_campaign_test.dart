@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalletCaps;
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
@@ -9,7 +10,10 @@ const info = {'wallet_balance_formatted': 'E933.50', 'cost_per_click_formatted':
 const camp = {'campaign_id': '11', 'campaign_title': 'Sale', 'campaign_start_date': '2026-12-01 00:00:00', 'campaign_end_date': '2026-12-31 23:00:00', 'campaign_budget': '100', 'campaign_bidding': 'view', 'ads_type': 'url', 'ads_image': 'photos/2026/11/a.jpg', 'ads_placement': 'reels', 'status': 'active', 'campaign_views': '1', 'campaign_clicks': '2'};
 
 void main() {
-  setUp(() => setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true}));
+  setUp(() {
+    setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true});
+    moneyStatusFetcher = (path) async => {'statusCode': 200, 'body': {'data': {'ads_app_enabled': 1, 'transfers_app_enabled': 1}}};
+  });
   late List<List<dynamic>> calls;
   Future<Map<String, dynamic>> fake(String p, Map<String, dynamic> b) async {
     calls.add([p, b]);
