@@ -355,15 +355,21 @@ class _ShellDockInsetState extends State<ShellDockInset> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-        key: const Key('shell_dock_inset'),
-        padding: EdgeInsets.only(
-            bottom: _shown
-                ? RootDockOverlay.barHeight +
-                    MediaQuery.viewPaddingOf(context).bottom
-                : 0),
+  /* Edge to edge: the screen fills the whole display and the dock floats over it. Nothing is
+     reserved under the dock; scroll views get the dock height as bottom padding (through the
+     media query) so the last item can scroll up above it. */
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final inset = _shown ? RootDockOverlay.barHeight + mq.viewPadding.bottom : 0.0;
+    return KeyedSubtree(
+      key: const Key('shell_dock_inset'),
+      child: MediaQuery(
+        data: mq.copyWith(
+            padding: mq.padding.copyWith(bottom: mq.padding.bottom > inset ? mq.padding.bottom : inset)),
         child: widget.child,
-      );
+      ),
+    );
+  }
 }
 
 /// Floating glass bottom dock, matching the website's mobile floating dock
