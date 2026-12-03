@@ -738,5 +738,9 @@
   "Record a voice note": "Record a voice note",
   "Voice note": "Voice note",
   "Skip Ad": "Skip Ad",
-  "ad_in": "Ad in {}"
+  "ad_in": "Ad in {}",
+  "Choose one of your posts or paste its link.": "Choose one of your posts or paste its link.",
+  "You have no posts yet.": "You have no posts yet.",
+  "Photo post": "Photo post",
+  "Video post": "Video post"
 }
