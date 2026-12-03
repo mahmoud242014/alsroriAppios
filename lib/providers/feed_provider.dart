@@ -118,9 +118,12 @@ final notificationsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) as
 /// Single post comments.
 /* kept alive per post: reopening a sheet shows the cached list at once, and the sheet
    revalidates in the background (M48 lag). Memory grows with opened posts, bounded by use. */
-final postCommentsProvider = FutureProvider.family<List<dynamic>, String>((ref, postId) async {
+/* no automatic retry: a failed read shows the error with a Retry button at once (Riverpod 3 would
+   otherwise keep the sheet on a spinner through its back-off retries) */
+final postCommentsProvider = FutureProvider.family<List<dynamic>, String>(retry: (_, __) => null, (ref, postId) async {
   final response = await sendAPIRequest('feed/comments', queryParameters: {'id': postId});
-  if (response['statusCode'] != 200) return [];
+  /* a failed read is an error the sheet shows with Retry, never "No comments yet" */
+  if (response['statusCode'] != 200) throw Exception('comments ${response['statusCode']}');
   return List<dynamic>.from(response['body']['data'] ?? []);
 });
 
