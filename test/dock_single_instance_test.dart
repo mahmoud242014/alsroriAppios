@@ -60,6 +60,6 @@ void main() {
     await t.pump();
     final bottom = t.getBottomLeft(find.byKey(const Key('pg'))).dy;
     final h = t.view.physicalSize.height / t.view.devicePixelRatio;
-    expect(bottom, h - (RootDockOverlay.barHeight + 20));
+    expect(bottom, h, reason: 'edge to edge: the page fills the screen, the dock floats over it');
   });
 }
