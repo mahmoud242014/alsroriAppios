@@ -758,5 +758,8 @@
   "Poke": "Poke",
   "Poke back": "Poke back",
   "Poked": "Poked",
-  "Check your connection and try again": "Check your connection and try again"
+  "Check your connection and try again": "Check your connection and try again",
+  "Reply sent": "Reply sent",
+  "Send message": "Send message",
+  "Could not confirm the reply. Tap send to try again, it will not be sent twice.": "Could not confirm the reply. Tap send to try again, it will not be sent twice."
 }
