@@ -1286,36 +1286,13 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 
   Future<void> _sharePost(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Share')),
-        content: Text(shareConfirmText(post['post_id'].toString())),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('Cancel'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr('Share'))),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
     if (_shareBusy) return;
     setState(() => _shareBusy = true);
-    final outcome = await shareOutcome(post['post_id'].toString());
+    final outcome = await sharePostFlow(context, post['post_id'].toString());
     if (!mounted) return;
     setState(() => _shareBusy = false);
-    if (outcome == 'ok') {
-      _toast(tr('Post shared to your timeline'));
+    if (outcome == 'ok' || outcome == 'unknown') {
       ref.invalidate(feedProvider);
-    } else if (outcome == 'unknown') {
-      _toast(tr('Not confirmed as shared. Check your timeline before sharing again.'));
-      ref.invalidate(feedProvider);
-    } else {
-      _toast(tr('Could not share the post'),
-          retry: () => _sharePost(context, ref));
     }
   }
 
