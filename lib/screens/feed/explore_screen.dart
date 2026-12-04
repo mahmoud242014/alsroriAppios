@@ -14,6 +14,7 @@ import 'apply_screen.dart';
 import 'blog_write_screen.dart';
 import 'job_write_screen.dart';
 import 'course_write_screen.dart';
+import 'market_browse_screen.dart';
 import 'product_write_screen.dart';
 import 'forums_screen.dart';
 import 'merits_screen.dart';
@@ -189,22 +190,35 @@ class _ExploreListState extends State<_ExploreList> with AutomaticKeepAliveClien
         ),
       ]);
     }
-    if (widget.filter == 'product' && _marketCats.isNotEmpty) {
+    if (widget.filter == 'product') {
       return Stack(children: [
         list,
-        Positioned(
-          right: 16,
+        PositionedDirectional(
+          start: 16,
           bottom: 16,
           child: FloatingActionButton.extended(
-            key: const ValueKey('add-product'),
-            icon: const Icon(Icons.sell),
-            label: Text(tr('Add a product')),
-            onPressed: () async {
-              final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProductWriteScreen(categories: _marketCats)));
-              if (ok == true) _fetch(reset: true);
-            },
+            key: const ValueKey('browse-market'),
+            heroTag: 'browse-market',
+            icon: const Icon(Icons.manage_search),
+            label: Text(tr('Search & filter')),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MarketBrowseScreen())),
           ),
         ),
+        if (_marketCats.isNotEmpty)
+          PositionedDirectional(
+            end: 16,
+            bottom: 16,
+            child: FloatingActionButton.extended(
+              key: const ValueKey('add-product'),
+              heroTag: 'add-product',
+              icon: const Icon(Icons.sell),
+              label: Text(tr('Add a product')),
+              onPressed: () async {
+                final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ProductWriteScreen(categories: _marketCats)));
+                if (ok == true) _fetch(reset: true);
+              },
+            ),
+          ),
       ]);
     }
     if (widget.filter == 'course' && _courseCats.isNotEmpty) {
