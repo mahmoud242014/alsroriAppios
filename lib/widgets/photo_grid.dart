@@ -39,6 +39,7 @@ class PostPhotosGrid extends StatelessWidget {
         ? photoBuilder!(url)
         : CachedNetworkImage(
             imageUrl: url,
+            memCacheWidth: 1080,
             fit: BoxFit.cover,
             width: double.infinity,
             height: double.infinity,
