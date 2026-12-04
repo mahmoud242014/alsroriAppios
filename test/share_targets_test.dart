@@ -72,18 +72,31 @@ void main() {
   });
 
   testWidgets('targets list offers page/group/event; sharing to a page posts target and target_id', (t) async {
-    shareTargetsReader = () async => {'statusCode': 200, 'body': {'status': 'success', 'data': [
-      {'type': 'page', 'id': 5, 'title': 'My Shop'},
-      {'type': 'group', 'id': 7, 'title': 'Club'},
-      {'type': 'event', 'id': 8, 'title': 'Fair'},
-      {'type': 'user', 'id': 3, 'title': 'skip me'},
-      {'type': 'page', 'id': '', 'title': 'skip me too'},
-    ]}};
+    shareTargetsReader = () async => {'statusCode': 200, 'body': {'status': 'success', 'data': {
+      'pages': [
+        {'id': 5, 'title': 'My Shop', 'picture': 'p.jpg'},
+        {'id': '', 'title': 'skip me too'},
+      ],
+      'groups': [
+        {'id': 7, 'title': 'Club'},
+      ],
+      'events': [
+        {'id': 8, 'title': 'Fair'},
+      ],
+      'users': [
+        {'id': 3, 'title': 'skip me'},
+      ],
+    }}};
     await open(t);
     expect(find.byKey(const ValueKey('share-target-page-5')), findsOneWidget);
     expect(find.byKey(const ValueKey('share-target-group-7')), findsOneWidget);
     expect(find.byKey(const ValueKey('share-target-event-8')), findsOneWidget);
     expect(find.text('skip me'), findsNothing);
+    expect(find.text('skip me too'), findsNothing);
+    expect(find.byKey(const ValueKey('share-approval-group-7')), findsOneWidget);
+    expect(find.byKey(const ValueKey('share-approval-event-8')), findsOneWidget);
+    expect(find.byKey(const ValueKey('share-approval-page-5')), findsNothing);
+    expect(find.text('May wait for admin approval'), findsNWidgets(2));
     await t.tap(find.byKey(const ValueKey('share-target-page-5')));
     await t.pump();
     expect(find.text('Share this post to My Shop?'), findsOneWidget);
@@ -95,9 +108,13 @@ void main() {
   });
 
   testWidgets('the duplicate warning is per destination', (t) async {
-    shareTargetsReader = () async => {'statusCode': 200, 'body': {'status': 'success', 'data': [
-      {'type': 'page', 'id': 5, 'title': 'My Shop'},
-    ]}};
+    shareTargetsReader = () async => {'statusCode': 200, 'body': {'status': 'success', 'data': {
+      'pages': [
+        {'id': 5, 'title': 'My Shop'},
+      ],
+      'groups': [],
+      'events': [],
+    }}};
     shareUnsurePosts.add(shareKey('9', 'page', '5'));
     await open(t);
     expect(find.byKey(const ValueKey('share-q')), findsOneWidget);
@@ -107,5 +124,13 @@ void main() {
     await t.tap(find.byKey(const ValueKey('share-target-timeline')));
     await t.pump();
     expect(find.byKey(const ValueKey('share-q')), findsOneWidget);
+  });
+  test('loadShareTargets tolerates a missing module list and keeps order page,group,event', () async {
+    shareTargetsReader = () async => {'statusCode': 200, 'body': {'status': 'success', 'data': {
+      'events': [{'id': 8, 'title': 'Fair'}],
+      'pages': [{'id': 5, 'title': 'My Shop'}],
+    }}};
+    final ts = await loadShareTargets();
+    expect(ts.map((e) => '${e.type}:${e.id}').toList(), ['page:5', 'event:8']);
   });
 }
