@@ -46,13 +46,14 @@ void main() {
     };
     commentPhotoUploader = null;
     commentVoiceUploader = null;
+    commentOptionsFetcher = () async => {'statusCode': 200, 'body': {'data': {'comments_photos_enabled': 1, 'comment_voice_enabled': 1}}};
   });
   tearDown(() {
     commentPhotoUploader = null;
     commentVoiceUploader = null;
   });
 
-  Future<void> open(WidgetTester t) async {
+  Future<void> open(WidgetTester t, {bool replies = false}) async {
     t.view.physicalSize = const Size(900, 1800);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
@@ -66,7 +67,7 @@ void main() {
         builder: (context) => ProviderScope(
           overrides: [
             userProvider.overrideWith(() => _U()),
-            postCommentsProvider.overrideWith((ref, id) async => <dynamic>[_c]),
+            postCommentsProvider.overrideWith((ref, id) async => <dynamic>[replies ? {..._c, 'replies': '3', 'edit_comment': false, 'delete_comment': false} : _c]),
           ],
           child: MaterialApp(
             locale: context.locale,
@@ -159,5 +160,51 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('comment_attach_photo')), findsNothing);
     expect(find.byKey(const ValueKey('comment_attach_voice')), findsNothing);
+  });
+
+  testWidgets('gates: both off, photo only, voice only, unreadable all keep the right buttons hidden', (t) async {
+    next = (p, b) async => {'statusCode': 200, 'body': {'status': 'success', 'data': []}};
+    Future<void> check(Future<Map<String, dynamic>> Function() f, bool photo, bool voice) async {
+      commentOptionsFetcher = f;
+      await open(t);
+      expect(find.byKey(const ValueKey('comment_attach_photo')).evaluate().isNotEmpty, photo);
+      expect(find.byKey(const ValueKey('comment_attach_voice')).evaluate().isNotEmpty, voice);
+      Navigator.of(t.element(find.byType(TextField).first), rootNavigator: true).pop();
+      await t.pumpAndSettle();
+    }
+    Map<String, dynamic> o(int p, int v) => {'statusCode': 200, 'body': {'data': {'comments_photos_enabled': p, 'comment_voice_enabled': v}}};
+    await check(() async => o(0, 0), false, false);
+    await check(() async => o(1, 0), true, false);
+    await check(() async => o(0, 1), false, true);
+    await check(() async => {'statusCode': 500, 'body': {}}, false, false);
+    await check(() async => throw Exception('x'), false, false);
+  });
+
+  testWidgets('replies: has_more shows More replies, page index 1 is requested, last page hides it', (t) async {
+    next = (p, b) async => {'statusCode': 200, 'body': {'status': 'success', 'data': []}};
+    Map<String, dynamic> rep(int i) => {..._c, 'comment_id': 'r$i', 'author_name': 'Rep$i', 'text_plain': 'reply$i', 'text': 'reply$i', 'replies': '0', 'edit_comment': false, 'delete_comment': false};
+    commentRepliesFetcher = (id) async => {'statusCode': 200, 'body': {'data': [rep(1)], 'has_more': true}};
+    final pages = <int>[];
+    commentRepliesPageFetcher = (id, page) async {
+      pages.add(page);
+      return {'statusCode': 200, 'body': {'data': [rep(10 + page)], 'has_more': page < 2}};
+    };
+    await open(t, replies: true);
+    await t.tap(find.byKey(const ValueKey('vr-1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('reply1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mr-1')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('mr-1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(pages, [1]);
+    expect(find.text('reply11'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('mr-1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(pages, [1, 2]);
+    expect(find.text('reply12'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mr-1')), findsNothing);
   });
 }
