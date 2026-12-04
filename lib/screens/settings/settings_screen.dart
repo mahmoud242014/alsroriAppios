@@ -142,6 +142,7 @@ class _BodyState extends ConsumerState<_Body> {
       handle: 'picture-user',
       setUploadingState: (isUploading) => setState(() => uploadingImage = isUploading),
     );
+    if (!mounted) return;
     if (response != null) {
       ref.read(userProvider.notifier).update('user_picture', "${$system['system_uploads']}/$response");
       ref.read(userProvider.notifier).update('user_picture_default', false);
