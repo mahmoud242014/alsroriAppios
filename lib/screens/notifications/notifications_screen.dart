@@ -101,22 +101,30 @@ class NotificationsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final fresh = items.where((e) => e is Map && e['seen']?.toString() != '1').toList();
     final older = items.where((e) => e is Map && e['seen']?.toString() == '1').toList();
-    final rows = <Widget>[];
-    void section(String title, List<dynamic> list, bool unread) {
-      if (list.isEmpty) return;
-      rows.add(Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 6),
-        child: Text(tr(title), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-      ));
-      for (final n in list) {
-        rows.add(_NotificationRow(n: n as Map, unread: unread, onOpen: onOpen, imageBuilder: imageBuilder));
-      }
-    }
-
-    section('New', fresh, true);
-    section('Earlier', older, false);
-    if (footer != null) rows.add(footer!);
-    return ListView(padding: const EdgeInsets.only(bottom: 110), children: rows);
+    /* a flat model, built lazily by the builder so long histories do not materialize every row */
+    final model = <Object?>[
+      if (fresh.isNotEmpty) 'New',
+      ...fresh.map((e) => (e as Map, true)),
+      if (older.isNotEmpty) 'Earlier',
+      ...older.map((e) => (e as Map, false)),
+      if (footer != null) null,
+    ];
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 110),
+      itemCount: model.length,
+      itemBuilder: (context, i) {
+        final it = model[i];
+        if (it is String) {
+          return Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 6),
+            child: Text(tr(it), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          );
+        }
+        if (it == null) return footer!;
+        final (n, unread) = it as (Map, bool);
+        return _NotificationRow(n: n, unread: unread, onOpen: onOpen, imageBuilder: imageBuilder);
+      },
+    );
   }
 }
 
