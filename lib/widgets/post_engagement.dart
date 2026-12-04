@@ -353,7 +353,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         (ctx) async {
           final x = await ImagePicker().pickImage(source: ImageSource.gallery);
           if (x == null) return null;
-          return uploadImage(context: ctx, file: x, handle: 'x-image', multiple: false, setUploadingState: (_) {});
+          return uploadImage(context: ctx, file: x, handle: 'comment', multiple: false, setUploadingState: (_) {});
         };
     final src = await up(context);
     if (src != null && src.isNotEmpty && mounted) setState(() => _photo = src);
