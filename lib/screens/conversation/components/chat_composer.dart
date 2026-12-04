@@ -11,6 +11,7 @@ import '../../../providers/system_provider.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/voice_recorder.dart';
 import '../../../widgets/snackbar.dart';
+import '../../../widgets/stickers.dart';
 import '../../../widgets/timer.dart';
 
 /// POST chat/message. Replaceable in tests.
@@ -64,6 +65,34 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   Uint8List? videoThumbnail;
   bool isRecording = false;
   String voiceNoteUrl = '';
+
+  /* Site stickers (GET feed/stickers): the button stays hidden while the route is unreadable. */
+  List<Sticker>? _stickers;
+
+  @override
+  void initState() {
+    super.initState();
+    loadStickers().then((l) {
+      if (mounted && l != null && l.isNotEmpty) setState(() => _stickers = l);
+    });
+  }
+
+  /* A sticker goes into the text as its raw token; the site sends the message raw and the
+     bubble renders the token as the image. A token must start the text or follow a space. */
+  void _insertSticker(Sticker s) {
+    final t = textMessageController.text;
+    final sel = textMessageController.selection;
+    final at = sel.isValid ? sel.baseOffset.clamp(0, t.length) : t.length;
+    final before = t.substring(0, at);
+    final after = t.substring(at);
+    final pad = before.isEmpty || before.endsWith(' ') ? '' : ' ';
+    final insert = '$pad${s.token} ';
+    textMessageController.value = TextEditingValue(
+      text: '$before$insert$after',
+      selection: TextSelection.collapsed(offset: before.length + insert.length),
+    );
+    handleTyping(textMessageController.text);
+  }
 
   // API Call: sendMessage
   bool _sending = false;
@@ -284,6 +313,13 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
               }),
             Row(
               children: [
+                /* Stickers Button (hidden unless the site answered the sticker list) */
+                if (_stickers != null)
+                  IconButton(
+                    key: const Key('sticker-btn'),
+                    onPressed: () => showStickerPicker(context, _stickers!, _insertSticker),
+                    icon: const Icon(Icons.emoji_emotions_outlined),
+                  ),
                 /* Attach Image Button */
                 if (isTrue($system['chat_photos_enabled']))
                   if ((imageUrl.isEmpty && !uploadingImage) &&
