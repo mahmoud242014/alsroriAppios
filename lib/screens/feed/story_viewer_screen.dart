@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:video_player/video_player.dart';
 
@@ -17,6 +18,7 @@ import '../../providers/feed_provider.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/full_screen_ad.dart';
 import '../../widgets/reaction_strip.dart' show reactionFace;
+import '../../widgets/story_reply_box.dart';
 import 'feed_screen.dart' show reactionVisuals;
 
 /// POST feed/story/react {media_id, story_id?, reaction}. Replaceable in tests.
@@ -109,6 +111,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       body: PageView.builder(
         controller: _pageController,
         itemCount: _pageCount,
@@ -150,6 +153,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   int _index = 0;
   Timer? _timer;
+  bool _replyOn = false;
+  double get _replyH => _replyOn ? 64 : 0;
   VideoPlayerController? _vc;
   bool _videoReady = false;
   bool _videoEnded = false;
@@ -549,7 +554,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
+              bottom: (!isMe && mediaId > 0) ? _replyH : 0,
               child: SafeArea(
                 child: Container(
                   padding: const EdgeInsets.all(16),
@@ -596,7 +601,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
           if (!isMe && mediaId > 0)
             Positioned(
               right: 12,
-              bottom: (caption.isNotEmpty || hasAudio) ? 96 : 24,
+              bottom: ((caption.isNotEmpty || hasAudio) ? 96 : 24) + _replyH,
               child: SafeArea(
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -630,6 +635,32 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                     ],
                   ),
                 ),
+              ),
+            ),
+
+          /* reply to the story owner: other people's stories only; sits above the keyboard or the floating dock */
+          if (!isMe && mediaId > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.paddingOf(context).bottom),
+              child: StoryReplyBox(
+                key: ValueKey('story_reply_$mediaId'),
+                mediaId: mediaId,
+                storyId: storyId,
+                onEnabled: (on) {
+                  if (mounted && on != _replyOn) setState(() => _replyOn = on);
+                },
+                onFocusChanged: (f) {
+                  if (f) {
+                    _timer?.cancel();
+                    _vc?.pause();
+                  } else if (_vc != null) {
+                    _vc?.play();
+                  } else {
+                    _startTimer();
+                  }
+                },
               ),
             ),
         ],
