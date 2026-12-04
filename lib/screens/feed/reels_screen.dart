@@ -720,7 +720,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                       child: VideoPlayer(c)),
                 )
               : (thumb.isNotEmpty
-                  ? CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover)
+                  ? CachedNetworkImage(imageUrl: thumb, memCacheWidth: 1080, fit: BoxFit.cover)
                   : const DecoratedBox(
                       decoration: BoxDecoration(
                           gradient: LinearGradient(
