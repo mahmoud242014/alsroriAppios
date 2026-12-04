@@ -14,6 +14,22 @@ import '../../widgets/snackbar.dart';
 import '../../modals/report_modal.dart';
 import '../settings/components/menu_tile.dart';
 
+
+/// Test seam: every conversation action on this screen (block, leave, delete, and the colour picker
+/// that follows). Real calls go through sendAPIRequest.
+Future<Map<String, dynamic>> Function(String endpoint, {String method, Map<String, dynamic>? body}) chatActionsApi =
+    (endpoint, {method = 'GET', body}) => sendAPIRequest(endpoint, method: method, body: body);
+
+/// The conversation colours the site accepts on POST chat/actions/color. Anything else is a 400,
+/// so the picker only ever offers these.
+const List<String> conversationColors = [
+  '#008484', '#01a5a5', '#056bba', '#0ba05d', '#0e71ea',
+  '#2b87ce', '#51bcbc', '#5462a5', '#56c4c5', '#5e72e4',
+  '#609b41', '#70a0e0', '#8ec96c', '#a085e2', '#a1ce79',
+  '#aa2294', '#b582af', '#c9605e', '#ed9e6a', '#f2812b',
+  '#f33d4c', '#f9a722', '#f9c270', '#fc9cde', '#ff72d2',
+];
+
 @RoutePage()
 class ConversationInfoScreen extends ConsumerStatefulWidget {
   static const routeName = '/conversation-info';
@@ -30,6 +46,14 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
   bool isBlocking = false;
   bool isDeleting = false;
   bool isLeaving = false;
+  String? conversationColor;
+
+  @override
+  void initState() {
+    super.initState();
+    final raw = widget.conversation['color'];
+    if (raw is String && raw.isNotEmpty) conversationColor = raw.toLowerCase();
+  }
 
   Future<void> blockUser() async {
     final confirmed = await showDialog<bool>(
@@ -71,7 +95,8 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('Delete Conversation')),
-        content: Text(tr('Are you sure you want to delete this conversation?')),
+        content: Text(tr(
+            'This permanently deletes this conversation for you and the other person. It cannot be undone.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'))),
@@ -80,7 +105,9 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
     );
     if (confirmed != true) return;
     setState(() => isDeleting = true);
-    final response = await sendAPIRequest(
+    // DELETE chat/conversation/<id> is the real mobile route. It is a hard delete for both people and
+    // 1:1 only (groups get 'not authorized'), which is why the tile is hidden for groups above.
+    final response = await chatActionsApi(
       'chat/conversation/${widget.conversation['conversation_id']}',
       method: 'DELETE',
     );
@@ -130,7 +157,7 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
     );
     if (confirmed != true) return;
     setState(() => isLeaving = true);
-    final response = await sendAPIRequest(
+    final response = await chatActionsApi(
       'chat/actions/leave',
       method: 'POST',
       body: {
@@ -149,13 +176,96 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
     }
   }
 
+  Future<void> pickColor() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('Chat Colour'), style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(tr('Shared with everyone in this conversation')),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final color in conversationColors)
+                    InkWell(
+                      key: ValueKey<String>('chat-color-$color'),
+                      onTap: () => Navigator.pop(ctx, color),
+                      customBorder: const CircleBorder(),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: _parseColor(color),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: conversationColor == color
+                                ? Theme.of(ctx).colorScheme.primary
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null) await setColor(picked);
+  }
+
+  Future<void> setColor(String color) async {
+    final response = await chatActionsApi(
+      'chat/actions/color',
+      method: 'POST',
+      body: {
+        'conversation_id': widget.conversation['conversation_id'],
+        'color': color,
+      },
+    );
+    if (!mounted) return;
+    if (response['statusCode'] == 200) {
+      final data = response['body'] is Map ? response['body']['data'] : null;
+      final saved = (data is Map && data['color'] is String) ? data['color'] as String : color;
+      setState(() => conversationColor = saved.toLowerCase());
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(snackBarMessage(tr('Conversation colour updated')));
+    } else {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(snackBarError(response['body']['message']));
+    }
+  }
+
+  static Color _parseColor(String hex) {
+    final value = int.parse(hex.replaceFirst('#', ''), radix: 16);
+    return Color(0xFF000000 | value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isGroup = isTrue(widget.conversation['multiple_recipients']);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        backgroundColor: conversationColor == null ? null : _parseColor(conversationColor!),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -231,15 +341,25 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
                 ),
               ),
               MenuTile(
-                onTab: isDeleting ? () {} : deleteChat,
-                title: isDeleting ? tr('Deleting...') : tr('Delete Chat'),
-                textColor: Colors.red,
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
+                onTab: pickColor,
+                title: tr('Chat Colour'),
+                icon: Icon(
+                  Icons.palette_outlined,
                   size: 24,
-                  color: Colors.red,
+                  color: isDark ? Colors.white : Colors.black,
                 ),
               ),
+              if (!isGroup)
+                MenuTile(
+                  onTab: isDeleting ? () {} : deleteChat,
+                  title: isDeleting ? tr('Deleting...') : tr('Delete Chat'),
+                  textColor: Colors.red,
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 24,
+                    color: Colors.red,
+                  ),
+                ),
               const SizedBox(height: 20),
             ],
           ),
