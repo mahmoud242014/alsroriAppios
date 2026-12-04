@@ -1,0 +1,176 @@
+import 'dart:math';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../screens/feed/money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
+import '../utilities/functions.dart';
+
+/// POST feed/story/reply {media_id | story_id, message, event_id}. Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) storyReplyApi =
+    (body) => sendAPIRequest('feed/story/reply', method: 'POST', body: body);
+
+/// How long a reply may take before its outcome is treated as unknown.
+Duration storyReplyTimeout = const Duration(seconds: 20);
+
+String _newEventId() {
+  const abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  final r = Random.secure();
+  return 'sr_${DateTime.now().millisecondsSinceEpoch}_${List.generate(10, (_) => abc[r.nextInt(abc.length)]).join()}';
+}
+
+/// Reply box under someone else's story. The reply goes to the story owner as a chat message
+/// (the site creates or reuses the 1:1 conversation). Shown only when GET feed/money/status says
+/// story_reply_app_enabled is 1; unreadable counts as off. The site's message is shown on a 400.
+/// An unknown outcome keeps the text and the same event_id, never resends by itself, and the
+/// next explicit send reuses that event_id so the site can not deliver it twice.
+class StoryReplyBox extends StatefulWidget {
+  final int mediaId;
+  final int storyId;
+  /// Called with true while the field has focus (the story timer pauses) and false when it loses it.
+  final ValueChanged<bool>? onFocusChanged;
+  /// Called once the site switch is known, so the page can make room for the box only when it shows.
+  final ValueChanged<bool>? onEnabled;
+  const StoryReplyBox({super.key, required this.mediaId, this.storyId = 0, this.onFocusChanged, this.onEnabled});
+
+  @override
+  State<StoryReplyBox> createState() => _StoryReplyBoxState();
+}
+
+class _StoryReplyBoxState extends State<StoryReplyBox> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  bool _enabled = false;
+  bool _sending = false;
+  String? _eventId; // kept while an outcome is unknown
+  String? _eventText;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => widget.onFocusChanged?.call(_focus.hasFocus));
+    _load();
+  }
+
+  Future<void> _load() async {
+    var on = false;
+    try {
+      on = MoneyStatus.fromBody(await moneyStatusFetcher('feed/money/status')).storyReply;
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _enabled = on);
+      widget.onEnabled?.call(on);
+    }
+  }
+
+  @override
+  void didUpdateWidget(StoryReplyBox old) {
+    super.didUpdateWidget(old);
+    if (old.mediaId != widget.mediaId) {
+      _text.clear();
+      _eventId = null;
+      _eventText = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Future<void> _send() async {
+    final msg = _text.text.trim();
+    if (_sending || msg.isEmpty) return;
+    setState(() => _sending = true);
+    /* the same text keeps its event id after an unknown outcome; edited text is a new message */
+    if (_eventId == null || _eventText != msg) {
+      _eventId = _newEventId();
+      _eventText = msg;
+    }
+    var ok = false, unknown = false;
+    String? err;
+    try {
+      final r = await storyReplyApi({
+        if (widget.mediaId > 0) 'media_id': widget.mediaId else 'story_id': widget.storyId,
+        'message': msg,
+        'event_id': _eventId,
+      }).timeout(storyReplyTimeout);
+      final b = r['body'];
+      final code = r['statusCode'];
+      if (code == 200 && b is Map && b['status'] == 'success') {
+        ok = true;
+      } else if (code is int && code >= 400 && code < 500 && b is Map && b['message'] != null) {
+        err = b['message'].toString();
+      } else {
+        unknown = true;
+      }
+    } catch (_) {
+      unknown = true;
+    }
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (ok) {
+      _text.clear();
+      _eventId = null;
+      _eventText = null;
+      _focus.unfocus();
+      _toast(tr('Reply sent'));
+    } else if (err != null) {
+      _eventId = null; /* the site refused it, nothing was stored */
+      _eventText = null;
+      _toast(err);
+    } else if (unknown) {
+      _toast(tr('Could not confirm the reply. Tap send to try again, it will not be sent twice.'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_enabled) return const SizedBox.shrink();
+    return Container(
+      key: const Key('story_reply_box'),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            key: const Key('story_reply_field'),
+            controller: _text,
+            focusNode: _focus,
+            maxLength: 2000,
+            maxLines: 1,
+            style: const TextStyle(color: Colors.white),
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => _send(),
+            decoration: InputDecoration(
+              counterText: '',
+              isDense: true,
+              hintText: tr('Send message'),
+              hintStyle: const TextStyle(color: Colors.white60),
+              filled: true,
+              fillColor: Colors.black45,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Colors.white38)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: Colors.white)),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        IconButton(
+          key: const Key('story_reply_send'),
+          onPressed: _sending ? null : _send,
+          icon: _sending
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.send, color: Colors.white),
+        ),
+      ]),
+    );
+  }
+}
