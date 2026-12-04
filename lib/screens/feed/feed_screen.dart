@@ -223,7 +223,9 @@ class PostComposerBar extends ConsumerWidget {
           ..showSnackBar(SnackBar(
             content: Text(result == 'pending'
                 ? tr('Your post is waiting for approval')
-                : tr('Post published')),
+                : result == 'scheduled'
+                    ? tr('Post scheduled')
+                    : tr('Post published')),
           ));
       }
     }
