@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 
-/// Create a page, group or event (Batch 4).
+/// Create a page, group or event (Batch 4; contract D extras).
 /// Options: GET feed/space/create_options?type=. The form is offered only when the server
 /// says can_create is exactly 1; a 404 (module off) or any other read failure shows no form.
+/// The options may also carry custom_fields[] (sent back as fld_<id>, same shapes as the
+/// profile editor), a fields[] allow-list of optional extras, and page_events_enabled, which
+/// gates the page-event extras (page_id, tickets_link, prices). Latitude/longitude and the
+/// sponsor fields are event-only extras; each shows only when the fields[] list names it, or
+/// always when the list is absent.
 /// Submit: POST feed/space/create. 200 with data.id is created; 400/403/404 show the server's
 /// message; anything else is unconfirmed (the create may have landed) with an explicit Retry,
 /// never auto-resent.
@@ -36,6 +41,21 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
   List<Map<String, dynamic>> _countries = [];
   List<Map<String, dynamic>> _langs = [];
   List<String> _privacyOptions = [];
+  List<Map<String, dynamic>> _custom = [];
+  Set<String> _fieldsOffered = {}; /* empty: the site sent no allow-list, fall back to page_events gating */
+  bool _pageEvents = false;
+
+  final Map<String, TextEditingController> _fc = {}; /* fld_<id> text controllers */
+  final Map<String, String> _fsel = {}; /* fld_<id> selectbox value: option index or 'none' */
+  final Map<String, Set<String>> _fmulti = {}; /* fld_<id> selected option indexes */
+  final _lat = TextEditingController();
+  final _lng = TextEditingController();
+  final _sponsorName = TextEditingController();
+  final _sponsorUrl = TextEditingController();
+  final _pageId = TextEditingController();
+  final _tickets = TextEditingController();
+  final _prices = TextEditingController();
+  bool _sponsored = false;
 
   final _title = TextEditingController();
   final _username = TextEditingController();
@@ -73,6 +93,9 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
         _countries = [for (final x in (d['countries'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
         _langs = [for (final x in (d['languages'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
         _privacyOptions = [for (final x in (d['privacy_options'] as List? ?? [])) x.toString()];
+        _custom = [for (final x in (d['custom_fields'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
+        _fieldsOffered = {for (final x in (d['fields'] as List? ?? [])) x.toString()};
+        _pageEvents = d['page_events_enabled'] == 1 || d['page_events_enabled'] == true;
       });
     } catch (_) {
       if (mounted) setState(() { _loading = false; _failed = true; });
@@ -118,7 +141,22 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
         'end_date': _fmt(_end!),
         'is_online': _online,
         if (!_online) 'location': _location.text.trim(),
+        if (_offers('latitude') && _lat.text.trim().isNotEmpty) 'latitude': _lat.text.trim(),
+        if (_offers('longitude') && _lng.text.trim().isNotEmpty) 'longitude': _lng.text.trim(),
+        if (_offers('is_sponsored')) ...{
+          'is_sponsored': _sponsored,
+          if (_sponsored) ...{
+            'sponsor_name': _sponsorName.text.trim(),
+            'sponsor_url': _sponsorUrl.text.trim(),
+          },
+        },
+        if (_pageEvents) ...{
+          if (_offers('page_id') && _pageId.text.trim().isNotEmpty) 'page_id': _pageId.text.trim(),
+          if (_offers('tickets_link') && _tickets.text.trim().isNotEmpty) 'tickets_link': _tickets.text.trim(),
+          if (_offers('prices') && _prices.text.trim().isNotEmpty) 'prices': _prices.text.trim(),
+        },
       },
+      ..._customFields(),
     };
     try {
       final r = await debugSpaceCreateSender(body);
@@ -152,6 +190,82 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
         ..showSnackBar(SnackBar(
             content: Text(tr('Not confirmed. Check whether it was created before trying again.')),
             action: SnackBarAction(label: tr('Retry'), onPressed: _create)));
+    }
+  }
+
+  /// The extras the site offers: when it sent a fields[] allow-list, membership decides;
+  /// without one, every extra is offered (older servers just send nothing back for them).
+  bool _offers(String k) => _fieldsOffered.isEmpty || _fieldsOffered.contains(k);
+
+  Map<String, dynamic> _customFields() {
+    final out = <String, dynamic>{};
+    for (final f in _custom) {
+      final k = (f['key'] ?? 'fld_${f['field_id']}').toString();
+      if (f['type'] == 'selectbox') {
+        out[k] = _fsel[k] ?? 'none';
+      } else if (f['type'] == 'multipleselectbox') {
+        out[k] = (_fmulti[k] ?? <String>{}).toList()..sort();
+      } else {
+        out[k] = _fc[k]?.text ?? '';
+      }
+    }
+    return out;
+  }
+
+  Widget _customField(Map<String, dynamic> f) {
+    final k = (f['key'] ?? 'fld_${f['field_id']}').toString();
+    final label = '${f['label'] ?? k}';
+    switch (f['type']) {
+      case 'textarea':
+        return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextField(
+                key: Key('cf_$k'),
+                controller: _fc[k] ??= TextEditingController(text: '${f['value'] ?? ''}'),
+                maxLines: 3,
+                decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())));
+      case 'selectbox':
+        final opts = [for (final o in (f['options'] as List? ?? [])) o.toString()];
+        return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: DropdownButtonFormField<String>(
+              key: Key('cf_$k'),
+              initialValue: _fsel[k] ?? ('${f['value'] ?? ''}'.isNotEmpty ? '${f['value']}' : 'none'),
+              decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+              items: [
+                DropdownMenuItem(value: 'none', child: Text(tr('None'))),
+                for (var i = 0; i < opts.length; i++) DropdownMenuItem(value: '$i', child: Text(opts[i])),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _fsel[k] = v ?? 'none'),
+            ));
+      case 'multipleselectbox':
+        final opts = [for (final o in (f['options'] as List? ?? [])) o.toString()];
+        final sel = _fmulti[k] ??= {for (final v in (f['value'] as List? ?? [])) '$v'};
+        return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: Colors.grey)),
+              Wrap(spacing: 6, children: [
+                for (var i = 0; i < opts.length; i++)
+                  FilterChip(
+                    key: Key('cf_${k}_$i'),
+                    label: Text(opts[i]),
+                    selected: sel.contains('$i'),
+                    onSelected: _busy
+                        ? null
+                        : (on) => setState(() {
+                              if (on) { sel.add('$i'); } else { sel.remove('$i'); }
+                            }),
+                  ),
+              ]),
+            ]));
+      default: /* textbox */
+        return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: TextField(
+                key: Key('cf_$k'),
+                controller: _fc[k] ??= TextEditingController(text: '${f['value'] ?? ''}'),
+                decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())));
     }
   }
 
@@ -255,6 +369,71 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
                                     controller: _location,
                                     decoration: InputDecoration(labelText: tr('Location'), border: const OutlineInputBorder()),
                                   ),
+                                if (_offers('latitude') || _offers('longitude'))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: Row(children: [
+                                      if (_offers('latitude'))
+                                        Expanded(
+                                            child: TextField(
+                                                key: const Key('create_lat'),
+                                                controller: _lat,
+                                                keyboardType: TextInputType.number,
+                                                decoration: InputDecoration(labelText: tr('Latitude (optional)'), border: const OutlineInputBorder()))),
+                                      if (_offers('latitude') && _offers('longitude')) const SizedBox(width: 8),
+                                      if (_offers('longitude'))
+                                        Expanded(
+                                            child: TextField(
+                                                key: const Key('create_lng'),
+                                                controller: _lng,
+                                                keyboardType: TextInputType.number,
+                                                decoration: InputDecoration(labelText: tr('Longitude (optional)'), border: const OutlineInputBorder()))),
+                                    ]),
+                                  ),
+                                if (_offers('is_sponsored')) ...[
+                                  SwitchListTile(
+                                    key: const Key('create_sponsored'),
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(tr('Sponsored')),
+                                    value: _sponsored,
+                                    onChanged: _busy ? null : (v) => setState(() => _sponsored = v),
+                                  ),
+                                  if (_sponsored) ...[
+                                    TextField(
+                                        key: const Key('create_sponsor_name'),
+                                        controller: _sponsorName,
+                                        decoration: InputDecoration(labelText: tr('Sponsor name'), border: const OutlineInputBorder())),
+                                    const SizedBox(height: 10),
+                                    TextField(
+                                        key: const Key('create_sponsor_url'),
+                                        controller: _sponsorUrl,
+                                        decoration: InputDecoration(labelText: tr('Sponsor link'), border: const OutlineInputBorder())),
+                                  ],
+                                ],
+                                if (_pageEvents) ...[
+                                  if (_offers('page_id'))
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 10),
+                                        child: TextField(
+                                            key: const Key('create_page_id'),
+                                            controller: _pageId,
+                                            keyboardType: TextInputType.number,
+                                            decoration: InputDecoration(labelText: tr('Page ID (optional)'), border: const OutlineInputBorder()))),
+                                  if (_offers('tickets_link'))
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 10),
+                                        child: TextField(
+                                            key: const Key('create_tickets'),
+                                            controller: _tickets,
+                                            decoration: InputDecoration(labelText: tr('Tickets link (optional)'), border: const OutlineInputBorder()))),
+                                  if (_offers('prices'))
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 10),
+                                        child: TextField(
+                                            key: const Key('create_prices'),
+                                            controller: _prices,
+                                            decoration: InputDecoration(labelText: tr('Ticket prices (optional)'), border: const OutlineInputBorder()))),
+                                ],
                               ],
                               const SizedBox(height: 6),
                               TextField(
@@ -263,6 +442,11 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
                                 maxLines: 3,
                                 decoration: InputDecoration(labelText: tr('Description'), border: const OutlineInputBorder()),
                               ),
+                              if (_custom.isNotEmpty) ...[
+                                const SizedBox(height: 14),
+                                Text(tr('Other info'), style: Theme.of(context).textTheme.titleSmall),
+                                for (final f in _custom) _customField(f),
+                              ],
                               const SizedBox(height: 14),
                               FilledButton(
                                 key: const Key('create_submit'),
