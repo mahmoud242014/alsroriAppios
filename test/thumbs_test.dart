@@ -18,6 +18,8 @@ void main() {
     final m = (d['data'] as List)[0] as Map;
     expect(m['user_picture'], 'a/t.jpg?w=200');
     expect(m['user_picture_full'], 'a/full.jpg');
+    expect(fullImageUrl('p/t.jpg?w=1080'), 'p/full.jpg', reason: 'viewers open the original');
+    expect(fullImageUrl('never/seen.jpg'), 'never/seen.jpg');
     expect(m['source'], 'p/t.jpg?w=1080');
     expect(m['thumbnail'], 'v/th.jpg', reason: 'no _thumb sent: unchanged');
     expect(m.containsKey('thumbnail_full'), false);
