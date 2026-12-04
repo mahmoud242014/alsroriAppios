@@ -886,5 +886,6 @@
   "Attach CV": "إرفاق السيرة الذاتية",
   "The file type is not valid or not supported": "نوع الملف غير صالح أو غير مدعوم",
   "The file size is so big, the maximum is 5 MB": "حجم الملف كبير جدًا، الحد الأقصى 5 ميغابايت",
-  "Could not upload your CV": "تعذر رفع سيرتك الذاتية"
+  "Could not upload your CV": "تعذر رفع سيرتك الذاتية",
+  "More replies": "المزيد من الردود"
 }
