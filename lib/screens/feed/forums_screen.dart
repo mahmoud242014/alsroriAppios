@@ -412,7 +412,8 @@ class _ForumScreenState extends State<ForumScreen> {
         icon: const Icon(Icons.add),
         label: Text(tr('New thread')),
         onPressed: () async {
-          if (await _compose(context, thread: true, path: 'feed/forums/thread', ids: {'forum_id': widget.forumId})) setState(() => _rev++);
+          final created = await _compose(context, thread: true, path: 'feed/forums/thread', ids: {'forum_id': widget.forumId});
+          if (created && mounted) setState(() => _rev++);
         },
       ),
       body: _Paged(
@@ -469,7 +470,8 @@ class _ThreadScreenState extends State<ThreadScreen> {
         icon: const Icon(Icons.reply),
         label: Text(tr('Reply')),
         onPressed: () async {
-          if (await _compose(context, thread: false, path: 'feed/forums/reply', ids: {'thread_id': widget.threadId})) setState(() => _rev++);
+          final created = await _compose(context, thread: false, path: 'feed/forums/reply', ids: {'thread_id': widget.threadId});
+          if (created && mounted) setState(() => _rev++);
         },
       ),
       body: _Paged(
