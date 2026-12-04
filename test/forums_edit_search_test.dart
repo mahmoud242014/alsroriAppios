@@ -82,15 +82,43 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   }
 
-  Map thread({String author = '1'}) => {'thread_id': '11', 'forum_id': '3', 'title': 'Old title', 'text_plain': 'Old body', 'author_id': author, 'author_name': 'Ann', 'replies': '1', 'views': '5', 'snippet': 'Old body'};
-  Map reply({String id = '21', String author = '1'}) => {'reply_id': id, 'thread_id': '11', 'text_plain': 'Old reply', 'author_id': author, 'author_name': 'Ann'};
+  Map thread({String author = '1', Object canManage = 1}) => {
+        'thread_id': '11',
+        'forum_id': '3',
+        'title': 'Old title',
+        'text_plain': 'Old body',
+        'text_edit': 'Old body\nwith a line break',
+        'can_manage': canManage,
+        'author_id': author,
+        'author_name': 'Ann',
+        'replies': '1',
+        'views': '5',
+        'snippet': 'Old body'
+      };
+  Map reply({String id = '21', String author = '1', Object canManage = 1}) =>
+      {'reply_id': id, 'thread_id': '11', 'text_plain': 'Old reply', 'text_edit': 'Old reply\nkept breaks', 'can_manage': canManage, 'author_id': author, 'author_name': 'Ann'};
 
-  testWidgets('own thread and reply show the menu; another author\'s do not', (t) async {
-    serve = (endpoint, q) => ok({'thread': thread(), 'replies': [reply(), reply(id: '22', author: '2')], 'has_more': false});
+  testWidgets('the menu follows can_manage, not authorship', (t) async {
+    serve = (endpoint, q) => ok({
+      'thread': thread(author: '2', canManage: 1),
+      'replies': [reply(canManage: 1), reply(id: '22', author: '1', canManage: 0)],
+      'has_more': false
+    });
     await pump(t, const ThreadScreen(threadId: '11'));
     expect(find.byKey(const Key('forum-own-menu-thread_id-11')), findsOneWidget);
     expect(find.byKey(const Key('forum-own-menu-reply_id-21')), findsOneWidget);
-    expect(find.byKey(const Key('forum-own-menu-reply_id-22')), findsNothing); /* someone else's reply */
+    expect(find.byKey(const Key('forum-own-menu-reply_id-22')), findsNothing); /* mine, but not allowed */
+    await done(t);
+  });
+
+  testWidgets('the edit sheet prefills from text_edit', (t) async {
+    serve = (endpoint, q) => ok({'thread': thread(), 'replies': [reply()], 'has_more': false});
+    await pump(t, const ThreadScreen(threadId: '11'));
+    await t.tap(find.byKey(const Key('forum-own-menu-thread_id-11')));
+    await t.pumpAndSettle(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const Key('forum-edit-thread_id-11')));
+    await t.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.text('Old body\nwith a line break'), findsOneWidget);
     await done(t);
   });
 
@@ -144,9 +172,9 @@ void main() {
   });
 
   testWidgets('reply edit and delete use reply/edit and reply/delete with the reply id', (t) async {
-    serve = (endpoint, q) => ok({'thread': thread(author: '2'), 'replies': [reply()], 'has_more': false});
+    serve = (endpoint, q) => ok({'thread': thread(author: '2', canManage: 0), 'replies': [reply()], 'has_more': false});
     await pump(t, const ThreadScreen(threadId: '11'));
-    expect(find.byKey(const Key('forum-own-menu-thread_id-11')), findsNothing); /* not my thread */
+    expect(find.byKey(const Key('forum-own-menu-thread_id-11')), findsNothing); /* can_manage 0 */
     await t.tap(find.byKey(const Key('forum-own-menu-reply_id-21')));
     await t.pumpAndSettle(const Duration(milliseconds: 100));
     await t.tap(find.byKey(const Key('forum-edit-reply_id-21')));
@@ -168,6 +196,47 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     expect(writes.last.key, 'feed/forums/reply/delete');
     expect(writes.last.value, {'reply_id': '21'});
+    await done(t);
+  });
+
+  testWidgets('a list row reads the thread before the edit sheet, and a can_manage 0 detail blocks it', (t) async {
+    /* list row: no full text, no can_manage - the author_id fallback shows the menu */
+    serve = (endpoint, q) {
+      if (q?['thread_id'] != null) {
+        return ok({'thread': thread(canManage: 1), 'replies': const [], 'has_more': false});
+      }
+      return ok({'threads': [thread()], 'has_more': false});
+    };
+    await pump(t, const ForumScreen(forumId: '3', title: 'General'));
+    expect(find.byKey(const Key('forum-own-menu-thread_id-11')), findsOneWidget);
+    await t.tap(find.byKey(const Key('forum-own-menu-thread_id-11')));
+    await t.pumpAndSettle(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const Key('forum-edit-thread_id-11')));
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 30)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(reads.any((r) => r.value?['thread_id'] == '11'), isTrue); /* the detail was read first */
+    expect(find.text('Old body\nwith a line break'), findsOneWidget); /* prefilled from text_edit */
+    await done(t);
+
+    /* the same row, but the detail says can_manage 0 */
+    serve = (endpoint, q) {
+      if (q?['thread_id'] != null) {
+        return ok({'thread': thread(canManage: 0), 'replies': const [], 'has_more': false});
+      }
+      return ok({'threads': [thread()], 'has_more': false});
+    };
+    await pump(t, const ForumScreen(forumId: '3', title: 'General'));
+    await t.tap(find.byKey(const Key('forum-own-menu-thread_id-11')));
+    await t.pumpAndSettle(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const Key('forum-edit-thread_id-11')));
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 30)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('You cannot edit this.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('forum-edit-text')), findsNothing); /* no sheet */
     await done(t);
   });
 
