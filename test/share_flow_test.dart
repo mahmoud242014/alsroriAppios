@@ -27,10 +27,11 @@ void main() {
     calls = 0;
     shareUnsurePosts.clear();
     shareTimeout = const Duration(seconds: 20);
-    shareSender = (id) {
+    shareSender = (id, {message = '', target = 'timeline', targetId = ''}) {
       calls++;
       return next(id);
     };
+    shareTargetsReader = () async => {'statusCode': 404, 'body': {}};
   });
   const plainQ = 'Share this post to your timeline?';
   const warnQ = 'This post may already have been shared. Sharing it again could show it twice. Share it again?';
@@ -111,7 +112,7 @@ void main() {
     expect(find.text('Could not share the post'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text(unsure), findsNothing);
-    shareUnsurePosts.add('9');
+    shareUnsurePosts.add(shareKey('9'));
     next = (id) async => {'statusCode': 200, 'body': {'status': 'success', 'message': 'ok', 'data': []}};
     await t.pump(const Duration(seconds: 6));
     await t.tap(find.text('go'));
@@ -122,6 +123,6 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 600));
     expect(find.text('Post shared to your timeline'), findsOneWidget);
-    expect(shareUnsurePosts.contains('9'), isFalse);
+    expect(shareUnsurePosts.contains(shareKey('9')), isFalse);
   });
 }
