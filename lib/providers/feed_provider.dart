@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -109,9 +110,18 @@ final storiesProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
 });
 
 /// Viewer notifications.
+/// has_more of the first notifications page (top level next to data); null when unknown.
+final ValueNotifier<bool?> notificationsFirstHasMore = ValueNotifier<bool?>(null);
+
+/// Later pages. offset is a PAGE INDEX (1, 2, ...). Replaceable in tests.
+Future<Map<String, dynamic>> Function(int page) notificationsPageFetcher =
+    (page) => sendAPIRequest('feed/notifications', queryParameters: {'offset': '$page'});
+
 final notificationsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
   final response = await sendAPIRequest('feed/notifications');
   if (response['statusCode'] != 200) return [];
+  final b = response['body'];
+  notificationsFirstHasMore.value = b is Map && b['has_more'] != null ? (b['has_more'] == true || b['has_more'] == 1) : null;
   return List<dynamic>.from(response['body']['data'] ?? []);
 });
 
