@@ -20,21 +20,47 @@ String _first(Map m, List<String> keys) {
   return '';
 }
 
-/// The picture for one of the viewer's posts (feed/ads/my_posts). The site's own resized
-/// `*_thumb` copy has already replaced these fields when it sent one (see [useThumbs]).
+/// The resized `<key>_thumb` the site sends next to a field when there is one, else the field.
+String _pref(Map m, String k) {
+  final t = m['${k}_thumb'];
+  if (t is String && t.trim().isNotEmpty) return t;
+  final v = m[k];
+  return v is String ? v : '';
+}
+
+bool adPostIsVideo(Map p) => isTrue(p['has_video']) || p['media_type'] == 'video' || p['media_type'] == 'reel' || p['video'] is Map;
+
+/// The picture for one of the viewer's posts (feed/ads/my_posts): a video or reel shows its
+/// thumbnail, a photo post its photo, each preferring the site's resized copy.
 String adPostThumb(Map p) {
-  var s = _first(p, const ['thumbnail', 'video_thumbnail', 'photo', 'source', 'picture', 'image', 'post_image']);
+  var s = '';
+  if (adPostIsVideo(p)) s = _pref(p, 'thumbnail');
+  if (s.trim().isEmpty) s = _pref(p, 'photo');
+  if (s.trim().isEmpty) s = _pref(p, 'thumbnail');
+  if (s.trim().isEmpty) s = _first(p, const ['thumb', 'source', 'picture', 'image', 'post_image']);
   if (s.isEmpty && p['photos'] is List && (p['photos'] as List).isNotEmpty) {
     final f = (p['photos'] as List).first;
     if (f is Map) s = _first(f, const ['source', 'photo', 'thumbnail']);
     if (f is String) s = f;
   }
-  if (s.isEmpty && p['video'] is Map) s = _first(p['video'] as Map, const ['thumbnail', 'poster']);
   return adMediaUrl(s);
 }
 
+/// "2026-12-04 15:30" in local time from the site's UTC string; the raw text if it will not parse.
+String adPostTime(Map p) {
+  final raw = '${p['time'] ?? p['post_time'] ?? ''}'.trim();
+  if (raw.isEmpty) return '';
+  try {
+    final d = convertedTime(raw);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  } catch (_) {
+    return raw;
+  }
+}
+
 String adPostText(Map p) => decodeHtmlEntities('${p['text'] ?? ''}').trim();
-String adPostAuthor(Map p) => decodeHtmlEntities(_first(p, const ['user_fullname', 'post_author_name', 'author_name', 'user_name', 'name']));
+String adPostAuthor(Map p) => decodeHtmlEntities(_first(p, const ['author_name', 'user_fullname', 'post_author_name', 'user_name', 'name']));
 
 Widget _img(String url, {double? height, BoxFit fit = BoxFit.cover}) => Image.network(
       url,
@@ -57,12 +83,12 @@ class AdPostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final th = Theme.of(context);
     final author = adPostAuthor(post);
-    final pic = adMediaUrl(_first(post, const ['user_picture', 'post_author_picture']));
+    final pic = adMediaUrl(_pref(post, 'author_picture').isNotEmpty ? _pref(post, 'author_picture') : _first(post, const ['user_picture', 'post_author_picture']));
     final text = adPostText(post);
     final thumb = adPostThumb(post);
-    final video = isTrue(post['has_video']) || post['video'] is Map;
+    final video = adPostIsVideo(post);
     final photo = isTrue(post['has_photo']);
-    final when = '${post['time'] ?? post['post_time'] ?? ''}';
+    final when = adPostTime(post);
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
@@ -76,7 +102,7 @@ class AdPostCard extends StatelessWidget {
           if (author.isNotEmpty || pic.isNotEmpty)
             ListTile(
               dense: true,
-              leading: CircleAvatar(radius: 18, backgroundImage: pic.isEmpty ? null : NetworkImage(pic), child: pic.isEmpty ? const Icon(Icons.person, size: 18) : null),
+              leading: CircleAvatar(radius: 18, backgroundImage: pic.isEmpty ? null : NetworkImage(pic), onBackgroundImageError: pic.isEmpty ? null : (_, __) {}, child: pic.isEmpty ? const Icon(Icons.person, size: 18) : null),
               title: Text(author, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: when.isEmpty ? null : Text(when, maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: selected ? Icon(Icons.check_circle, color: th.colorScheme.primary) : null,
