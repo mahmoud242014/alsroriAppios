@@ -18,6 +18,7 @@ import '../../common/themes.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
+import 'reaction_action.dart';
 import '../../utilities/load_state.dart';
 import '../../utilities/timeago_locale/timeago_locale.dart';
 import '../../widgets/error.dart';
@@ -321,10 +322,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     String reactionType = reaction['reaction'];
     if (messageIndex != -1) {
       var message = conversation['messages'][messageIndex];
-      var action =
-          (message['i_react'] == true && message['i_reaction'] == reactionType)
-              ? 'unreact'
-              : 'react';
+      var action = reactionActionFor(
+        iReact: message['i_react'] == true,
+        iReaction: message['i_reaction'] is String ? message['i_reaction'] as String : null,
+        reaction: reactionType,
+      );
       final response = await sendAPIRequest(
         'chat/reactions/react',
         method: 'POST',
