@@ -16,6 +16,11 @@ import '../../utilities/functions.dart';
 /// Reads and the publish write of the composer. Replaceable in tests.
 Future<Map<String, dynamic>> Function(String endpoint, {String? method, Map<String, dynamic>? body}) composerApi =
     (endpoint, {method, body}) => sendAPIRequest(endpoint, method: method ?? 'GET', body: body);
+/// Test seam: people search for the composer's mention picker (site users/mentions.php?term=).
+/// The response is a JSON array of users (user_id, user_name, user_firstname, user_lastname, user_picture, user_verified).
+Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic> query) composerMentions =
+    (endpoint, query) async => sendAPIRequest(endpoint, queryParameters: query);
+
 
 /// New post: text and up to 10 photos, published on the viewer's own timeline.
 /// Audience: public / friends / only me, offered only when the site lets users
@@ -441,6 +446,29 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     );
   }
 
+
+  /// Inserts the site's tag shortcode `[user_name]` at the caret.
+  void _insertMention(String userName) {
+    final text = _controller.text;
+    final sel = _controller.selection;
+    final at = (sel.start >= 0 && sel.start <= text.length) ? sel.start : text.length;
+    final token = '[$userName] ';
+    _controller.value = TextEditingValue(
+      text: text.replaceRange(at, at, token),
+      selection: TextSelection.collapsed(offset: at + token.length),
+    );
+  }
+
+  Future<void> _pickMention() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _MentionSheet(),
+    );
+    if (!mounted || picked == null || picked.isEmpty) return;
+    _insertMention(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
@@ -749,6 +777,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                     _opt(const ValueKey('pick-video'), Icons.videocam_outlined, const Color(0xFFF3425F), tr('Video'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('video')),
                   if (_canReel)
                     _opt(const ValueKey('pick-reel'), Icons.movie_creation_outlined, const Color(0xFFF7B928), tr('Reel'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel')),
+                  _opt(const ValueKey('pick-mention'), Icons.alternate_email, const Color(0xFF1877F2), tr('Tag friends'), _busy ? null : _pickMention),
                 ],
               ),
               ),
@@ -771,6 +800,121 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// People search for tagging: typing a term asks the site and lists matching people.
+/// Selecting one returns its user_name, which the composer inserts as `[user_name]`.
+class _MentionSheet extends StatefulWidget {
+  const _MentionSheet();
+
+  @override
+  State<_MentionSheet> createState() => _MentionSheetState();
+}
+
+class _MentionSheetState extends State<_MentionSheet> {
+  final _ctl = TextEditingController();
+  List<Map> _people = const [];
+  bool _loading = false;
+  bool _failed = false;
+  int _seq = 0;
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String term) async {
+    final q = term.trim();
+    final mine = ++_seq;
+    if (q.isEmpty) {
+      setState(() {
+        _people = const [];
+        _loading = false;
+        _failed = false;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    Map<String, dynamic> r;
+    try {
+      r = await composerMentions('users/mentions', {'term': q});
+    } catch (_) {
+      r = const {'statusCode': 0};
+    }
+    if (!mounted || mine != _seq) return;
+    final body = r['body'];
+    final raw = body is Map ? (body['data'] ?? body) : body;
+    final list = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+    setState(() {
+      _people = list;
+      _loading = false;
+      _failed = r['statusCode'] != 200;
+    });
+  }
+
+  String _name(Map u) {
+    final n = (u['user_name'] ?? '').toString();
+    if (n.isNotEmpty) return n;
+    final full = '${u['user_firstname'] ?? ''} ${u['user_lastname'] ?? ''}'.trim();
+    return full.isNotEmpty ? full : '${u['user_id'] ?? ''}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        minChildSize: 0.4,
+        maxChildSize: 0.9,
+        builder: (_, scrollCtl) => Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              key: const ValueKey('mention-search'),
+              controller: _ctl,
+              autofocus: true,
+              onChanged: _search,
+              decoration: InputDecoration(
+                hintText: tr('Search for people'),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+              ),
+            ),
+          ),
+          if (_loading) const Padding(padding: EdgeInsets.all(12), child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+          if (_failed && !_loading)
+            Padding(padding: const EdgeInsets.all(12), child: Text(tr('Could not load'), style: TextStyle(color: scheme.error))),
+          Expanded(
+            child: ListView.builder(
+              controller: scrollCtl,
+              itemCount: _people.length,
+              itemBuilder: (_, i) {
+                final u = _people[i];
+                final name = _name(u);
+                final pic = (u['user_picture'] ?? '').toString();
+                return ListTile(
+                  key: ValueKey('mention-user-${u['user_id'] ?? i}'),
+                  leading: CircleAvatar(backgroundImage: pic.startsWith('http') ? NetworkImage(pic) : null),
+                  title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: u['user_verified'] != null && isTrue(u['user_verified'])
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.verified, size: 14, color: scheme.primary), const SizedBox(width: 4), Text(tr('Verified'))])
+                      : null,
+                  onTap: () => Navigator.of(context).pop(name),
+                );
+              },
+            ),
+          ),
+        ]),
       ),
     );
   }
