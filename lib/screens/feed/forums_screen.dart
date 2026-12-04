@@ -156,9 +156,12 @@ class _PagedState extends State<_Paged> {
   }
 }
 
-/// Edit/delete on one's own items (contract F). The menu shows only when the row's author_id
-/// is the signed-in user; the site still enforces author-or-moderator and answers 403.
+/// Edit/delete gate (contract F, shapes confirmed live): the site sends can_manage (1/0) on a
+/// thread and on each reply - author or moderator. When a row carries can_manage it decides;
+/// forum list rows do not carry it, so those fall back to author_id and the site's 403 still
+/// guards the write.
 bool _ownItem(BuildContext context, Map i) {
+  if (i.containsKey('can_manage')) return isTrue(i['can_manage']);
   final a = _s(i['author_id']);
   return a.isNotEmpty && a == myForumsUserId(context);
 }
@@ -254,13 +257,46 @@ Future<bool> _deleteItem(BuildContext context, {required bool thread, required S
 }
 
 /// The Edit/Delete menu shown only on one's own rows.
-Widget _ownMenu(BuildContext context, {required bool thread, required String idKey, required String id, required String title0, required String text0, required void Function(bool changed, bool deleted) onDone}) {
+Widget _ownMenu(BuildContext context,
+    {required bool thread,
+    required String idKey,
+    required String id,
+    required String title0,
+    required String text0,
+    Future<Map?> Function()? detail,
+    required void Function(bool changed, bool deleted) onDone}) {
   return PopupMenuButton<String>(
     key: ValueKey('forum-own-menu-$idKey-$id'),
     icon: const Icon(Icons.more_vert, size: 20),
     onSelected: (v) async {
       if (v == 'edit') {
-        final ok = await _editItem(context, thread: thread, idKey: idKey, id: id, title0: title0, text0: text0);
+        var t = title0;
+        var x = text0;
+        if (detail != null) {
+          /* a list row has no full text: read the thread before opening the sheet */
+          Map? d;
+          try {
+            d = await detail();
+          } catch (_) {
+            d = null;
+          }
+          if (!context.mounted) return;
+          if (d == null) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(tr('Could not load. Check your connection and try again.'))));
+            return;
+          }
+          if (d.containsKey('can_manage') && !isTrue(d['can_manage'])) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(tr('You cannot edit this.'))));
+            return;
+          }
+          t = _s(d['title'] ?? t);
+          x = _s(d['text_edit'] ?? d['text_plain'] ?? x);
+        }
+        final ok = await _editItem(context, thread: thread, idKey: idKey, id: id, title0: t, text0: x);
         if (ok) onDone(true, false);
       } else {
         final gone = await _deleteItem(context, thread: thread, idKey: idKey, id: id);
@@ -362,7 +398,14 @@ class _ForumScreenState extends State<ForumScreen> {
                   idKey: 'thread_id',
                   id: _s(t['thread_id']),
                   title0: _s(t['title']),
-                  text0: _s('${t['text_plain'] ?? ''}'.isNotEmpty ? t['text_plain'] : t['snippet']),
+                  text0: _s(t['text_edit'] ?? t['text_plain'] ?? t['snippet']),
+                  detail: () async {
+                    final r = await _read('feed/forums', {'thread_id': _s(t['thread_id'])});
+                    if (r['statusCode'] != 200 || r['body'] is! Map) return null;
+                    final b = r['body'];
+                    final d = b['data'];
+                    return d is Map && d['thread'] is Map ? Map.from(d['thread'] as Map) : null;
+                  },
                   onDone: (changed, deleted) {
                     if (changed) setState(() => _rev++);
                   })
@@ -412,7 +455,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
                       idKey: 'thread_id',
                       id: _s(t['thread_id'].toString().isNotEmpty ? t['thread_id'] : widget.threadId),
                       title0: _s(t['title']),
-                      text0: _s(t['text_plain']),
+                      text0: _s(t['text_edit'] ?? t['text_plain']),
                       onDone: (changed, deleted) {
                         if (deleted) {
                           Navigator.of(context).pop(); /* the thread is gone */
@@ -439,7 +482,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   idKey: 'reply_id',
                   id: _s(r['reply_id']),
                   title0: '',
-                  text0: _s(r['text_plain']),
+                  text0: _s(r['text_edit'] ?? r['text_plain']),
                   onDone: (changed, deleted) {
                     if (changed) setState(() => _rev++);
                   })
