@@ -94,7 +94,8 @@ class NotificationsList extends StatelessWidget {
   final List<dynamic> items;
   final void Function(Map n) onOpen;
   final NotifImageBuilder? imageBuilder;
-  const NotificationsList({super.key, required this.items, required this.onOpen, this.imageBuilder});
+  final Widget? footer;
+  const NotificationsList({super.key, required this.items, required this.onOpen, this.imageBuilder, this.footer});
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +115,7 @@ class NotificationsList extends StatelessWidget {
 
     section('New', fresh, true);
     section('Earlier', older, false);
+    if (footer != null) rows.add(footer!);
     return ListView(padding: const EdgeInsets.only(bottom: 110), children: rows);
   }
 }
@@ -340,16 +342,59 @@ class NotificationsScreen extends ConsumerWidget {
     return TabNavigator(
       navigatorKey: notificationsNavigatorKey,
       trackSection: false,
-      root: (_) => const _NotificationsRoot(),
+      root: (_) => const NotificationsRoot(),
     );
   }
 }
 
-class _NotificationsRoot extends ConsumerWidget {
-  const _NotificationsRoot();
+class NotificationsRoot extends ConsumerStatefulWidget {
+  const NotificationsRoot();
+  @override
+  ConsumerState<NotificationsRoot> createState() => NotificationsRootState();
+}
+
+class NotificationsRootState extends ConsumerState<NotificationsRoot> {
+  final List<dynamic> _more = [];
+  int _page = 1;
+  bool _loading = false, _failed = false;
+  bool? _hasMore; /* null = follow the first page's has_more */
+
+  Future<void> _loadMore() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    var failed = false;
+    bool? more;
+    try {
+      final r = await notificationsPageFetcher(_page);
+      final b = r['body'];
+      if (r['statusCode'] == 200 && b is Map) {
+        final got = List<dynamic>.from(b['data'] ?? []);
+        final known = {for (final e in _more) if (e is Map && e['id'] != null) '${e['id']}'};
+        for (final e in got) {
+          if (e is Map && e['id'] != null && known.contains('${e['id']}')) continue;
+          _more.add(e);
+        }
+        _page++;
+        more = b['has_more'] != null ? (b['has_more'] == true || b['has_more'] == 1) : got.isNotEmpty;
+      } else {
+        failed = true;
+      }
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _failed = failed;
+      if (!failed) _hasMore = more;
+    });
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final notifications = ref.watch(notificationsProvider);
     return Scaffold(
       appBar: AppBar(title: Text(tr('Notifications'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 26))),
@@ -358,9 +403,24 @@ class _NotificationsRoot extends ConsumerWidget {
         error: (e, _) => Center(child: Text('$e')),
         data: (items) {
           if (items.isEmpty) return Center(child: Text(tr('No notifications')));
+          final first = notificationsFirstHasMore.value;
+          final more = _hasMore ?? first ?? false;
           return RefreshIndicator(
-            onRefresh: () async => ref.refresh(notificationsProvider.future),
-            child: NotificationsList(items: items, onOpen: (n) => openNotification(context, ref, n)),
+            onRefresh: () async {
+              _more.clear();
+              _page = 1;
+              _hasMore = null;
+              ref.refresh(notificationsProvider.future);
+            },
+            child: NotificationsList(
+              items: [...items, ..._more],
+              onOpen: (n) => openNotification(context, ref, n),
+              footer: _loading
+                  ? const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+                  : (more || _failed)
+                      ? Center(child: TextButton(key: const Key('notif_more'), onPressed: _loadMore, child: Text(_failed ? tr('Retry') : tr('Load more'))))
+                      : null,
+            ),
           );
         },
       ),
