@@ -8,6 +8,7 @@ import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import 'feed_screen.dart' show PostCard;
 import 'post_composer_screen.dart';
+import 'space_admin_screen.dart';
 
 /// key = "type|id" where type is page | group | event
 /// Test seam: replaces the GET feed/space call (type, id) -> response map like sendAPIRequest returns.
@@ -136,7 +137,21 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
   Widget build(BuildContext context) {
     final async = ref.watch(_spaceProvider(_key));
     return Scaffold(
-      appBar: AppBar(title: Text(async.hasValue ? decodeHtml('${(async.value!['info'] as Map)['title']}') : '')),
+      appBar: AppBar(
+        title: Text(async.hasValue ? decodeHtml('${(async.value!['info'] as Map)['title']}') : ''),
+        actions: [
+          // only the server's can_manage answer opens the admin tools
+          if (async.hasValue && isTrue(ref.watch(_spaceInfoProvider(_key)).value?['can_manage']))
+            IconButton(
+              key: const Key('space_manage'),
+              tooltip: tr('Manage'),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SpaceAdminScreen(type: widget.type, id: widget.id, title: decodeHtml('${(async.value!['info'] as Map)['title']}')),
+              )),
+            ),
+        ],
+      ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => Center(
