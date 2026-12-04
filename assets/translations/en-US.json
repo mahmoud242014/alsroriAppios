@@ -795,5 +795,6 @@
   "Attach CV": "Attach CV",
   "The file type is not valid or not supported": "The file type is not valid or not supported",
   "The file size is so big, the maximum is 5 MB": "The file size is so big, the maximum is 5 MB",
-  "Could not upload your CV": "Could not upload your CV"
+  "Could not upload your CV": "Could not upload your CV",
+  "More replies": "More replies"
 }
