@@ -773,6 +773,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                             .isNotEmpty)
                           CachedNetworkImage(
                               imageUrl: postMedia(post)!['thumbnail'].toString(),
+                              memCacheWidth: 1080,
                               fit: BoxFit.cover),
                         const Center(
                             child: Icon(Icons.play_circle_fill,
