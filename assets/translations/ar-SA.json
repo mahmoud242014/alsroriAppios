@@ -849,5 +849,8 @@
   "Poke": "كزّ",
   "Poke back": "ردّ الكزّة",
   "Poked": "تمت الكزّة",
-  "Check your connection and try again": "تحقق من اتصالك وحاول مرة أخرى"
+  "Check your connection and try again": "تحقق من اتصالك وحاول مرة أخرى",
+  "Reply sent": "تم إرسال الرد",
+  "Send message": "إرسال رسالة",
+  "Could not confirm the reply. Tap send to try again, it will not be sent twice.": "تعذر تأكيد الرد. اضغط إرسال للمحاولة مرة أخرى، ولن يُرسل مرتين."
 }
