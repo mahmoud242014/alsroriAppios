@@ -220,10 +220,41 @@ Future<Map<String, dynamic>> sendAPIRequest(
     logger.i('Response Status ➜ ${response.statusCode}');
     logger.i('Response Body ➜ ${response.body}');
   }
+  final decoded = jsonDecode(response.body);
+  /* reads only: show the site's resized copy where it sends one (never touches writes/uploads) */
+  if (method == 'GET') useThumbs(decoded);
   return {
     "statusCode": response.statusCode,
-    "body": jsonDecode(response.body),
+    "body": decoded,
   };
+}
+
+/// The site adds a resized copy next to its own image fields as `<key>_thumb` (avatars 200 px,
+/// photos and covers 1080 px, thumbnails 480 px). Where one is present and non-empty it replaces
+/// the field for display; the full-size address stays under `<key>_full`. Nothing is added or
+/// replaced when the site sends no `_thumb` (videos, remote images, older answers).
+const _thumbKeys = {
+  'user_picture', 'page_picture', 'group_picture', 'event_picture', 'picture',
+  'source', 'photo', 'src', 'cover', 'user_cover', 'event_cover', 'thumbnail',
+};
+
+void useThumbs(dynamic node) {
+  if (node is List) {
+    for (final e in node) {
+      useThumbs(e);
+    }
+  } else if (node is Map) {
+    for (final k in _thumbKeys) {
+      final t = node['${k}_thumb'];
+      if (t is String && t.isNotEmpty && node[k] is String && (node[k] as String).isNotEmpty) {
+        node['${k}_full'] = node[k];
+        node[k] = t;
+      }
+    }
+    for (final v in node.values.toList()) {
+      if (v is Map || v is List) useThumbs(v);
+    }
+  }
 }
 
 // getGUID
