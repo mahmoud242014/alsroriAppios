@@ -294,8 +294,10 @@ void main() {
     expect(reads.last.value?['recursive'], '1'); /* on by default when a forum is chosen */
 
     await t.tap(find.descendant(of: find.byKey(const Key('forum_search_type')), matching: find.text('Replies')));
-    await t.pump(const Duration(milliseconds: 400));
-    await t.pump(const Duration(milliseconds: 400));
+    for (var i = 0; i < 30 && find.byKey(const Key('fs_reply_21')).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 30)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
     expect(reads.last.value?['type'], 'replies');
     expect(find.byKey(const Key('fs_reply_21')), findsOneWidget);
     await t.ensureVisible(find.byKey(const Key('fs_reply_21')));
