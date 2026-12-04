@@ -452,9 +452,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           final hasMorePosts = _postsMore ?? (data['has_more'] == true);
           final cover = p['user_cover']?.toString() ?? '';
           final bio = (p['user_biography'] ?? '').toString();
-          return ListView(
+          /* header is one item; posts build lazily so a long history does not
+             materialize every card (and its images) at once */
+          return ListView.builder(
             padding: const EdgeInsets.only(bottom: 96),
-            children: [
+            itemCount: 1 + posts.length + (hasMorePosts ? 1 : 0),
+            itemBuilder: (context, i) {
+              if (i > 0) {
+                if (i <= posts.length) {
+                  final post = posts[i - 1];
+                  return PostCard(
+                      key: ValueKey('profile-post-${post['post_id']}'),
+                      post: post);
+                }
+                return Center(
+                    child: TextButton(
+                        onPressed: _loadingPosts ? null : _loadMorePosts,
+                        child: Text(tr('Load more'))));
+              }
+              return Column(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(
                 height: 190,
                 child: Stack(
@@ -557,16 +573,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   padding: const EdgeInsets.all(32),
                   child: Center(child: Text(tr('No posts yet'))),
                 ),
-              for (final post in posts)
-                PostCard(
-                    key: ValueKey('profile-post-${post['post_id']}'),
-                    post: post),
-              if (hasMorePosts)
-                Center(
-                    child: TextButton(
-                        onPressed: _loadingPosts ? null : _loadMorePosts,
-                        child: Text(tr('Load more')))),
-            ],
+              ]);
+            },
           );
         },
       ),
