@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/functions.dart';
 import 'crop_screen.dart';
+import 'profile_basic_edit_screen.dart';
 
 /// Edits the viewer's own work, location, education and social links through
 /// POST feed/profile/edit (one section per save). Name, birthdate, biography,
@@ -181,6 +182,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Edit profile'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        ListTile(
+          key: const ValueKey('ep-basic'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.badge_outlined),
+          title: Text(tr('Basic info')),
+          subtitle: Text(tr('Name, gender, country, birthday, relationship, website and custom fields')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileBasicEditScreen())),
+        ),
         for (final h in const [['picture-user', 'Change profile photo', Icons.account_circle_outlined], ['cover-user', 'Change cover photo', Icons.panorama_outlined]])
           ListTile(
             key: ValueKey('ep-${h[0]}'),
@@ -220,7 +230,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           const SizedBox(height: 24),
         ],
-        Text(tr('Name, birthday and account settings are changed on the website for now.'),
+        Text(tr('Account settings (username, email, phone, password) are changed on the website for now.'),
             style: const TextStyle(color: Colors.grey)),
       ]),
     );
