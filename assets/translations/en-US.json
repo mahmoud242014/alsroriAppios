@@ -796,5 +796,12 @@
   "The file type is not valid or not supported": "The file type is not valid or not supported",
   "The file size is so big, the maximum is 5 MB": "The file size is so big, the maximum is 5 MB",
   "Could not upload your CV": "Could not upload your CV",
-  "More replies": "More replies"
+  "More replies": "More replies",
+  "Review changes": "Review changes",
+  "Preview your ad": "Preview your ad",
+  "This is how your ad will look": "This is how your ad will look",
+  "Target": "Target",
+  "Audience": "Audience",
+  "Dates": "Dates",
+  "Back to edit": "Back to edit"
 }
