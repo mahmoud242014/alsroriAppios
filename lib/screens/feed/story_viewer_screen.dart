@@ -432,7 +432,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
           else
             InteractiveViewer(
               child: CachedNetworkImage(
-                imageUrl: item['src']?.toString() ?? '',
+                imageUrl: fullImageUrl(item['src']?.toString() ?? ''),
                 fit: BoxFit.contain,
                 placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
                 errorWidget: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white54, size: 64),
