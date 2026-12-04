@@ -26,8 +26,8 @@ String giftImageUrl(dynamic v) {
 /// stays OFF: send UI is hidden unless the *_app_enabled flag is 1. The server
 /// enforces its own gate regardless; these flags only decide visibility.
 class MoneyStatus {
-  final bool transfers, gifts, ads;
-  const MoneyStatus({this.transfers = false, this.gifts = false, this.ads = false});
+  final bool transfers, gifts, ads, storyReply;
+  const MoneyStatus({this.transfers = false, this.gifts = false, this.ads = false, this.storyReply = false});
   factory MoneyStatus.fromBody(Map<String, dynamic> r) {
     if (r['statusCode'] != 200 || r['body'] is! Map) return const MoneyStatus();
     final d = (r['body'] as Map)['data'];
@@ -36,6 +36,7 @@ class MoneyStatus {
       transfers: _on(d['transfers_app_enabled']),
       gifts: _on(d['gifts_app_enabled']),
       ads: _on(d['ads_app_enabled']),
+      storyReply: _on(d['story_reply_app_enabled']),
     );
   }
 }
