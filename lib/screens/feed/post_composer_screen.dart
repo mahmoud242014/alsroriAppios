@@ -286,7 +286,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
   Future<void> _pick() async {
     final files = await _picker.pickMultiImage();
-    if (files.isEmpty) return;
+    if (files.isEmpty || !mounted) return;
     setState(() {
       for (final f in files) {
         if (_photos.length < _maxPhotos) _photos.add(File(f.path));
@@ -298,7 +298,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
   Future<void> _pickVideo(String kind) async {
     final f = await _picker.pickVideo(source: ImageSource.gallery);
-    if (f == null) return;
+    if (f == null || !mounted) return;
     setState(() {
       _video = File(f.path);
       _videoKind = kind;
@@ -402,14 +402,20 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         if (_schedAt != null) ...{'is_schedule': true, 'schedule_date': _utc(_schedAt!)},
         if (_canLocation && _locMode && _locCtl.text.trim().isNotEmpty) 'location': _locCtl.text.trim(),
       });
-      if (response['statusCode'] != 200) {
-        if (response['body']?['message']?.toString() == 'audience_not_available') {
+      final code = response['statusCode'];
+      if (code != 200) {
+        final message = response['body']?['message']?.toString();
+        if (message == 'audience_not_available') {
           /* the site no longer allows narrower audiences: nothing was posted; make the user choose again */
           setState(() => _audienceChoice = null); /* re-check before allowing another post */
           _loadModules();
           throw tr('Nothing was posted. The site changed its audience rules. Check the audience and tap Post again.');
         }
-        throw (response['body']?['message']?.toString() ?? tr('Could not publish your post'));
+        if (code == 400 || code == 403 || code == 404) {
+          throw (message ?? tr('Could not publish your post'));
+        }
+        /* 5xx and anything else: the post may exist now, so say so instead of "failed" */
+        throw const _UnconfirmedPublish();
       }
       final pending = response['body']?['data']?['pending_approval'] == true;
       final scheduled = _schedAt != null && response['body']?['data']?['scheduled'] != false;
@@ -421,7 +427,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
       setState(() {
         _busy = false;
         _uploadNote = null;
-        _error = e is String ? e : tr('Could not publish your post');
+        /* a thrown message is a known refusal; anything else may have landed, so never call it a failure */
+        _error = e is String ? e : tr('Not confirmed. Check your profile before posting again.');
       });
     }
   }
@@ -931,4 +938,9 @@ class _MentionSheetState extends State<_MentionSheet> {
       ),
     );
   }
+}
+
+/// The publish answered with something that is neither success nor a refusal: the post may exist.
+class _UnconfirmedPublish implements Exception {
+  const _UnconfirmedPublish();
 }
