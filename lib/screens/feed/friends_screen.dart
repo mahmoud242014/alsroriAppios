@@ -6,15 +6,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../utilities/functions.dart';
 import 'profile_screen.dart';
 
+/// Replaceable in tests. offset is a PAGE INDEX (1, 2, ...); the first page sends none.
+Future<Map<String, dynamic>> Function(String endpoint, Map<String, String> query) friendsFetcher =
+    (endpoint, query) => sendAPIRequest(endpoint, queryParameters: query);
+
+/// has_more of the first page of each list (top level next to data); null = unknown.
+final ValueNotifier<bool?> friendsFirstHasMore = ValueNotifier<bool?>(null);
+final ValueNotifier<bool?> requestsFirstHasMore = ValueNotifier<bool?>(null);
+bool? _hm(dynamic r) {
+  final b = r['body'];
+  if (b is! Map || b['has_more'] == null) return null;
+  return b['has_more'] == true || b['has_more'] == 1;
+}
+
 final _friendsProvider = FutureProvider.autoDispose.family<List<dynamic>, String>((ref, userId) async {
-  final response = await sendAPIRequest('feed/friends', queryParameters: userId.isEmpty ? {} : {'user_id': userId});
+  final response = await friendsFetcher('feed/friends', userId.isEmpty ? {} : {'user_id': userId});
   if (response['statusCode'] != 200) throw 'error';
+  friendsFirstHasMore.value = _hm(response);
   return List<dynamic>.from(response['body']['data'] ?? []);
 });
 
 final _requestsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
-  final response = await sendAPIRequest('feed/friend_requests');
+  final response = await friendsFetcher('feed/friend_requests', {});
   if (response['statusCode'] != 200) throw 'error';
+  requestsFirstHasMore.value = _hm(response);
   return List<dynamic>.from(response['body']['data'] ?? []);
 });
 
@@ -66,7 +81,7 @@ class _FriendsListState extends ConsumerState<_FriendsList> {
   Future<void> _more() async {
     setState(() => _loading = true);
     try {
-      final r = await sendAPIRequest('feed/friends', queryParameters: {if (widget.userId.isNotEmpty) 'user_id': widget.userId, 'offset': '${_page + 1}'});
+      final r = await friendsFetcher('feed/friends', {if (widget.userId.isNotEmpty) 'user_id': widget.userId, 'offset': '${_page + 1}'});
       if (r['statusCode'] == 200) {
         final got = List<dynamic>.from(r['body']['data'] ?? []);
         _page += 1;
@@ -75,6 +90,7 @@ class _FriendsListState extends ConsumerState<_FriendsList> {
         } else {
           _extra.addAll(got);
         }
+        if (_hm(r) == false) _done = true;
       }
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
@@ -95,8 +111,8 @@ class _FriendsListState extends ConsumerState<_FriendsList> {
           itemCount: list.length + 1,
           itemBuilder: (context, i) {
             if (i == list.length) {
-              if (_done) return const SizedBox(height: 12);
-              return Center(child: TextButton(onPressed: _loading ? null : _more, child: Text(tr('Load more'))));
+              if (_done || (_page == 0 && friendsFirstHasMore.value == false)) return const SizedBox(height: 12);
+              return Center(child: TextButton(key: const Key('friends_more'), onPressed: _loading ? null : _more, child: Text(tr('Load more'))));
             }
             final u = list[i] as Map;
             return ListTile(
@@ -142,7 +158,7 @@ class _RequestsListState extends ConsumerState<_RequestsList> {
       _moreFailed = false;
     });
     try {
-      final r = await sendAPIRequest('feed/friend_requests', queryParameters: {'offset': '${_page + 1}'});
+      final r = await friendsFetcher('feed/friend_requests', {'offset': '${_page + 1}'});
       if (r['statusCode'] == 200) {
         final got = List<dynamic>.from(r['body']['data'] ?? []);
         _page += 1;
@@ -151,6 +167,7 @@ class _RequestsListState extends ConsumerState<_RequestsList> {
         } else {
           _extra.addAll(got);
         }
+        if (_hm(r) == false) _done = true;
       } else {
         _moreFailed = true;
       }
@@ -201,9 +218,10 @@ class _RequestsListState extends ConsumerState<_RequestsList> {
           itemCount: list.length + 1,
           itemBuilder: (context, i) {
             if (i == list.length) {
-              if (_done) return const SizedBox(height: 12);
+              if (_done || (_page == 0 && requestsFirstHasMore.value == false)) return const SizedBox(height: 12);
               return Center(
                   child: TextButton(
+                      key: const Key('requests_more'),
                       onPressed: _loading ? null : _more, child: Text(_moreFailed ? tr('Could not load more. Retry') : tr('Load more'))));
             }
             final u = list[i] as Map;
@@ -214,9 +232,8 @@ class _RequestsListState extends ConsumerState<_RequestsList> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ProfileScreen(username: u['user_name'].toString()),
               )),
-              subtitle: Row(children: [
+              subtitle: Wrap(spacing: 8, runSpacing: 4, children: [
                 FilledButton(onPressed: busy ? null : () => _answer(u, 'friend-accept'), child: Text(tr('Confirm'))),
-                const SizedBox(width: 8),
                 OutlinedButton(onPressed: busy ? null : () => _answer(u, 'friend-decline'), child: Text(tr('Delete request'))),
               ]),
             );
