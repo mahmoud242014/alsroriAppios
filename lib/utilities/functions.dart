@@ -527,7 +527,7 @@ Future<String?> uploadImage({
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()
       ..showSnackBar(
-        snackBarError(tr('There is something that went wrongX!')),
+        snackBarError(tr('There is something that went wrong!')),
       );
   }
   return null;
