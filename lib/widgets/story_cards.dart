@@ -6,6 +6,7 @@ typedef StoryImageBuilder = Widget Function(String url);
 
 Widget _net(String url) => CachedNetworkImage(
       imageUrl: url,
+      memCacheWidth: 540,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
