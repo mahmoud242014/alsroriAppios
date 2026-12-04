@@ -310,6 +310,9 @@ Future<String?> sharePostFlow(BuildContext context, String postId) async {
   return outcome;
 }
 
+/// Built once: the entity pattern is on the hot path of every post/comment render.
+final RegExp _htmlEntityRe = RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);');
+
 String decodeHtml(String t) {
   const named = {
     'amp': '&',
@@ -320,7 +323,7 @@ String decodeHtml(String t) {
     'hearts': '\u2665',
     'nbsp': ' '
   };
-  return t.replaceAllMapped(RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);'), (m) {
+  return t.replaceAllMapped(_htmlEntityRe, (m) {
     final e = m.group(1)!;
     if (e.startsWith('#x') || e.startsWith('#X')) {
       final v = int.tryParse(e.substring(2), radix: 16);
