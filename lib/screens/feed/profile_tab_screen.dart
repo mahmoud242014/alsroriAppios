@@ -190,7 +190,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       context: context,
       builder: (ctx) => Dialog.fullscreen(
         child: Stack(children: [
-          Positioned.fill(child: InteractiveViewer(child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain))),
+          Positioned.fill(child: InteractiveViewer(child: CachedNetworkImage(imageUrl: fullImageUrl(url), fit: BoxFit.contain))),
           PositionedDirectional(
             top: 8,
             end: 8,
