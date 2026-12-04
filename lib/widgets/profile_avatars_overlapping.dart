@@ -38,6 +38,7 @@ class ProfileAvatarsOverlapping extends StatelessWidget {
         child: ClipOval(
           child: CachedNetworkImage(
             imageUrl: imageUrl,
+            memCacheWidth: 160,
             fit: BoxFit.cover,
             placeholder: (context, url) => const Center(
               child: CircularProgressIndicator(
