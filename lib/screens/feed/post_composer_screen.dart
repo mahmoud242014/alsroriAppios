@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
@@ -67,6 +68,11 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   List<Map<String, dynamic>> _feelActions = [];
   List<Map<String, dynamic>> _feelValues = [];
   bool _canLocation = false;
+  /* colored and scheduled posts: shown only when GET feed/composer/options says so */
+  List<Map<String, dynamic>> _patterns = [];
+  int _patternId = 0;
+  bool _schedOn = false;
+  DateTime? _schedAt;
   bool _locMode = false;
   String? _feelAction;
   String? _feelValue;
@@ -83,6 +89,11 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
           _feelActions = [for (final x in (d['feelings'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
           _feelValues = [for (final x in (d['feeling_values'] as List? ?? [])) if (x is Map) Map<String, dynamic>.from(x)];
           _canLocation = d['can_add_location'] == true;
+          final ext = d['ext_enabled'] == true || d['ext_enabled'] == 1;
+          _patterns = ext && (d['colored_posts_enabled'] == true || d['colored_posts_enabled'] == 1)
+              ? [for (final x in (d['colored_patterns'] as List? ?? [])) if (x is Map && x['pattern_id'] != null) Map<String, dynamic>.from(x)]
+              : [];
+          _schedOn = ext && (d['schedule_enabled'] == true || d['schedule_enabled'] == 1);
         });
       }
     } catch (_) {}
@@ -231,6 +242,40 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     super.dispose();
   }
 
+  /* a colored post is text only: photos, video, poll and album title switch it off */
+  bool get _plainText => _photos.isEmpty && _video == null && !_pollMode;
+  int get _colorId => _plainText && !_inSpaceNoColor ? _patternId : 0;
+  bool get _inSpaceNoColor => false;
+  Map<String, dynamic>? get _pattern {
+    final id = _colorId;
+    if (id == 0) return null;
+    for (final x in _patterns) {
+      if ('${x['pattern_id']}' == '$id') return x;
+    }
+    return null;
+  }
+
+  Color _hex(dynamic v, Color fallback) {
+    final t = '${v ?? ''}'.replaceAll('#', '');
+    final n = int.tryParse(t.length == 6 ? 'FF$t' : t, radix: 16);
+    return n == null ? fallback : Color(n);
+  }
+
+  String _utc(DateTime d) {
+    final u = d.toUtc();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${u.year}-${two(u.month)}-${two(u.day)} ${two(u.hour)}:${two(u.minute)}:${two(u.second)}';
+  }
+
+  Future<void> _pickSchedule() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(context: context, initialDate: _schedAt ?? now.add(const Duration(hours: 1)), firstDate: now, lastDate: now.add(const Duration(days: 365)));
+    if (d == null || !mounted) return;
+    final tm = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_schedAt ?? now.add(const Duration(hours: 1))));
+    if (tm == null || !mounted) return;
+    setState(() => _schedAt = DateTime(d.year, d.month, d.day, tm.hour, tm.minute));
+  }
+
   bool get _inSpace => widget.spaceType != null && widget.spaceId != null;
   bool get _canPost => !_busy && _audienceChoice != null && ((_pollMode ? (_controller.text.trim().isNotEmpty && _pollOptions.length >= 2) : (_controller.text.trim().isNotEmpty || _photos.isNotEmpty || _video != null)) && (_video == null || _videoKind == 'reel' || _catId != null));
 
@@ -303,6 +348,10 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
   Future<void> _publish() async {
     if (!_canPost) return;
+    if (_schedAt != null && !_schedAt!.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
+      setState(() => _error = tr('Choose a time in the future'));
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -344,6 +393,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         if (videoSource != null && thumbSource != null) 'thumbnail': thumbSource,
         if (_feelAction != null && _feelValue != null) ...{'feeling_action': _feelAction, 'feeling_value': _feelValue},
         if (_albumCtl.text.trim().isNotEmpty && sources.isNotEmpty && !_inSpace) 'album_title': _albumCtl.text.trim(), /* the site turns a photo post with a title into an album */
+        if (_colorId != 0 && _pattern != null) 'colored_pattern': _colorId,
+        if (_schedAt != null) ...{'is_schedule': true, 'schedule_date': _utc(_schedAt!)},
         if (_canLocation && _locMode && _locCtl.text.trim().isNotEmpty) 'location': _locCtl.text.trim(),
       });
       if (response['statusCode'] != 200) {
@@ -356,9 +407,10 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         throw (response['body']?['message']?.toString() ?? tr('Could not publish your post'));
       }
       final pending = response['body']?['data']?['pending_approval'] == true;
+      final scheduled = _schedAt != null && response['body']?['data']?['scheduled'] != false;
       ref.invalidate(feedProvider);
       if (!mounted) return;
-      Navigator.of(context).pop(pending ? 'pending' : 'ok');
+      Navigator.of(context).pop(pending ? 'pending' : scheduled ? 'scheduled' : 'ok');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -481,16 +533,83 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  if (_patterns.isNotEmpty && _plainText)
+                    SizedBox(
+                      height: 44,
+                      child: ListView(key: const ValueKey('pattern-row'), scrollDirection: Axis.horizontal, children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: ChoiceChip(
+                            key: const ValueKey('pattern-0'),
+                            label: Text(tr('Plain')),
+                            selected: _patternId == 0,
+                            onSelected: _busy ? null : (_) => setState(() => _patternId = 0),
+                          ),
+                        ),
+                        for (final x in _patterns)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: InkWell(
+                              key: ValueKey('pattern-${x['pattern_id']}'),
+                              onTap: _busy ? null : () => setState(() => _patternId = int.tryParse('${x['pattern_id']}') ?? 0),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(width: 2, color: '${x['pattern_id']}' == '$_patternId' ? Colors.blue : Colors.transparent),
+                                  gradient: x['type'] == 'image'
+                                      ? null
+                                      : LinearGradient(colors: [_hex(x['background_color_1'], Colors.blue), _hex(x['background_color_2'], Colors.purple)]),
+                                  image: x['type'] == 'image' && '${x['background_image'] ?? ''}'.isNotEmpty
+                                      ? DecorationImage(image: NetworkImage('${x['background_image']}'), fit: BoxFit.cover)
+                                      : null,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  Container(
+                    key: const ValueKey('composer-text-box'),
+                    decoration: _pattern == null
+                        ? null
+                        : BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            gradient: _pattern!['type'] == 'image'
+                                ? null
+                                : LinearGradient(colors: [_hex(_pattern!['background_color_1'], Colors.blue), _hex(_pattern!['background_color_2'], Colors.purple)]),
+                            image: _pattern!['type'] == 'image' && '${_pattern!['background_image'] ?? ''}'.isNotEmpty
+                                ? DecorationImage(image: NetworkImage('${_pattern!['background_image']}'), fit: BoxFit.cover)
+                                : null,
+                          ),
+                    padding: _pattern == null ? null : const EdgeInsets.all(16),
+                    child: TextField(
                     controller: _controller,
                     enabled: !_busy,
                     autofocus: true,
-                    minLines: 4,
+                    textAlign: _pattern == null ? TextAlign.start : TextAlign.center,
+                    minLines: _pattern == null ? 4 : 6,
                     maxLines: null,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(hintText: tr("What's on your mind?"), border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
-                    style: const TextStyle(fontSize: 18),
+                    style: TextStyle(fontSize: _pattern == null ? 18 : 24, fontWeight: _pattern == null ? null : FontWeight.w700, color: _pattern == null ? null : _hex(_pattern!['text_color'], Colors.white)),
                   ),
+                  ),
+                  if (_schedOn && !_inSpace)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(children: [
+                        OutlinedButton.icon(
+                          key: const ValueKey('schedule-btn'),
+                          onPressed: _busy ? null : _pickSchedule,
+                          icon: const Icon(Icons.schedule, size: 18),
+                          label: Text(_schedAt == null ? tr('Schedule') : DateFormat('y-MM-dd HH:mm').format(_schedAt!)),
+                        ),
+                        if (_schedAt != null)
+                          IconButton(key: const ValueKey('schedule-clear'), onPressed: _busy ? null : () => setState(() => _schedAt = null), icon: const Icon(Icons.close, size: 18)),
+                      ]),
+                    ),
                   if (_photos.isNotEmpty)
                     Wrap(
                       spacing: 8,
