@@ -20,6 +20,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 // Import App Files
 import '../../providers/feed_provider.dart';
 import '../../providers/system_provider.dart';
+import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
 import 'story_composer_screen.dart';
 import 'post_composer_screen.dart';
@@ -654,6 +655,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                     _togglePin();
                   case 'comments':
                     _toggleComments();
+                  case 'report':
+                    _reportPost(context, post);
                 }
               },
               itemBuilder: (_) => [
@@ -665,6 +668,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                   PopupMenuItem(value: 'delete', child: Text(tr('Delete post'))),
                 ] else
                   PopupMenuItem(value: 'hide', child: Text(tr('Hide post'))),
+                PopupMenuItem(value: 'report', key: const Key('post_report'), child: Text(tr('Report'))),
               ],
             ),
             subtitle: Row(
@@ -1087,6 +1091,21 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 
   /// The post bar of the full screen photo viewer: same data and the same actions as the card.
+  void _reportPost(BuildContext context, Map post) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (_, controller) =>
+            ReportContentModal(id: '${post['post_id']}', handle: 'post'),
+      ),
+    );
+  }
+
   Widget _viewerFooter(BuildContext ctx) {
     final visuals = _reacted ? _reactionVisuals(_reaction) : (Icons.sentiment_satisfied_alt_outlined, tr('React'), Colors.white);
     final caption = decodeHtml((post['text_plain'] ?? '').toString());
