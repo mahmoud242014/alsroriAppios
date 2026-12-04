@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/story_viewer_screen.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 
 Map mine(List<int> ids, {bool me = true}) => {
       'name': 'Me',
@@ -105,13 +106,18 @@ void main() {
 
   Future<void> case0(WidgetTester t) async {
     await mockNetworkImagesFor(() async {
+      final savedStatus = moneyStatusFetcher;
+      moneyStatusFetcher = (p) async => {'statusCode': 200, 'body': {'data': {'story_reply_app_enabled': 1}}};
       await open(t, mine([31], me: false));
       for (final r in storyReactionTypes) {
         expect(find.byKey(Key('story_react_$r')), findsOneWidget);
       }
+      expect(find.byKey(const Key('story_reply_box')), findsOneWidget, reason: 'reply box on someone else\'s story');
       await close(t);
       await open(t, mine([32]));
       expect(find.byKey(const Key('story_react_like')), findsNothing);
+      expect(find.byKey(const Key('story_reply_box')), findsNothing, reason: 'no reply box on my own story');
+      moneyStatusFetcher = savedStatus;
       await close(t);
     });
   }
