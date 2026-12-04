@@ -36,8 +36,8 @@ void main() {
         'body': {
           'status': 'success',
           'data': [
-            {'user_id': '5', 'user_name': 'omar.k', 'user_firstname': 'Omar', 'user_lastname': 'Khaled', 'user_picture': '', 'user_verified': '1'},
-            {'user_id': '6', 'user_name': 'omar.z', 'user_firstname': 'Omar', 'user_lastname': 'Zaki', 'user_picture': '', 'user_verified': '0'},
+            {'user_id': '5', 'user_name': 'omar.k', 'user_fullname': 'Omar Khaled', 'user_picture': '', 'mention': '[omar.k]'},
+            {'user_id': '6', 'user_name': 'omar.z', 'user_fullname': 'Omar Zaki', 'user_picture': '', 'mention': '[omar.z]'},
           ],
         },
       };
@@ -73,12 +73,12 @@ void main() {
     await t.pump(const Duration(milliseconds: 200));
 
     expect(asked.length, 1);
-    expect(asked.first['endpoint'], 'users/mentions');
+    expect(asked.first['endpoint'], 'feed/mentions');
     expect(asked.first['term'], 'om');
 
     expect(find.byKey(const ValueKey('mention-user-5')), findsOneWidget);
     expect(find.byKey(const ValueKey('mention-user-6')), findsOneWidget);
-    expect(find.text('omar.k'), findsOneWidget);
+    expect(find.text('Omar Khaled'), findsOneWidget);
   });
 
   testWidgets('an empty term asks the site nothing', (t) async {
