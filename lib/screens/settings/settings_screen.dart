@@ -21,6 +21,8 @@ import '../feed/videos_screen.dart';
 import '../feed/directory_screen.dart';
 import '../feed/feed_sections_screen.dart';
 import '../feed/profile_screen.dart';
+import '../feed/money_gifts.dart' show moneyStatusProvider;
+import '../feed/support_screens.dart';
 import '../main/main_screen.dart';
 
 @RoutePage()
@@ -273,6 +275,12 @@ class _BodyState extends ConsumerState<_Body> {
               row(Icons.campaign_outlined, tr('My ad campaigns'), () => _push(const MyCampaignsScreen())),
               row(Icons.account_balance_wallet_outlined, tr('Wallet & points'), () => _push(const WalletScreen())),
             ], key: 'group_ads'),
+            if (ref.watch(moneyStatusProvider).value?.supportCenter ?? false) ...[
+              const SizedBox(height: 10),
+              group(Icons.support_agent, tr('Support'), [
+                row(Icons.support_agent, tr('Support tickets'), () => _push(const SupportScreen()), key: 'row_support'),
+              ], key: 'group_support'),
+            ],
             const SizedBox(height: 14),
             FilledButton.tonal(
               key: const Key('sign_out'),
