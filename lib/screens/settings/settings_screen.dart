@@ -24,6 +24,21 @@ import '../feed/profile_screen.dart';
 import '../feed/money_gifts.dart' show moneyStatusProvider;
 import '../feed/support_screens.dart';
 import '../main/main_screen.dart';
+import 'sessions_screen.dart';
+import 'verification_screen.dart';
+import 'invitations_screen.dart';
+
+/// Replaceable in tests: probes whether the site's invitation system is on (the route 404s
+/// while disabled). The invitations entry stays hidden unless the probe answers enabled.
+Future<bool> Function() invitationsEnabledProbe = () async {
+  try {
+    final r = await sendAPIRequest('feed/invitations');
+    final b = r['body'];
+    return r['statusCode'] == 200 && b is Map && b['status'] == 'success';
+  } catch (_) {
+    return false;
+  }
+};
 
 @RoutePage()
 class SettingsScreen extends StatelessWidget {
@@ -82,6 +97,9 @@ class _BodyState extends ConsumerState<_Body> {
     loadAvailableSections().then((l) {
       if (mounted) setState(() => _sections = l);
     });
+    invitationsEnabledProbe().then((on) {
+      if (mounted && on) setState(() => _invitationsOn = true);
+    });
   }
 
   bool uploadingImage = false;
@@ -131,6 +149,7 @@ class _BodyState extends ConsumerState<_Body> {
   }
 
   List<String> _sections = const [];
+  bool _invitationsOn = false;
 
   IconData _sectionIcon(String s) => const {
         'popular': Icons.local_fire_department_outlined,
@@ -267,6 +286,9 @@ class _BodyState extends ConsumerState<_Body> {
               row(Icons.language, tr('Language'), () => context.router.push(const SettingsLanguagesRoute())),
               row(Icons.brightness_6_outlined, tr('Appearance'), () => context.router.push(const SettingsThemeRoute())),
               row(Icons.block, tr('Blocking'), () => context.router.push(const SettingsBlockingRoute())),
+              row(Icons.devices_outlined, tr('Active sessions'), () => _push(const SessionsScreen()), key: 'row_sessions'),
+              row(Icons.verified_outlined, tr('Get verified'), () => _push(const VerificationScreen()), key: 'row_verification'),
+              if (_invitationsOn) row(Icons.mail_outline, tr('Invitations'), () => _push(const InvitationsScreen()), key: 'row_invitations'),
               row(Icons.delete_outline, tr('Delete Account'), () => context.router.push(const SettingsDeleteRoute()),
                   color: Colors.red.shade400),
             ], key: 'group_settings'),
