@@ -131,7 +131,7 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
         child: Stack(fit: StackFit.expand, children: [
           Container(color: Colors.black),
           if ((widget.posterUrl ?? '').isNotEmpty)
-            CachedNetworkImage(imageUrl: widget.posterUrl!, fit: BoxFit.cover)
+            CachedNetworkImage(imageUrl: widget.posterUrl!, memCacheWidth: 1080, fit: BoxFit.cover)
           else if (_posterFile != null)
             Image.file(File(_posterFile!), fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink()),
