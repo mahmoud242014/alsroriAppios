@@ -195,6 +195,17 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 if (eventCounts.isNotEmpty) Text(eventCounts, key: const Key('space_event_counts'), style: const TextStyle(color: Colors.grey)),
                 if ((info['description'] ?? '').toString().isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
+                /* contract D: page events carry read-only ticketing facts; the app never sells tickets */
+                if (widget.type == 'event' && isTrue(info['is_page_event'])) ...[
+                  if ((info['prices'] ?? '').toString().isNotEmpty)
+                    Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text("${tr('Tickets')}: ${info['prices']}", key: const Key('space_event_prices'))),
+                  if ((info['tickets_link'] ?? '').toString().isNotEmpty)
+                    Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(iso('${info['tickets_link']}'), key: const Key('space_event_tickets'), style: const TextStyle(color: Color(0xFF1877F2)))),
+                ],
                 const SizedBox(height: 12),
                 _buttons(info),
                 if (isTrue(ref.watch(_spaceInfoProvider(_key)).value?['can_post']))
