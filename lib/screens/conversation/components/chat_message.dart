@@ -8,6 +8,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 // Import App Files
 import 'message/message_bubble.dart';
 import '../../../common/themes.dart';
+import '../message_values.dart';
 import '../../../providers/system_provider.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/timeago_locale/timeago_locale.dart';
@@ -187,8 +188,7 @@ class ChatMessage extends ConsumerWidget {
                                   audioSrc:
                                       "${$system['system_uploads']}/${message['voice_note']}",
                                   maxDuration: Duration(
-                                      seconds: int.parse(
-                                          $system['voice_notes_durtaion'])),
+                                      seconds: voiceNotesMaxSeconds($system)),
                                   isCurrentUser: isCurrentUser,
                                   context: context,
                                   innerPadding: 12,
@@ -304,7 +304,7 @@ class ChatMessage extends ConsumerWidget {
                                         ...message['reactions']
                                             .entries
                                             .where((reaction) =>
-                                                int.parse(reaction.value) > 0)
+                                                reactionCountOf(reaction.value) > 0)
                                             .take(3)
                                             .map(
                                               (reaction) => Container(
