@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/user_provider.dart';
+import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 
@@ -256,6 +257,36 @@ Future<bool> _deleteItem(BuildContext context, {required bool thread, required S
   return false;
 }
 
+/// Report is open to every reader, not only the author (contract: data/report).
+Widget _reportMenu(BuildContext context,
+    {required String handle, required String id, required String idKey}) {
+  return PopupMenuButton<String>(
+    key: ValueKey('forum-report-menu-$idKey-$id'),
+    icon: const Icon(Icons.more_vert, size: 20),
+    onSelected: (v) {
+      if (v != 'report') return;
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          builder: (_, controller) => ReportContentModal(id: id, handle: handle),
+        ),
+      );
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: 'report',
+        key: ValueKey('forum-report-$idKey-$id'),
+        child: Text(tr('Report')),
+      ),
+    ],
+  );
+}
+
 /// The Edit/Delete menu shown only on one's own rows.
 Widget _ownMenu(BuildContext context,
     {required bool thread,
@@ -409,7 +440,10 @@ class _ForumScreenState extends State<ForumScreen> {
                   onDone: (changed, deleted) {
                     if (changed) setState(() => _rev++);
                   })
-              : null,
+              : _reportMenu(context,
+                  handle: 'forum_thread',
+                  id: _s(t['thread_id']),
+                  idKey: 'thread_id'),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: _s(t['thread_id'])))),
         ),
       ),
@@ -449,6 +483,11 @@ class _ThreadScreenState extends State<ThreadScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: Text(_s(t['title']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+                if (!_ownItem(context, t))
+                  _reportMenu(context,
+                      handle: 'forum_thread',
+                      id: _s(t['thread_id'].toString().isNotEmpty ? t['thread_id'] : widget.threadId),
+                      idKey: 'thread_id'),
                 if (_ownItem(context, t))
                   _ownMenu(context,
                       thread: true,
@@ -486,7 +525,10 @@ class _ThreadScreenState extends State<ThreadScreen> {
                   onDone: (changed, deleted) {
                     if (changed) setState(() => _rev++);
                   })
-              : null,
+              : _reportMenu(context,
+                  handle: 'forum_reply',
+                  id: _s(r['reply_id']),
+                  idKey: 'reply_id'),
         ),
       ),
     );
