@@ -791,5 +791,9 @@
   "Tips are not available right now.": "Tips are not available right now.",
   "Set your wallet PIN on the site first": "Set your wallet PIN on the site first",
   "Tip {} to {}? It leaves your wallet right away and the app cannot take it back.": "Tip {} to {}? It leaves your wallet right away and the app cannot take it back.",
-  "Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice.": "Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice."
+  "Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice.": "Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice.",
+  "Attach CV": "Attach CV",
+  "The file type is not valid or not supported": "The file type is not valid or not supported",
+  "The file size is so big, the maximum is 5 MB": "The file size is so big, the maximum is 5 MB",
+  "Could not upload your CV": "Could not upload your CV"
 }
