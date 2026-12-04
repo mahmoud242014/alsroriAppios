@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
+import 'ad_preview.dart';
 import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 
 /// Test hook: --dart-define=FX_COVER=<source> skips the picker (web fixture only).
@@ -286,14 +287,6 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     });
   }
 
-  String _myPostLabel(Map e) {
-    final tx = decodeHtmlEntities('${e['text'] ?? ''}').trim();
-    if (tx.isNotEmpty) return tx.length <= 60 ? tx : '${tx.substring(0, 60)}…';
-    if (isTrue(e['has_video'])) return tr('Video post');
-    if (isTrue(e['has_photo'])) return tr('Photo post');
-    return tr('Post');
-  }
-
   String get _targetKind => _type == 'page' ? 'pages' : _type == 'group' ? 'groups' : 'events';
   String _targetId(Map e) => '${e[_type == 'page' ? 'page_id' : _type == 'group' ? 'group_id' : 'event_id']}';
   String _targetName(Map e) => decodeHtmlEntities('${e[_type == 'page' ? 'page_title' : _type == 'group' ? 'group_title' : 'event_title'] ?? e[_type == 'page' ? 'page_name' : _type == 'group' ? 'group_name' : 'event_title'] ?? ''}');
@@ -358,26 +351,53 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     }
     final info = widget.info ?? const {};
     final unit = _bidding == 'view' ? info['cost_per_view_formatted'] : info['cost_per_click_formatted'];
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        key: const ValueKey('ad-confirm'),
-        title: Text(_edit ? tr('Save changes?') : tr('Create this campaign?')),
-        content: Text([
-          '${tr('Budget')}: ${_money(info['wallet_balance_formatted']?.toString() ?? unit?.toString() ?? '', budget)}',
-          if (unit != null) '${_bidding == 'view' ? tr('Cost per view') : tr('Cost per click')}: $unit',
-          _edit
-              ? tr('Saving restarts this campaign if it was stopped. It may need approval again before it runs.')
-              : (info['approval_required'] == true
-                  ? tr('This campaign is sent for approval first. It does not run or get charged until it is approved.')
-                  : tr('This campaign starts running immediately. Views or clicks are charged to your wallet balance until the budget is used.')),
-        ].join('\n\n')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
-          FilledButton(key: const ValueKey('ad-confirm-yes'), onPressed: () => Navigator.pop(context, true), child: Text(_edit ? tr('Save') : tr('Create'))),
-        ],
+    final plc = {'all': tr('Everywhere'), 'newsfeed': tr('News feed'), 'sidebar': tr('Sidebar'), 'reels': tr('Reels'), 'stories': tr('Stories')};
+    final gen = {'all': tr('All'), 'male': tr('Male'), 'female': tr('Female')};
+    final rel = {'all': tr('All'), 'single': tr('Single'), 'relationship': tr('In a relationship'), 'married': tr('Married')};
+    final url = _t('url').text.trim();
+    Map? picked;
+    if (_type == 'post') {
+      for (final e in _myPosts ?? const <Map>[]) {
+        if ('${e['url']}' == url) picked = e;
+      }
+    }
+    String target;
+    if (_type == 'url') {
+      target = url;
+    } else if (_type == 'post') {
+      target = '${tr('One of my posts')}: $url';
+    } else {
+      final nm = [for (final e in _targets?[_targetKind] ?? const <Map>[]) if (_targetId(e) == _target) _targetName(e)];
+      target = '${tr(_type == 'page' ? 'One of my pages' : _type == 'group' ? 'One of my groups' : 'One of my events')}: ${nm.isEmpty ? _target : nm.first}';
+    }
+    final notice = [
+      if (unit != null) '${_bidding == 'view' ? tr('Cost per view') : tr('Cost per click')}: $unit',
+      _edit
+          ? tr('Saving restarts this campaign if it was stopped. It may need approval again before it runs.')
+          : (info['approval_required'] == true
+              ? tr('This campaign is sent for approval first. It does not run or get charged until it is approved.')
+              : tr('This campaign starts running immediately. Views or clicks are charged to your wallet balance until the budget is used.')),
+    ].join('\n\n');
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => AdPreviewScreen(
+        d: AdPreviewData(
+          title: b['ads_title'].toString(),
+          description: b['ads_description'].toString(),
+          image: _image,
+          video: _video,
+          placement: plc[_placement] ?? _placement,
+          targetLabel: target,
+          audience: '${gen[_gender] ?? _gender} / ${rel[_rel] ?? _rel}',
+          budget: _money(info['wallet_balance_formatted']?.toString() ?? unit?.toString() ?? '', budget),
+          bidding: _bidding == 'view' ? tr('View') : tr('Click'),
+          dates: '${_fmtDate(_start!)} - ${_fmtDate(_end!)}',
+          notice: notice,
+          isPost: _type == 'post',
+          edit: _edit,
+          post: picked,
+        ),
       ),
-    );
+    ));
     if (ok != true || !mounted) return;
     setState(() {
       _busy = true;
@@ -471,19 +491,19 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
       );
     }
     final current = _t('url').text.trim();
-    final urls = [for (final e in items) '${e['url']}'];
     return Padding(
+      key: const ValueKey('ad-myposts'),
       padding: const EdgeInsets.only(bottom: 10),
-      child: DropdownButtonFormField<String>(
-        key: const ValueKey('ad-myposts'),
-        initialValue: urls.contains(current) ? current : null,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: tr('One of my posts'), border: const OutlineInputBorder()),
-        items: [for (final e in items) DropdownMenuItem(value: '${e['url']}', child: Text(_myPostLabel(e), overflow: TextOverflow.ellipsis))],
-        onChanged: (v) => setState(() {
-          if (v != null) _t('url').text = v;
-        }),
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(tr('One of my posts'), style: const TextStyle(fontWeight: FontWeight.w700))),
+        for (final e in items)
+          AdPostCard(
+            key: ValueKey('ad-mypost-${e['post_id'] ?? e['url']}'),
+            post: e,
+            selected: '${e['url']}' == current,
+            onTap: () => setState(() => _t('url').text = '${e['url']}'),
+          ),
+      ]),
     );
   }
 
