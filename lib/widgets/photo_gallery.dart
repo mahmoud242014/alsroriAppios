@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utilities/functions.dart' show fullImageUrl;
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 
@@ -55,7 +56,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                       const BoxDecoration(color: Colors.black),
                   builder: (context, i) => PhotoViewGalleryPageOptions(
                     imageProvider: (widget.providerFor ??
-                        NetworkImage.new)(widget.urls[i]),
+                        NetworkImage.new)(fullImageUrl(widget.urls[i])),
                     minScale: PhotoViewComputedScale.contained,
                     maxScale: PhotoViewComputedScale.covered * 3,
                     heroAttributes:
