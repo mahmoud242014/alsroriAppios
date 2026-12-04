@@ -1,6 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 
@@ -9,8 +11,22 @@ String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
 /// Test hook: replaces the forums API call with an offline fixture.
 Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? query)? debugForumsApi;
 
-/// Read-only forums: forum tree, a forum's threads and a thread's replies.
-/// New thread and reply go through feed/forums/thread|reply (the site's own forum rules). Editing and deleting are NOT in the app.
+/// Test seam: forum writes (contract F): thread/edit, thread/delete, reply/edit, reply/delete.
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) forumsWriter =
+    (path, body) async => Map<String, dynamic>.from(await sendAPIRequest(path, method: 'POST', body: body));
+
+Future<Map<String, dynamic>> _read(String endpoint, Map<String, dynamic>? query) async =>
+    debugForumsApi != null ? await debugForumsApi!(endpoint, query) : await sendAPIRequest(endpoint, queryParameters: query);
+
+/// The current user's id, for the own-item gate on edit/delete (contract F: author only, the
+/// site enforces author-or-moderator with a 403 for anyone else).
+String myForumsUserId(BuildContext context) =>
+    _s(ProviderScope.containerOf(context, listen: false).read(userProvider)['user_id']);
+
+/// Forums: forum tree, a forum's threads and a thread's replies. New threads and replies go
+/// through feed/forums/thread|reply; contract F adds edit/delete on one's own threads and
+/// replies (with a confirm before delete), my-threads, and forums search. No subscribe: the
+/// site has none.
 class ForumsTab extends StatefulWidget {
   const ForumsTab({super.key});
   @override
@@ -48,10 +64,34 @@ class _ForumsTabState extends State<ForumsTab> {
             add(ch as Map, depth + 1);
           }
         }
+        final flat = <Map>[];
+        void flatten(Map f, int depth) {
+          flat.add({'forum_id': _s(f['forum_id']), 'forum_name': _s(f['forum_name']), 'depth': depth});
+          for (final ch in (f['childs'] as List?) ?? const []) {
+            flatten(ch as Map, depth + 1);
+          }
+        }
         for (final f in s.data!) {
-          add(f as Map, 0);
+          final m = f as Map;
+          add(Map.from(m), 0);
+          flatten(m, 0);
         }
         if (items.isEmpty) return Center(child: Text(tr('Nothing here yet')));
+        items.insertAll(0, [
+          ListTile(
+            key: const Key('forums_search_entry'),
+            leading: const Icon(Icons.search),
+            title: Text(tr('Search forums')),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForumSearchScreen(forums: flat))),
+          ),
+          ListTile(
+            key: const Key('forums_my_threads'),
+            leading: const Icon(Icons.person_outline),
+            title: Text(tr('My threads')),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyThreadsScreen())),
+          ),
+          const Divider(),
+        ]);
         return RefreshIndicator(onRefresh: () async => setState(() => _f = _load()), child: ListView(children: items));
       },
     );
@@ -114,6 +154,124 @@ class _PagedState extends State<_Paged> {
       const SizedBox(height: 24),
     ]);
   }
+}
+
+/// Edit/delete on one's own items (contract F). The menu shows only when the row's author_id
+/// is the signed-in user; the site still enforces author-or-moderator and answers 403.
+bool _ownItem(BuildContext context, Map i) {
+  final a = _s(i['author_id']);
+  return a.isNotEmpty && a == myForumsUserId(context);
+}
+
+/// Edit sheet: same shape as the composer, prefilled. true = saved.
+Future<bool> _editItem(BuildContext context, {required bool thread, required String idKey, required String id, required String title0, required String text0}) async {
+  final title = TextEditingController(text: title0);
+  final text = TextEditingController(text: text0);
+  String? error;
+  bool busy = false;
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (thread) TextField(key: const ValueKey('forum-edit-title'), controller: title, maxLength: 255, decoration: InputDecoration(labelText: tr('Title'), border: const OutlineInputBorder())),
+          const SizedBox(height: 8),
+          TextField(key: const ValueKey('forum-edit-text'), controller: text, minLines: 4, maxLines: 8, decoration: InputDecoration(labelText: tr(thread ? 'Text' : 'Your reply'), border: const OutlineInputBorder())),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, key: const ValueKey('forum-edit-error'), style: TextStyle(color: Theme.of(ctx).colorScheme.error))),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton(
+              key: const ValueKey('forum-edit-save'),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setS(() {
+                        busy = true;
+                        error = null;
+                      });
+                      try {
+                        final r = await forumsWriter(thread ? 'feed/forums/thread/edit' : 'feed/forums/reply/edit',
+                            {idKey: id, if (thread) 'title': title.text.trim(), 'text': text.text.trim()});
+                        final code = r['statusCode'];
+                        if (code == 200 && r['body'] is Map && r['body']['status'] == 'success') {
+                          if (ctx.mounted) Navigator.of(ctx).pop(true);
+                          return;
+                        }
+                        final msg = r['body'] is Map ? r['body']['message']?.toString() : null;
+                        if ((code == 400 || code == 403) && msg != null && msg.isNotEmpty) {
+                          error = msg;
+                        } else {
+                          /* unknown: the edit may have landed - say so instead of silently retrying */
+                          error = tr('Not confirmed. Check the thread before trying again.');
+                        }
+                      } catch (_) {
+                        error = tr('Not confirmed. Check the thread before trying again.');
+                      }
+                      setS(() => busy = false);
+                    },
+              child: Text(tr('Save')),
+            ),
+          ),
+        ]),
+      ),
+    ),
+  );
+  return ok == true;
+}
+
+/// Delete with an explicit confirm (contract F). true = deleted.
+Future<bool> _deleteItem(BuildContext context, {required bool thread, required String idKey, required String id}) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr(thread ? 'Delete thread?' : 'Delete reply?')),
+      content: Text(tr('This cannot be undone.')),
+      actions: [
+        TextButton(key: const ValueKey('forum-delete-cancel'), onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr('Cancel'))),
+        FilledButton(key: const ValueKey('forum-delete-confirm'), onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr('Delete'))),
+      ],
+    ),
+  );
+  if (yes != true || !context.mounted) return false;
+  try {
+    final r = await forumsWriter(thread ? 'feed/forums/thread/delete' : 'feed/forums/reply/delete', {idKey: id});
+    final code = r['statusCode'];
+    if (code == 200 && r['body'] is Map && r['body']['status'] == 'success') return true;
+    final msg = r['body'] is Map ? r['body']['message']?.toString() : null;
+    final text = ((code == 400 || code == 403) && msg != null && msg.isNotEmpty) ? msg : tr('Not confirmed. Check the thread before trying again.');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  } catch (_) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(tr('Not confirmed. Check the thread before trying again.'))));
+  }
+  return false;
+}
+
+/// The Edit/Delete menu shown only on one's own rows.
+Widget _ownMenu(BuildContext context, {required bool thread, required String idKey, required String id, required String title0, required String text0, required void Function(bool changed, bool deleted) onDone}) {
+  return PopupMenuButton<String>(
+    key: ValueKey('forum-own-menu-$idKey-$id'),
+    icon: const Icon(Icons.more_vert, size: 20),
+    onSelected: (v) async {
+      if (v == 'edit') {
+        final ok = await _editItem(context, thread: thread, idKey: idKey, id: id, title0: title0, text0: text0);
+        if (ok) onDone(true, false);
+      } else {
+        final gone = await _deleteItem(context, thread: thread, idKey: idKey, id: id);
+        if (gone) onDone(true, true);
+      }
+    },
+    itemBuilder: (ctx) => [
+      PopupMenuItem(value: 'edit', key: ValueKey('forum-edit-$idKey-$id'), child: Text(tr('Edit'))),
+      PopupMenuItem(value: 'delete', key: ValueKey('forum-delete-$idKey-$id'), child: Text(tr('Delete'))),
+    ],
+  );
 }
 
 /// Asks for text (and a title for a thread) and posts it through the site's own forum rules.
@@ -198,6 +356,17 @@ class _ForumScreenState extends State<ForumScreen> {
           title: Text(_s(t['title']), maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text('${_s(t['snippet'])}\n${_s(t['author_name'])} · ${_s(t['replies'])} ${tr('Replies')} · ${_s(t['views'])} ${tr('Views')}', maxLines: 3, overflow: TextOverflow.ellipsis),
           isThreeLine: true,
+          trailing: _ownItem(context, t)
+              ? _ownMenu(context,
+                  thread: true,
+                  idKey: 'thread_id',
+                  id: _s(t['thread_id']),
+                  title0: _s(t['title']),
+                  text0: _s('${t['text_plain'] ?? ''}'.isNotEmpty ? t['text_plain'] : t['snippet']),
+                  onDone: (changed, deleted) {
+                    if (changed) setState(() => _rev++);
+                  })
+              : null,
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: _s(t['thread_id'])))),
         ),
       ),
@@ -235,7 +404,23 @@ class _ThreadScreenState extends State<ThreadScreen> {
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_s(t['title']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text(_s(t['title']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+                if (_ownItem(context, t))
+                  _ownMenu(context,
+                      thread: true,
+                      idKey: 'thread_id',
+                      id: _s(t['thread_id'].toString().isNotEmpty ? t['thread_id'] : widget.threadId),
+                      title0: _s(t['title']),
+                      text0: _s(t['text_plain']),
+                      onDone: (changed, deleted) {
+                        if (deleted) {
+                          Navigator.of(context).pop(); /* the thread is gone */
+                        } else if (changed) {
+                          setState(() => _rev++);
+                        }
+                      }),
+              ]),
               const SizedBox(height: 4),
               Text(_s(t['author_name']), style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
@@ -248,8 +433,234 @@ class _ThreadScreenState extends State<ThreadScreen> {
           leading: CircleAvatar(backgroundImage: _s(r['author_picture']).startsWith('http') ? NetworkImage(_s(r['author_picture'])) : null),
           title: Text(_s(r['author_name']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           subtitle: Text(_s(r['text_plain'])),
+          trailing: _ownItem(context, r)
+              ? _ownMenu(context,
+                  thread: false,
+                  idKey: 'reply_id',
+                  id: _s(r['reply_id']),
+                  title0: '',
+                  text0: _s(r['text_plain']),
+                  onDone: (changed, deleted) {
+                    if (changed) setState(() => _rev++);
+                  })
+              : null,
         ),
       ),
+    );
+  }
+}
+
+/// One's own threads (contract F): GET feed/forums/my-threads?offset -> data[], has_more.
+/// offset is a page index; the first page sends none.
+class MyThreadsScreen extends StatelessWidget {
+  const MyThreadsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('My threads'))),
+      body: _FlatPaged(
+        endpoint: 'feed/forums/my-threads',
+        listKey: const Key('my_threads_list'),
+        tile: (t) => ListTile(
+          key: Key('my_thread_${_s(t['thread_id'])}'),
+          title: Text(_s(t['title']), maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${_s(t['snippet'])}\n${_s(t['replies'])} ${tr('Replies')} · ${_s(t['views'])} ${tr('Views')}', maxLines: 3, overflow: TextOverflow.ellipsis),
+          isThreeLine: true,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: _s(t['thread_id'])))),
+        ),
+      ),
+    );
+  }
+}
+
+/// A flat data[] + has_more paged list with a page-index offset (the shape my-threads and
+/// forums search return, unlike the forum/thread reads which wrap rows in a data map).
+class _FlatPaged extends StatefulWidget {
+  final String endpoint;
+  final Map<String, String> params;
+  final Key listKey;
+  final Widget Function(Map item) tile;
+  const _FlatPaged({super.key, required this.endpoint, this.params = const {}, required this.listKey, required this.tile});
+
+  @override
+  State<_FlatPaged> createState() => _FlatPagedState();
+}
+
+class _FlatPagedState extends State<_FlatPaged> {
+  final _items = <Map>[];
+  bool _more = false, _busy = false, _err = false, _loaded = false;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _next();
+  }
+
+  Future<void> _next() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _err = false;
+    });
+    final page = _page;
+    try {
+      final q = {...widget.params, if (page > 0) 'offset': '$page'};
+      final r = await _read(widget.endpoint, q);
+      if (r['statusCode'] != 200 || r['body'] is! Map || r['body']['data'] is! List) throw 'error';
+      final got = (r['body']['data'] as List).whereType<Map>().toList();
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(got);
+        _more = r['body']['has_more'] == true || r['body']['has_more'] == 1;
+        _page = page + 1;
+        _loaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _err = true;
+        _loaded = true;
+      });
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const Center(child: CircularProgressIndicator());
+    if (_items.isEmpty) {
+      if (_err) {
+        return Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('Could not load. Check your connection and try again.')),
+          const SizedBox(height: 8),
+          OutlinedButton(key: const Key('flat_retry'), onPressed: _next, child: Text(tr('Retry'))),
+        ]));
+      }
+      return Center(child: Text(tr('No results'), key: const Key('flat_empty')));
+    }
+    return ListView(key: widget.listKey, children: [
+      for (final i in _items) widget.tile(i),
+      if (_err) Center(child: OutlinedButton(key: const Key('flat_retry'), onPressed: _next, child: Text(tr('Retry')))),
+      if (_more && !_err)
+        Center(
+            child: TextButton(
+                key: const Key('flat_more'),
+                onPressed: _busy ? null : _next,
+                child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Load more')))),
+      const SizedBox(height: 24),
+    ]);
+  }
+}
+
+/// Forums search (contract F): GET feed/forums/search?q&type=threads|replies&forum_id=all|id&recursive=1&offset.
+/// Replies come back as {reply_id, thread_id, forum_id, thread_title, snippet, time, author_id, author_name};
+/// threads in the usual thread shape. recursive only makes sense with a chosen forum.
+class ForumSearchScreen extends StatefulWidget {
+  final List<Map> forums;
+  const ForumSearchScreen({super.key, required this.forums});
+
+  @override
+  State<ForumSearchScreen> createState() => _ForumSearchScreenState();
+}
+
+class _ForumSearchScreenState extends State<ForumSearchScreen> {
+  String _type = 'threads';
+  String _forumId = 'all';
+  bool _recursive = true;
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Search forums'))),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Column(children: [
+            TextField(
+              key: const Key('forum_search_q'),
+              textInputAction: TextInputAction.search,
+              onSubmitted: (v) => setState(() => _q = v.trim()),
+              onChanged: (v) => setState(() => _q = v.trim()),
+              decoration: InputDecoration(hintText: tr('Search forums'), prefixIcon: const Icon(Icons.search), border: const OutlineInputBorder(), isDense: true),
+            ),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: SegmentedButton<String>(
+                  key: const Key('forum_search_type'),
+                  segments: [
+                    ButtonSegment(value: 'threads', label: Text(tr('Threads'))),
+                    ButtonSegment(value: 'replies', label: Text(tr('Replies'))),
+                  ],
+                  selected: {_type},
+                  onSelectionChanged: (v) => setState(() => _type = v.first),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: const Key('forum_search_forum'),
+                  initialValue: _forumId,
+                  decoration: InputDecoration(labelText: tr('Forum'), border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                  items: [
+                    DropdownMenuItem(value: 'all', child: Text(tr('All forums'))),
+                    for (final f in widget.forums)
+                      DropdownMenuItem(
+                          value: _s(f['forum_id']),
+                          child: Padding(
+                              padding: EdgeInsetsDirectional.only(start: 8.0 * (f['depth'] is int ? f['depth'] as int : 0)),
+                              child: Text(_s(f['forum_name'])))),
+                  ],
+                  onChanged: (v) => setState(() => _forumId = v ?? 'all'),
+                ),
+              ),
+            ]),
+            if (_forumId != 'all')
+              CheckboxListTile(
+                key: const Key('forum_search_recursive'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Include sub-forums'), style: const TextStyle(fontSize: 13)),
+                value: _recursive,
+                onChanged: (v) => setState(() => _recursive = v ?? true),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: _FlatPaged(
+            key: ValueKey('fs_${_type}_$_forumId$_recursive$_q'),
+            endpoint: 'feed/forums/search',
+            listKey: const Key('forum_search_list'),
+            params: {
+              'q': _q,
+              'type': _type,
+              'forum_id': _forumId,
+              if (_forumId != 'all' && _recursive) 'recursive': '1',
+            },
+            tile: (i) => _type == 'threads'
+                ? ListTile(
+                    key: Key('fs_thread_${_s(i['thread_id'])}'),
+                    title: Text(_s(i['title']), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('${_s(i['snippet'])}\n${_s(i['author_name'])} · ${_s(i['replies'])} ${tr('Replies')}', maxLines: 3, overflow: TextOverflow.ellipsis),
+                    isThreeLine: true,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: _s(i['thread_id'])))),
+                  )
+                : ListTile(
+                    key: Key('fs_reply_${_s(i['reply_id'])}'),
+                    title: Text(_s(i['thread_title']), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('${_s(i['snippet'])}\n${_s(i['author_name'])} · ${_s(i['time'])}', maxLines: 3, overflow: TextOverflow.ellipsis),
+                    isThreeLine: true,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: _s(i['thread_id'])))),
+                  ),
+          ),
+        ),
+      ]),
     );
   }
 }
