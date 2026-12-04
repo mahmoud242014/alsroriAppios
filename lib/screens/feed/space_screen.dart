@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import 'feed_screen.dart' show PostCard;
@@ -133,6 +134,21 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
     }
   }
 
+  void _reportSpace(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (_, controller) =>
+            ReportContentModal(id: '${widget.id}', handle: widget.type),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(_spaceProvider(_key));
@@ -140,6 +156,16 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
       appBar: AppBar(
         title: Text(async.hasValue ? decodeHtml('${(async.value!['info'] as Map)['title']}') : ''),
         actions: [
+          PopupMenuButton<String>(
+            key: const Key('space_menu'),
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) {
+              if (v == 'report') _reportSpace(context);
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'report', key: const Key('space_report'), child: Text(tr('Report'))),
+            ],
+          ),
           // only the server's can_manage answer opens the admin tools
           if (async.hasValue && isTrue(ref.watch(_spaceInfoProvider(_key)).value?['can_manage']))
             IconButton(
