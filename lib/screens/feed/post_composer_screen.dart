@@ -16,8 +16,8 @@ import '../../utilities/functions.dart';
 /// Reads and the publish write of the composer. Replaceable in tests.
 Future<Map<String, dynamic>> Function(String endpoint, {String? method, Map<String, dynamic>? body}) composerApi =
     (endpoint, {method, body}) => sendAPIRequest(endpoint, method: method ?? 'GET', body: body);
-/// Test seam: people search for the composer's mention picker (site users/mentions.php?term=).
-/// The response is a JSON array of users (user_id, user_name, user_firstname, user_lastname, user_picture, user_verified).
+/// Test seam: people search for the composer's mention picker (GET feed/mentions?term=).
+/// The response is {status, data: [{user_id, user_name, user_fullname, user_picture, mention: "[user_name]"}], has_more}.
 Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic> query) composerMentions =
     (endpoint, query) async => sendAPIRequest(endpoint, queryParameters: query);
 
@@ -448,11 +448,13 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
 
   /// Inserts the site's tag shortcode `[user_name]` at the caret.
-  void _insertMention(String userName) {
+  /// The picker hands over the site's ready tag when it sends one; otherwise it is built from user_name.
+  void _insertMention(String tag) {
     final text = _controller.text;
     final sel = _controller.selection;
     final at = (sel.start >= 0 && sel.start <= text.length) ? sel.start : text.length;
-    final token = '[$userName] ';
+    final shortcode = tag.startsWith('[') ? tag : '[$tag]';
+    final token = '$shortcode ';
     _controller.value = TextEditingValue(
       text: text.replaceRange(at, at, token),
       selection: TextSelection.collapsed(offset: at + token.length),
@@ -844,7 +846,7 @@ class _MentionSheetState extends State<_MentionSheet> {
     });
     Map<String, dynamic> r;
     try {
-      r = await composerMentions('users/mentions', {'term': q});
+      r = await composerMentions('feed/mentions', {'term': q, 'limit': '20'});
     } catch (_) {
       r = const {'statusCode': 0};
     }
@@ -859,11 +861,22 @@ class _MentionSheetState extends State<_MentionSheet> {
     });
   }
 
+  /// The site sends a ready tag (`mention`) and a display name (`user_fullname`).
+  /// Older answers carry only user_name/user_firstname/user_lastname, so both shapes are read.
   String _name(Map u) {
+    final full = (u['user_fullname'] ?? '').toString();
+    if (full.isNotEmpty) return decodeHtmlEntities(full);
     final n = (u['user_name'] ?? '').toString();
     if (n.isNotEmpty) return n;
-    final full = '${u['user_firstname'] ?? ''} ${u['user_lastname'] ?? ''}'.trim();
-    return full.isNotEmpty ? full : '${u['user_id'] ?? ''}';
+    final joined = '${u['user_firstname'] ?? ''} ${u['user_lastname'] ?? ''}'.trim();
+    return joined.isNotEmpty ? joined : '${u['user_id'] ?? ''}';
+  }
+
+  String _tag(Map u) {
+    final m = (u['mention'] ?? '').toString();
+    if (m.isNotEmpty) return m;
+    final n = (u['user_name'] ?? '').toString();
+    return n.isNotEmpty ? '[$n]' : '';
   }
 
   @override
@@ -909,7 +922,7 @@ class _MentionSheetState extends State<_MentionSheet> {
                   subtitle: u['user_verified'] != null && isTrue(u['user_verified'])
                       ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.verified, size: 14, color: scheme.primary), const SizedBox(width: 4), Text(tr('Verified'))])
                       : null,
-                  onTap: () => Navigator.of(context).pop(name),
+                  onTap: () => Navigator.of(context).pop(_tag(u)),
                 );
               },
             ),
