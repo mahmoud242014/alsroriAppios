@@ -68,14 +68,14 @@ void main() {
 
   testWidgets('menu items: others see Save and Hide, the owner sees Save, Pin, comments, Edit, Delete', (t) async {
     await pump(t, post());
-    expect(await items(t), ['Save post', 'Hide post']);
+    expect(await items(t), ['Save post', 'Hide post', 'Report']);
     await pump(t, post(own: true));
-    expect(await items(t), ['Save post', 'Pin post', 'Turn off comments', 'Edit post', 'Delete post']);
+    expect(await items(t), ['Save post', 'Pin post', 'Turn off comments', 'Edit post', 'Delete post', 'Report']);
   });
 
   testWidgets('labels follow the server fields (i_save bool, pinned bool, comments_disabled string)', (t) async {
     await pump(t, post(own: true, save: true, pinned: true, cd: '1'));
-    expect(await items(t), ['Unsave post', 'Unpin post', 'Turn on comments', 'Edit post', 'Delete post']);
+    expect(await items(t), ['Unsave post', 'Unpin post', 'Turn on comments', 'Edit post', 'Delete post', 'Report']);
     expect(find.byKey(const Key('post_pinned_icon')), findsOneWidget);
     expect(find.byKey(const Key('post_saved_icon')), findsOneWidget);
   });
