@@ -882,5 +882,9 @@
   "Tips are not available right now.": "الإكراميات غير متاحة حاليًا.",
   "Set your wallet PIN on the site first": "عيّن رمز PIN للمحفظة على الموقع أولًا",
   "Tip {} to {}? It leaves your wallet right away and the app cannot take it back.": "إرسال إكرامية {} إلى {}؟ يتم خصمها من محفظتك فورًا ولا يمكن للتطبيق استرجاعها.",
-  "Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice.": "تعذر تأكيد الإكرامية. تحقق من محفظتك قبل المحاولة. اضغط إرسال لإعادة المحاولة ولن تُرسل مرتين."
+  "Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice.": "تعذر تأكيد الإكرامية. تحقق من محفظتك قبل المحاولة. اضغط إرسال لإعادة المحاولة ولن تُرسل مرتين.",
+  "Attach CV": "إرفاق السيرة الذاتية",
+  "The file type is not valid or not supported": "نوع الملف غير صالح أو غير مدعوم",
+  "The file size is so big, the maximum is 5 MB": "حجم الملف كبير جدًا، الحد الأقصى 5 ميغابايت",
+  "Could not upload your CV": "تعذر رفع سيرتك الذاتية"
 }
