@@ -128,8 +128,9 @@ Future<Map<String, dynamic>> Function(String postId, {String message, String tar
             method: 'POST',
             body: {'id': id, 'message': message, 'target': target, if (targetId.isNotEmpty) 'target_id': targetId});
 
-/// Test seam for reading the viewer's share targets (proposed: GET feed/share/targets ->
-/// data[] {type:page|group|event,id,title,picture(+_thumb)}). Anything but a clean success lists
+/// Test seam for reading the viewer's share targets (GET feed/share/targets ->
+/// data{pages:[{id,title,picture,picture_thumb?}], groups:[same], events:[same]}, up to 200 each,
+/// sorted by title; a disabled module returns an empty list). Anything but a clean success lists
 /// no targets: the choice stays hidden until the route answers.
 @visibleForTesting
 Future<Map<String, dynamic>> Function() shareTargetsReader = () => sendAPIRequest('feed/share/targets');
@@ -139,11 +140,14 @@ Future<List<ShareTarget>> loadShareTargets() async {
   try {
     final r = await shareTargetsReader().timeout(shareTimeout);
     final b = r['body'];
-    if (r['statusCode'] == 200 && b is Map && b['status'] == 'success' && b['data'] is List) {
+    final d = b is Map ? b['data'] : null;
+    if (r['statusCode'] == 200 && b is Map && b['status'] == 'success' && d is Map) {
       return [
-        for (final e in (b['data'] as List))
-          if (e is Map && const ['page', 'group', 'event'].contains('${e['type']}') && '${e['id'] ?? ''}'.isNotEmpty)
-            ShareTarget(type: '${e['type']}', id: '${e['id']}', title: decodeHtml('${e['title'] ?? e['name'] ?? ''}'), picture: '${e['picture'] ?? ''}')
+        for (final type in const ['page', 'group', 'event'])
+          if (d['${type}s'] is List)
+            for (final e in (d['${type}s'] as List))
+              if (e is Map && '${e['id'] ?? ''}'.isNotEmpty)
+                ShareTarget(type: type, id: '${e['id']}', title: decodeHtml('${e['title'] ?? e['name'] ?? ''}'), picture: '${e['picture'] ?? ''}')
       ];
     }
   } catch (_) {}
@@ -255,7 +259,12 @@ class _ShareSheetState extends State<ShareSheet> {
             groupValue: _selected,
             onChanged: (v) => setState(() => _selected = v!),
             title: Text(st.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(tr(st.type == 'page' ? 'Page' : st.type == 'group' ? 'Group' : 'Event')),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr(st.type == 'page' ? 'Page' : st.type == 'group' ? 'Group' : 'Event')),
+              if (st.type != 'page')
+                Text(tr('May wait for admin approval'),
+                    key: ValueKey('share-approval-${st.type}-${st.id}'), style: Theme.of(ctx).textTheme.bodySmall),
+            ]),
             contentPadding: EdgeInsets.zero,
           ),
         Padding(
