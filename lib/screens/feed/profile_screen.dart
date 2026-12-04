@@ -1,3 +1,5 @@
+import 'post_composer_screen.dart';
+import 'tips_sheet.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -328,6 +330,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         onPressed: _busy || _poked ? null : () => _poke(profile),
         icon: const Icon(Icons.waving_hand_outlined, size: 18),
         label: Text(_poked ? tr('Poked') : tr('Poke')),
+      ));
+    if (kTipsUiReleased && money.tips)
+      buttons.add(OutlinedButton.icon(
+        key: const ValueKey('profile-send-tip'),
+        onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => TipSheet(to: profile)),
+        icon: const Icon(Icons.volunteer_activism_outlined, size: 18),
+        label: Text(tr('Send tip')),
+      ));
+    if (money.wallPosts)
+      buttons.add(OutlinedButton.icon(
+        key: const ValueKey('profile-write-wall'),
+        onPressed: _busy
+            ? null
+            : () async {
+                final r = await Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => PostComposerScreen(
+                        spaceType: 'user',
+                        spaceId: '${profile['user_id']}',
+                        spaceTitle: '${profile['user_firstname'] ?? profile['user_name'] ?? ''}')));
+                if (r != null && mounted) ref.invalidate(profileProvider(widget.username));
+              },
+        icon: const Icon(Icons.edit_note, size: 18),
+        label: Text(tr('Write on wall')),
       ));
     buttons.add(OutlinedButton.icon(
       key: const ValueKey('profile-message'),
