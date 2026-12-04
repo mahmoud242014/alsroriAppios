@@ -61,8 +61,6 @@ void main() {
     expect(asked, ['feed/ads/my_posts 0']);
     expect(find.byKey(const ValueKey('ad-myposts')), findsOneWidget);
     expect(find.byKey(const ValueKey('ad-url')), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('ad-myposts')));
-    await t.pumpAndSettle();
     await t.tap(find.text('بيع سيارة').last);
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('ad-title')), 'Sale');
@@ -122,8 +120,8 @@ void main() {
   testWidgets('picker rows are post cards with author and media; preview shows the chosen post before create',
       (t) async {
     adsMyPostsFetcher = (p, q) async => myPosts([
-          {'post_id': 21, 'url': 'https://alsrori.com/posts/21', 'text': 'Red car', 'has_photo': true, 'user_fullname': 'Mahmoud Ali', 'photo': 'https://alsrori.com/files/a_thumb.jpg', 'time': '2h'},
-          {'post_id': 22, 'url': 'https://alsrori.com/posts/22', 'text': '', 'has_video': true, 'user_fullname': 'Mahmoud Ali', 'thumbnail': 'https://alsrori.com/files/v_thumb.jpg'},
+          {'post_id': 21, 'url': 'https://alsrori.com/posts/21', 'text': 'Red car', 'has_photo': true, 'author_name': 'Mahmoud Ali', 'author_picture': 'https://alsrori.com/p.jpg', 'author_picture_thumb': 'https://alsrori.com/p_200.jpg', 'media_type': 'photo', 'photo': 'https://alsrori.com/files/a.jpg', 'photo_thumb': 'https://alsrori.com/files/a_1080.jpg', 'thumbnail': null, 'time': '2026-12-04 13:30:00'},
+          {'post_id': 22, 'url': 'https://alsrori.com/posts/22', 'text': '', 'has_video': true, 'media_type': 'reel', 'author_name': 'Mahmoud Ali', 'photo': null, 'thumbnail': 'https://alsrori.com/files/v.jpg', 'thumbnail_thumb': 'https://alsrori.com/files/v_480.jpg'},
         ]);
     await pump(t);
     await chooseType(t, 'One of my posts');
@@ -131,9 +129,14 @@ void main() {
     expect(find.byKey(const ValueKey('ad-mypost-22')), findsOneWidget);
     expect(find.text('Mahmoud Ali'), findsNWidgets(2)); // author on each card
     expect(find.text('Red car'), findsOneWidget);
+    expect(find.text('2026-12-04 15:30'), findsOneWidget); // UTC 13:30 shown in Cairo time
     expect(find.text('Video post'), findsOneWidget); // text-less post is named by its media
     expect(find.byIcon(Icons.play_arrow), findsOneWidget); // the video card carries the play badge
     expect(find.byType(Image), findsNWidgets(2)); // both cards ask for their thumbnail
+    expect(adPostThumb({'media_type': 'photo', 'photo': 'https://a/x.jpg', 'photo_thumb': 'https://a/x_1080.jpg'}), 'https://a/x_1080.jpg');
+    expect(adPostThumb({'media_type': 'reel', 'photo': null, 'thumbnail': 'https://a/v.jpg', 'thumbnail_thumb': 'https://a/v_480.jpg'}), 'https://a/v_480.jpg');
+    expect(adPostThumb({'media_type': 'video', 'photo': 'https://a/p.jpg', 'thumbnail': 'https://a/v.jpg'}), 'https://a/v.jpg'); // a video shows its thumbnail, not a photo field
+    expect(adPostThumb({'media_type': 'none'}), '');
     expect(adPostThumb({'photo': 'files/2026/11/x.jpg'}), endsWith('/content/uploads/files/2026/11/x.jpg'));
     await t.tap(find.byKey(const ValueKey('ad-mypost-21')));
     await t.pumpAndSettle();
