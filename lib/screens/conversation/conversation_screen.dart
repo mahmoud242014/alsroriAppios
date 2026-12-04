@@ -104,7 +104,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             conversation = response['body']['data'];
             hasMore = isTrue(conversation['has_more']);
             if (conversation['seen_name_list'] != null &&
-                conversation['messages'].last['user_id'] == $user['user_id']) {
+                lastMessage?['user_id'] == $user['user_id']) {
               isRecipientsSeen = true;
               isRecipientsSeenName = conversation['seen_name_list'];
             }
@@ -187,11 +187,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (conversation.isEmpty) return;
     final $user = ref.read(userProvider);
     try {
+      final newest = lastMessage;
+      if (newest == null) return;
       final response = await chatScreenApi(
         'chat/messages',
         queryParameters: {
           'conversation_id': conversation['conversation_id'],
-          'last_message_id': conversation['messages'].last['message_id'],
+          'last_message_id': newest['message_id'],
         },
       );
       if (response['statusCode'] == 200) {
@@ -229,7 +231,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             }
             /* check for seen status */
             if (seenNameList != '' &&
-                conversation['messages'].last['user_id'] == $user['user_id']) {
+                lastMessage?['user_id'] == $user['user_id']) {
               isRecipientsSeen = true;
               isRecipientsSeenName = seenNameList;
             } else {
@@ -283,12 +285,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     }
   }
 
+  /// Newest message, or null when the conversation has none yet (a brand-new chat, or every
+  /// message deleted). Reading `.last` directly on an empty list threw and took the screen down.
+  Map<String, dynamic>? get lastMessage {
+    final raw = conversation['messages'];
+    if (raw is! List || raw.isEmpty) return null;
+    final newest = raw.last;
+    return newest is Map ? Map<String, dynamic>.from(newest) : null;
+  }
+
   // API Call: deleteMessage
   Future<void> deleteMessage(String messageId) async {
     final response = await sendAPIRequest(
       'chat/message/$messageId',
       method: 'DELETE',
     );
+    if (!mounted) return;
     if (response['statusCode'] == 200) {
       setState(() {
         conversation['messages']
