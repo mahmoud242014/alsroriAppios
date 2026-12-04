@@ -54,8 +54,10 @@ void main() {
     expect(find.byKey(const ValueKey('ad-confirm')), findsOneWidget);
     expect(find.textContaining('E0.05'), findsOneWidget);
     expect(find.textContaining('E100.00'), findsOneWidget); // budget carries the currency
+    expect(find.byKey(const ValueKey('ad-preview-card')), findsOneWidget); // the ad shown before the create call
+    expect(find.text('https://example.com'), findsOneWidget);
     expect(calls, isEmpty);
-    await t.tap(find.text('Cancel'));
+    await t.tap(find.byKey(const ValueKey('ad-confirm-no')));
     await t.pumpAndSettle();
     expect(calls, isEmpty);
     await t.tap(find.byKey(const ValueKey('ad-submit')));
@@ -170,7 +172,7 @@ void main() {
     await fill(t);
     expect(find.textContaining('sent for approval first'), findsOneWidget);
     expect(find.textContaining('starts running immediately'), findsNothing);
-    await t.tap(find.text('Cancel'));
+    await t.tap(find.byKey(const ValueKey('ad-confirm-no')));
     await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox());
     await pump(t, CampaignFormScreen(info: {...info, 'approval_required': false}, post: fake));
