@@ -238,6 +238,12 @@ const _thumbKeys = {
   'source', 'photo', 'src', 'cover', 'user_cover', 'event_cover', 'thumbnail',
 };
 
+/// resized address -> original address, filled by [useThumbs], so a viewer can open the original.
+final Map<String, String> thumbToFull = {};
+
+/// The original image for a resized address; the address itself when it was never resized.
+String fullImageUrl(String url) => thumbToFull[url] ?? url;
+
 void useThumbs(dynamic node) {
   if (node is List) {
     for (final e in node) {
@@ -248,6 +254,7 @@ void useThumbs(dynamic node) {
       final t = node['${k}_thumb'];
       if (t is String && t.isNotEmpty && node[k] is String && (node[k] as String).isNotEmpty) {
         node['${k}_full'] = node[k];
+        thumbToFull[t] = node[k] as String;
         node[k] = t;
       }
     }
