@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alsrori_app/screens/feed/profile_tab_screen.dart';
 import 'package:alsrori_app/screens/feed/post_detail_screen.dart';
 
@@ -14,7 +15,7 @@ void main() {
     t.view.physicalSize = const Size(640, 1600);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(home: ProfileTabScreen(key: UniqueKey(), username: 'bob', view: view)));
+    await t.pumpWidget(ProviderScope(key: UniqueKey(), child: MaterialApp(home: ProfileTabScreen(key: UniqueKey(), username: 'bob', view: view))));
     await t.pumpAndSettle();
   }
 
