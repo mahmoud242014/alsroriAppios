@@ -23,7 +23,11 @@ String _eid() {
   final b = r['body'];
   final c = r['statusCode'];
   if (c == 200 && b is Map && b['status'] == 'success') {
-    return (data: b['data'] is Map ? b['data'] as Map : {'list': b['data']}, hasMore: b['has_more'] == true || b['has_more'] == 1 || b['has_more'] == '1', error: null, unknown: false);
+    // invite answers {status: success, done: true, user_id}; list answers carry data
+    final Map data = b['data'] is Map
+        ? Map<String, dynamic>.from(b['data'] as Map)
+        : (b.containsKey('done') ? {'done': b['done'], 'user_id': b['user_id']} : {'list': b['data']});
+    return (data: data, hasMore: b['has_more'] == true || b['has_more'] == 1 || b['has_more'] == '1', error: null, unknown: false);
   }
   if (c is int && c >= 400 && c < 500 && b is Map && b['message'] != null) return (data: null, hasMore: false, error: '${b['message']}', unknown: false);
   return (data: null, hasMore: false, error: null, unknown: true);
@@ -49,6 +53,22 @@ class SpaceAdminScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(title.isEmpty ? tr('Manage') : title, overflow: TextOverflow.ellipsis),
+          actions: [
+            // the site invites friends to groups and events only
+            if (type == 'group' || type == 'event')
+              Builder(
+                builder: (ctx) => IconButton(
+                  key: const ValueKey('sa-invite'),
+                  tooltip: tr('Invite friends'),
+                  icon: const Icon(Icons.person_add_alt_1_outlined),
+                  onPressed: () => showModalBottomSheet(
+                    context: ctx,
+                    isScrollControlled: true,
+                    builder: (_) => _InviteSheet(type: type, id: id),
+                  ),
+                ),
+              ),
+          ],
           bottom: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(key: ValueKey('sa-tab-${t.$1}'), text: t.$2)]),
         ),
         body: TabBarView(children: [
@@ -277,5 +297,146 @@ class _MemberListState extends State<_MemberList> with AutomaticKeepAliveClientM
       if (_more) TextButton(key: const ValueKey('sa-more'), onPressed: _busy ? null : _load, child: Text(tr('Load more'))),
       if (_error != null) Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
     ]);
+  }
+}
+
+/// Invite friends to a group or an event (site users/connect.php do=group-invite|event-invite).
+/// The list is the viewer's friends; each invite sends one user id and is never re-sent after an unknown answer.
+class _InviteSheet extends StatefulWidget {
+  final String type, id;
+  const _InviteSheet({required this.type, required this.id});
+
+  @override
+  State<_InviteSheet> createState() => _InviteSheetState();
+}
+
+class _InviteSheetState extends State<_InviteSheet> {
+  final List<Map> _friends = [];
+  final Set<String> _invited = {};
+  final Set<String> _busyIds = {};
+  // one idempotency key per person, reused when the same invite is retried after a failure
+  final Map<String, String> _keys = {};
+  bool _loading = true;
+  String? _error, _note;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    String? err;
+    try {
+      final r = _readAdmin(await spaceAdminApi('feed/friends', query: const {}));
+      final d = r.data;
+      final raw = d == null ? null : (d['friends'] ?? d['list'] ?? d['data']);
+      final got = [for (final e in (raw is List ? raw : const [])) if (e is Map) e];
+      _friends
+        ..clear()
+        ..addAll(got);
+      if (d == null) err = r.error ?? tr('Could not load. Try again later.');
+    } catch (_) {
+      err = tr('Could not load. Try again later.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _error = err;
+    });
+  }
+
+  Future<void> _invite(Map f) async {
+    final uid = _s(f['user_id']);
+    if (uid.isEmpty || _busyIds.contains(uid) || _invited.contains(uid)) return;
+    setState(() {
+      _busyIds.add(uid);
+      _note = null;
+    });
+    String? note;
+    final key = _keys.putIfAbsent(uid, _eid);
+    try {
+      final r = _readAdmin(await spaceAdminApi('feed/space/member',
+          method: 'POST',
+          body: {'type': widget.type, 'id': widget.id, 'uid': uid, 'action': 'invite', 'event_id': key}));
+      if (r.data != null) {
+        _invited.add(uid);
+      } else if (r.error != null) {
+        note = r.error;
+      } else {
+        note = tr('Could not confirm. Check the list before inviting again.');
+      }
+    } catch (_) {
+      note = tr('Could not confirm. Check the list before inviting again.');
+    }
+    if (!mounted) return;
+    setState(() {
+      _busyIds.remove(uid);
+      _note = note;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.7,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      builder: (_, ctl) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Row(children: [
+            Expanded(child: Text(tr('Invite friends'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+            IconButton(key: const ValueKey('sa-invite-close'), icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
+          ]),
+        ),
+        if (_note != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_note!, key: const ValueKey('sa-invite-note'), style: TextStyle(color: scheme.error))),
+        if (_loading) const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
+        if (_error != null && !_loading)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(children: [
+              Text(_error!, key: const ValueKey('sa-invite-error'), style: TextStyle(color: scheme.error)),
+              TextButton(key: const ValueKey('sa-invite-retry'), onPressed: _load, child: Text(tr('Retry'))),
+            ]),
+          ),
+        if (!_loading && _error == null && _friends.isEmpty)
+          Padding(padding: const EdgeInsets.all(16), child: Text(tr('No friends to invite.'), key: const ValueKey('sa-invite-empty'))),
+        Expanded(
+          child: ListView.builder(
+            controller: ctl,
+            itemCount: _friends.length,
+            itemBuilder: (_, i) {
+              final f = _friends[i];
+              final uid = _s(f['user_id']);
+              final name = _s(f['user_fullname']).isNotEmpty ? _s(f['user_fullname']) : _s(f['name']);
+              final pic = _s(f['user_picture']).isNotEmpty ? _s(f['user_picture']) : _s(f['picture']);
+              final done = _invited.contains(uid);
+              final busy = _busyIds.contains(uid);
+              return ListTile(
+                key: ValueKey('sa-invite-row-$uid'),
+                leading: CircleAvatar(backgroundImage: pic.startsWith('http') ? NetworkImage(pic) : null),
+                title: Text(decodeHtmlEntities(name), maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: done
+                    ? Text(tr('Invited'), key: ValueKey('sa-invited-$uid'))
+                    : TextButton(
+                        key: ValueKey('sa-invite-send-$uid'),
+                        onPressed: busy ? null : () => _invite(f),
+                        child: busy
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : Text(tr('Invite')),
+                      ),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
   }
 }
