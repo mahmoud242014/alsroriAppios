@@ -213,6 +213,16 @@ String decodeHtml(String t) {
 Future<Map<String, dynamic>> Function(String commentId) commentRepliesFetcher =
     (id) => sendAPIRequest('feed/replies', queryParameters: {'id': id});
 
+/// Later reply pages. offset is a PAGE INDEX (1, 2, ...). Replaceable in tests.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String commentId, int page) commentRepliesPageFetcher =
+    (id, page) => sendAPIRequest('feed/replies', queryParameters: {'id': id, 'offset': '$page'});
+
+/// GET feed/composer/options: comments_photos_enabled and comment_voice_enabled gate the
+/// comment attach buttons. Unreadable or missing counts as closed. Replaceable in tests.
+@visibleForTesting
+Future<Map<String, dynamic>> Function() commentOptionsFetcher = () => sendAPIRequest('feed/composer/options');
+
 /// Test seam for writing a comment (default: POST to the site API).
 @visibleForTesting
 Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body)
@@ -281,6 +291,50 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   List<dynamic>? _lastItems; /* last loaded list: kept on screen during a refresh */
   final Map<String, List<dynamic>> _replies = {};
   final Set<String> _loadingReplies = {};
+  final Map<String, bool> _repliesHasMore = {};
+  final Map<String, int> _repliesPage = {};
+  bool _photosOk = false, _voiceOk = false;
+
+  Future<void> _loadGates() async {
+    try {
+      final r = await commentOptionsFetcher();
+      final b = r['body'];
+      final d = b is Map ? b['data'] : null;
+      if (r['statusCode'] == 200 && d is Map && mounted) {
+        bool on(dynamic v) => v == true || v == 1 || v == '1';
+        setState(() {
+          _photosOk = on(d['comments_photos_enabled']);
+          _voiceOk = on(d['comment_voice_enabled']);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _moreReplies(String commentId) async {
+    if (_loadingReplies.contains(commentId)) return;
+    setState(() => _loadingReplies.add(commentId));
+    final page = (_repliesPage[commentId] ?? 0) + 1;
+    try {
+      final r = await commentRepliesPageFetcher(commentId, page);
+      final b = r['body'];
+      if (r['statusCode'] == 200 && b is Map && mounted) {
+        final got = List<dynamic>.from(b['data'] ?? []);
+        final cur = _replies[commentId] ??= [];
+        final known = {for (final e in cur) if (e is Map) '${e['comment_id']}'};
+        for (final e in got) {
+          if (e is Map && known.contains('${e['comment_id']}')) continue;
+          cur.add(e);
+        }
+        _repliesPage[commentId] = page;
+        _repliesHasMore[commentId] = b['has_more'] != null ? (b['has_more'] == true || b['has_more'] == 1) : got.isNotEmpty;
+      } else if (mounted) {
+        showSnack(context, tr('Could not load replies'), retry: () => _moreReplies(commentId));
+      }
+    } catch (_) {
+      if (mounted) showSnack(context, tr('Could not load replies'), retry: () => _moreReplies(commentId));
+    }
+    if (mounted) setState(() => _loadingReplies.remove(commentId));
+  }
   final DraggableScrollableController _sheetCtl =
       DraggableScrollableController();
   bool _kbOpen = false;
@@ -294,6 +348,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
        provider scope dirty while the sheet is still mounting (build phase).
        Only a reopen revalidates: when the provider still has no value the
        first fetch is already in flight, so invalidating would just double it. */
+    _loadGates();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(postCommentsProvider(widget.postId)).hasValue) {
         ref.invalidate(postCommentsProvider(widget.postId));
@@ -314,6 +369,9 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       final r = await commentRepliesFetcher(commentId);
       if (r['statusCode'] == 200 && mounted) {
         _replies[commentId] = List<dynamic>.from(r['body']['data'] ?? []);
+        _repliesPage[commentId] = 0;
+        final hm = r['body']['has_more'];
+        _repliesHasMore[commentId] = hm == true || hm == 1;
       } else if (mounted && !quiet) {
         showSnack(context, tr('Could not load replies'),
             retry: () => _loadReplies(commentId));
@@ -637,6 +695,15 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         ),
       if (loaded != null)
         for (final r in loaded) _tile(Map.from(r as Map), parentId: id),
+      if (loaded != null && parentId == null && _repliesHasMore[id] == true)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 66),
+          child: TextButton(
+            key: ValueKey('mr-$id'),
+            onPressed: _loadingReplies.contains(id) ? null : () => _moreReplies(id),
+            child: Text(tr('More replies')),
+          ),
+        ),
     ]);
   }
 
@@ -846,13 +913,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(children: [
                   if (_editId == null) ...[
-                    IconButton(
+                    if (_photosOk) IconButton(
                       key: const ValueKey('comment_attach_photo'),
                       tooltip: tr('Add a photo'),
                       icon: const Icon(Icons.photo_camera_outlined),
                       onPressed: _sending ? null : _attachPhoto,
                     ),
-                    IconButton(
+                    if (_voiceOk) IconButton(
                       key: const ValueKey('comment_attach_voice'),
                       tooltip: tr('Record a voice note'),
                       icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none),
