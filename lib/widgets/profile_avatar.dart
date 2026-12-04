@@ -26,10 +26,11 @@ class ProfileAvatar extends StatelessWidget {
           backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3D3D3D) : const Color(0xFFCCCCCC),
           child: CachedNetworkImage(
             imageUrl: imageUrl,
+            memCacheWidth: (radius * 2 * 3).round(),
             imageBuilder: (context, imageProvider) => CircleAvatar(
               radius: radius,
               backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3D3D3D) : const Color(0xFFCCCCCC),
-              backgroundImage: NetworkImage(imageUrl),
+              backgroundImage: imageProvider, /* the already cached, downscaled image: no second download */
             ),
             placeholder: (context, url) => const CircularProgressIndicator(
               strokeWidth: 2,
