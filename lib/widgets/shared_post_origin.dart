@@ -100,7 +100,7 @@ class SharedPostOrigin extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Container(color: Colors.black),
                 if (thumb.isNotEmpty)
-                  CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover),
+                  CachedNetworkImage(imageUrl: thumb, memCacheWidth: 1080, fit: BoxFit.cover),
                 const Center(
                     child: Icon(Icons.play_circle_fill,
                         color: Colors.white70, size: 48)),
