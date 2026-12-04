@@ -70,7 +70,7 @@ class AdCard extends StatelessWidget {
                 aspectRatio: 1.91,
                 child: imageBuilder != null
                     ? imageBuilder!(image)
-                    : CachedNetworkImage(imageUrl: image, fit: BoxFit.cover, width: double.infinity),
+                    : CachedNetworkImage(imageUrl: image, memCacheWidth: 1080, fit: BoxFit.cover, width: double.infinity),
               ),
             ),
           Container(
