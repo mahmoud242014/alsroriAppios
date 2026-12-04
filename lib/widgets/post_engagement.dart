@@ -111,30 +111,70 @@ Future<({bool reacted, String? reaction, int count})?> readReactionTruth(String 
   }
 }
 
-/// Test seam for sharing a post (default: POST feed/post/share).
+/// A place a post can be shared to besides the viewer's timeline.
+class ShareTarget {
+  final String type; // page | group | event
+  final String id;
+  final String title;
+  final String picture;
+  const ShareTarget({required this.type, required this.id, required this.title, this.picture = ''});
+}
+
+/// Test seam for sharing a post (default: POST feed/post/share {id,message,target,target_id}).
 @visibleForTesting
-Future<Map<String, dynamic>> Function(String postId) shareSender = (id) =>
-    sendAPIRequest('feed/post/share',
-        method: 'POST', body: {'id': id, 'message': ''});
+Future<Map<String, dynamic>> Function(String postId, {String message, String target, String targetId}) shareSender =
+    (id, {message = '', target = 'timeline', targetId = ''}) =>
+        sendAPIRequest('feed/post/share',
+            method: 'POST',
+            body: {'id': id, 'message': message, 'target': target, if (targetId.isNotEmpty) 'target_id': targetId});
+
+/// Test seam for reading the viewer's share targets (proposed: GET feed/share/targets ->
+/// data[] {type:page|group|event,id,title,picture(+_thumb)}). Anything but a clean success lists
+/// no targets: the choice stays hidden until the route answers.
+@visibleForTesting
+Future<Map<String, dynamic>> Function() shareTargetsReader = () => sendAPIRequest('feed/share/targets');
+
+/// The viewer's pages they admin and groups/events they can publish to. Empty on any failure.
+Future<List<ShareTarget>> loadShareTargets() async {
+  try {
+    final r = await shareTargetsReader().timeout(shareTimeout);
+    final b = r['body'];
+    if (r['statusCode'] == 200 && b is Map && b['status'] == 'success' && b['data'] is List) {
+      return [
+        for (final e in (b['data'] as List))
+          if (e is Map && const ['page', 'group', 'event'].contains('${e['type']}') && '${e['id'] ?? ''}'.isNotEmpty)
+            ShareTarget(type: '${e['type']}', id: '${e['id']}', title: decodeHtml('${e['title'] ?? e['name'] ?? ''}'), picture: '${e['picture'] ?? ''}')
+      ];
+    }
+  } catch (_) {}
+  return const [];
+}
 
 @visibleForTesting
 Duration shareTimeout = const Duration(seconds: 20);
 
-/// Posts whose share has an unknown outcome in this session: sharing is not idempotent.
+/// Shares whose outcome is unknown this session, keyed by post AND destination: sharing is not
+/// idempotent, so a re-share to the same destination warns first.
 @visibleForTesting
 final Set<String> shareUnsurePosts = {};
 
-/// The confirm-dialog text: a plain question, or the duplicate warning after an unknown outcome.
-String shareConfirmText(String postId) => shareUnsurePosts.contains(postId)
-    ? tr('This post may already have been shared. Sharing it again could show it twice. Share it again?')
-    : tr('Share this post to your timeline?');
+/// Key for one share destination of a post.
+String shareKey(String postId, [String target = 'timeline', String targetId = '']) => '$postId|$target|$targetId';
+
+/// The confirm text: a plain question, or the duplicate warning after an unknown outcome.
+String shareConfirmText(String postId, {String target = 'timeline', String targetId = '', String name = ''}) =>
+    shareUnsurePosts.contains(shareKey(postId, target, targetId))
+        ? tr('This post may already have been shared. Sharing it again could show it twice. Share it again?')
+        : target == 'timeline'
+            ? tr('Share this post to your timeline?')
+            : tr('Share this post to {name}?', namedArgs: {'name': name});
 
 /// 'ok' (200 + status success), 'rejected' (the API's own 400/401/403/404 error), or 'unknown'
 /// (timeout, exception, 5xx, malformed or non-API response: it may already have been shared).
-Future<String> shareOutcome(String postId) async {
+Future<String> shareOutcome(String postId, {String message = '', String target = 'timeline', String targetId = ''}) async {
   String outcome;
   try {
-    final r = await shareSender(postId).timeout(shareTimeout);
+    final r = await shareSender(postId, message: message, target: target, targetId: targetId).timeout(shareTimeout);
     final code = r['statusCode'];
     final b = r['body'];
     final st = b is Map ? b['status'] : null;
@@ -148,40 +188,117 @@ Future<String> shareOutcome(String postId) async {
   } catch (_) {
     outcome = 'unknown';
   }
+  final key = shareKey(postId, target, targetId);
   if (outcome == 'unknown') {
-    shareUnsurePosts.add(postId);
+    shareUnsurePosts.add(key);
   } else if (outcome == 'ok') {
-    shareUnsurePosts.remove(postId);
+    shareUnsurePosts.remove(key);
   }
   return outcome;
 }
 
-Future<void> sharePostFlow(BuildContext context, String postId) async {
-  final confirmed = await showDialog<bool>(
+/// The share sheet: an optional message and a destination (the timeline, or a page the viewer
+/// admins / group or event they can publish to when the targets route answers). Returns the
+/// outcome ('ok'|'rejected'|'unknown'), or null when cancelled.
+/// The share sheet body. Owns the message field and the selected destination; pops with the
+/// chosen target (timeline when none) and the typed message, or null when cancelled.
+class ShareSheet extends StatefulWidget {
+  final String postId;
+  final List<ShareTarget> targets;
+  const ShareSheet({super.key, required this.postId, required this.targets});
+  @override
+  State<ShareSheet> createState() => _ShareSheetState();
+}
+
+class _ShareSheetState extends State<ShareSheet> {
+  final _message = TextEditingController();
+  String _selected = 'timeline';
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext ctx) {
+    ShareTarget? current;
+    for (final st in widget.targets) {
+      if ('${st.type}:${st.id}' == _selected) current = st;
+    }
+    final q = shareConfirmText(widget.postId, target: current?.type ?? 'timeline', targetId: current?.id ?? '', name: current?.title ?? '');
+    final unsure = shareUnsurePosts.contains(shareKey(widget.postId, current?.type ?? 'timeline', current?.id ?? ''));
+    return Padding(
+      padding: EdgeInsets.only(left: 16, right: 16, bottom: MediaQuery.of(ctx).viewInsets.bottom + MediaQuery.of(ctx).padding.bottom + 16),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(tr('Share'), style: Theme.of(ctx).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('share-msg'),
+          controller: _message,
+          maxLines: 2,
+          decoration: InputDecoration(hintText: tr('Add a message (optional)'), border: const OutlineInputBorder()),
+        ),
+        const SizedBox(height: 8),
+        RadioListTile<String>(
+          key: const ValueKey('share-target-timeline'),
+          value: 'timeline',
+          groupValue: _selected,
+          onChanged: (v) => setState(() => _selected = v!),
+          title: Text(tr('Your timeline')),
+          contentPadding: EdgeInsets.zero,
+        ),
+        for (final st in widget.targets)
+          RadioListTile<String>(
+            key: ValueKey('share-target-${st.type}-${st.id}'),
+            value: '${st.type}:${st.id}',
+            groupValue: _selected,
+            onChanged: (v) => setState(() => _selected = v!),
+            title: Text(st.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(tr(st.type == 'page' ? 'Page' : st.type == 'group' ? 'Group' : 'Event')),
+            contentPadding: EdgeInsets.zero,
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(q, key: unsure ? const ValueKey('share-warn') : const ValueKey('share-q')),
+        ),
+        Row(children: [
+          Expanded(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel')))),
+          Expanded(
+            child: FilledButton(
+              key: const ValueKey('share-go'),
+              onPressed: () => Navigator.pop(ctx, (current ?? const ShareTarget(type: 'timeline', id: '', title: ''), _message.text.trim())),
+              child: Text(tr('Share')),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+Future<String?> sharePostFlow(BuildContext context, String postId) async {
+  final targets = await loadShareTargets();
+  if (!context.mounted) return null;
+  final picked = await showModalBottomSheet<(ShareTarget, String)>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      content: Text(shareConfirmText(postId)),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('Cancel'))),
-        FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Share'))),
-      ],
-    ),
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => ShareSheet(postId: postId, targets: targets),
   );
-  if (confirmed != true || !context.mounted) return;
-  final outcome = await shareOutcome(postId);
-  if (!context.mounted) return;
+  if (picked == null || !context.mounted) return null;
+  final outcome = await shareOutcome(postId,
+      message: picked.$2, target: picked.$1.type, targetId: picked.$1.id);
+  if (!context.mounted) return outcome;
   showSnack(
       context,
       outcome == 'ok'
-          ? tr('Post shared to your timeline')
+          ? (picked.$1.type == 'timeline' ? tr('Post shared to your timeline') : tr('Post shared'))
           : outcome == 'unknown'
               ? tr('Not confirmed as shared. Check your timeline before sharing again.')
               : tr('Could not share the post'),
       retry: outcome == 'rejected' ? () => sharePostFlow(context, postId) : null);
+  return outcome;
 }
 
 String decodeHtml(String t) {
