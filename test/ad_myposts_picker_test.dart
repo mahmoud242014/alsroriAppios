@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
+import 'package:alsrori_app/screens/feed/ad_preview.dart' show adPostThumb;
 
 const info = {
   'wallet_balance_formatted': 'E933.50',
@@ -116,5 +117,52 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('ad-error')), findsOneWidget);
     expect(calls, isEmpty);
+  });
+
+  testWidgets('picker rows are post cards with author and media; preview shows the chosen post before create',
+      (t) async {
+    adsMyPostsFetcher = (p, q) async => myPosts([
+          {'post_id': 21, 'url': 'https://alsrori.com/posts/21', 'text': 'Red car', 'has_photo': true, 'user_fullname': 'Mahmoud Ali', 'photo': 'https://alsrori.com/files/a_thumb.jpg', 'time': '2h'},
+          {'post_id': 22, 'url': 'https://alsrori.com/posts/22', 'text': '', 'has_video': true, 'user_fullname': 'Mahmoud Ali', 'thumbnail': 'https://alsrori.com/files/v_thumb.jpg'},
+        ]);
+    await pump(t);
+    await chooseType(t, 'One of my posts');
+    expect(find.byKey(const ValueKey('ad-mypost-21')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ad-mypost-22')), findsOneWidget);
+    expect(find.text('Mahmoud Ali'), findsNWidgets(2)); // author on each card
+    expect(find.text('Red car'), findsOneWidget);
+    expect(find.text('Video post'), findsOneWidget); // text-less post is named by its media
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget); // the video card carries the play badge
+    expect(find.byType(Image), findsNWidgets(2)); // both cards ask for their thumbnail
+    expect(adPostThumb({'photo': 'files/2026/11/x.jpg'}), endsWith('/content/uploads/files/2026/11/x.jpg'));
+    await t.tap(find.byKey(const ValueKey('ad-mypost-21')));
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('ad-title')), 'Sale');
+    await t.enterText(find.byKey(const ValueKey('ad-budget')), '100');
+    for (final k in ['ad-start', 'ad-end']) {
+      await t.tap(find.byKey(ValueKey(k)));
+      await t.pumpAndSettle();
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+    }
+    await t.scrollUntilVisible(find.byKey(const ValueKey('ad-submit')), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ad-preview-post')), findsOneWidget);
+    expect(find.text('Red car'), findsOneWidget);
+    expect(find.text('https://alsrori.com/posts/21'), findsNothing); // preview shows the card, target row shows the link label
+    expect(calls, isEmpty); // nothing is created while previewing
+    await t.tap(find.byKey(const ValueKey('ad-confirm-no')));
+    await t.pumpAndSettle();
+    expect(calls, isEmpty);
+    expect(find.byKey(const ValueKey('ad-myposts')), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const ValueKey('ad-submit')), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.byKey(const ValueKey('ad-submit')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('ad-confirm-yes')));
+    await t.pumpAndSettle();
+    expect(calls.length, 1);
+    expect((calls[0][1] as Map)['ads_post_url'], 'https://alsrori.com/posts/21');
   });
 }
