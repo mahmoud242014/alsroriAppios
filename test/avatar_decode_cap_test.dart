@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -63,5 +65,27 @@ void main() {
       expect(provider, isA<CachedNetworkImageProvider>());
       expect((provider as CachedNetworkImageProvider).maxWidth, 192);
     });
+  });
+
+  test('no image provider in lib decodes at full size', () {
+    final offenders = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      final s = f.readAsStringSync();
+      for (final m in RegExp(r'CachedNetworkImageProvider\(').allMatches(s)) {
+        var i = m.end;
+        var depth = 1;
+        while (i < s.length && depth > 0) {
+          if (s[i] == '(') depth++;
+          if (s[i] == ')') depth--;
+          i++;
+        }
+        if (!s.substring(m.start, i).contains('maxWidth')) {
+          offenders.add('${f.path}:${'\n'.allMatches(s.substring(0, m.start)).length + 1}');
+        }
+      }
+    }
+    expect(offenders, isEmpty,
+        reason: 'an uncapped provider decodes the whole photo for a small avatar: $offenders');
   });
 }
