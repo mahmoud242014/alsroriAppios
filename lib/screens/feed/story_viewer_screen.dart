@@ -493,7 +493,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                 padding: const EdgeInsets.only(top: 12, left: 8, right: 8),
                 child: Row(
                 children: [
-                  CircleAvatar(radius: 18, backgroundImage: CachedNetworkImageProvider(widget.group['photo'] ?? '')),
+                  CircleAvatar(
+                      radius: 18,
+                      backgroundImage: CachedNetworkImageProvider(widget.group['photo'] ?? '',
+                          maxWidth: 192)), /* decode at avatar size, not at the photo's full size */
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
