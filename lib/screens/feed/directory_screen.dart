@@ -243,7 +243,7 @@ class _DirectoryListState extends ConsumerState<_DirectoryList> with AutomaticKe
                   onTap: !isSpaceId(i[_idKey]) ? null : () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => SpaceScreen(
                           type: widget.type == 'pages' ? 'page' : widget.type == 'groups' ? 'group' : 'event', id: i[_idKey].toString()))),
-                  leading: CircleAvatar(backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
+                  leading: CircleAvatar(backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192)),
                   title: Text(_title(i)),
                   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(_sub(i)),
