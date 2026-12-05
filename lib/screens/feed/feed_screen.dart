@@ -154,9 +154,12 @@ PreferredSizeWidget buildFeedAppBar(
         key: const Key('header_add'),
         tooltip: tr('Create'),
         icon: Icons.add,
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => const PostComposerScreen(),
-            fullscreenDialog: true)),
+        onTap: () async {
+          final r = await Navigator.of(context).push<String>(MaterialPageRoute(
+              builder: (_) => const PostComposerScreen(),
+              fullscreenDialog: true));
+          if (r != null && context.mounted) _publishSnack(context, r);
+        },
       ),
       _HeaderButton(
         key: const Key('header_search'),
@@ -217,6 +220,23 @@ class _HeaderButton extends StatelessWidget {
 }
 
 /// "What's on your mind?" bar at the top of the feed.
+/// What to tell the author after the composer closes. A video post the server accepted while it is
+/// still converting must not read as a finished post: it is published, but only the author can see
+/// it until the conversion clears.
+void _publishSnack(BuildContext context, String result) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(result == 'pending'
+          ? tr('Your post is waiting for approval')
+          : result == 'processing'
+              ? tr('Published, still processing. It will show when it is ready.')
+              : result == 'scheduled'
+                  ? tr('Post scheduled')
+                  : tr('Post published')),
+    ));
+}
+
 class PostComposerBar extends ConsumerWidget {
   const PostComposerBar({super.key});
 
@@ -230,17 +250,7 @@ class PostComposerBar extends ConsumerWidget {
             builder: (_) => PostComposerScreen(initialAction: action),
             fullscreenDialog: true),
       );
-      if (result != null && context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(
-            content: Text(result == 'pending'
-                ? tr('Your post is waiting for approval')
-                : result == 'scheduled'
-                    ? tr('Post scheduled')
-                    : tr('Post published')),
-          ));
-      }
+      if (result != null && context.mounted) _publishSnack(context, result);
     }
 
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -677,6 +687,21 @@ class _PostCardState extends ConsumerState<PostCard> {
                     padding: EdgeInsets.only(left: 4),
                     child: Icon(Icons.verified,
                         size: 15, color: Color(0xFF1877F2)),
+                  ),
+                /* the author's own video, accepted but still converting: say so instead of
+                   showing it as if it were already live */
+                if (isProcessingPost(post))
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Container(
+                      key: const Key('post_processing'),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8)),
+                      child: Text(tr('Processing'),
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                    ),
                   ),
               ],
             ),
