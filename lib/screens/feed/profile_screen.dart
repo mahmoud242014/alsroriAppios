@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:auto_route/auto_route.dart' show AutoRouterX;
-import '../../routes/router.gr.dart' show ConversationRoute;
+import '../../routes/router.gr.dart' show ConversationRoute, SignInRoute;
 
 import '../../providers/feed_provider.dart';
 import '../../utilities/functions.dart';
@@ -20,6 +20,7 @@ import 'story_viewer_screen.dart';
 import 'new_highlight_screen.dart';
 import '../../utilities/story_highlights.dart';
 import '../../widgets/profile_highlights.dart';
+import '../../widgets/account_switcher.dart';
 import '../../widgets/profile_details.dart';
 import '../../utilities/profile_about.dart';
 import '../../modals/report_modal.dart';
@@ -593,6 +594,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         tooltip: tr('About'),
                         icon: const Icon(Icons.keyboard_arrow_down),
                         onPressed: _openAboutSheet,
+                      ),
+                    // On your own profile the name row is where the other signed-in accounts live,
+                    // the way the site puts them under the name. Another profile has nothing to switch.
+                    if (mine)
+                      IconButton(
+                        key: const ValueKey('profile-accounts'),
+                        tooltip: tr('Accounts'),
+                        icon: const Icon(Icons.switch_account_outlined),
+                        onPressed: () => showAccountSwitcher(
+                          context,
+                          onAddAccount: () => context.router.push(const SignInRoute()),
+                          onSwitched: (_) => goHome(ref, context: context),
+                          onSignedOut: (left) {
+                            if (left == null) context.router.replaceAll([const SignInRoute()]);
+                          },
+                        ),
                       ),
                   ],
                 ),
