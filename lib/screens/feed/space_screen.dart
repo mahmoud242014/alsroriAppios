@@ -8,7 +8,7 @@ import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/site_page_view.dart';
 import '../../widgets/post_engagement.dart';
-import 'feed_screen.dart' show PostCard;
+import '../../widgets/post_card.dart' show PostCard;
 import 'post_composer_screen.dart';
 import 'space_admin_screen.dart';
 
