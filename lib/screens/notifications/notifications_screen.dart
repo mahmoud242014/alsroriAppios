@@ -34,17 +34,20 @@ class NotifStyle {
 
 NotifStyle notificationStyle(Map n) {
   final a = (n['action'] ?? '').toString();
-  if (a == 'react_story' || n['node_type'] == 'story') return const NotifStyle(Icons.auto_stories, Color(0xFF8E5CF7));
+  if (a == 'react_story' || n['node_type'] == 'story')
+    return const NotifStyle(Icons.auto_stories, Color(0xFF8E5CF7));
   if (a.startsWith('react_')) {
     switch (a.substring(6)) {
       case 'love':
         return const NotifStyle(Icons.favorite, Color(0xFFF33E58));
       case 'haha':
-        return const NotifStyle(Icons.sentiment_very_satisfied, Color(0xFFF7B125));
+        return const NotifStyle(
+            Icons.sentiment_very_satisfied, Color(0xFFF7B125));
       case 'wow':
         return const NotifStyle(Icons.sentiment_neutral, Color(0xFFF7B125));
       case 'sad':
-        return const NotifStyle(Icons.sentiment_dissatisfied, Color(0xFFF7B125));
+        return const NotifStyle(
+            Icons.sentiment_dissatisfied, Color(0xFFF7B125));
       case 'angry':
         return const NotifStyle(Icons.mood_bad, Color(0xFFE9710F));
       case 'care':
@@ -80,10 +83,96 @@ NotifStyle notificationStyle(Map n) {
     case 'gift':
       return const NotifStyle(Icons.card_giftcard, Color(0xFFF33E58));
     default:
-      if (a.startsWith('group_')) return const NotifStyle(Icons.groups, Color(0xFF2078F4));
-      if (a.startsWith('page_')) return const NotifStyle(Icons.flag, Color(0xFFE9710F));
-      if (a.startsWith('event_')) return const NotifStyle(Icons.event, Color(0xFFF33E58));
+      if (a.startsWith('group_'))
+        return const NotifStyle(Icons.groups, Color(0xFF2078F4));
+      if (a.startsWith('page_'))
+        return const NotifStyle(Icons.flag, Color(0xFFE9710F));
+      if (a.startsWith('event_'))
+        return const NotifStyle(Icons.event, Color(0xFFF33E58));
       return const NotifStyle(Icons.notifications, Color(0xFF6A7380));
+  }
+}
+
+/// The filter row above the list, in the site's own order.
+const notifFilters = <String>[
+  'all',
+  'messages',
+  'reactions',
+  'comments',
+  'mentions',
+  'unread'
+];
+
+String notifFilterLabel(String f) => switch (f) {
+      'messages' => 'Messages',
+      'reactions' => 'Reactions',
+      'comments' => 'Comments',
+      'mentions' => 'Mentions',
+      'unread' => 'Unread',
+      _ => 'All',
+    };
+
+bool _notifAction(Map n, Set<String> names) =>
+    names.contains((n['action'] ?? '').toString());
+
+/// The rows a filter keeps. A filter keeps only the kinds it names, so unknown
+/// actions show under All and nowhere else. Unread uses the same rule as the
+/// list's own New/Earlier split (seen != '1').
+List<dynamic> filterNotifications(List<dynamic> items, String filter) {
+  if (filter == 'all') return items;
+  bool keep(Map n) => switch (filter) {
+        'messages' => _notifAction(n, const {
+            'chat_message',
+            'paid_message',
+            'chat_message_paid',
+            'story_reply'
+          }),
+        'reactions' => (n['action'] ?? '').toString().startsWith('react_') ||
+            n['reaction'] != null,
+        'comments' => _notifAction(
+            n, const {'comment', 'reply', 'comment_post', 'reply_post'}),
+        'mentions' => _notifAction(n, const {'mention', 'post', 'wall'}),
+        'unread' => n['seen']?.toString() != '1',
+        _ => true,
+      };
+  return [
+    for (final e in items)
+      if (e is Map && keep(e)) e
+  ];
+}
+
+/// Horizontal filter chips; [onChanged] gets the picked filter key.
+class NotifFilterBar extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  const NotifFilterBar(
+      {super.key, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      /* every chip is built up front so a filter is never a scroll away */
+      child: SingleChildScrollView(
+        key: const ValueKey('notif-filters'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          children: [
+            for (final f in notifFilters)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  key: ValueKey('notif-filter-$f'),
+                  label: Text(tr(notifFilterLabel(f))),
+                  selected: value == f,
+                  onSelected: (_) => onChanged(f),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -96,12 +185,19 @@ class NotificationsList extends StatelessWidget {
   final void Function(Map n) onOpen;
   final NotifImageBuilder? imageBuilder;
   final Widget? footer;
-  const NotificationsList({super.key, required this.items, required this.onOpen, this.imageBuilder, this.footer});
+  const NotificationsList(
+      {super.key,
+      required this.items,
+      required this.onOpen,
+      this.imageBuilder,
+      this.footer});
 
   @override
   Widget build(BuildContext context) {
-    final fresh = items.where((e) => e is Map && e['seen']?.toString() != '1').toList();
-    final older = items.where((e) => e is Map && e['seen']?.toString() == '1').toList();
+    final fresh =
+        items.where((e) => e is Map && e['seen']?.toString() != '1').toList();
+    final older =
+        items.where((e) => e is Map && e['seen']?.toString() == '1').toList();
     /* a flat model, built lazily by the builder so long histories do not materialize every row */
     final model = <Object?>[
       if (fresh.isNotEmpty) 'New',
@@ -118,12 +214,15 @@ class NotificationsList extends StatelessWidget {
         if (it is String) {
           return Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 6),
-            child: Text(tr(it), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            child: Text(tr(it),
+                style:
+                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           );
         }
         if (it == null) return footer!;
         final (n, unread) = it as (Map, bool);
-        return _NotificationRow(n: n, unread: unread, onOpen: onOpen, imageBuilder: imageBuilder);
+        return _NotificationRow(
+            n: n, unread: unread, onOpen: onOpen, imageBuilder: imageBuilder);
       },
     );
   }
@@ -134,7 +233,11 @@ class _NotificationRow extends StatelessWidget {
   final bool unread;
   final void Function(Map n) onOpen;
   final NotifImageBuilder? imageBuilder;
-  const _NotificationRow({required this.n, required this.unread, required this.onOpen, this.imageBuilder});
+  const _NotificationRow(
+      {required this.n,
+      required this.unread,
+      required this.onOpen,
+      this.imageBuilder});
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +247,9 @@ class _NotificationRow extends StatelessWidget {
     var message = (n['message'] ?? '').toString();
     if (message.isEmpty) {
       final full = (n['full_message'] ?? '').toString();
-      message = name.isNotEmpty && full.startsWith(name) ? full.substring(name.length).trim() : full;
+      message = name.isNotEmpty && full.startsWith(name)
+          ? full.substring(name.length).trim()
+          : full;
     }
     DateTime? time;
     try {
@@ -155,7 +260,11 @@ class _NotificationRow extends StatelessWidget {
     final base = theme.textTheme.bodyMedium?.color;
     final avatar = imageBuilder != null
         ? imageBuilder!(pic, 56)
-        : CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192));
+        : CircleAvatar(
+            radius: 28,
+            backgroundImage: pic.isEmpty
+                ? null
+                : CachedNetworkImageProvider(pic, maxWidth: 192));
     return Material(
       color: unread ? primary.withValues(alpha: 0.10) : Colors.transparent,
       child: InkWell(
@@ -167,7 +276,12 @@ class _NotificationRow extends StatelessWidget {
               width: 60,
               height: 60,
               child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(child: Center(child: SizedBox(width: 56, height: 56, child: ClipOval(child: avatar)))),
+                Positioned.fill(
+                    child: Center(
+                        child: SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: ClipOval(child: avatar)))),
                 PositionedDirectional(
                   end: -2,
                   bottom: -2,
@@ -177,7 +291,8 @@ class _NotificationRow extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: style.color,
                       shape: BoxShape.circle,
-                      border: Border.all(color: theme.scaffoldBackgroundColor, width: 2),
+                      border: Border.all(
+                          color: theme.scaffoldBackgroundColor, width: 2),
                     ),
                     child: Icon(style.icon, size: 14, color: Colors.white),
                   ),
@@ -186,25 +301,36 @@ class _NotificationRow extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                    TextSpan(text: ' $message'),
-                  ]),
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15, height: 1.35, color: base),
-                ),
-                if (time != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(
-                      timeago.format(time, locale: Localizations.localeOf(context).languageCode),
-                      style: TextStyle(fontSize: 13, fontWeight: unread ? FontWeight.w700 : FontWeight.w400, color: unread ? primary : theme.hintColor),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                            text: name,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w800)),
+                        TextSpan(text: ' $message'),
+                      ]),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, height: 1.35, color: base),
                     ),
-                  ),
-              ]),
+                    if (time != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          timeago.format(time,
+                              locale:
+                                  Localizations.localeOf(context).languageCode),
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight:
+                                  unread ? FontWeight.w700 : FontWeight.w400,
+                              color: unread ? primary : theme.hintColor),
+                        ),
+                      ),
+                  ]),
             ),
             if (unread)
               Container(
@@ -212,7 +338,8 @@ class _NotificationRow extends StatelessWidget {
                 margin: const EdgeInsetsDirectional.only(start: 8),
                 width: 11,
                 height: 11,
-                decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
+                decoration:
+                    BoxDecoration(color: primary, shape: BoxShape.circle),
               ),
           ]),
         ),
@@ -223,14 +350,19 @@ class _NotificationRow extends StatelessWidget {
 
 /// Test hook: replaces the network for notification lookups (stories, name -> id).
 @visibleForTesting
-Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? query)? debugNotificationsApi;
+Future<Map<String, dynamic>> Function(
+    String endpoint, Map<String, dynamic>? query)? debugNotificationsApi;
 
-Future<Map<String, dynamic>> _api(String endpoint, [Map<String, dynamic>? query]) =>
-    debugNotificationsApi != null ? debugNotificationsApi!(endpoint, query) : sendAPIRequest(endpoint, queryParameters: query);
+Future<Map<String, dynamic>> _api(String endpoint,
+        [Map<String, dynamic>? query]) =>
+    debugNotificationsApi != null
+        ? debugNotificationsApi!(endpoint, query)
+        : sendAPIRequest(endpoint, queryParameters: query);
 
 /// Navigator of the Notifications tab: targets open inside it, so the floating
 /// bar stays and back returns to the notification list.
-final GlobalKey<NavigatorState> notificationsNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'notificationsNavigator');
+final GlobalKey<NavigatorState> notificationsNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'notificationsNavigator');
 
 void _push(BuildContext context, WidgetBuilder page) {
   final nav = notificationsNavigatorKey.currentState ?? Navigator.of(context);
@@ -239,7 +371,8 @@ void _push(BuildContext context, WidgetBuilder page) {
 
 /// Opens what a notification points at. Posts, profiles and events open on the
 /// home tab (so the floating bar stays); chats and stories use their own routes.
-Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async {
+Future<void> openNotification(
+    BuildContext context, WidgetRef ref, Map n) async {
   final t = resolveNotificationTarget(n);
   final messenger = ScaffoldMessenger.of(context);
   void say(String m) => messenger.showSnackBar(SnackBar(content: Text(tr(m))));
@@ -253,11 +386,14 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
     case NotifTarget.story:
       final r = await _api('feed/stories');
       if (!context.mounted) return;
-      final data = r['statusCode'] == 200 ? (r['body']['data'] as List? ?? const []) : const [];
+      final data = r['statusCode'] == 200
+          ? (r['body']['data'] as List? ?? const [])
+          : const [];
       for (var i = 0; i < data.length; i++) {
         final g = data[i];
         final items = (g['items'] as List?) ?? const [];
-        final has = g['story_id']?.toString() == t.id || items.any((s) => s is Map && s['id']?.toString() == t.id);
+        final has = g['story_id']?.toString() == t.id ||
+            items.any((s) => s is Map && s['id']?.toString() == t.id);
         if (has) {
           context.router.push(StoryViewerRoute(initialGroup: i, groups: data));
           return;
@@ -266,7 +402,12 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       say('This story is no longer available');
       return;
     case NotifTarget.post:
-      _push(context, (_) => PostDetailScreen(postId: t.id, openComments: t.openComments, focusCommentId: t.commentId.isEmpty ? null : t.commentId));
+      _push(
+          context,
+          (_) => PostDetailScreen(
+              postId: t.id,
+              openComments: t.openComments,
+              focusCommentId: t.commentId.isEmpty ? null : t.commentId));
       return;
     case NotifTarget.profile:
       _push(context, (_) => ProfileScreen(username: t.id));
@@ -287,14 +428,35 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       }
       if (!context.mounted) return;
       final code = r['statusCode'];
-      final d = code == 200 && r['body']?['data'] is Map ? r['body']!['data'] as Map : const <String, dynamic>{};
+      final d = code == 200 && r['body']?['data'] is Map
+          ? r['body']!['data'] as Map
+          : const <String, dynamic>{};
       final pid = (d['post_id'] ?? '').toString();
       final cid = (d['comment_id'] ?? '').toString();
       final img = (d['image'] ?? '').toString();
-      if (RegExp(r'^\d+$').hasMatch(pid)) {
-        _push(context, (_) => PostDetailScreen(postId: pid, openComments: t.openComments || cid.isNotEmpty, focusCommentId: cid.isEmpty ? null : cid));
-      } else if (code == 200 && img.isNotEmpty) {
-        _push(context, (_) => PhotoGalleryScreen(urls: [img]));
+      /* the resolve payload lists the whole post's photos in order, so the
+         viewer opens on the photo the notification named and can swipe the rest */
+      final urls = [
+        for (final ph in (d['photos'] as List? ?? const []))
+          if (ph is Map && '${ph['source'] ?? ''}'.isNotEmpty) '${ph['source']}'
+      ];
+      if (urls.isEmpty && img.isNotEmpty) urls.add(img);
+      /* a comment notification keeps its post and comment focus; every other
+         photo notification opens the viewer itself */
+      final at = () {
+        final raw = int.tryParse('${d['index'] ?? ''}');
+        return raw != null && raw >= 0 && raw < urls.length ? raw : 0;
+      }();
+      final toPost = cid.isNotEmpty && RegExp(r'^\d+$').hasMatch(pid);
+      if (urls.isNotEmpty && !toPost) {
+        _push(context, (_) => PhotoGalleryScreen(urls: urls, initialIndex: at));
+      } else if (RegExp(r'^\d+$').hasMatch(pid)) {
+        _push(
+            context,
+            (_) => PostDetailScreen(
+                postId: pid,
+                openComments: t.openComments || cid.isNotEmpty,
+                focusCommentId: cid.isEmpty ? null : cid));
       } else if (code == 404 || code == 400) {
         say('This photo is not available');
       } else {
@@ -321,23 +483,28 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       return;
     case NotifTarget.sitePage:
       if (!await openSitePage(context, t.id, title: tr('On the site'))) {
-        if (context.mounted) say("This notification can't be opened in the app yet");
+        if (context.mounted)
+          say("This notification can't be opened in the app yet");
       }
       return;
     case NotifTarget.spaceByName:
       Map<String, dynamic> r;
       try {
-        r = await _api('feed/space/resolve', {'type': t.spaceType, 'name': t.id});
+        r = await _api(
+            'feed/space/resolve', {'type': t.spaceType, 'name': t.id});
       } catch (_) {
         r = {'statusCode': 0};
       }
       if (!context.mounted) return;
       final code = r['statusCode'];
-      final id = code == 200 ? (r['body']?['data']?['id'] ?? '').toString() : '';
+      final id =
+          code == 200 ? (r['body']?['data']?['id'] ?? '').toString() : '';
       if (id.isNotEmpty) {
         _push(context, (_) => SpaceScreen(type: t.spaceType, id: id));
       } else if (code == 404) {
-        say(t.spaceType == 'page' ? 'This page is not available' : 'This group is not available');
+        say(t.spaceType == 'page'
+            ? 'This page is not available'
+            : 'This group is not available');
       } else {
         say('Could not open this notification');
       }
@@ -370,6 +537,7 @@ class NotificationsRoot extends ConsumerStatefulWidget {
 class NotificationsRootState extends ConsumerState<NotificationsRoot> {
   final List<dynamic> _more = [];
   int _page = 1;
+  String _filter = 'all';
   bool _loading = false, _failed = false;
   bool? _hasMore; /* null = follow the first page's has_more */
 
@@ -386,13 +554,19 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
       final b = r['body'];
       if (r['statusCode'] == 200 && b is Map) {
         final got = List<dynamic>.from(b['data'] ?? []);
-        final known = {for (final e in _more) if (e is Map && e['id'] != null) '${e['id']}'};
+        final known = {
+          for (final e in _more)
+            if (e is Map && e['id'] != null) '${e['id']}'
+        };
         for (final e in got) {
-          if (e is Map && e['id'] != null && known.contains('${e['id']}')) continue;
+          if (e is Map && e['id'] != null && known.contains('${e['id']}'))
+            continue;
           _more.add(e);
         }
         _page++;
-        more = b['has_more'] != null ? (b['has_more'] == true || b['has_more'] == 1) : got.isNotEmpty;
+        more = b['has_more'] != null
+            ? (b['has_more'] == true || b['has_more'] == 1)
+            : got.isNotEmpty;
       } else {
         failed = true;
       }
@@ -411,7 +585,10 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
   Widget build(BuildContext context) {
     final notifications = ref.watch(notificationsProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Notifications'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 26))),
+      appBar: AppBar(
+          title: Text(tr('Notifications'),
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 26))),
       body: notifications.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
@@ -419,23 +596,48 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
           if (items.isEmpty) return Center(child: Text(tr('No notifications')));
           final first = notificationsFirstHasMore.value;
           final more = _hasMore ?? first ?? false;
-          return RefreshIndicator(
-            onRefresh: () async {
-              _more.clear();
-              _page = 1;
-              _hasMore = null;
-              ref.refresh(notificationsProvider.future);
-            },
-            child: NotificationsList(
-              items: [...items, ..._more],
-              onOpen: (n) => openNotification(context, ref, n),
-              footer: _loading
-                  ? const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
-                  : (more || _failed)
-                      ? Center(child: TextButton(key: const Key('notif_more'), onPressed: _loadMore, child: Text(_failed ? tr('Retry') : tr('Load more'))))
-                      : null,
+          final shown = filterNotifications([...items, ..._more], _filter);
+          if (shown.isEmpty) {
+            return Column(children: [
+              NotifFilterBar(
+                  value: _filter,
+                  onChanged: (f) => setState(() => _filter = f)),
+              Expanded(
+                  child: Center(
+                      child: Text(tr('No notifications'),
+                          key: const ValueKey('notif-filter-empty')))),
+            ]);
+          }
+          return Column(children: [
+            NotifFilterBar(
+                value: _filter, onChanged: (f) => setState(() => _filter = f)),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  _more.clear();
+                  _page = 1;
+                  _hasMore = null;
+                  ref.refresh(notificationsProvider.future);
+                },
+                child: NotificationsList(
+                  items: shown,
+                  onOpen: (n) => openNotification(context, ref, n),
+                  footer: _loading
+                      ? const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Center(child: CircularProgressIndicator()))
+                      : (more || _failed)
+                          ? Center(
+                              child: TextButton(
+                                  key: const Key('notif_more'),
+                                  onPressed: _loadMore,
+                                  child: Text(
+                                      _failed ? tr('Retry') : tr('Load more'))))
+                          : null,
+                ),
+              ),
             ),
-          );
+          ]);
         },
       ),
     );
