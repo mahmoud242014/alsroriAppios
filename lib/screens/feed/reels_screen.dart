@@ -805,7 +805,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                     CircleAvatar(
                         radius: 16,
                         backgroundImage: CachedNetworkImageProvider(
-                            post['post_author_picture']?.toString() ?? '')),
+                            post['post_author_picture']?.toString() ?? '',
+                            maxWidth: 192)), /* decode at avatar size, not at the photo's full size */
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(author,
