@@ -13,12 +13,20 @@ class FeedState {
   final bool hasMore;
   final bool isLoadingMore;
   final Object? error;
+  /// True until the first feed response lands, so the home screen can show a
+  /// loading row instead of an empty page while the request is in flight.
+  final bool loading;
+  /// Post count of each loaded page, in load order: the site restarts its feed ad
+  /// counter on every page, so placement needs the page boundaries.
+  final List<int> pageSizes;
 
   const FeedState({
     this.posts = const [],
     this.hasMore = false,
     this.isLoadingMore = false,
     this.error,
+    this.loading = true,
+    this.pageSizes = const [],
   });
 
   FeedState copyWith({
@@ -26,12 +34,16 @@ class FeedState {
     bool? hasMore,
     bool? isLoadingMore,
     Object? error,
+    bool? loading,
+    List<int>? pageSizes,
   }) {
     return FeedState(
       posts: posts ?? this.posts,
       hasMore: hasMore ?? this.hasMore,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       error: error,
+      loading: loading ?? this.loading,
+      pageSizes: pageSizes ?? this.pageSizes,
     );
   }
 }
@@ -47,19 +59,22 @@ class FeedNotifier extends Notifier<FeedState> {
 
   Future<void> refresh() async {
     _offset = 0;
+    state = state.copyWith(loading: true);
     try {
       final response = await sendAPIRequest('feed/posts');
       if (response['statusCode'] != 200) {
-        state = state.copyWith(error: response['body']?['message'] ?? 'Error');
+        state = state.copyWith(error: response['body']?['message'] ?? 'Error', loading: false);
         return;
       }
       final body = response['body'];
       state = FeedState(
         posts: List<dynamic>.from(body['data'] ?? []),
         hasMore: body['has_more'] == true,
+        loading: false,
+        pageSizes: [List<dynamic>.from(body['data'] ?? []).length],
       );
     } catch (e) {
-      state = state.copyWith(error: e);
+      state = state.copyWith(error: e, loading: false);
     }
   }
 
@@ -84,10 +99,12 @@ class FeedNotifier extends Notifier<FeedState> {
       final response = await sendAPIRequest('feed/posts', queryParameters: {'offset': '$_offset'});
       if (response['statusCode'] == 200) {
         final body = response['body'];
+        final page = List<dynamic>.from(body['data'] ?? []);
         state = state.copyWith(
-          posts: [...state.posts, ...List<dynamic>.from(body['data'] ?? [])],
+          posts: [...state.posts, ...page],
           hasMore: body['has_more'] == true,
           isLoadingMore: false,
+          pageSizes: [...state.pageSizes, page.length],
         );
       } else {
         _offset -= 1;
