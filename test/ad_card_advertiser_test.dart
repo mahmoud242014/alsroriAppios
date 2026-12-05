@@ -123,4 +123,23 @@ void main() {
     await t.pump();
     expect(find.byKey(const Key('ad_message')), findsNothing);
   });
+
+  testWidgets('a post ad opens the real post on tap', (t) async {
+    var openedPost = 0;
+    final saved = adOpenPost;
+    adOpenPost = (context, postId) async {
+      openedPost = postId;
+    };
+    addTearDown(() => adOpenPost = saved);
+    await t.pumpWidget(app(AdCard(ad: {
+      'title': 'Sale',
+      'text': 'Half price',
+      'post_id': 9001,
+      'url': 'https://alsrori.com/page',
+    })));
+    await t.pump();
+    await t.tap(find.byKey(const Key('ad_cta')));
+    await t.pump();
+    expect(openedPost, 9001);
+  });
 }
