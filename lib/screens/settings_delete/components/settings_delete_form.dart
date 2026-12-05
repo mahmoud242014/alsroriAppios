@@ -6,7 +6,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Import App Files
+import '../../../providers/user_provider.dart';
 import '../../../routes/router.gr.dart';
+import '../../../utilities/accounts.dart';
 import '../../../utilities/functions.dart';
 import '../../../widgets/snackbar.dart';
 
@@ -79,8 +81,20 @@ class _DeleteFormState extends ConsumerState<DeleteForm> {
                   isSubmitLoading = false;
                 });
                 if (response['statusCode'] == 200) {
-                  await removeSharedPref('x-auth-token');
-                  context.router.replaceAll([const SignInRoute()]);
+                  AccountSession? left;
+                  final id = accountIdOf(ref.read(userProvider));
+                  if (id == null) {
+                    await clearAccounts();
+                  } else {
+                    left = await removeAccount(id);
+                  }
+                  if (!context.mounted) return;
+                  if (left == null) {
+                    context.router.replaceAll([const SignInRoute()]);
+                  } else {
+                    ref.read(userProvider.notifier).set(left.user);
+                    goHome(ref, context: context);
+                  }
                 } else {
                   ScaffoldMessenger.of(context)
                     ..removeCurrentSnackBar()
