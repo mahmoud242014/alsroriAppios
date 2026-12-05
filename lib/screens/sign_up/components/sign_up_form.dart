@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Import App Files
 import '../../../providers/system_provider.dart';
 import '../../../providers/user_provider.dart';
+import '../../../utilities/accounts.dart';
 import '../../../utilities/functions.dart';
 import '../../../common/themes.dart';
 import '../../../widgets/snackbar.dart';
@@ -428,7 +429,10 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                       });
                       if (response['statusCode'] == 200) {
                         // save the token in the local storage
-                        await setSharedPref('x-auth-token', response['body']['data']['token']);
+                        await addAccount(
+                          user: Map<String, dynamic>.from(response['body']['data']['user']),
+                          token: response['body']['data']['token'],
+                        );
                         // update user provider data
                         ref.read(userProvider.notifier).set(response['body']['data']['user']);
                         // navigate to the home screen
