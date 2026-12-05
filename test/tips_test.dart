@@ -5,10 +5,12 @@ import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/money_gifts.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
 import 'package:alsrori_app/screens/feed/tips_sheet.dart';
+import 'support/highlights_stub.dart';
 
 Map<String, dynamic> ok(Map d) => {'statusCode': 200, 'body': {'status': 'success', 'data': d}};
 
 void main() {
+  setUp(() => stubHighlights());
   test('release switch is off in this build', () => expect(kTipsUiReleased, isFalse));
 
   testWidgets('profile: tip button hidden even with the server flag on', (t) async {
