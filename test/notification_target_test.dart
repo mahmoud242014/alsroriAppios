@@ -37,7 +37,9 @@ void main() {
     expect(t.commentId, '9');
     expect(r({'action': 'comment', 'node_type': 'post', 'url': 'https://x.test/posts/5'}).commentId, '');
     expect(r({'action': 'react_like', 'node_type': 'photo', 'url': 'https://x.test/photos/3'}).kind, NotifTarget.photo);
-    expect(r({'action': 'pending_user', 'url': 'https://x.test/admincp/users/pending'}).kind, NotifTarget.none);
+    /* the admin panel has no native screen: it opens the site's own page read-only */
+    final admin = r({'action': 'pending_user', 'url': 'https://x.test/admincp/users/pending'});
+    expect([admin.kind, admin.id], [NotifTarget.sitePage, 'admincp/users/pending']);
     expect(r({'action': 'comment', 'node_type': 'post', 'url': 'https://x.test/posts/abc'}).kind, NotifTarget.none);
     expect(r({}).kind, NotifTarget.none);
   });
@@ -73,13 +75,29 @@ void main() {
     // guards: no over-routing
     expect(r({'action': 'mention', 'node_type': 'post', 'node_url': '5', 'url': 'https://x.test/posts/5'}).kind, NotifTarget.post);
     expect(r({'action': 'merit_sent', 'url': 'https://x.test/posts/5'}).kind, NotifTarget.post);
-    expect(r({'action': 'market_withdrawal_approved', 'url': 'https://x.test/settings/market'}).kind, NotifTarget.none);
-    expect(r({'action': 'verification_request_approved', 'url': 'https://x.test/settings/verification'}).kind, NotifTarget.none);
-    expect(r({'action': 'market_order', 'url': 'https://x.test/market/sales?query=9'}).kind, NotifTarget.none);
-    expect(r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets/4'}).kind, NotifTarget.none);
-    expect(r({'action': 'ads_campaign_added', 'url': 'https://x.test/admincp/ads/users_ads'}).kind, NotifTarget.none);
+    /* no native screen: the notification opens the site's own read-only page for its path */
+    var s1 = r({'action': 'market_withdrawal_approved', 'url': 'https://x.test/settings/market'});
+    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'settings/market']);
+    s1 = r({'action': 'verification_request_approved', 'url': 'https://x.test/settings/verification'});
+    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'settings/verification']);
+    s1 = r({'action': 'market_order', 'url': 'https://x.test/market/sales?query=9'});
+    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'market/sales']);
+    s1 = r({'action': 'market_order', 'url': 'https://x.test/market/orders'});
+    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'market/orders']);
+    s1 = r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets/4'});
+    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'support/tickets/4']);
+    s1 = r({'action': 'ads_campaign_added', 'url': 'https://x.test/admincp/ads/users_ads'});
+    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'admincp/ads/users_ads']);
+    /* the app has a native thread screen, so an unparseable thread id stays closed */
     expect(r({'action': 'forum_reply', 'url': 'https://x.test/forums/thread/abc'}).kind, NotifTarget.none);
-    expect(r({'action': 'ads_campaign_approved', 'url': 'https://x.test/ads/billing'}).kind, NotifTarget.none);
+    s1 = r({'action': 'ads_campaign_approved', 'url': 'https://x.test/ads/billing'});
+    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'ads/billing']);
+    /* nothing to open stays closed: no URL, or a path the viewer must not load */
+    expect(r({'action': 'x'}).kind, NotifTarget.none);
+    /* the URL parser normalises the traversal away; only the plain segment is left */
+    final trav = r({'action': 'x', 'url': 'https://x.test/a/../../etc'});
+    expect([trav.kind, trav.id], [NotifTarget.sitePage, 'etc']);
+    expect(r({'action': 'x', 'url': 'https://x.test/'}).kind, NotifTarget.none);
   });
 
   test('notification targets: photo notifications resolve to photo kind', () {
