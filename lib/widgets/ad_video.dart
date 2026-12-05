@@ -14,10 +14,13 @@ class AdVideo extends StatefulWidget {
   /// leaving a silent black page.
   final void Function()? onFailed;
 
+  /// Muted keeps the feed quiet while scrolling; the full-screen placements keep their sound.
+  final bool muted;
+
   /// Test seam: how long initialize may take before it counts as failed.
   static Duration initTimeout = const Duration(seconds: 10);
 
-  const AdVideo({super.key, required this.url, this.active = true, this.onFailed});
+  const AdVideo({super.key, required this.url, this.active = true, this.onFailed, this.muted = false});
 
   @override
   State<AdVideo> createState() => _AdVideoState();
@@ -62,7 +65,7 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
         return;
       }
       await c.setLooping(true);
-      await c.setVolume(1); /* user asked for ad sound (voice note Dec 3) */
+      await c.setVolume(widget.muted ? 0 : 1); /* the user asked for ad sound (voice note Dec 3); the feed card stays muted */
       if (!mounted || _c != c) return;
       setState(() => _ready = true);
       if (_on) await c.play();
