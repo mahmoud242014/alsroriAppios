@@ -78,4 +78,49 @@ void main() {
     await t.pump();
     expect(find.byIcon(Icons.volume_off), findsOneWidget);
   });
+
+  testWidgets('a plain ad offers Send message and it opens the chat', (t) async {
+    var opened = 0;
+    final saved = adOpenChat;
+    adOpenChat = (context, ad) async {
+      opened++;
+    };
+    addTearDown(() => adOpenChat = saved);
+    await t.pumpWidget(app(AdCard(ad: {
+      'title': 'Sale',
+      'text': 'Half price',
+      'advertiser_name': 'Mahmoud',
+      'advertiser_user_id': 7,
+      'advertiser_user_name': 'mahmoud',
+      'allow_messages': true,
+    })));
+    await t.pump();
+    expect(find.byKey(const Key('ad_message')), findsOneWidget);
+    await t.tap(find.byKey(const Key('ad_message')));
+    await t.pump();
+    expect(opened, 1);
+  });
+
+  testWidgets('a post ad keeps the post engagement and offers no message', (t) async {
+    await t.pumpWidget(app(AdCard(ad: {
+      'title': 'Sale',
+      'text': 'Half price',
+      'advertiser_user_id': 7,
+      'allow_messages': true,
+      'post_id': 9001,
+    })));
+    await t.pump();
+    expect(find.byKey(const Key('ad_message')), findsNothing);
+  });
+
+  testWidgets('an ad the site does not open to messages offers none', (t) async {
+    await t.pumpWidget(app(AdCard(ad: {
+      'title': 'Sale',
+      'text': 'Half price',
+      'advertiser_user_id': 7,
+      'allow_messages': false,
+    })));
+    await t.pump();
+    expect(find.byKey(const Key('ad_message')), findsNothing);
+  });
 }
