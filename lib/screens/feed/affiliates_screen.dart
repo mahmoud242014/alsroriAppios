@@ -161,7 +161,7 @@ class _AffiliatesScreenState extends State<AffiliatesScreen> {
           ListTile(
             key: Key('aff_${_s(u['user_id'])}'),
             contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(backgroundImage: _s(u['user_picture']).isEmpty ? null : CachedNetworkImageProvider(_s(u['user_picture']))),
+            leading: CircleAvatar(backgroundImage: _s(u['user_picture']).isEmpty ? null : CachedNetworkImageProvider(_s(u['user_picture']), maxWidth: 192)),
             title: Text('${_s(u['user_firstname'])} ${_s(u['user_lastname'])}'.trim()),
             subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Text('@${_s(u['user_name'])}', textDirection: ui.TextDirection.ltr)),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: _s(u['user_name'])))),
