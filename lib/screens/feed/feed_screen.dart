@@ -5,9 +5,16 @@ import 'package:flutter/material.dart';
 import '../main/main_screen.dart' show dockSelect, DockItem;
 import '../../widgets/photo_grid.dart';
 import '../../widgets/post_card.dart';
+import '../../widgets/feed_greeting.dart';
 // the reaction helpers moved to widgets/post_card.dart with PostCard; the screens that used to
 // import them from this file keep working through this export.
-export '../../widgets/post_card.dart' show PostActionKind, PostActionResult, PostCard, postReactionTypes, reactionVisuals;
+export '../../widgets/post_card.dart'
+    show
+        PostActionKind,
+        PostActionResult,
+        PostCard,
+        postReactionTypes,
+        reactionVisuals;
 import '../../widgets/reaction_strip.dart';
 import '../../widgets/ad_card.dart';
 import '../../utilities/feed_slots.dart';
@@ -89,7 +96,8 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
         .select((u) => (u['user_live_messages_counter'] ?? '0').toString()));
     final showAds = ads.isNotEmpty && !adsFree;
     /* the site restarts the feed ad counter on every loaded page (ads after its 3rd, 6th ... post) */
-    final pages = feed.pageSizes.isEmpty ? <int>[feed.posts.length] : feed.pageSizes;
+    final pages =
+        feed.pageSizes.isEmpty ? <int>[feed.posts.length] : feed.pageSizes;
     final slots = feedPageSlotCount(pages, showAds);
     return Scaffold(
       appBar: buildFeedAppBar(context, messages),
@@ -107,13 +115,23 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
           itemBuilder: (context, index) {
             if (index == 0)
               return Column(children: [
+                FeedGreeting(
+                  name: (ref.watch(userProvider.select((u) =>
+                          (u['user_fullname'] ?? u['user_name'] ?? '')
+                              as String? ??
+                          ''))) ??
+                      '',
+                ),
                 const PostComposerBar(),
                 const StoryTray(),
                 for (final pending in ref.watch(pendingPostsProvider))
-                  PendingPostCard(key: ValueKey(pending.id), post: pending.post),
+                  PendingPostCard(
+                      key: ValueKey(pending.id), post: pending.post),
               ]);
             final total = slots;
-            final slot = index <= total ? feedPageSlotAt(pages, index - 1, showAds) : null;
+            final slot = index <= total
+                ? feedPageSlotAt(pages, index - 1, showAds)
+                : null;
             if (slot != null && slot.isAd)
               return AdCard(ad: ads[slot.index % ads.length]);
             if (index == total + 1) {
@@ -175,7 +193,8 @@ PreferredSizeWidget buildFeedAppBar(
         key: const Key('header_search'),
         tooltip: tr('Search'),
         icon: Icons.search,
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SiteSearchScreen())),
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const SiteSearchScreen())),
       ),
       _HeaderButton(
         key: const Key('header_messages'),
@@ -240,7 +259,8 @@ void _publishSnack(BuildContext context, String result) {
       content: Text(result == 'pending'
           ? tr('Your post is waiting for approval')
           : result == 'processing'
-              ? tr('Published, still processing. It will show when it is ready.')
+              ? tr(
+                  'Published, still processing. It will show when it is ready.')
               : result == 'scheduled'
                   ? tr('Post scheduled')
                   : tr('Post published')),
@@ -299,8 +319,8 @@ class PostComposerBar extends ConsumerWidget {
                     radius: 20,
                     backgroundImage: picture.isEmpty
                         ? null
-                        : CachedNetworkImageProvider(picture,
-                            maxWidth: 192)), /* decode at avatar size, not at the photo's full size */
+                        : CachedNetworkImageProvider(picture, maxWidth: 192)),
+                /* decode at avatar size, not at the photo's full size */
                 const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
@@ -360,8 +380,8 @@ class StoryTray extends ConsumerWidget {
                 fullscreenDialog: true),
           ),
           /* the tray order is the viewer order, so the tapped tile is the page to open */
-          onOpen: (i) => context.router.push(
-              StoryViewerRoute(initialGroup: 0, initialPage: i, groups: groups)),
+          onOpen: (i) => context.router.push(StoryViewerRoute(
+              initialGroup: 0, initialPage: i, groups: groups)),
         );
       },
     );
@@ -375,7 +395,10 @@ class StoryTray extends ConsumerWidget {
 /// tray has no stories yet. Ad entries are shaped like a story group so the same card renders
 /// them, with `is_ad` true for the Sponsored label.
 List<Map> storyTrayEntries(List<dynamic> groups, List<Map> ads) {
-  final out = <Map>[for (final g in groups) if (g is Map) Map<String, dynamic>.from(g)];
+  final out = <Map>[
+    for (final g in groups)
+      if (g is Map) Map<String, dynamic>.from(g)
+  ];
   if (ads.isEmpty) return out;
   final start = out.isEmpty ? 0 : 1;
   for (var i = 0; i < ads.length; i++) {
@@ -387,12 +410,15 @@ List<Map> storyTrayEntries(List<dynamic> groups, List<Map> ads) {
       'ad_index': i,
       'name': name.isEmpty ? tr('Sponsored') : name,
       'photo': image,
-      'items': image.isEmpty ? const [] : [{'type': 'photo', 'src': image}],
+      'items': image.isEmpty
+          ? const []
+          : [
+              {'type': 'photo', 'src': image}
+            ],
     });
   }
   return out;
 }
-
 
 /// The author's own placeholder for a post the server accepted but is still converting. The site
 /// hides such a post everywhere until it is ready, so without this the publish looks lost.
@@ -403,7 +429,9 @@ class PendingPostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = (post['text_plain'] ?? '').toString();
-    final grey = Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey.shade600;
+    final grey = Theme.of(context).brightness == Brightness.dark
+        ? Colors.white60
+        : Colors.grey.shade600;
     return Card(
       margin: const EdgeInsets.only(top: 8),
       elevation: 0,
@@ -424,7 +452,8 @@ class PendingPostCard extends StatelessWidget {
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8)),
               child: Text(tr('Processing'),
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(
+                      fontSize: 10, fontWeight: FontWeight.w600)),
             ),
           ]),
           if (text.isNotEmpty)
