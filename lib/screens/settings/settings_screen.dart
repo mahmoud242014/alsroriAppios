@@ -11,6 +11,7 @@ import 'package:flutter_svg/svg.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
+import '../../utilities/accounts.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
@@ -311,8 +312,22 @@ class _BodyState extends ConsumerState<_Body> {
               onPressed: () async {
                 final response = await sendAPIRequest('auth/signout', method: 'POST');
                 if (response['statusCode'] == 200) {
-                  await removeSharedPref('x-auth-token');
-                  if (context.mounted) context.router.replaceAll([const SignInRoute()]);
+                  // only the account that signed out loses its token; the other signed-in accounts
+                  // on this phone keep theirs, and one of them takes over when there is one left.
+                  AccountSession? left;
+                  final id = accountIdOf(ref.read(userProvider));
+                  if (id == null) {
+                    await clearAccounts();
+                  } else {
+                    left = await removeAccount(id);
+                  }
+                  if (!context.mounted) return;
+                  if (left == null) {
+                    context.router.replaceAll([const SignInRoute()]);
+                  } else {
+                    ref.read(userProvider.notifier).set(left.user);
+                    goHome(ref, context: context);
+                  }
                 }
               },
               child: Text(tr('Sign Out'), style: TextStyle(color: ink, fontWeight: FontWeight.w700)),
