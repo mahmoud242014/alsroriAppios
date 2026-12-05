@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
-import 'feed_screen.dart' show PostCard;
+import '../../widgets/post_card.dart' show PostCard;
 
 /// The site's own Popular, Discover, Saved, Scheduled and Memories pages, read through
 /// GET feed/posts?section=. Read only: nothing here writes.
