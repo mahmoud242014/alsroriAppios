@@ -77,11 +77,15 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
   Widget build(BuildContext context) {
     final feed = ref.watch(feedProvider);
     final ads = ref.watch(feedAdsProvider);
-    final user = ref.watch(userProvider);
-    final showAds = ads.isNotEmpty && !isAdsFreeUser(user);
+    /* watch only what the screen draws: the rest of the user map changes on its own
+       (wallet, counters elsewhere) and used to rebuild the whole feed for nothing */
+    final adsFree = ref.watch(userProvider.select(isAdsFreeUser));
+    final messages = ref.watch(userProvider
+        .select((u) => (u['user_live_messages_counter'] ?? '0').toString()));
+    final showAds = ads.isNotEmpty && !adsFree;
     final slots = feedSlotCount(feed.posts.length, showAds);
     return Scaffold(
-      appBar: buildFeedAppBar(context, user),
+      appBar: buildFeedAppBar(context, messages),
       body: RefreshIndicator(
         onRefresh: () async {
           await ref.read(feedProvider.notifier).refresh();
@@ -125,7 +129,7 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
 
 /// The iPhone-style feed header: menu, wordmark, then create / search / messages.
 PreferredSizeWidget buildFeedAppBar(
-    BuildContext context, Map<String, dynamic> user) {
+    BuildContext context, Object? liveMessages) {
   return AppBar(
     leading: IconButton(
       key: const Key('header_menu'),
@@ -154,9 +158,7 @@ PreferredSizeWidget buildFeedAppBar(
         key: const Key('header_messages'),
         tooltip: tr('Messages'),
         icon: Icons.chat_bubble_outline,
-        count: int.tryParse(
-                (user['user_live_messages_counter'] ?? '0').toString()) ??
-            0,
+        count: int.tryParse((liveMessages ?? '0').toString()) ?? 0,
         onTap: () => dockSelect(DockItem.chats),
       ),
       const SizedBox(width: 8),
