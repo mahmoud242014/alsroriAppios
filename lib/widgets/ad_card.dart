@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'ad_video.dart';
 import 'in_app_link.dart';
+import '../utilities/ad_billing.dart';
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
 /// app's own link viewer (never the system browser). Opening a link reports nothing: no view or click is sent to the site.
@@ -21,9 +22,10 @@ String adCta(Map ad) {
 }
 
 /// One sponsored card for the newsfeed (campaign placement "newsfeed").
-/// Display only: it never reports views or clicks. Billing events are a separate,
-/// activation-gated server feature and are not wired here.
-class AdCard extends StatelessWidget {
+/// Bills one impression the first time it is displayed and one click per real target tap,
+/// both through the site's own routes with a unique event id; a fixture ad without a
+/// campaign_id bills nothing.
+class AdCard extends StatefulWidget {
   final Map ad; // title, text, image, cta, advertiser_name, advertiser_picture
   final VoidCallback? onTap; // defaults to opening the campaign target
   final Widget Function(String url)? imageBuilder; // tests render offline images
@@ -31,11 +33,45 @@ class AdCard extends StatelessWidget {
   const AdCard({super.key, required this.ad, this.onTap, this.imageBuilder});
 
   @override
+  State<AdCard> createState() => _AdCardState();
+}
+
+class _AdCardState extends State<AdCard> {
+  bool _impressionSent = false;
+
+  String get _campaignId => (widget.ad['campaign_id'] ?? '').toString();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeBillImpression());
+  }
+
+  void _maybeBillImpression() {
+    if (_impressionSent || !mounted || _campaignId.isEmpty) return;
+    _impressionSent = true;
+    billAdImpression(campaignId: _campaignId, placement: 'newsfeed', eventId: newAdEventId());
+  }
+
+  void _tap(BuildContext context) {
+    if (_campaignId.isNotEmpty) billAdClick(campaignId: _campaignId, eventId: newAdEventId());
+    final custom = widget.onTap;
+    if (custom != null) {
+      custom();
+    } else {
+      openAdTarget(widget.ad, context);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ad = widget.ad;
+    final imageBuilder = widget.imageBuilder;
     final image = (ad['image'] ?? '').toString();
     final video = (ad['video'] ?? '').toString();
     final cta = adCta(ad);
-    final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
+    final hasTarget = (ad['url'] ?? '').toString().isNotEmpty || widget.onTap != null;
+    final tap = hasTarget ? () => _tap(context) : null;
     final grey = Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey.shade600;
     return Card(
       key: const Key('ad_card'),
