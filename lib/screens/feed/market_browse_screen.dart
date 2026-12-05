@@ -328,7 +328,7 @@ class _MarketBrowseScreenState extends State<MarketBrowseScreen> {
           key: Key('market_item_$id'),
           leading: r.image == null
               ? const CircleAvatar(child: Icon(Icons.sell_outlined, size: 18))
-              : CircleAvatar(backgroundImage: CachedNetworkImageProvider(r.image!)),
+              : CircleAvatar(backgroundImage: CachedNetworkImageProvider(r.image!, maxWidth: 400)),
           title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: r.sub.isEmpty ? null : Text(r.sub, maxLines: 2, overflow: TextOverflow.ellipsis),
           trailing: r.chip == null ? null : Text(r.chip!, style: const TextStyle(fontWeight: FontWeight.w700)),
