@@ -16,6 +16,14 @@ import '../../../providers/user_provider.dart';
 import '../../../utilities/functions.dart';
 import '../../../widgets/snackbar.dart';
 
+/// The sign-in call itself, replaceable in tests so the form can be driven without the network.
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) signInRequest =
+    (path, body) => sendAPIRequest(path, method: 'POST', body: body);
+
+/// The device details the site records with a sign-in. Replaceable in tests, where the device
+/// plugins are not present.
+Future<Map<String, dynamic>> Function() signInDeviceInfo = getDeviceInfo;
+
 class SignInForm extends ConsumerStatefulWidget {
   const SignInForm({super.key});
 
@@ -109,6 +117,7 @@ class _SignInFormState extends ConsumerState<SignInForm> {
             ),
           // Submit
           ElevatedButton(
+            key: const Key('signin_submit'),
             onPressed: (lockout != null)
                 ? null
                 : () async {
@@ -118,11 +127,10 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                   isSubmitLoading = true;
                 });
                 // connect to the server
-                var deviceInfo = await getDeviceInfo();
-                final response = await sendAPIRequest(
+                final deviceInfo = await signInDeviceInfo();
+                final response = await signInRequest(
                   'auth/signin',
-                  method: 'POST',
-                  body: {
+                  {
                     "username_email": usernameEmailController.text,
                     "password": passwordController.text,
                     "device_name": deviceInfo['name'],
