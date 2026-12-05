@@ -359,6 +359,18 @@ Future<Map<String, dynamic>> _api(String endpoint,
         ? debugNotificationsApi!(endpoint, query)
         : sendAPIRequest(endpoint, queryParameters: query);
 
+/// Test hook for the irreversible bulk delete.
+@visibleForTesting
+Future<Map<String, dynamic>> Function()? debugDeleteAllNotifications;
+
+/// Deletes every notification for the signed-in account. The site answers
+/// {"data":{"deleted":true}} on success and a non-200 on anything else.
+Future<Map<String, dynamic>> deleteAllNotifications() =>
+    debugDeleteAllNotifications != null
+        ? debugDeleteAllNotifications!()
+        : sendAPIRequest('feed/notifications/delete_all',
+            method: 'POST', body: const {});
+
 /// Navigator of the Notifications tab: targets open inside it, so the floating
 /// bar stays and back returns to the notification list.
 final GlobalKey<NavigatorState> notificationsNavigatorKey =
@@ -538,6 +550,7 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
   final List<dynamic> _more = [];
   int _page = 1;
   String _filter = 'all';
+  bool _deleting = false;
   bool _loading = false, _failed = false;
   bool? _hasMore; /* null = follow the first page's has_more */
 
@@ -581,14 +594,67 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
     });
   }
 
+  /// Delete All is irreversible, so it asks first and only clears the list
+  /// after the site says the delete happened.
+  Future<void> _deleteAllFlow() async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Delete all notifications?')),
+        content: Text(tr('This cannot be undone.')),
+        actions: [
+          TextButton(
+              key: const ValueKey('notif-delete-cancel'),
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              key: const ValueKey('notif-delete-confirm'),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    setState(() => _deleting = true);
+    Map<String, dynamic> r;
+    try {
+      r = await deleteAllNotifications();
+    } catch (_) {
+      r = {'statusCode': 0};
+    }
+    if (!mounted) return;
+    setState(() => _deleting = false);
+    final messenger = ScaffoldMessenger.of(context);
+    final done =
+        r['statusCode'] == 200 && (r['body']?['data']?['deleted'] == true);
+    if (done) {
+      _more.clear();
+      _page = 1;
+      _hasMore = null;
+      ref.refresh(notificationsProvider.future);
+      messenger.showSnackBar(
+          SnackBar(content: Text(tr('All notifications deleted'))));
+    } else {
+      messenger.showSnackBar(
+          SnackBar(content: Text(tr('Could not delete the notifications'))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifications = ref.watch(notificationsProvider);
     return Scaffold(
       appBar: AppBar(
-          title: Text(tr('Notifications'),
-              style:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 26))),
+        title: Text(tr('Notifications'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 26)),
+        actions: [
+          TextButton(
+            key: const ValueKey('notif_delete_all'),
+            onPressed: _deleting ? null : _deleteAllFlow,
+            child: Text(tr('Delete All')),
+          ),
+        ],
+      ),
       body: notifications.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
