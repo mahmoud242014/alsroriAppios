@@ -197,7 +197,8 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                               backgroundColor: Colors.white12,
                               backgroundImage: (u['user_picture'] ?? '').toString().isEmpty
                                   ? null
-                                  : (debugReactorAvatar?.call(u['user_picture'].toString()) ?? CachedNetworkImageProvider(u['user_picture'].toString()))),
+                                  : (debugReactorAvatar?.call(u['user_picture'].toString()) ?? CachedNetworkImageProvider(u['user_picture'].toString(),
+                                      maxWidth: 192))),
                           PositionedDirectional(
                               end: -2,
                               bottom: -2,
