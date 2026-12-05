@@ -290,6 +290,12 @@ bool isTrue(dynamic value) {
   return false;
 }
 
+/// A post the server accepted but has not finished preparing (video still converting, or any
+/// other deferred job). The site publishes it right away and flips `processing` off when it is
+/// ready; until then the post is only shown to its author, labelled as processing.
+bool isProcessingPost(Map post) =>
+    isTrue(post['processing']) || isTrue(post['post_processing']) || isTrue(post['is_processing']);
+
 // getSharedPref
 Future<String?> getSharedPref(String name) async {
   SharedPreferences prefs = await SharedPreferences.getInstance();
