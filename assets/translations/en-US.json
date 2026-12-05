@@ -933,5 +933,9 @@
   "Comments": "Comments",
   "Mentions": "Mentions",
   "Unread": "Unread",
-  "Reviews": "Reviews"
+  "Reviews": "Reviews",
+  "Delete all notifications?": "Delete all notifications?",
+  "All notifications deleted": "All notifications deleted",
+  "Could not delete the notifications": "Could not delete the notifications",
+  "Delete All": "Delete All"
 }
