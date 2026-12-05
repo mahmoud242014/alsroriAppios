@@ -23,12 +23,29 @@ void main() {
     expect(picked?['campaign_id'], 'a');
   });
 
-  test('a campaign without media or without an id never plays', () {
+  test('a campaign without an id or without any creative never plays', () {
     expect(pickMidrollAd([ad('', video: 'v.mp4')], oncePerSession: false, shown: (_) => false), isNull);
-    expect(pickMidrollAd([ad('a', video: '', image: '')], oncePerSession: false, shown: (_) => false), isNull);
+    expect(pickMidrollAd([{'campaign_id': 'a'}], oncePerSession: false, shown: (_) => false), isNull);
     expect(
         pickMidrollAd([ad('a', video: '', image: 'i.jpg')], oncePerSession: true, shown: (_) => false)?['campaign_id'],
         'a');
+  });
+
+  /* campaign 12 was approved for reels but carried no video creative, and the slot used to skip it */
+  test('an image-only campaign is eligible for the reel slot', () {
+    final picked = pickMidrollAd([
+      ad('12', video: '', image: 'https://alsrori.com/files/2026/11/ad.jpg')
+    ], oncePerSession: true, shown: (_) => false);
+    expect(picked?['campaign_id'], '12');
+  });
+
+  test('a post-backed campaign with only text still is eligible', () {
+    final picked = pickMidrollAd([
+      {'campaign_id': '12', 'video': '', 'image': '', 'title': 'Camp', 'text': 'Body'}
+    ], oncePerSession: true, shown: (_) => false);
+    expect(picked?['campaign_id'], '12');
+    expect(hasAdCreative({'campaign_id': '12', 'title': 'Camp'}), isTrue);
+    expect(hasAdCreative({'campaign_id': '12'}), isFalse);
   });
 
   test('nothing eligible means no ad', () {
