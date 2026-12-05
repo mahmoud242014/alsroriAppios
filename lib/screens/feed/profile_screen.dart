@@ -9,7 +9,7 @@ import '../../routes/router.gr.dart' show ConversationRoute, SignInRoute;
 
 import '../../providers/feed_provider.dart';
 import '../../utilities/functions.dart';
-import 'feed_screen.dart' show PostCard;
+import '../../widgets/post_card.dart' show PostCard;
 import 'edit_profile_screen.dart';
 import 'money_gifts.dart';
 import 'pokes_screen.dart';
