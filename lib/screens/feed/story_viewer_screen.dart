@@ -19,6 +19,7 @@ import '../../utilities/functions.dart';
 import '../../widgets/full_screen_ad.dart';
 import '../../widgets/reaction_strip.dart' show reactionFace;
 import '../../widgets/story_reply_box.dart';
+import '../../widgets/story_chrome.dart' show StoryHeader, StoryBottomBar, FloatingReactions, storyTimeLabel;
 import 'feed_screen.dart' show reactionVisuals;
 
 /// POST feed/story/react {media_id, story_id?, reaction}. Replaceable in tests.
@@ -159,14 +160,18 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   int _index = 0;
   Timer? _timer;
-  bool _replyOn = false;
-  double get _replyH => _replyOn ? 64 : 0;
   VideoPlayerController? _vc;
   bool _videoReady = false;
   bool _videoEnded = false;
   double _videoProgress = 0;
   final Map<int, String> _picked = {};
   final Map<int, String> _inFlight = {};
+  bool _muted = false;
+  /* the floating burst: a counter the chrome watches, so tapping the same reaction twice plays twice */
+  int _burst = 0;
+  String _burstType = 'love';
+  bool _replyEnabled = false;
+  bool _replyOpen = false;
 
   List<dynamic> get _items => List<dynamic>.from(widget.group['items'] ?? []);
 
@@ -176,6 +181,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   Future<void> _react(int mediaId, int storyId, String type) async {
     if (_inFlight.containsKey(mediaId)) return;
     _inFlight[mediaId] = type;
+    /* the burst plays on the tap; the highlight still waits for the site's answer */
+    setState(() {
+      _burst++;
+      _burstType = type;
+    });
     String? msg;
     var ok = false;
     try {
@@ -210,6 +220,33 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   void initState() {
     super.initState();
     _startTimer();
+    storyReplyEnabled().then((on) {
+      if (mounted && on != _replyEnabled) setState(() => _replyEnabled = on);
+    });
+  }
+
+  /* Mute is real for video items (the only stories with sound in the app today): it silences the
+     player. Photo stories have no audio, so the control is not shown for them. */
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    _vc?.setVolume(_muted ? 0 : 1);
+  }
+
+  void _openReply() {
+    if (!_replyEnabled) return;
+    _timer?.cancel();
+    _vc?.pause();
+    setState(() => _replyOpen = true);
+  }
+
+  void _closeReply() {
+    if (!_replyOpen) return;
+    setState(() => _replyOpen = false);
+    if (_vc != null) {
+      _vc?.play();
+    } else {
+      _startTimer();
+    }
   }
 
   @override
@@ -445,7 +482,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               ),
             ),
 
-          /* progress bars */
+          /* progress bars at the very top, then the author, the time and the music line */
           Positioned(
             top: 0,
             left: 0,
@@ -453,79 +490,72 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
             child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                children: [
-                  for (var i = 0; i < _items.length; i++)
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                        height: 3,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(2),
-                          color: i < _index ? Colors.white : Colors.white30,
-                        ),
-                        /* the current video item fills with playback position */
-                        child: i == _index
-                            ? LayoutBuilder(
-                                builder: (context, bc) => Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Container(
-                                    width: bc.maxWidth *
-                                        (_items[_index]['type'] == 'video' ? _videoProgress : 1.0),
-                                    height: 3,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(2),
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        for (var i = 0; i < _items.length; i++)
+                          Expanded(
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 2),
+                              height: 3,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(2),
+                                color: i < _index ? Colors.white : Colors.white30,
+                              ),
+                              /* the current video item fills with playback position */
+                              child: i == _index
+                                  ? LayoutBuilder(
+                                      builder: (context, bc) => Align(
+                                        alignment: AlignmentDirectional.centerStart,
+                                        child: Container(
+                                          width: bc.maxWidth *
+                                              (_items[_index]['type'] == 'video' ? _videoProgress : 1.0),
+                                          height: 3,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(2),
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: 8),
+                    StoryHeader(
+                      avatarUrl: '',
+                      avatarProvider: (widget.group['photo'] ?? '').toString().isEmpty
+                          ? null
+                          : CachedNetworkImageProvider(widget.group['photo'], maxWidth: 192),
+                      name: (widget.group['name'] ?? '').toString(),
+                      timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
+                      musicTitle: audioTitle.isNotEmpty
+                          ? audioTitle
+                          : (hasAudio ? tr('Original audio') : ''),
+                      musicArtist: audioArtist,
+                      muted: _muted,
+                      onToggleMute: item['type'] == 'video' ? _toggleMute : null,
+                      onClose: () => Navigator.of(context).maybePop(),
+                      trailing: isMe && mediaId > 0
+                          ? IconButton(
+                              key: const Key('story_delete'),
+                              tooltip: tr('Delete'),
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline, color: Colors.white),
+                              onPressed: () => _confirmDelete(mediaId),
+                            )
+                          : null,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-
-          /* author header */
-          Positioned(
-            top: 12,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 12, left: 8, right: 8),
-                child: Row(
-                children: [
-                  CircleAvatar(
-                      radius: 18,
-                      backgroundImage: CachedNetworkImageProvider(widget.group['photo'] ?? '',
-                          maxWidth: 192)), /* decode at avatar size, not at the photo's full size */
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      widget.group['name'] ?? '',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  if (isMe && mediaId > 0)
-                    IconButton(
-                      key: const Key('story_delete'),
-                      tooltip: tr('Delete'),
-                      icon: const Icon(Icons.delete_outline, color: Colors.white),
-                      onPressed: () => _confirmDelete(mediaId),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                ],
-                  ),
-                ),
-              ),
-            ),
 
           /* own-story view count: tappable, opens the viewers sheet */
           if (isMe && mediaId > 0)
@@ -563,7 +593,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: (!isMe && mediaId > 0) ? _replyH : 0,
+              bottom: (!isMe && mediaId > 0) ? 76 : 0,
               child: SafeArea(
                 child: Container(
                   padding: const EdgeInsets.all(16),
@@ -606,70 +636,76 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               ),
             ),
 
-          /* someone else's story: the site's reaction set, bottom right (after the caption so it is tappable) */
-          if (!isMe && mediaId > 0)
-            Positioned(
-              right: 12,
-              bottom: ((caption.isNotEmpty || hasAudio) ? 96 : 24) + _replyH,
-              child: SafeArea(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final type in storyReactionTypes)
-                        Container(
-                          key: _picked[mediaId] == type
-                              ? Key('story_react_picked_$type')
-                              : null,
-                          decoration: _picked[mediaId] == type
-                              ? const BoxDecoration(
-                                  color: Colors.white24, shape: BoxShape.circle)
-                              : null,
-                          child: IconButton(
-                            key: Key('story_react_$type'),
-                            visualDensity: VisualDensity.compact,
-                            tooltip: reactionVisuals(type).$2,
-                            onPressed: () => _react(mediaId, storyId, type),
-                            icon: reactionFace(type, 22,
-                                fallback: Icon(reactionVisuals(type).$1,
-                                    size: 22, color: reactionVisuals(type).$3)),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          /* a quick reaction rises over the media, then fades */
+          if (_burst > 0)
+            Positioned.fill(child: FloatingReactions(trigger: _burst, type: _burstType)),
 
-          /* reply to the story owner: other people's stories only; sits above the keyboard or the floating dock */
+          /* someone else's story: repost (the site has no route for it yet, so it stays disabled),
+             the reply pill and the site's own reaction set */
           if (!isMe && mediaId > 0)
             Positioned(
               left: 0,
               right: 0,
               bottom: max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.paddingOf(context).bottom),
-              child: StoryReplyBox(
-                key: ValueKey('story_reply_$mediaId'),
-                mediaId: mediaId,
-                storyId: storyId,
-                onEnabled: (on) {
-                  if (mounted && on != _replyOn) setState(() => _replyOn = on);
-                },
-                onFocusChanged: (f) {
-                  if (f) {
-                    _timer?.cancel();
-                    _vc?.pause();
-                  } else if (_vc != null) {
-                    _vc?.play();
-                  } else {
-                    _startTimer();
-                  }
-                },
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: StoryBottomBar(
+                    onRepost: null,
+                    onMessage: _replyEnabled ? _openReply : null,
+                    onReact: (type) => _react(mediaId, storyId, type),
+                    picked: _picked[mediaId],
+                    types: storyReactionTypes,
+                    face: (type) => reactionFace(type, 26,
+                        fallback: Icon(reactionVisuals(type).$1,
+                            size: 22, color: reactionVisuals(type).$3)),
+                  ),
+                ),
+              ),
+            ),
+
+          /* the reply sheet the pill opens: the same switch, the same send path and event id as the
+             inline box, presented over the dimmed story */
+          if (!isMe && mediaId > 0 && _replyOpen)
+            Positioned.fill(
+              child: GestureDetector(
+                key: const Key('story_reply_scrim'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _closeReply,
+                child: Container(
+                  color: Colors.black54,
+                  alignment: Alignment.bottomCenter,
+                  padding: EdgeInsets.only(
+                    bottom: max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.paddingOf(context).bottom),
+                  ),
+                  child: GestureDetector(
+                    onTap: () {},
+                    child: Container(
+                      color: Colors.black87,
+                      child: StoryReplyBox(
+                        key: ValueKey('story_reply_$mediaId'),
+                        mediaId: mediaId,
+                        storyId: storyId,
+                        sheet: true,
+                        name: (widget.group['name'] ?? '').toString(),
+                        avatarUrl: (widget.group['photo'] ?? '').toString(),
+                        enabledOverride: _replyEnabled,
+                        onSent: _closeReply,
+                        onFocusChanged: (f) {
+                          if (f) {
+                            _timer?.cancel();
+                            _vc?.pause();
+                          } else if (_vc != null) {
+                            _vc?.play();
+                          } else {
+                            _startTimer();
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
