@@ -720,7 +720,10 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           CircleAvatar(
               radius: parentId == null ? 18 : 14,
               backgroundImage:
-                  pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
+                  pic.isEmpty
+                      ? null
+                      : CachedNetworkImageProvider(pic,
+                          maxWidth: 192)), /* decode at avatar size, not at the photo's full size */
           const SizedBox(width: 8),
           Expanded(
             child:
