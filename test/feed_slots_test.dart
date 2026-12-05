@@ -2,8 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/utilities/feed_slots.dart';
 
 void main() {
-  group('home feed follows the site: one campaign card after every 3rd post of each page', () {
-    test('a single page places ads after its 3rd, 6th, 9th ... post', () {
+  /* the site's _posts.tpl: first card after the 2nd post, then every 3rd (2, 5, 8, 11 ...) */
+  int adsFor(int n) => n < 2 ? 0 : 1 + (n - 2) ~/ 3;
+
+  group('home feed follows the site: first card after the 2nd post, then every 3rd', () {
+    test('a single page places ads after its 2nd, 5th, 8th, 11th ... post', () {
       for (final n in [0, 1, 2, 3, 4, 5, 6, 19, 20, 40]) {
         final pages = [n];
         final count = feedPageSlotCount(pages, true);
@@ -13,13 +16,28 @@ void main() {
           (s.isAd ? ads : posts).add(s.index);
         }
         expect(posts, List.generate(n, (i) => i), reason: 'n=$n');
-        expect(ads, List.generate(n ~/ 3, (i) => i), reason: 'n=$n');
-        expect(count, n + n ~/ 3, reason: 'n=$n');
+        expect(ads, List.generate(adsFor(n), (i) => i), reason: 'n=$n');
+        expect(count, n + adsFor(n), reason: 'n=$n');
       }
     });
 
+    test('the first card lands after the 2nd post, not the 3rd', () {
+      final slots = [for (var p = 0; p < feedPageSlotCount([6], true); p++) feedPageSlotAt([6], p, true)];
+      expect(slots.indexOf(const FeedSlot.ad(0)), 2);
+      expect(slots, [
+        const FeedSlot.post(0),
+        const FeedSlot.post(1),
+        const FeedSlot.ad(0),
+        const FeedSlot.post(2),
+        const FeedSlot.post(3),
+        const FeedSlot.post(4),
+        const FeedSlot.ad(1),
+        const FeedSlot.post(5),
+      ]);
+    });
+
     test('each loaded page restarts the counter, so page 2 does not continue page 1', () {
-      // two pages of 20: ads after posts 3,6,9,12,15,18 of page 1 and again of page 2
+      // two pages of 20: ads after posts 2,5,8,11,14,17,20 of page 1 and again of page 2
       final pages = [20, 20];
       final adPosts = <int>[];
       var postsSeen = 0;
@@ -31,7 +49,7 @@ void main() {
           postsSeen++;
         }
       }
-      expect(adPosts, [3, 6, 9, 12, 15, 18, 23, 26, 29, 32, 35, 38]);
+      expect(adPosts, [2, 5, 8, 11, 14, 17, 20, 22, 25, 28, 31, 34, 37, 40]);
     });
 
     test('a short first page keeps its own cadence instead of counting across the boundary', () {
@@ -46,7 +64,14 @@ void main() {
           postsSeen++;
         }
       }
-      expect(adPosts, [3, 7]);
+      expect(adPosts, [2, 6]);
+    });
+
+    test('a page with a single post carries no card', () {
+      expect(feedPageSlotCount([1, 1], true), 2);
+      for (var p = 0; p < 2; p++) {
+        expect(feedPageSlotAt([1, 1], p, true).isAd, isFalse);
+      }
     });
 
     test('loading a page never moves or duplicates an earlier slot', () {
@@ -70,6 +95,12 @@ void main() {
         expect(isAd && prevAd, isFalse, reason: 'p=$p');
         prevAd = isAd;
       }
+    });
+
+    test('the old "after every 3rd" cadence can still be asked for', () {
+      final slots = [for (var p = 0; p < feedPageSlotCount([9], true, first: 3); p++) feedPageSlotAt([9], p, true, first: 3)];
+      expect(slots.indexOf(const FeedSlot.ad(0)), 3);
+      expect(feedPageSlotCount([9], true, first: 3), 12);
     });
   });
 
