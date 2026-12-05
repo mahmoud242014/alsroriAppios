@@ -929,5 +929,9 @@
   "shares": "shares",
   "to activate your account": "to activate your account",
   "typing": "typing",
-  "views": "views"
+  "views": "views",
+  "Comments": "Comments",
+  "Mentions": "Mentions",
+  "Unread": "Unread",
+  "Reviews": "Reviews"
 }
