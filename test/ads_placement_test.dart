@@ -81,11 +81,11 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await mockNetworkImagesFor(() async {
-      // start at group 3 (D): with ads it sits at page 4 (after the ad at page 3)
-      await t.pumpWidget(app(StoryViewerScreen(initialGroup: 3, groups: groups), ads: const [ad]));
+      // start at group 1 (B): with ads it sits at page 2 (the campaign group is spliced at index 1)
+      await t.pumpWidget(app(StoryViewerScreen(initialGroup: 1, groups: groups), ads: const [ad]));
       await settle(t);
       expect(find.byKey(const Key('full_screen_ad')), findsNothing);
-      expect(find.text('cap D'), findsOneWidget);
+      expect(find.text('cap B'), findsOneWidget);
 
       // tap left side at item 0 -> back to previous page = the ad
       await t.tapAt(const Offset(40, 500));
@@ -98,7 +98,7 @@ void main() {
       await t.tap(find.byKey(const Key('ad_close')));
       await settle(t);
       expect(find.byKey(const Key('full_screen_ad')), findsNothing);
-      expect(find.text('cap D'), findsOneWidget);
+      expect(find.text('cap B'), findsOneWidget);
 
       // go back to the ad and let the 5 s auto-advance fire
       await t.tapAt(const Offset(40, 500));
@@ -107,7 +107,7 @@ void main() {
       await t.pump(const Duration(seconds: 5));
       await settle(t);
       expect(find.byKey(const Key('full_screen_ad')), findsNothing);
-      expect(find.text('cap D'), findsOneWidget);
+      expect(find.text('cap B'), findsOneWidget);
 
       // leave with an ad timer running: dispose the viewer, no pending timer may remain
       await t.tapAt(const Offset(40, 500));
