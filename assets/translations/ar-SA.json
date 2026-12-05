@@ -1060,5 +1060,9 @@
   "Comments": "التعليقات",
   "Mentions": "الإشارات",
   "Unread": "غير المقروءة",
-  "Reviews": "المراجعات"
+  "Reviews": "المراجعات",
+  "Delete all notifications?": "حذف كل الإشعارات؟",
+  "All notifications deleted": "تم حذف كل الإشعارات",
+  "Could not delete the notifications": "تعذّر حذف الإشعارات",
+  "Delete All": "حذف الكل"
 }
