@@ -13,49 +13,85 @@ class FeedSlot {
   int get hashCode => Object.hash(isAd, index);
 }
 
-/// Home feed, matching what the site hardcodes: one campaign card after every 3rd
-/// post of each loaded page (3, 6, 9 ... inside that page), campaigns cycled in order.
-/// The site has no ad-frequency setting for the feed or the stories tray.
+/// Home feed, matching the site's own template (_posts.tpl): the first campaign card comes
+/// after the 2nd post of each loaded page, then after every 3rd post after that (2, 5, 8, 11,
+/// 14 ... inside that page), campaigns cycled in order. The counter restarts on every loaded
+/// page. The site has no ad-frequency setting for the feed or the stories tray.
 const int feedAdEvery = 3;
+const int feedFirstAdAfter = 2;
 const int reelAdEvery = 4; // reels: one sponsored page after every 4 reels (server config overrides)
 
-int feedSlotCount(int postCount, bool showAds, {int every = feedAdEvery}) =>
-    showAds ? postCount + postCount ~/ every : postCount;
-
-/// [position] is 0-based within the slots, 0 <= position < feedSlotCount.
-FeedSlot feedSlotAt(int position, bool showAds, {int every = feedAdEvery}) {
-  if (!showAds) return FeedSlot.post(position);
-  final block = every + 1;
-  if (position % block == every) return FeedSlot.ad(position ~/ block);
-  return FeedSlot.post(position - position ~/ block);
+int feedSlotCount(int postCount, bool showAds, {int every = feedAdEvery, int? first}) {
+  if (!showAds) return postCount;
+  final f = first ?? every;
+  return postCount + _pageAdCount(postCount, every, f);
 }
 
-/// Page-aware feed placement: the site restarts the 3-post counter on every loaded page,
-/// so a page of 20 posts carries ads after its own 3rd, 6th ... post instead of continuing
-/// the count across pages. [pageSizes] holds the post count of each page in load order.
-int feedPageSlotCount(List<int> pageSizes, bool showAds, {int every = feedAdEvery}) {
+/// [position] is 0-based within the slots, 0 <= position < feedSlotCount.
+/// [first] is how many posts come before the first ad (defaults to [every], one ad after every
+/// [every] posts); the home feed passes 2 for the site's "2, then every 3rd" cadence.
+FeedSlot feedSlotAt(int position, bool showAds, {int every = feedAdEvery, int? first}) {
+  if (!showAds) return FeedSlot.post(position);
+  final f = first ?? every;
+  var within = position, post = 0, ad = 0, nextAdAfter = f;
+  final total = _pageAdCount(post + within, every, f); /* upper bound, refined below */
+  while (within > 0) {
+    if (ad < total && post == nextAdAfter) {
+      ad++;
+      nextAdAfter += every;
+    } else {
+      post++;
+    }
+    within--;
+  }
+  if (post == nextAdAfter) return FeedSlot.ad(ad);
+  return FeedSlot.post(post);
+}
+
+/// Page-aware feed placement: the site restarts its counter on every loaded page, so a page of
+/// 20 posts carries ads after its own 2nd, 5th, 8th ... post instead of continuing across pages.
+/// [pageSizes] holds the post count of each page in load order.
+int _pageAdCount(int size, int every, int first) => size < first ? 0 : 1 + (size - first) ~/ every;
+
+int feedPageSlotCount(List<int> pageSizes, bool showAds,
+    {int every = feedAdEvery, int first = feedFirstAdAfter}) {
   var posts = 0, ads = 0;
   for (final size in pageSizes) {
     posts += size;
-    if (showAds) ads += size ~/ every;
+    if (showAds) ads += _pageAdCount(size, every, first);
   }
   return posts + ads;
 }
 
-FeedSlot feedPageSlotAt(List<int> pageSizes, int position, bool showAds, {int every = feedAdEvery}) {
+FeedSlot feedPageSlotAt(List<int> pageSizes, int position, bool showAds,
+    {int every = feedAdEvery, int first = feedFirstAdAfter}) {
   if (!showAds) return FeedSlot.post(position);
-  final block = every + 1;
   var slotsBefore = 0, postsBefore = 0, adsBefore = 0;
   for (final size in pageSizes) {
-    final pageSlots = size + size ~/ every;
+    final ads = _pageAdCount(size, every, first);
+    final pageSlots = size + ads;
     if (position < slotsBefore + pageSlots) {
-      final within = position - slotsBefore;
-      if (within % block == every) return FeedSlot.ad(adsBefore + within ~/ block);
-      return FeedSlot.post(postsBefore + within - within ~/ block);
+      /* walk the page slot by slot: it is small, and this keeps the "2, then every 3rd" rule
+         readable instead of arithmetic that has to be re-derived for the irregular first step */
+      var within = position - slotsBefore;
+      var post = 0, ad = 0, nextAdAfter = first;
+      while (within > 0) {
+        if (ad < ads && post == nextAdAfter) {
+          ad++;
+          nextAdAfter += every;
+        } else if (post < size) {
+          post++;
+        } else {
+          break;
+        }
+        within--;
+      }
+      if (ad < ads && post == nextAdAfter) return FeedSlot.ad(adsBefore + ad);
+      return FeedSlot.post(postsBefore + post);
     }
     slotsBefore += pageSlots;
     postsBefore += size;
-    adsBefore += size ~/ every;
+    adsBefore += ads;
   }
   return FeedSlot.post(postsBefore + (position - slotsBefore));
 }
