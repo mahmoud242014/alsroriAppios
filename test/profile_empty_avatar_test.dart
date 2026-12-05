@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
+import 'support/highlights_stub.dart';
 
 void main() {
+  setUp(() => stubHighlights());
   for (final pic in ['', null]) {
     testWidgets('profile with ${pic == null ? 'missing' : 'empty'} avatar and cover renders without error', (t) async {
       await t.pumpWidget(ProviderScope(
