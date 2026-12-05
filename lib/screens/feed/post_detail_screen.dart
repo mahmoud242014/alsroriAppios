@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
-import 'feed_screen.dart' show PostCard;
+import '../../widgets/post_card.dart' show PostCard;
 import 'reels_screen.dart';
 
 /// Test hooks: replace the network loader and the reel player.
