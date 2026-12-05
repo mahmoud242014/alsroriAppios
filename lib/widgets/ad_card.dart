@@ -8,6 +8,8 @@ import 'package:auto_route/auto_route.dart';
 import '../routes/router.gr.dart';
 import '../screens/feed/profile_screen.dart';
 import '../screens/feed/post_detail_screen.dart';
+import '../screens/feed/feed_screen.dart' show PostCard;
+import 'post_engagement.dart' show postStateReader;
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
 /// app's own link viewer (never the system browser). Opening a link reports nothing: no view or click is sent to the site.
@@ -64,6 +66,8 @@ class _AdCardState extends State<AdCard> {
   bool _impressionSent = false;
   /* the site's ad video autoplays muted with a sound button; the card starts the same way */
   bool _muted = true;
+  /* a post ad shows the promoted post itself, read from feed/post */
+  Map<String, dynamic>? _post;
 
   String get _campaignId => (widget.ad['campaign_id'] ?? '').toString();
 
@@ -71,6 +75,17 @@ class _AdCardState extends State<AdCard> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeBillImpression());
+    if (_postId > 0) _loadPost();
+  }
+
+  Future<void> _loadPost() async {
+    try {
+      final p = await postStateReader('$_postId');
+      if (!mounted || p == null) return;
+      setState(() => _post = p);
+    } catch (_) {
+      /* an unreadable post leaves the ad creative in place */
+    }
   }
 
   void _maybeBillImpression() {
@@ -172,6 +187,11 @@ class _AdCardState extends State<AdCard> {
               Icon(Icons.public, size: 12, color: grey),
             ]),
           ),
+          /* a post ad promotes a real post: the post itself brings the reactions, comments and share */
+          if (_post != null)
+            PostCard(key: const Key('ad_post'), post: _post!)
+          else ...[
+            if (_postId > 0) const LinearProgressIndicator(key: Key('ad_post_loading')),
           if (adBody(ad).isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -241,6 +261,7 @@ class _AdCardState extends State<AdCard> {
               ],
             ]),
           ),
+          ],
         ],
       ),
     );
