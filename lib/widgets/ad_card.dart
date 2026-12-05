@@ -8,7 +8,7 @@ import 'package:auto_route/auto_route.dart';
 import '../routes/router.gr.dart';
 import '../screens/feed/profile_screen.dart';
 import '../screens/feed/post_detail_screen.dart';
-import '../screens/feed/feed_screen.dart' show PostCard;
+import 'post_card.dart' show PostCard;
 import 'post_engagement.dart' show postStateReader;
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
