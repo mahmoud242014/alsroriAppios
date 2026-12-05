@@ -212,7 +212,7 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
+                  CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192)),
                   const SizedBox(width: 12),
                   Expanded(child: Text(decodeHtml('${info['title']}'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
                 ]),
