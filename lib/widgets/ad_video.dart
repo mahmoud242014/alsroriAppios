@@ -34,6 +34,7 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
 
   bool get _on => widget.active && _foreground;
 
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +95,8 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(AdVideo old) {
     super.didUpdateWidget(old);
+    /* the card's sound button flips this without rebuilding the player */
+    if (old.muted != widget.muted) _c?.setVolume(widget.muted ? 0 : 1);
     if (widget.active != old.active) _sync();
   }
 
