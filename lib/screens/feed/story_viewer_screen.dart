@@ -53,7 +53,12 @@ class StoryViewerScreen extends StatefulWidget {
   final int initialGroup;
   final List<dynamic> groups;
 
-  const StoryViewerScreen({super.key, required this.initialGroup, required this.groups});
+  /// Tray/viewer page to open at, when the caller already knows the page (the tray splices
+  /// the sponsored group in at index 1, so its tile index is the page index). Null means
+  /// derive the page from [initialGroup].
+  final int? initialPage;
+
+  const StoryViewerScreen({super.key, required this.initialGroup, required this.groups, this.initialPage});
 
   @override
   State<StoryViewerScreen> createState() => _StoryViewerScreenState();
@@ -75,13 +80,14 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     });
   }
 
-  int get _pageCount => feedSlotCount(widget.groups.length, _ads.isNotEmpty, every: storyAdEvery);
+  int get _pageCount => storySlotCount(widget.groups.length, _ads.length);
 
   @override
   void initState() {
     super.initState();
     _ads = adsForContext(context, storiesAdsProvider);
-    final start = _ads.isNotEmpty ? widget.initialGroup + widget.initialGroup ~/ storyAdEvery : widget.initialGroup;
+    final start = widget.initialPage ??
+        storyPageForGroup(widget.initialGroup, widget.groups.length, _ads.length);
     _currentGroup = start;
     _pageController = PageController(initialPage: start);
   }
@@ -117,7 +123,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
         itemCount: _pageCount,
         onPageChanged: (i) => setState(() => _currentGroup = i),
         itemBuilder: (context, index) {
-          final slot = feedSlotAt(index, _ads.isNotEmpty, every: storyAdEvery);
+          final slot = storySlotAt(index, widget.groups.length, _ads.length);
           if (slot.isAd) {
             return _StoryAdPage(
               key: ValueKey('story-ad-${slot.index}'),
