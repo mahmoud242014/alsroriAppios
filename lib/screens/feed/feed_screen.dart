@@ -83,7 +83,9 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
     final messages = ref.watch(userProvider
         .select((u) => (u['user_live_messages_counter'] ?? '0').toString()));
     final showAds = ads.isNotEmpty && !adsFree;
-    final slots = feedSlotCount(feed.posts.length, showAds);
+    /* the site restarts the feed ad counter on every loaded page (ads after its 3rd, 6th ... post) */
+    final pages = feed.pageSizes.isEmpty ? <int>[feed.posts.length] : feed.pageSizes;
+    final slots = feedPageSlotCount(pages, showAds);
     return Scaffold(
       appBar: buildFeedAppBar(context, messages),
       body: RefreshIndicator(
@@ -101,7 +103,7 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
             if (index == 0)
               return const Column(children: [PostComposerBar(), StoryTray()]);
             final total = slots;
-            final slot = index <= total ? feedSlotAt(index - 1, showAds) : null;
+            final slot = index <= total ? feedPageSlotAt(pages, index - 1, showAds) : null;
             if (slot != null && slot.isAd)
               return AdCard(ad: ads[slot.index % ads.length]);
             if (index == total + 1) {
@@ -115,6 +117,14 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
                 return Padding(
                   padding: const EdgeInsets.all(32),
                   child: Center(child: Text(feed.error.toString())),
+                );
+              }
+              /* first load: show a spinner instead of a blank page under the composer */
+              if (feed.posts.isEmpty && feed.loading) {
+                return const Padding(
+                  key: Key('feed_initial_loading'),
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
                 );
               }
               return const SizedBox.shrink();
@@ -317,8 +327,11 @@ class StoryTray extends ConsumerWidget {
       loading: () => const SizedBox(height: StoryCardsRow.cardHeight + 16),
       error: (_, __) => const SizedBox.shrink(),
       data: (groups) {
+        final adsFree = ref.watch(userProvider.select(isAdsFreeUser));
+        final ads = adsFree ? const <Map>[] : ref.watch(storiesAdsProvider);
+        final entries = storyTrayEntries(groups, ads);
         return StoryCardsRow(
-          groups: groups,
+          groups: entries,
           userPicture:
               (ref.watch(userProvider)['user_picture'] ?? '').toString(),
           onCreate: () => Navigator.of(context).push(
@@ -326,12 +339,38 @@ class StoryTray extends ConsumerWidget {
                 builder: (_) => const StoryComposerScreen(),
                 fullscreenDialog: true),
           ),
-          onOpen: (i) => context.router
-              .push(StoryViewerRoute(initialGroup: i, groups: groups)),
+          /* the tray order is the viewer order, so the tapped tile is the page to open */
+          onOpen: (i) => context.router.push(
+              StoryViewerRoute(initialGroup: 0, initialPage: i, groups: groups)),
         );
       },
     );
   }
+}
+
+/// Story tray entries in display order.
+///
+/// The site has no stories ad interval: each stories campaign is one sponsored story group,
+/// spliced in at tray index 1 (right after the viewer's own story), or from index 0 when the
+/// tray has no stories yet. Ad entries are shaped like a story group so the same card renders
+/// them, with `is_ad` true for the Sponsored label.
+List<Map> storyTrayEntries(List<dynamic> groups, List<Map> ads) {
+  final out = <Map>[for (final g in groups) if (g is Map) Map<String, dynamic>.from(g)];
+  if (ads.isEmpty) return out;
+  final start = out.isEmpty ? 0 : 1;
+  for (var i = 0; i < ads.length; i++) {
+    final ad = ads[i];
+    final image = (ad['image'] ?? '').toString();
+    final name = (ad['advertiser_name'] ?? ad['title'] ?? '').toString();
+    out.insert(start + i, <String, dynamic>{
+      'is_ad': true,
+      'ad_index': i,
+      'name': name.isEmpty ? tr('Sponsored') : name,
+      'photo': image,
+      'items': image.isEmpty ? const [] : [{'type': 'photo', 'src': image}],
+    });
+  }
+  return out;
 }
 
 /// The reaction types to draw in a post's count row: the top three present in the post's own
