@@ -33,6 +33,16 @@ Map<String, dynamic> post() => {
       ],
     };
 
+/// Pumps in small steps until [f] matches, so a timer-driven or animated
+/// appearance does not depend on one exact pump duration.
+Future<void> pumpUntil(WidgetTester t, Finder f,
+    {Duration step = const Duration(milliseconds: 100), int tries = 30}) async {
+  for (var i = 0; i < tries; i++) {
+    if (f.evaluate().isNotEmpty) return;
+    await t.pump(step);
+  }
+}
+
 void main() {
   late List<String?> sent;
   setUp(() {
@@ -134,13 +144,20 @@ void main() {
     await open(t);
     final g = await t.startGesture(
         t.getCenter(find.byKey(const Key('viewer_react_button'))));
-    await t.pump(const Duration(milliseconds: 700));
+    /* poll instead of one fixed pump: the long-press timer and the strip's
+       animation settle at different points on a loaded machine, which made
+       this test fail about once in ten chunk runs */
+    await pumpUntil(t, find.byKey(const Key('reaction_strip')));
     expect(find.byKey(const Key('reaction_strip')), findsOneWidget);
+    await t.pump(); /* lay the strip out before reading an item's centre */
     await g.moveTo(t.getCenter(find.byKey(const Key('reaction_item_angry'))));
     await g.up();
     await t.pump();
     await t.pump();
     expect(sent, ['angry']);
-    await t.pumpAndSettle(const Duration(seconds: 6));
+    /* bounded pumps instead of pumpAndSettle: the viewer keeps a timer alive,
+       so settling can time out and take the whole test down with it */
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
   });
 }
