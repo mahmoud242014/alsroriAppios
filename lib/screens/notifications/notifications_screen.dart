@@ -13,6 +13,7 @@ import '../../providers/feed_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/notification_target.dart';
+import '../../widgets/site_page_view.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
 import '../feed/affiliates_screen.dart';
@@ -317,6 +318,11 @@ Future<void> openNotification(BuildContext context, WidgetRef ref, Map n) async 
       return;
     case NotifTarget.adsCampaigns:
       _push(context, (_) => const MyCampaignsScreen());
+      return;
+    case NotifTarget.sitePage:
+      if (!await openSitePage(context, t.id, title: tr('On the site'))) {
+        if (context.mounted) say("This notification can't be opened in the app yet");
+      }
       return;
     case NotifTarget.spaceByName:
       Map<String, dynamic> r;
