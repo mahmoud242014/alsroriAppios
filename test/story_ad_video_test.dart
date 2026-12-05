@@ -73,16 +73,16 @@ void main() {
         ),
       );
 
-  // 3 groups -> pages: g0 g1 g2 ad(3) ; start on g2 (page 2), go next to the ad.
+  // 3 groups + one stories campaign -> pages: g0 ad g1 g2 ; start on g0 (page 0), go next to the ad.
   testWidgets('story ad video: plays only on the ad page, pauses when a route covers it, resumes on uncover, disposes on leave', (t) async {
     await mockNetworkImagesFor(() async {
-      await t.pumpWidget(app(StoryViewerScreen(initialGroup: 2, groups: [grp('A'), grp('B'), grp('C')])));
+      await t.pumpWidget(app(StoryViewerScreen(initialGroup: 0, groups: [grp('A'), grp('B'), grp('C')])));
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
       for (var i = 0; i < 8; i++) {
         await t.runAsync(() => Future.delayed(const Duration(milliseconds: 150)));
         await pp(t, const Duration(milliseconds: 100));
       }
-      // viewer shows group C: its offscreen neighbor ad is not built, no player
+      // viewer shows group A: its offscreen neighbor ad is not built, no player
       expect(fake.urls, isEmpty);
 
       // swipe to the ad page (page transition)
@@ -107,7 +107,7 @@ void main() {
       await pp(t, const Duration(milliseconds: 400));
       expect(fake.playingNow.length, 1);
 
-      // swipe back to group C: ad page leaves, player disposed
+      // swipe back to group A: ad page leaves, player disposed
       await t.fling(find.byType(PageView), const Offset(600, 0), 2000);
       await pp(t, const Duration(milliseconds: 100));
       await pp(t, const Duration(milliseconds: 600));
