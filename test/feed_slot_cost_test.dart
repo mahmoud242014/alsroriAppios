@@ -214,4 +214,61 @@ void main() {
     await t.pump(const Duration(seconds: 12));
     t.takeException();
   });
+
+  testWidgets('reacting on one card rebuilds that card, not its siblings', (t) async {
+    t.view.physicalSize = const Size(800, 1400);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    PostCard.reactRequest = (id, r) async => 200;
+    final log = <String>[];
+    final original = debugPrint;
+    await mockNetworkImagesFor(() async {
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          feedProvider.overrideWith(_Feed.new),
+          storiesProvider.overrideWith((ref) async => []),
+          feedAdsProvider.overrideWithValue(const <Map>[]),
+          userProvider.overrideWith(_U.new),
+        ],
+        child: EasyLocalization(
+          supportedLocales: const [Locale('en', 'US')],
+          path: 'assets/translations',
+          assetLoader: const _Disk(),
+          fallbackLocale: const Locale('en', 'US'),
+          startLocale: const Locale('en', 'US'),
+          child: Builder(builder: (c) {
+            final router = _R();
+            return MaterialApp.router(
+              locale: c.locale,
+              supportedLocales: c.supportedLocales,
+              localizationsDelegates: c.localizationDelegates,
+              routerConfig: router.config(),
+            );
+          }),
+        ),
+      ));
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+        await t.pump(const Duration(milliseconds: 300));
+        t.takeException();
+      }
+      final cards = find.byKey(const Key('post_react_button'));
+      expect(cards.evaluate().length, greaterThan(1), reason: 'several cards are on screen');
+      debugPrint = (String? m, {int? wrapWidth}) => log.add(m ?? '');
+      debugPrintRebuildDirtyWidgets = true;
+      await t.tap(cards.first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      debugPrintRebuildDirtyWidgets = false;
+      debugPrint = original;
+    });
+    final cardBuilds = log.where((l) => l.contains('PostCard')).length;
+    // ignore: avoid_print
+    print('POSTREACT card_builds=$cardBuilds');
+    expect(cardBuilds, lessThanOrEqualTo(2),
+        reason: 'a reaction on one card must not rebuild every card on screen');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 12));
+    t.takeException();
+  });
 }
