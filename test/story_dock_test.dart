@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/story_viewer_screen.dart';
+import 'package:alsrori_app/screens/feed/money_gifts.dart' show moneyStatusFetcher;
 import 'package:alsrori_app/widgets/root_dock_overlay.dart';
 import 'package:alsrori_app/providers/system_provider.dart';
 import 'package:alsrori_app/screens/conversation/components/chat_composer.dart';
@@ -79,6 +80,9 @@ void main() {
   }
 
   testWidgets('story viewer with the floating bar reserved below it, Arabic 320 px', (t) async {
+    final savedMoney = moneyStatusFetcher;
+    moneyStatusFetcher = (p) async => {'statusCode': 200, 'body': {'data': {'story_reply_app_enabled': 1}}};
+    addTearDown(() => moneyStatusFetcher = savedMoney);
     t.view.physicalSize = const Size(960, 1700);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
