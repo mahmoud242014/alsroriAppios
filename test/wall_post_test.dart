@@ -6,10 +6,12 @@ import 'package:alsrori_app/screens/feed/money_gifts.dart';
 import 'package:alsrori_app/screens/feed/post_composer_screen.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
+import 'support/highlights_stub.dart';
 
 Map<String, dynamic> ok(Map data) => {'statusCode': 200, 'body': {'data': data}};
 
 void main() {
+  setUp(() => stubHighlights());
   test('flags parse: closed unless both switches are on; unreadable is closed', () {
     expect(MoneyStatus.fromBody(ok({'posts_ext_enabled': 1, 'wall_posts_enabled': 1})).wallPosts, isTrue);
     expect(MoneyStatus.fromBody(ok({'posts_ext_enabled': 1, 'wall_posts_enabled': 0})).wallPosts, isFalse);
