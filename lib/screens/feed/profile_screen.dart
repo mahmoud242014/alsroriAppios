@@ -498,7 +498,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               (p['user_picture'] ?? '').toString().isEmpty
                                   ? null
                                   : CachedNetworkImageProvider(
-                                      p['user_picture'].toString()),
+                                      p['user_picture'].toString(),
+                                      maxWidth: 192),
                         ),
                       ),
                     ),
