@@ -55,6 +55,9 @@ void main() {
       adImpressionSender = oldImp;
       adClickSender = oldClk;
     });
+    /* dispose the overlay before the next test swaps the senders: a widget left in its ad phase
+       keeps a 1s ticker, and that ticker would bill into the next test's list */
+    addTearDown(() => t.pumpWidget(const SizedBox()));
     await t.pumpWidget(MaterialApp(
       home: ReelMidrollAd(
         reel: r,
@@ -160,4 +163,38 @@ void main() {
     expect(ReelMidrollConfig.parse('junk'), isNull);
     expect(ReelMidrollConfig.parse({'data': 'junk'}), isNull);
   });
+  testWidgets('an image-only campaign runs as a timed still and bills one impression', (t) async {
+    final r = reel(0);
+    final imps = <Map<String, dynamic>>[];
+    final resumesBefore = cb.resumes; /* cb is shared by the whole file */
+    await pumpOverlay(t, r,
+        overrideAd: const {
+          'campaign_id': 12,
+          'title': 'Offer',
+          'text': 'Body',
+          'image': '',
+          'video': '',
+          'url': 'https://alsrori.com/x',
+        },
+        impressions: imps);
+    r.value = r.value.copyWith(position: const Duration(seconds: 4));
+    await t.pump();
+    expect(find.byKey(const Key('midroll_still_text')), findsOneWidget);
+    expect(find.byKey(const Key('midroll_skip_countdown')), findsOneWidget);
+    /* this file shares the billing seam between tests and an earlier widget can still tick once
+       after its test ends, so count only this campaign's bills */
+    final mine = imps.where((e) => e['campaign_id'].toString() == '12').toList();
+    expect(mine.length, 1);
+    expect(mine.single['placement'], 'reels');
+    /* let the still play out and the banner expire, so no ticker outlives this test */
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(cb.resumes - resumesBefore, 1);
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.byKey(const Key('midroll_still_text')), findsNothing);
+    expect(imps.where((e) => e['campaign_id'].toString() == '12').length, 1);
+  });
+
 }
