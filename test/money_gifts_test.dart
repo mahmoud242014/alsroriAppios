@@ -5,6 +5,7 @@ import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/money_gifts.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
 import 'package:alsrori_app/screens/feed/wallet_actions.dart';
+import 'support/highlights_stub.dart';
 
 final _eventIdRe = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
 
@@ -113,6 +114,7 @@ void main() {
     final oldFetch = giftsFetcher;
 
     setUp(() {
+    stubHighlights();
       calls = [];
       reply = {
         'statusCode': 200,
