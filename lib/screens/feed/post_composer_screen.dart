@@ -12,6 +12,7 @@ import '../../providers/feed_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/upload_dedupe.dart';
 
 /// Reads and the publish write of the composer. Replaceable in tests.
 Future<Map<String, dynamic>> Function(String endpoint, {String? method, Map<String, dynamic>? body}) composerApi =
@@ -25,6 +26,15 @@ Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic> quer
 /// New post: text and up to 10 photos, published on the viewer's own timeline.
 /// Audience: public / friends / only me, offered only when the site lets users
 /// choose (feed/modules audience_choice); otherwise the site forces public.
+/// Test seam: returns the picked video instead of opening the gallery. Null in the app.
+Future<XFile?> Function(String kind)? composerVideoPicker;
+
+/// Test seam: performs the chunked video upload. Null in the app (the site's data/upload handler).
+Future<String> Function(File file, String kind)? composerVideoUploader;
+
+/// Test seam: extracts and uploads the poster frame. Null in the app.
+Future<String?> Function(File video)? composerVideoPoster;
+
 class PostComposerScreen extends ConsumerStatefulWidget {
   /// Optional quick action chosen on the feed: 'photo', 'video' or 'poll'.
   final String? initialAction;
@@ -297,7 +307,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   List<String> get _pollOptions => [for (final c in _pollCtl) if (c.text.trim().isNotEmpty) c.text.trim()];
 
   Future<void> _pickVideo(String kind) async {
-    final f = await _picker.pickVideo(source: ImageSource.gallery);
+    final seam = composerVideoPicker;
+    final f = seam != null ? await seam(kind) : await _picker.pickVideo(source: ImageSource.gallery);
     if (f == null || !mounted) return;
     setState(() {
       _video = File(f.path);
@@ -311,6 +322,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   /// Chunked upload through the site's own data/upload handler (type video|reel).
   /// Returns the stored source the publish call must reference.
   Future<String> _uploadVideo(File f, String type) async {
+    final seam = composerVideoUploader;
+    if (seam != null) return seam(f, type);
     try {
       return await uploadChunked(
         file: f,
@@ -328,6 +341,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   /// Poster frame for the video, uploaded as a photo the publish call can reference.
   /// A failure here never blocks posting: the host's ffmpeg (when on) makes one instead.
   Future<String?> _uploadPoster(File video) async {
+    final seam = composerVideoPoster;
+    if (seam != null) return seam(video);
     if (kIsWeb) return null;
     try {
       final path = await VideoThumbnail.thumbnailFile(
@@ -364,6 +379,12 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     try {
       final sources = <String>[];
       for (final file in _photos) {
+        final hit = await checkUploaded(file, 'photos');
+        if (hit != null && hit.found) {
+          sources.add(hit.src);
+          if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
+          continue;
+        }
         final up = await sendAPIRequest(
           'data/upload',
           method: 'UPLOAD',
@@ -384,8 +405,17 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
       String? videoSource;
       String? thumbSource;
       if (_video != null) {
-        videoSource = await _uploadVideo(_video!, _videoKind);
-        thumbSource = await _uploadPoster(_video!);
+        /* the site keeps uploads by sha256: if it already holds this file, skip the upload and
+           publish straight to the stored source (and the poster it made, when it has one) */
+        final hit = await checkUploaded(_video!, _videoKind);
+        if (hit != null && hit.found) {
+          videoSource = hit.src;
+          thumbSource = hit.thumbnail.isNotEmpty ? hit.thumbnail : await _uploadPoster(_video!);
+          if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
+        } else {
+          videoSource = await _uploadVideo(_video!, _videoKind);
+          thumbSource = await _uploadPoster(_video!);
+        }
       }
       final response = await composerApi('feed/post/publish', method: 'POST', body: {
         'message': _controller.text.trim(),
@@ -417,11 +447,16 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         /* 5xx and anything else: the post may exist now, so say so instead of "failed" */
         throw const _UnconfirmedPublish();
       }
-      final pending = response['body']?['data']?['pending_approval'] == true;
-      final scheduled = _schedAt != null && response['body']?['data']?['scheduled'] != false;
+      final data = response['body']?['data'];
+      final pending = data?['pending_approval'] == true;
+      final scheduled = _schedAt != null && data?['scheduled'] != false;
+      /* a 200 is not the whole story for a video: the server accepts the post while it is still
+         converting and answers processing=true, and nothing but the author's own view shows it
+         until that clears. Say that instead of a plain success. */
+      final processing = data is Map && isProcessingPost(Map<String, dynamic>.from(data));
       ref.invalidate(feedProvider);
       if (!mounted) return;
-      Navigator.of(context).pop(pending ? 'pending' : scheduled ? 'scheduled' : 'ok');
+      Navigator.of(context).pop(pending ? 'pending' : processing ? 'processing' : scheduled ? 'scheduled' : 'ok');
     } catch (e) {
       if (!mounted) return;
       setState(() {
