@@ -11,6 +11,7 @@ import '../../../routes/router.gr.dart';
 import '../../../utilities/accounts.dart';
 import '../../../utilities/signin_outcome.dart';
 import '../../../widgets/lockout_notice.dart';
+import '../../../widgets/sign_in_attempts_hint.dart';
 import '../../../providers/user_provider.dart';
 import '../../../utilities/functions.dart';
 import '../../../widgets/snackbar.dart';
@@ -31,6 +32,9 @@ class _SignInFormState extends ConsumerState<SignInForm> {
   // set only when the site says the account is locked out; the button waits it out
   Duration? lockout;
   String lockoutMessage = '';
+  // the site counts wrong passwords and locks the account after the fifth one; this only mirrors
+  // that count to warn before it happens, and a successful sign-in clears it
+  int wrongAttempts = 0;
 
   @override
   void dispose() {
@@ -91,6 +95,9 @@ class _SignInFormState extends ConsumerState<SignInForm> {
             child: Text(tr("Forgotten password?")),
           ),
           const SizedBox(height: 10),
+          // Tries left before the site locks the account out
+          if (wrongAttempts >= 2 && lockout == null)
+            SignInAttemptsHint(triesLeft: 5 - wrongAttempts),
           // A locked-out account waits here instead of hammering the sign-in route
           if (lockout != null)
             LockoutNotice(
@@ -129,6 +136,7 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                 final outcome = readSignInOutcome(response['statusCode'], response['body']);
                 switch (outcome.kind) {
                   case SignInKind.ok:
+                    wrongAttempts = 0;
                     // save the account; another signed-in account keeps its own token
                     await addAccount(
                       user: Map<String, dynamic>.from(response['body']['data']['user']),
@@ -138,6 +146,7 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                     goHome(ref, context: context);
                     break;
                   case SignInKind.twoFactor:
+                    wrongAttempts = 0;
                     context.router.push(
                       TwoFactorAuthRoute(
                         userId: response['body']['data']['user_id'],
@@ -161,6 +170,14 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                     }
                     break;
                   case SignInKind.invalidCredentials:
+                    // the site counts these; the fifth one starts the lockout, so warn before it
+                    setState(() => wrongAttempts += 1);
+                    ScaffoldMessenger.of(context)
+                      ..removeCurrentSnackBar()
+                      ..showSnackBar(
+                        snackBarError(outcome.message),
+                      );
+                    break;
                   case SignInKind.other:
                     ScaffoldMessenger.of(context)
                       ..removeCurrentSnackBar()
