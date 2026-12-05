@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
-import 'feed_screen.dart' show PostCard;
+import '../../widgets/post_card.dart' show PostCard;
 import 'post_detail_screen.dart';
 import 'profile_screen.dart';
 import 'space_screen.dart';
