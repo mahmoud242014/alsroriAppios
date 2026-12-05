@@ -50,7 +50,8 @@ class AdCard extends StatelessWidget {
               radius: 20,
               backgroundImage: (ad['advertiser_picture'] ?? '').toString().isEmpty
                   ? null
-                  : CachedNetworkImageProvider(ad['advertiser_picture'].toString()),
+                  : CachedNetworkImageProvider(ad['advertiser_picture'].toString(),
+                      maxWidth: 192), /* decode at avatar size, not at the photo's full size */
             ),
             title: Text((ad['advertiser_name'] ?? ad['title'] ?? '').toString(),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
