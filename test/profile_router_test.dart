@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/routes/router.gr.dart' show ConversationRoute, ConversationRouteArgs;
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
+import 'support/highlights_stub.dart';
 
 /// Real auto_route stack with the REAL generated ConversationRoute (name and args) and a stand-in
 /// page for it: proves the profile's default opener pushes the route the contacts list uses, with
@@ -26,6 +27,7 @@ class _R extends RootStackRouter {
 }
 
 void main() {
+  setUp(() => stubHighlights());
   testWidgets('profile Message pushes ConversationRoute with the user id and a complete header map', (t) async {
     seen = null;
     final r = _R();
