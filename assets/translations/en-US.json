@@ -937,5 +937,7 @@
   "Delete all notifications?": "Delete all notifications?",
   "All notifications deleted": "All notifications deleted",
   "Could not delete the notifications": "Could not delete the notifications",
-  "Delete All": "Delete All"
+  "Delete All": "Delete All",
+  "Store": "Store",
+  "Photos": "Photos"
 }
