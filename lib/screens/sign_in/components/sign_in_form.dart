@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Import App Files
 import '../../../routes/router.gr.dart';
 import '../../../utilities/accounts.dart';
+import '../../../utilities/signin_outcome.dart';
+import '../../../widgets/lockout_notice.dart';
 import '../../../providers/user_provider.dart';
 import '../../../utilities/functions.dart';
 import '../../../widgets/snackbar.dart';
@@ -26,6 +28,9 @@ class _SignInFormState extends ConsumerState<SignInForm> {
   final passwordController = TextEditingController();
   bool isPasswordObscure = true;
   bool isSubmitLoading = false;
+  // set only when the site says the account is locked out; the button waits it out
+  Duration? lockout;
+  String lockoutMessage = '';
 
   @override
   void dispose() {
@@ -86,9 +91,20 @@ class _SignInFormState extends ConsumerState<SignInForm> {
             child: Text(tr("Forgotten password?")),
           ),
           const SizedBox(height: 10),
+          // A locked-out account waits here instead of hammering the sign-in route
+          if (lockout != null)
+            LockoutNotice(
+              remaining: lockout!,
+              message: lockoutMessage,
+              onFinished: () {
+                if (mounted) setState(() => lockout = null);
+              },
+            ),
           // Submit
           ElevatedButton(
-            onPressed: () async {
+            onPressed: (lockout != null)
+                ? null
+                : () async {
               if (isSubmitLoading) return;
               if (formKey.currentState!.validate()) {
                 setState(() {
@@ -110,33 +126,48 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                 setState(() {
                   isSubmitLoading = false;
                 });
-                if (response['statusCode'] == 200) {
-                  // check if 2FA enabled
-                  if (response['body']['data']['2FA'] != null) {
-                    // navigate to the 2FA screen
+                final outcome = readSignInOutcome(response['statusCode'], response['body']);
+                switch (outcome.kind) {
+                  case SignInKind.ok:
+                    // save the account; another signed-in account keeps its own token
+                    await addAccount(
+                      user: Map<String, dynamic>.from(response['body']['data']['user']),
+                      token: response['body']['data']['token'],
+                    );
+                    ref.read(userProvider.notifier).set(response['body']['data']['user']);
+                    goHome(ref, context: context);
+                    break;
+                  case SignInKind.twoFactor:
                     context.router.push(
                       TwoFactorAuthRoute(
                         userId: response['body']['data']['user_id'],
                         method: response['body']['data']['method'],
                       ),
                     );
-                  } else {
-                    // save the token in the local storage
-                    await addAccount(
-                      user: Map<String, dynamic>.from(response['body']['data']['user']),
-                      token: response['body']['data']['token'],
-                    );
-                    // update user provider data
-                    ref.read(userProvider.notifier).set(response['body']['data']['user']);
-                    // navigate to the home screen
-                    goHome(ref, context: context);
-                  }
-                } else {
-                  ScaffoldMessenger.of(context)
-                    ..removeCurrentSnackBar()
-                    ..showSnackBar(
-                      snackBarError(response['body']['message']),
-                    );
+                    break;
+                  case SignInKind.lockedOut:
+                    // the site said the account is locked out. Hold the button for as long as it
+                    // named (a short backoff when it named nothing) and count it down visibly;
+                    // when it says the lockout is already over, only its message is worth showing.
+                    if (outcome.holdOff <= Duration.zero) {
+                      ScaffoldMessenger.of(context)
+                        ..removeCurrentSnackBar()
+                        ..showSnackBar(snackBarError(outcome.message));
+                    } else {
+                      setState(() {
+                        lockout = outcome.holdOff;
+                        lockoutMessage = outcome.message;
+                      });
+                    }
+                    break;
+                  case SignInKind.invalidCredentials:
+                  case SignInKind.other:
+                    ScaffoldMessenger.of(context)
+                      ..removeCurrentSnackBar()
+                      ..showSnackBar(
+                        snackBarError(outcome.message),
+                      );
+                    break;
                 }
               }
             },
