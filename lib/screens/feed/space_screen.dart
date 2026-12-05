@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/site_page_view.dart';
 import '../../widgets/post_engagement.dart';
 import 'feed_screen.dart' show PostCard;
 import 'post_composer_screen.dart';
@@ -219,6 +220,17 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 const SizedBox(height: 8),
                 for (final r in metaRuns) Text(r, style: const TextStyle(color: Colors.grey)),
                 if (eventCounts.isNotEmpty) Text(eventCounts, key: const Key('space_event_counts'), style: const TextStyle(color: Colors.grey)),
+                /* attendees and the rest of the event page exist only on the site: show the site's own page */
+                if (widget.type == 'event')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: TextButton.icon(
+                      key: const Key('space_event_attendees'),
+                      onPressed: () => openSitePage(context, 'events/${widget.id}', title: tr('Event on the site')),
+                      icon: const Icon(Icons.groups_outlined, size: 18),
+                      label: Text(tr('Attendees on the site')),
+                    ),
+                  ),
                 if ((info['description'] ?? '').toString().isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
                 /* contract D: page events carry read-only ticketing facts; the app never sells tickets */
