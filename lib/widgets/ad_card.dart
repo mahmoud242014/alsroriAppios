@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'ad_video.dart';
 import 'in_app_link.dart';
 import '../utilities/ad_billing.dart';
+import '../screens/feed/profile_screen.dart';
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
 /// app's own link viewer (never the system browser). Opening a link reports nothing: no view or click is sent to the site.
@@ -29,8 +30,10 @@ class AdCard extends StatefulWidget {
   final Map ad; // title, text, image, cta, advertiser_name, advertiser_picture
   final VoidCallback? onTap; // defaults to opening the campaign target
   final Widget Function(String url)? imageBuilder; // tests render offline images
+  /* Tapping the advertiser opens their profile (or their page); a caller can take over. */
+  final VoidCallback? onAdvertiserTap;
 
-  const AdCard({super.key, required this.ad, this.onTap, this.imageBuilder});
+  const AdCard({super.key, required this.ad, this.onTap, this.imageBuilder, this.onAdvertiserTap});
 
   @override
   State<AdCard> createState() => _AdCardState();
@@ -38,6 +41,8 @@ class AdCard extends StatefulWidget {
 
 class _AdCardState extends State<AdCard> {
   bool _impressionSent = false;
+  /* the site's ad video autoplays muted with a sound button; the card starts the same way */
+  bool _muted = true;
 
   String get _campaignId => (widget.ad['campaign_id'] ?? '').toString();
 
@@ -51,6 +56,32 @@ class _AdCardState extends State<AdCard> {
     if (_impressionSent || !mounted || _campaignId.isEmpty) return;
     _impressionSent = true;
     billAdImpression(campaignId: _campaignId, placement: 'newsfeed', eventId: newAdEventId());
+  }
+
+  bool get _verified => widget.ad['advertiser_verified'] == true;
+
+  int get _advertiserUserId => (widget.ad['advertiser_user_id'] as num?)?.toInt() ?? 0;
+
+  String get _advertiserUserName => (widget.ad['advertiser_user_name'] ?? '').toString();
+
+  String get _advertiserUrl => (widget.ad['advertiser_url'] ?? '').toString();
+
+  bool get _canOpenAdvertiser =>
+      widget.onAdvertiserTap != null || _advertiserUserName.isNotEmpty || _advertiserUrl.isNotEmpty;
+
+  /* Opening the advertiser is not a click on the ad: nothing is billed. */
+  void _openAdvertiser(BuildContext context) {
+    final custom = widget.onAdvertiserTap;
+    if (custom != null) {
+      custom();
+      return;
+    }
+    if (_advertiserUserName.isNotEmpty && _advertiserUserId > 0) {
+      Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => ProfileScreen(username: _advertiserUserName)));
+      return;
+    }
+    if (_advertiserUrl.isNotEmpty) openInApp(context, _advertiserUrl);
   }
 
   void _tap(BuildContext context) {
@@ -82,6 +113,7 @@ class _AdCardState extends State<AdCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ListTile(
+            onTap: _canOpenAdvertiser ? () => _openAdvertiser(context) : null,
             leading: CircleAvatar(
               radius: 20,
               backgroundImage: (ad['advertiser_picture'] ?? '').toString().isEmpty
@@ -89,8 +121,17 @@ class _AdCardState extends State<AdCard> {
                   : CachedNetworkImageProvider(ad['advertiser_picture'].toString(),
                       maxWidth: 192), /* decode at avatar size, not at the photo's full size */
             ),
-            title: Text((ad['advertiser_name'] ?? ad['title'] ?? '').toString(),
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            title: Row(children: [
+              Flexible(
+                child: Text((ad['advertiser_name'] ?? ad['title'] ?? '').toString(),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              if (_verified)
+                const Padding(
+                  padding: EdgeInsets.only(left: 4),
+                  child: Icon(Icons.verified, key: Key('ad_advertiser_verified'), size: 16, color: Color(0xFF1877F2)),
+                ),
+            ]),
             subtitle: Row(children: [
               Text(tr('Sponsored'), style: TextStyle(fontSize: 12, color: grey)),
               const SizedBox(width: 4),
@@ -114,8 +155,23 @@ class _AdCardState extends State<AdCard> {
                         : CachedNetworkImage(imageUrl: image, memCacheWidth: 1080, fit: BoxFit.cover, width: double.infinity)
                   else
                     Container(color: Colors.black),
-                  /* a video creative plays muted in the feed; the poster above stays as the fallback */
-                  AdVideo(key: ValueKey('ad-video-$video'), url: video, active: true, muted: true),
+                  /* the site's ad video: autoplay, muted, looping, with a sound button */
+                  AdVideo(key: ValueKey('ad-video-$video'), url: video, active: true, muted: _muted),
+                  PositionedDirectional(
+                    end: 8,
+                    bottom: 8,
+                    child: Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        key: const Key('ad_sound'),
+                        iconSize: 18,
+                        tooltip: tr(_muted ? 'Unmute' : 'Mute'),
+                        icon: Icon(_muted ? Icons.volume_off : Icons.volume_up, color: Colors.white),
+                        onPressed: () => setState(() => _muted = !_muted),
+                      ),
+                    ),
+                  ),
                 ]),
               ),
             )
