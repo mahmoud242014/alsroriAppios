@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:alsrori_app/widgets/feed_video_preview.dart';
 
 /// Records what the app asks the player to do. Simulated: no real decoding or network.
@@ -129,4 +130,91 @@ void main() {
     expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a card that never shows does no poster work', (t) async {
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    var posterCalls = 0;
+    FeedVideoPreview.posterLoader = (url) async {
+      posterCalls++;
+      return null;
+    };
+    addTearDown(() => FeedVideoPreview.posterLoader = (url) =>
+        VideoThumbnail.thumbnailFile(video: url, imageFormat: ImageFormat.JPEG, quality: 60));
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(children: const [
+          SizedBox(height: 3000),
+          SizedBox(height: 400, child: FeedVideoPreview(videoUrl: 'http://x.test/lazy.mp4')),
+        ]),
+      ),
+    ));
+    await settle(t);
+    expect(posterCalls, 0, reason: 'extracting a frame downloads the video; an offscreen card must not');
+  });
+
+  testWidgets('the poster is made once when the card shows and then reused', (t) async {
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    var posterCalls = 0;
+    FeedVideoPreview.posterLoader = (url) async {
+      posterCalls++;
+      return null;
+    };
+    addTearDown(() => FeedVideoPreview.posterLoader = (url) =>
+        VideoThumbnail.thumbnailFile(video: url, imageFormat: ImageFormat.JPEG, quality: 60));
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Column(children: const [
+          SizedBox(height: 400, child: FeedVideoPreview(videoUrl: 'http://x.test/shared.mp4')),
+          SizedBox(height: 400, child: FeedVideoPreview(videoUrl: 'http://x.test/shared.mp4')),
+        ]),
+      ),
+    ));
+    await settle(t);
+    expect(posterCalls, 1, reason: 'the second card with the same video reads the cached poster');
+  });
+
+
+  testWidgets('a slow poster load is not started twice while it is in flight', (t) async {
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    var posterCalls = 0;
+    final gate = Completer<String?>();
+    FeedVideoPreview.posterLoader = (url) {
+      posterCalls++;
+      return gate.future;
+    };
+    addTearDown(() => FeedVideoPreview.posterLoader = (url) =>
+        VideoThumbnail.thumbnailFile(video: url, imageFormat: ImageFormat.JPEG, quality: 60));
+    final sc = ScrollController();
+    addTearDown(sc.dispose);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(controller: sc, children: const [
+          SizedBox(height: 200),
+          SizedBox(height: 400, child: FeedVideoPreview(videoUrl: 'http://x.test/slow.mp4')),
+          SizedBox(height: 2000),
+        ]),
+      ),
+    ));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    sc.jumpTo(1200); /* the card leaves the screen while the poster is still loading */
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    sc.jumpTo(0); /* and comes back */
+    await t.pump();
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    gate.complete(null);
+    await settle(t);
+    expect(posterCalls, 1, reason: 'each extra visibility tick must not start another download');
+  });
+
 }
