@@ -5,6 +5,7 @@ import 'package:network_image_mock/network_image_mock.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/pokes_screen.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
+import 'support/highlights_stub.dart';
 
 final _eventIdRe = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
 
@@ -33,6 +34,7 @@ void main() {
   late Future<Map<String, dynamic>> Function(String, Map<String, dynamic>)
       savedPoke;
   setUp(() {
+    stubHighlights();
     savedFetch = pokesFetcher;
     savedPoke = poker;
   });
