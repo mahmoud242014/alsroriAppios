@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'ad_video.dart';
 import 'in_app_link.dart';
 import '../utilities/ad_billing.dart';
+import 'package:auto_route/auto_route.dart';
+import '../routes/router.gr.dart';
 import '../screens/feed/profile_screen.dart';
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
@@ -11,6 +13,18 @@ import '../screens/feed/profile_screen.dart';
 Future<bool> openAdTarget(Map ad, [BuildContext? context]) async {
   return openInApp(context, (ad['url'] ?? '').toString());
 }
+
+/// Opens the one-to-one chat with the advertiser. Replaceable in tests.
+Future<void> Function(BuildContext context, Map ad) adOpenChat = (context, ad) async {
+  await context.router.push(ConversationRoute(
+      userId: '${ad['advertiser_user_id']}',
+      user: {
+        'user_id': ad['advertiser_user_id'],
+        'user_name': ad['advertiser_user_name'],
+        'user_fullname': ad['advertiser_name'],
+        'user_picture': ad['advertiser_picture'],
+      }));
+};
 
 /// Text shown for the ad body: the feed module sends `description`.
 String adBody(Map ad) => (ad['text'] ?? ad['description'] ?? '').toString();
@@ -65,6 +79,13 @@ class _AdCardState extends State<AdCard> {
   String get _advertiserUserName => (widget.ad['advertiser_user_name'] ?? '').toString();
 
   String get _advertiserUrl => (widget.ad['advertiser_url'] ?? '').toString();
+
+  /* The site has no comments or likes on a plain ad, only a message to the advertiser, and it
+     says so with allow_messages. A post ad keeps the post's own engagement instead. */
+  int get _postId => (widget.ad['post_id'] as num?)?.toInt() ?? 0;
+
+  bool get _canMessage =>
+      _postId == 0 && _advertiserUserId > 0 && widget.ad['allow_messages'] == true;
 
   bool get _canOpenAdvertiser =>
       widget.onAdvertiserTap != null || _advertiserUserName.isNotEmpty || _advertiserUrl.isNotEmpty;
@@ -193,6 +214,14 @@ class _AdCardState extends State<AdCard> {
                 child: Text((ad['title'] ?? '').toString(),
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
+              if (_canMessage) ...[
+                const SizedBox(width: 12),
+                OutlinedButton(
+                  key: const Key('ad_message'),
+                  onPressed: () => adOpenChat(context, widget.ad),
+                  child: Text(tr('Send message')),
+                ),
+              ],
               if (cta.isNotEmpty) ...[
                 const SizedBox(width: 12),
                 FilledButton.tonal(key: const Key('ad_cta'), onPressed: tap, child: Text(cta)),
