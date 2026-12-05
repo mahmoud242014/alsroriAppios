@@ -6,7 +6,10 @@ import 'package:easy_localization/src/translations.dart' show Translations;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alsrori_app/widgets/ad_card.dart';
+import 'package:alsrori_app/widgets/post_engagement.dart' show postStateReader;
+import 'package:alsrori_app/screens/feed/feed_screen.dart' show PostCard;
 import 'package:alsrori_app/widgets/ad_video.dart';
 
 /// The advertiser part of a sponsored card: the picture the mapper supplies, the verified badge,
@@ -20,7 +23,7 @@ void main() {
     AdVideo.initTimeout = const Duration(milliseconds: 10);
   });
 
-  Widget app(Widget child) => MaterialApp(home: Scaffold(body: child));
+  Widget app(Widget child) => ProviderScope(child: MaterialApp(home: Scaffold(body: child)));
 
   testWidgets('a verified advertiser shows the badge, an unverified one does not', (t) async {
     await t.pumpWidget(app(AdCard(ad: {
@@ -141,5 +144,48 @@ void main() {
     await t.tap(find.byKey(const Key('ad_cta')));
     await t.pump();
     expect(openedPost, 9001);
+  });
+
+  testWidgets('a post ad shows the promoted post itself, not the ad creative', (t) async {
+    final saved = postStateReader;
+    postStateReader = (id) async => {
+          'post_id': 9001,
+          'user_id': 7,
+          'user_name': 'mahmoud',
+          'user_fullname': 'Mahmoud Ali',
+          'text': 'the promoted post body',
+          'time': '2h',
+        };
+    addTearDown(() => postStateReader = saved);
+    await t.pumpWidget(app(AdCard(ad: {
+      'title': 'Sale',
+      'text': 'Half price',
+      'post_id': 9001,
+      'advertiser_name': 'Mahmoud',
+      'advertiser_verified': true,
+    })));
+    for (var i = 0; i < 20 && find.byType(PostCard).evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(PostCard), findsOneWidget);
+    expect(find.byKey(const Key('ad_advertiser_verified')), findsOneWidget, reason: 'the sponsored header stays');
+    expect(find.byKey(const Key('ad_post')), findsOneWidget);
+    expect(find.text('Half price'), findsNothing, reason: 'the ad creative is replaced by the post');
+  });
+
+  testWidgets('a post ad whose post cannot be read keeps the ad creative', (t) async {
+    final saved = postStateReader;
+    postStateReader = (id) async => null;
+    addTearDown(() => postStateReader = saved);
+    await t.pumpWidget(app(AdCard(ad: {
+      'title': 'Sale',
+      'text': 'Half price',
+      'post_id': 9001,
+    })));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(PostCard), findsNothing);
+    expect(find.text('Half price'), findsOneWidget);
   });
 }
