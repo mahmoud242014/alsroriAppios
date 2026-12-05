@@ -22,6 +22,7 @@ import '../../providers/feed_provider.dart';
 import '../../providers/system_provider.dart';
 import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/pending_posts.dart';
 import 'story_composer_screen.dart';
 import 'post_composer_screen.dart';
 import 'profile_screen.dart';
@@ -101,7 +102,12 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
           itemCount: slots + 2,
           itemBuilder: (context, index) {
             if (index == 0)
-              return const Column(children: [PostComposerBar(), StoryTray()]);
+              return Column(children: [
+                const PostComposerBar(),
+                const StoryTray(),
+                for (final pending in ref.watch(pendingPostsProvider))
+                  PendingPostCard(key: ValueKey(pending.id), post: pending.post),
+              ]);
             final total = slots;
             final slot = index <= total ? feedPageSlotAt(pages, index - 1, showAds) : null;
             if (slot != null && slot.isAd)
@@ -434,6 +440,55 @@ List<String> postReactionTypes(Map post, String? mine) {
   }
 }
 
+/// The author's own placeholder for a post the server accepted but is still converting. The site
+/// hides such a post everywhere until it is ready, so without this the publish looks lost.
+class PendingPostCard extends StatelessWidget {
+  final Map<String, dynamic> post;
+  const PendingPostCard({super.key, required this.post});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = (post['text_plain'] ?? '').toString();
+    final grey = Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey.shade600;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      elevation: 0,
+      shape: const RoundedRectangleBorder(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.hourglass_top, size: 16, color: grey),
+            const SizedBox(width: 6),
+            Text((post['post_author_name'] ?? '').toString(),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(width: 8),
+            Container(
+              key: const Key('pending_post_label'),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8)),
+              child: Text(tr('Processing'),
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+          if (text.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(tr('It will show when it is ready.'),
+                style: TextStyle(fontSize: 12, color: grey)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// One newsfeed post: header, text, photos, counts, actions.
 class PostCard extends ConsumerStatefulWidget {
   final dynamic post;
@@ -687,21 +742,6 @@ class _PostCardState extends ConsumerState<PostCard> {
                     padding: EdgeInsets.only(left: 4),
                     child: Icon(Icons.verified,
                         size: 15, color: Color(0xFF1877F2)),
-                  ),
-                /* the author's own video, accepted but still converting: say so instead of
-                   showing it as if it were already live */
-                if (isProcessingPost(post))
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: Container(
-                      key: const Key('post_processing'),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(8)),
-                      child: Text(tr('Processing'),
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
-                    ),
                   ),
               ],
             ),
