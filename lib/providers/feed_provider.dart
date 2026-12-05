@@ -167,14 +167,26 @@ final profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, 
 /// offline previews only) supplies one fixture ad so the layout can be exercised.
 const _adsFixture = bool.fromEnvironment('FX_ADS_FIXTURE');
 
-/// Production ad serving for stories and reels, approved by the owner. ON unless the app is
-/// built with --dart-define=ADS_LIVE=false. The placement route (GET /feed/ads/placement) is
-/// free; impressions and clicks bill through feed/ads/impression and feed/ads/click with a
-/// unique event id per display or tap (the server dedupes it). The newsfeed placement stays
-/// off until feed cards get real visibility billing (ADS_FEED_LIVE), so no view campaign
-/// delivers unbilled there.
+/// Production ad serving for the feed, stories and reels, approved by the owner. ON unless the
+/// app is built with --dart-define=ADS_LIVE=false. The placement route (GET feed/ads/placement)
+/// is free; impressions and clicks bill through feed/ads/impression and feed/ads/click with a
+/// unique event id per display or tap (the server dedupes it).
 const _adsLive = bool.fromEnvironment('ADS_LIVE', defaultValue: true);
-const _adsFeedLive = bool.fromEnvironment('ADS_FEED_LIVE');
+
+/// The newsfeed placement. On by default: with it off the feed never asked the server for its
+/// ads, so a campaign created with "everywhere" never appeared on the home feed. The feed's ad
+/// card bills one impression per display, so the placement no longer delivers unbilled views.
+/// A build can still switch it off with --dart-define=ADS_FEED_LIVE=false.
+/// The compiled default for the newsfeed placement. It must be ON: a release built without any
+/// dart-define still has to request its feed ads, and a campaign set to "everywhere" then shows in
+/// the home feed as well as stories and reels. A build can still switch it off with
+/// --dart-define=ADS_FEED_LIVE=false.
+const bool adsFeedLiveDefault = bool.fromEnvironment('ADS_FEED_LIVE', defaultValue: true);
+bool adsFeedLive = adsFeedLiveDefault;
+
+/// GET feed/ads/placement for one placement. Replaceable in tests.
+Future<Map<String, dynamic>> Function(String place) placementAdFetcher =
+    (place) => sendAPIRequest('feed/ads/placement', queryParameters: {'place': place});
 
 class PlacementAdsNotifier extends Notifier<List<Map>> {
   final String place;
@@ -195,14 +207,14 @@ class PlacementAdsNotifier extends Notifier<List<Map>> {
       ];
     }
     if (!_adsLive) return const [];
-    if (place == 'newsfeed' && !_adsFeedLive) return const [];
+    if (place == 'newsfeed' && !adsFeedLive) return const [];
     Future.microtask(_load);
     return const [];
   }
 
   Future<void> _load() async {
     try {
-      final r = await sendAPIRequest('feed/ads/placement', queryParameters: {'place': place});
+      final r = await placementAdFetcher(place);
       if (r['statusCode'] != 200) return;
       state = mapPlacementAds(r['body']['data']);
     } catch (_) {
