@@ -112,11 +112,12 @@ void main() {
       for (final r in storyReactionTypes) {
         expect(find.byKey(Key('story_react_$r')), findsOneWidget);
       }
-      expect(find.byKey(const Key('story_reply_box')), findsOneWidget, reason: 'reply box on someone else\'s story');
+      expect(find.byKey(const Key('story_message_pill')), findsOneWidget,
+          reason: 'reply pill on someone else\'s story');
       await close(t);
       await open(t, mine([32]));
       expect(find.byKey(const Key('story_react_like')), findsNothing);
-      expect(find.byKey(const Key('story_reply_box')), findsNothing, reason: 'no reply box on my own story');
+      expect(find.byKey(const Key('story_message_pill')), findsNothing, reason: 'no reply pill on my own story');
       moneyStatusFetcher = savedStatus;
       await close(t);
     });
@@ -149,6 +150,8 @@ void main() {
     };
     await mockNetworkImagesFor(() async {
       await open(t, mine([51], me: false));
+      await t.ensureVisible(find.byKey(const Key('story_react_wow')));
+      await t.pump();
       await t.tap(find.byKey(const Key('story_react_wow')));
       await settle(t);
       expect(find.text('Story not found'), findsOneWidget);
@@ -157,6 +160,8 @@ void main() {
       throwIt = true;
       ScaffoldMessenger.of(t.element(find.byType(Scaffold).first)).hideCurrentSnackBar();
       await settle(t);
+      await t.ensureVisible(find.byKey(const Key('story_react_sad')));
+      await t.pump();
       await t.tap(find.byKey(const Key('story_react_sad')));
       await settle(t);
       await t.pump(const Duration(seconds: 6));
