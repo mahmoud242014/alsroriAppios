@@ -94,15 +94,16 @@ void main() {
     await finish(t);
   });
 
-  testWidgets('with an ad from the newsfeed placement: one sponsored card after the 5th video, all 6 videos kept', (t) async {
+  testWidgets('with an ad from the newsfeed placement: a sponsored card after every 3rd video, all 6 videos kept', (t) async {
     await show(t, ads: const [_ad]);
-    expect(find.byType(AdCard), findsOneWidget);
+    /* the site's feed cadence: one campaign card after the 3rd and 6th post */
+    expect(find.byType(AdCard), findsNWidgets(2));
     for (var i = 1; i <= 6; i++) {
       expect(find.text('video $i'), findsOneWidget);
     }
-    final adY = t.getTopLeft(find.byKey(const Key('video_list_ad'))).dy;
-    expect(adY, greaterThan(t.getTopLeft(find.text('video 5')).dy));
-    expect(adY, lessThan(t.getTopLeft(find.text('video 6')).dy));
+    final firstAdY = t.getTopLeft(find.byType(AdCard).first).dy;
+    expect(firstAdY, greaterThan(t.getTopLeft(find.text('video 3')).dy));
+    expect(firstAdY, lessThan(t.getTopLeft(find.text('video 4')).dy));
     await finish(t);
   });
 
