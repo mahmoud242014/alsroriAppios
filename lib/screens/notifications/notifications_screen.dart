@@ -154,7 +154,7 @@ class _NotificationRow extends StatelessWidget {
     final base = theme.textTheme.bodyMedium?.color;
     final avatar = imageBuilder != null
         ? imageBuilder!(pic, 56)
-        : CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic));
+        : CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192));
     return Material(
       color: unread ? primary.withValues(alpha: 0.10) : Colors.transparent,
       child: InkWell(
