@@ -95,7 +95,12 @@ class ReelMidrollSession {
 ///
 /// The site's once_per_campaign_per_session decides whether a campaign that already played this
 /// session may play again: with the flag on, shown campaigns are skipped; with it off, every
-/// campaign with media is eligible again. A campaign needs an id and some media to run.
+/// eligible campaign is offered again.
+///
+/// A campaign no longer needs a video creative. The site lets a campaign carry an image, or be
+/// post-backed, and it is still eligible for every placement it was approved for; the reel slot
+/// shows it as a timed still for ad_duration with the same countdown, skip and billing. So the
+/// only things that disqualify a campaign here are a missing id and having nothing to show at all.
 Map? pickMidrollAd(
   List<Map> ads, {
   required bool oncePerSession,
@@ -103,10 +108,16 @@ Map? pickMidrollAd(
 }) {
   for (final a in ads) {
     final id = (a['campaign_id'] ?? '').toString();
-    final hasMedia = (a['video'] ?? '').toString().isNotEmpty || (a['image'] ?? '').toString().isNotEmpty;
-    if (id.isEmpty || !hasMedia) continue;
+    if (id.isEmpty || !hasAdCreative(a)) continue;
     if (oncePerSession && shown(id)) continue;
     return a;
   }
   return null;
 }
+
+/// Whether a mapped campaign has anything to put on screen: a video, an image, or text.
+bool hasAdCreative(Map a) =>
+    (a['video'] ?? '').toString().isNotEmpty ||
+    (a['image'] ?? '').toString().isNotEmpty ||
+    (a['title'] ?? '').toString().isNotEmpty ||
+    (a['text'] ?? '').toString().isNotEmpty;
