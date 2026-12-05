@@ -110,7 +110,8 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                         final viewer = viewers[index];
                         return ListTile(
                           leading: CircleAvatar(
-                            backgroundImage: CachedNetworkImageProvider(viewer['user_picture']?.toString() ?? ''),
+                            backgroundImage: CachedNetworkImageProvider(viewer['user_picture']?.toString() ?? '',
+                                maxWidth: 192),
                           ),
                           title: Row(
                             children: [
