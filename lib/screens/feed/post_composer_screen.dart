@@ -13,6 +13,7 @@ import '../../providers/user_provider.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
+import '../../utilities/pending_posts.dart';
 
 /// Reads and the publish write of the composer. Replaceable in tests.
 Future<Map<String, dynamic>> Function(String endpoint, {String? method, Map<String, dynamic>? body}) composerApi =
@@ -366,6 +367,19 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     }
   }
 
+  /// The site converts a video before it shows it anywhere, so a processing publish is followed by
+  /// two refreshes: soon enough to catch a fast conversion, and once more before the placeholder
+  /// expires. The container outlives this screen, so the timers are not tied to the composer.
+  void _refreshSoon(ProviderContainer container) {
+    for (final after in const [Duration(seconds: 10), Duration(seconds: 25)]) {
+      Future<void>.delayed(after, () {
+        try {
+          container.invalidate(feedProvider);
+        } catch (_) {/* nothing to refresh */}
+      });
+    }
+  }
+
   Future<void> _publish() async {
     if (!_canPost) return;
     if (_schedAt != null && !_schedAt!.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
@@ -454,8 +468,21 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
          converting and answers processing=true, and nothing but the author's own view shows it
          until that clears. Say that instead of a plain success. */
       final processing = data is Map && isProcessingPost(Map<String, dynamic>.from(data));
+      if (processing) {
+        /* the site hides a converting post everywhere, its author included, so leave a placeholder
+           on this device that disappears on its own once the real post shows up */
+        final user = ref.read(userProvider);
+        ref.read(pendingPostsProvider.notifier).add({
+          'text_plain': _controller.text.trim(),
+          'post_type': _video != null ? _videoKind : (_photos.isNotEmpty ? 'photos' : 'text'),
+          'time': DateTime.now().toUtc().toString().split('.').first,
+          'post_author_name': (user['user_fullname'] ?? '').toString(),
+          'post_author_picture': (user['user_picture'] ?? '').toString(),
+        });
+      }
       ref.invalidate(feedProvider);
       if (!mounted) return;
+      if (processing) _refreshSoon(ProviderScope.containerOf(context, listen: false));
       Navigator.of(context).pop(pending ? 'pending' : processing ? 'processing' : scheduled ? 'scheduled' : 'ok');
     } catch (e) {
       if (!mounted) return;
