@@ -267,7 +267,8 @@ class PostComposerBar extends ConsumerWidget {
                     radius: 20,
                     backgroundImage: picture.isEmpty
                         ? null
-                        : CachedNetworkImageProvider(picture)),
+                        : CachedNetworkImageProvider(picture,
+                            maxWidth: 192)), /* decode at avatar size, not at the photo's full size */
                 const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
@@ -618,7 +619,8 @@ class _PostCardState extends ConsumerState<PostCard> {
             leading: CircleAvatar(
               radius: 20,
               backgroundImage: CachedNetworkImageProvider(
-                  post['post_author_picture']?.toString() ?? ''),
+                  post['post_author_picture']?.toString() ?? '',
+                  maxWidth: 192), /* decode at avatar size, not at the photo's full size */
             ),
             title: Row(
               children: [
