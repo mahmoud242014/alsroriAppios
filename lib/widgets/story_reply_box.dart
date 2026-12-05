@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/feed/money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 import '../utilities/functions.dart';
+import 'story_chrome.dart' show StoryReplySheet;
 
 /// POST feed/story/reply {media_id | story_id, message, event_id}. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body) storyReplyApi =
@@ -19,6 +20,16 @@ String _newEventId() {
   return 'sr_${DateTime.now().millisecondsSinceEpoch}_${List.generate(10, (_) => abc[r.nextInt(abc.length)]).join()}';
 }
 
+/// Whether the site lets people reply to stories at all (GET feed/money/status carries the switch).
+/// An unreadable answer counts as off, so the reply control stays hidden.
+Future<bool> storyReplyEnabled() async {
+  try {
+    return MoneyStatus.fromBody(await moneyStatusFetcher('feed/money/status')).storyReply;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Reply box under someone else's story. The reply goes to the story owner as a chat message
 /// (the site creates or reuses the 1:1 conversation). Shown only when GET feed/money/status says
 /// story_reply_app_enabled is 1; unreadable counts as off. The site's message is shown on a 400.
@@ -31,7 +42,28 @@ class StoryReplyBox extends StatefulWidget {
   final ValueChanged<bool>? onFocusChanged;
   /// Called once the site switch is known, so the page can make room for the box only when it shows.
   final ValueChanged<bool>? onEnabled;
-  const StoryReplyBox({super.key, required this.mediaId, this.storyId = 0, this.onFocusChanged, this.onEnabled});
+  /// Renders the reply sheet the viewer opens from the message pill instead of the inline field.
+  final bool sheet;
+  /// Whose story it is, for the sheet's privacy line.
+  final String name;
+  /// The author's own avatar, for the sheet's field.
+  final String avatarUrl;
+  /// Set when the caller already read the site switch, so the box does not ask twice.
+  final bool? enabledOverride;
+  /// Called once the site confirms the reply, so a sheet presentation can close itself.
+  final VoidCallback? onSent;
+  const StoryReplyBox({
+    super.key,
+    required this.mediaId,
+    this.storyId = 0,
+    this.onFocusChanged,
+    this.onEnabled,
+    this.sheet = false,
+    this.name = '',
+    this.avatarUrl = '',
+    this.enabledOverride,
+    this.onSent,
+  });
 
   @override
   State<StoryReplyBox> createState() => _StoryReplyBoxState();
@@ -53,10 +85,13 @@ class _StoryReplyBoxState extends State<StoryReplyBox> {
   }
 
   Future<void> _load() async {
-    var on = false;
-    try {
-      on = MoneyStatus.fromBody(await moneyStatusFetcher('feed/money/status')).storyReply;
-    } catch (_) {}
+    final known = widget.enabledOverride;
+    if (known != null) {
+      _enabled = known;
+      widget.onEnabled?.call(known);
+      return;
+    }
+    final on = await storyReplyEnabled();
     if (mounted) {
       setState(() => _enabled = on);
       widget.onEnabled?.call(on);
@@ -89,6 +124,10 @@ class _StoryReplyBoxState extends State<StoryReplyBox> {
   Future<void> _send() async {
     final msg = _text.text.trim();
     if (_sending || msg.isEmpty) return;
+    await _sendText(msg);
+  }
+
+  Future<void> _sendText(String msg) async {
     setState(() => _sending = true);
     /* the same text keeps its event id after an unknown outcome; edited text is a new message */
     if (_eventId == null || _eventText != msg) {
@@ -123,6 +162,7 @@ class _StoryReplyBoxState extends State<StoryReplyBox> {
       _eventText = null;
       _focus.unfocus();
       _toast(tr('Reply sent'));
+      widget.onSent?.call();
     } else if (err != null) {
       _eventId = null; /* the site refused it, nothing was stored */
       _eventText = null;
@@ -135,6 +175,18 @@ class _StoryReplyBoxState extends State<StoryReplyBox> {
   @override
   Widget build(BuildContext context) {
     if (!_enabled) return const SizedBox.shrink();
+    if (widget.sheet) {
+      /* the viewer's sheet: same gating, same send path, same event id, presented over the story */
+      return StoryReplySheet(
+        name: widget.name,
+        avatarUrl: widget.avatarUrl,
+        controller: _text,
+        focusNode: _focus,
+        sending: _sending,
+        onEmoji: _sendText,
+        onSend: _sendText,
+      );
+    }
     return Container(
       key: const Key('story_reply_box'),
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
