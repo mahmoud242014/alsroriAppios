@@ -91,6 +91,10 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
+    /* the publish answers processing=true, which schedules the two refresh timers */
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(seconds: 10));
+    }
   }
 
   testWidgets('a file the site already holds is published from its stored source, no upload', (t) async {
