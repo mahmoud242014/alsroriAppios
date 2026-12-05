@@ -47,7 +47,8 @@ class SharedPostOrigin extends StatelessWidget {
                 CircleAvatar(
                   radius: 16,
                   backgroundImage: CachedNetworkImageProvider(
-                      origin['post_author_picture']?.toString() ?? ''),
+                      origin['post_author_picture']?.toString() ?? '',
+                      maxWidth: 192), /* decode at avatar size, not at the photo's full size */
                 ),
                 const SizedBox(width: 8),
                 Expanded(
