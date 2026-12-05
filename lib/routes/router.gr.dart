@@ -694,6 +694,7 @@ class StoryViewerRoute extends _i30.PageRouteInfo<StoryViewerRouteArgs> {
     _i31.Key? key,
     required int initialGroup,
     required List<dynamic> groups,
+    int? initialPage,
     List<_i30.PageRouteInfo>? children,
   }) : super(
           StoryViewerRoute.name,
@@ -701,6 +702,7 @@ class StoryViewerRoute extends _i30.PageRouteInfo<StoryViewerRouteArgs> {
             key: key,
             initialGroup: initialGroup,
             groups: groups,
+            initialPage: initialPage,
           ),
           initialChildren: children,
         );
@@ -715,6 +717,7 @@ class StoryViewerRoute extends _i30.PageRouteInfo<StoryViewerRouteArgs> {
         key: args.key,
         initialGroup: args.initialGroup,
         groups: args.groups,
+        initialPage: args.initialPage,
       );
     },
   );
@@ -725,6 +728,7 @@ class StoryViewerRouteArgs {
     this.key,
     required this.initialGroup,
     required this.groups,
+    this.initialPage,
   });
 
   final _i31.Key? key;
@@ -733,9 +737,11 @@ class StoryViewerRouteArgs {
 
   final List<dynamic> groups;
 
+  final int? initialPage;
+
   @override
   String toString() {
-    return 'StoryViewerRouteArgs{key: $key, initialGroup: $initialGroup, groups: $groups}';
+    return 'StoryViewerRouteArgs{key: $key, initialGroup: $initialGroup, groups: $groups, initialPage: $initialPage}';
   }
 
   @override
@@ -744,6 +750,7 @@ class StoryViewerRouteArgs {
     if (other is! StoryViewerRouteArgs) return false;
     return key == other.key &&
         initialGroup == other.initialGroup &&
+        initialPage == other.initialPage &&
         const _i32.ListEquality<dynamic>().equals(groups, other.groups);
   }
 
@@ -751,6 +758,7 @@ class StoryViewerRouteArgs {
   int get hashCode =>
       key.hashCode ^
       initialGroup.hashCode ^
+      initialPage.hashCode ^
       const _i32.ListEquality<dynamic>().hash(groups);
 }
 
