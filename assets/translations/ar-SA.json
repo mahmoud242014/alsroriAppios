@@ -1064,5 +1064,6 @@
   "Delete all notifications?": "حذف كل الإشعارات؟",
   "All notifications deleted": "تم حذف كل الإشعارات",
   "Could not delete the notifications": "تعذّر حذف الإشعارات",
-  "Delete All": "حذف الكل"
+  "Delete All": "حذف الكل",
+  "Store": "المتجر"
 }
