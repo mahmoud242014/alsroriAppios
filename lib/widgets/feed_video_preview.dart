@@ -22,6 +22,12 @@ class FeedVideoPreview extends StatefulWidget {
   @visibleForTesting
   static Duration initTimeout = const Duration(seconds: 10);
 
+  /// Test seam: how a missing poster is produced. The real one downloads the video and pulls a
+  /// frame, so it is only run once the card is actually on screen (see _onVisibility).
+  @visibleForTesting
+  static Future<String?> Function(String url) posterLoader = (url) =>
+      VideoThumbnail.thumbnailFile(video: url, imageFormat: ImageFormat.JPEG, quality: 60);
+
   @override
   State<FeedVideoPreview> createState() => _FeedVideoPreviewState();
 }
@@ -34,11 +40,12 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
   int _attempts = 0;
   String? _posterFile;
   static final Map<String, String?> _posterCache = {};
+  static final Map<String, Future<String?>> _posterInflight = {};
 
   @override
   void initState() {
     super.initState();
-    _loadPoster();
+    /* no poster work here: extracting a frame downloads the video, so it waits for the card to show */
   }
 
   Future<void> _loadPoster() async {
@@ -48,14 +55,19 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
       if (mounted) setState(() {});
       return;
     }
-    try {
-      final f = await VideoThumbnail.thumbnailFile(video: widget.videoUrl, imageFormat: ImageFormat.JPEG, quality: 60);
+    /* one load per video even when the card scrolls out and back, or two cards share the video */
+    final pending = _posterInflight[widget.videoUrl] ??= FeedVideoPreview.posterLoader(widget.videoUrl)
+        .then<String?>((f) {
       _posterCache[widget.videoUrl] = f;
-      _posterFile = f;
-      if (mounted) setState(() {});
-    } catch (_) {
+      return f;
+    }).catchError((_) {
       _posterCache[widget.videoUrl] = null; /* no poster: the icon state stays, same as before */
-    }
+      return null;
+    }).whenComplete(() => _posterInflight.remove(widget.videoUrl));
+    final file = await pending;
+    if (!mounted) return;
+    _posterFile = file;
+    setState(() {});
   }
 
   Future<void> _start() async {
@@ -102,6 +114,7 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
   }
 
   void _onVisibility(VisibilityInfo info) {
+    if (info.visibleFraction > 0) _loadPoster();
     final v = info.visibleFraction >= 0.6;
     if (info.visibleFraction <= 0.2) {
       _visible = false;
