@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
+import 'package:alsrori_app/utilities/accounts.dart';
 import 'package:alsrori_app/utilities/profile_about.dart';
 import 'support/highlights_stub.dart';
 
@@ -80,6 +82,40 @@ void main() {
     }
     final all = t.widget<ActionChip>(find.byKey(const ValueKey('profile-tab-all')));
     expect(all.onPressed, isNull, reason: 'All is this screen');
+  });
+
+  testWidgets('own profile: the name row opens the account list', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await addAccount(user: {'user_id': 9, 'user_name': 'mahmoud'}, token: 'tok-a');
+    await addAccount(user: {'user_id': 12, 'user_name': 'sara'}, token: 'tok-b');
+    await pumpProfile(t, {
+      'user_id': 9,
+      'user_name': 'x',
+      'user_fullname': 'X Y',
+      'friends_count': 0,
+      'is_me': 1,
+    });
+
+    expect(find.byKey(const ValueKey('profile-accounts')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('profile-accounts')));
+    await t.pumpAndSettle();
+
+    expect(find.byKey(const Key('account_9')), findsOneWidget);
+    expect(find.byKey(const Key('account_12')), findsOneWidget);
+    expect(find.byKey(const Key('add_account')), findsOneWidget);
+  });
+
+  testWidgets('someone else: their profile offers no account list', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await addAccount(user: {'user_id': 9, 'user_name': 'mahmoud'}, token: 'tok-a');
+    await pumpProfile(t, {
+      'user_id': 21,
+      'user_name': 'y',
+      'user_fullname': 'Y Z',
+      'friends_count': 0,
+    });
+
+    expect(find.byKey(const ValueKey('profile-accounts')), findsNothing);
   });
 
   testWidgets('someone else: no camera controls', (t) async {
