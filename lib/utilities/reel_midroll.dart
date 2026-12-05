@@ -90,3 +90,23 @@ class ReelMidrollSession {
 
   bool shown(String campaignId) => _shown.contains(campaignId);
 }
+
+/// The next mid-roll ad to arm, or null.
+///
+/// The site's once_per_campaign_per_session decides whether a campaign that already played this
+/// session may play again: with the flag on, shown campaigns are skipped; with it off, every
+/// campaign with media is eligible again. A campaign needs an id and some media to run.
+Map? pickMidrollAd(
+  List<Map> ads, {
+  required bool oncePerSession,
+  required bool Function(String campaignId) shown,
+}) {
+  for (final a in ads) {
+    final id = (a['campaign_id'] ?? '').toString();
+    final hasMedia = (a['video'] ?? '').toString().isNotEmpty || (a['image'] ?? '').toString().isNotEmpty;
+    if (id.isEmpty || !hasMedia) continue;
+    if (oncePerSession && shown(id)) continue;
+    return a;
+  }
+  return null;
+}
