@@ -142,7 +142,15 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
         if (video.isNotEmpty)
           AdVideo(key: ValueKey('midroll-video-$video'), url: video, active: true)
         else if (image.isNotEmpty)
-          CachedNetworkImage(imageUrl: image, fit: BoxFit.contain /* full creative, letterboxed */),
+          CachedNetworkImage(
+              key: const Key('midroll_still_image'),
+              imageUrl: image,
+              fit: BoxFit.contain /* full creative, letterboxed */)
+        else
+          /* a campaign with no playable video is still a campaign the site approved for reels: an
+             image post-backed or text campaign runs as a timed still for the same ad_duration, with
+             the same countdown, skip and billing, instead of being silently dropped */
+          _StillCreative(key: const Key('midroll_still_text'), ad: widget.ad),
         SafeArea(
           child: Align(
             alignment: Alignment.topRight,
@@ -229,5 +237,40 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
         ),
       ],
     ]);
+  }
+}
+
+/// The still fallback for a reel ad whose creative is text (or an image that did not load):
+/// the advertiser's line and body on a dark card, sized like a reel creative.
+class _StillCreative extends StatelessWidget {
+  final Map ad;
+  const _StillCreative({super.key, required this.ad});
+
+  @override
+  Widget build(BuildContext context) {
+    final body = (ad['text'] ?? ad['description'] ?? '').toString();
+    final advertiser = (ad['advertiser_name'] ?? '').toString();
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (advertiser.isNotEmpty) ...[
+              Text(advertiser,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+            ],
+            if (body.isNotEmpty)
+              Text(body,
+                  textAlign: TextAlign.center,
+                  maxLines: 6,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.35)),
+          ]),
+        ),
+      ),
+    );
   }
 }
