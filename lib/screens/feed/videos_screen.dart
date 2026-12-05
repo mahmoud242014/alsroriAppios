@@ -169,7 +169,8 @@ class _VideoCard extends StatelessWidget {
             ]),
           ),
           ListTile(
-            leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '')),
+            leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '',
+              maxWidth: 192)),
             title: Text(text.isEmpty ? (post['post_author_name'] ?? '').toString() : text, maxLines: 2, overflow: TextOverflow.ellipsis),
             subtitle: Text('${post['post_author_name'] ?? ''} · ${post['views'] ?? 0} ${tr('views')}'),
           ),
@@ -351,7 +352,8 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                   if (!context.mounted) return;
                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: username)));
                 },
-          leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '')),
+          leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '',
+              maxWidth: 192)),
           title: Row(mainAxisSize: MainAxisSize.min, children: [
             Flexible(
                 child: Text((post['post_author_name'] ?? '').toString(),
