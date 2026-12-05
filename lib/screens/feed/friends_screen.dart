@@ -116,7 +116,8 @@ class _FriendsListState extends ConsumerState<_FriendsList> {
             }
             final u = list[i] as Map;
             return ListTile(
-              leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(u['user_picture']?.toString() ?? '')),
+              leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(u['user_picture']?.toString() ?? '',
+                  maxWidth: 192)),
               title: Text(_nameOf(u)),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ProfileScreen(username: u['user_name'].toString()),
@@ -227,7 +228,8 @@ class _RequestsListState extends ConsumerState<_RequestsList> {
             final u = list[i] as Map;
             final busy = _busy.contains(u['user_id'].toString());
             return ListTile(
-              leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(u['user_picture']?.toString() ?? '')),
+              leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(u['user_picture']?.toString() ?? '',
+                  maxWidth: 192)),
               title: Text(_nameOf(u)),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ProfileScreen(username: u['user_name'].toString()),
