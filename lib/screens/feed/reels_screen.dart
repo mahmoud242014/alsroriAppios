@@ -74,16 +74,15 @@ class _ReelsScreenState extends State<ReelsScreen> {
   /* mid-reel in-stream ads: one session per screen, each campaign plays once per the site rule */
   final ReelMidrollSession _midrollSession = ReelMidrollSession();
 
-  /// The first reels ad this session has not played yet, or null.
-  Map? _midrollAd() {
-    for (final a in _ads) {
-      final id = (a['campaign_id'] ?? '').toString();
-      final hasMedia = (a['video'] ?? '').toString().isNotEmpty ||
-          (a['image'] ?? '').toString().isNotEmpty;
-      if (id.isNotEmpty && hasMedia && !_midrollSession.shown(id)) return a;
-    }
-    return null;
-  }
+  /* the site's once_per_campaign_per_session, learned from the first reels config that loads */
+  bool _midrollOncePerSession = true;
+
+  /// The next reels ad to arm, or null. Follows the site's once-per-campaign rule.
+  Map? _midrollAd() => pickMidrollAd(
+        _ads,
+        oncePerSession: _midrollOncePerSession,
+        shown: _midrollSession.shown,
+      );
 
   /* Reels play only while this screen is really on show: not under another tab of the shell
      (those stay alive offstage), not with TickerMode off, not under a route pushed above it. */
@@ -327,6 +326,9 @@ class _ReelsScreenState extends State<ReelsScreen> {
                         muted: _muted,
                         onToggleMute: () => setState(() => _muted = !_muted),
                         midrollAd: i == _current ? _midrollAd() : null,
+                        onMidrollConfig: (once) {
+                          if (_midrollOncePerSession != once) setState(() => _midrollOncePerSession = once);
+                        },
                         onMidrollShown: (ad) => _midrollSession
                             .markShown((ad['campaign_id'] ?? '').toString()),
                       );
@@ -383,6 +385,7 @@ class ReelPage extends StatefulWidget {
 
   /// The mid-reel ad this session still owes, when this is the current reel.
   final Map? midrollAd;
+  final void Function(bool oncePerSession)? onMidrollConfig;
 
   /// Called when the mid-roll ad actually starts (the screen marks the campaign shown).
   final void Function(Map ad)? onMidrollShown;
@@ -395,7 +398,8 @@ class ReelPage extends StatefulWidget {
       required this.muted,
       required this.onToggleMute,
       this.midrollAd,
-      this.onMidrollShown});
+      this.onMidrollShown,
+      this.onMidrollConfig});
 
   @override
   State<ReelPage> createState() => _ReelPageState();
@@ -497,6 +501,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     if (!mounted || _c != c || cfg == null || !cfg.enabled) return;
     if (widget.midrollAd == null) return;
     setState(() => _midrollCfg = cfg);
+    widget.onMidrollConfig?.call(cfg.oncePerCampaignPerSession);
   }
 
   @override
