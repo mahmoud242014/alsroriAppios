@@ -124,17 +124,17 @@ void main() {
     );
   });
 
-  testWidgets('one page of 6 posts carries 2 campaign cards (after the 3rd and 6th)', (t) async {
+  testWidgets('one page of 6 posts carries 2 campaign cards (after the 2nd and 5th)', (t) async {
     await mockNetworkImagesFor(() async {
       final n = await _adCards(t, FeedState(posts: [for (var i = 1; i <= 6; i++) _post(i)], loading: false, pageSizes: const [6]));
       expect(n, 2);
     });
   });
 
-  testWidgets('the same 6 posts split 4 + 2 carry 1, because page 2 restarts the count', (t) async {
+  testWidgets('the same 6 posts split 4 + 2 carry 2, because page 2 restarts the count', (t) async {
     await mockNetworkImagesFor(() async {
       final n = await _adCards(t, FeedState(posts: [for (var i = 1; i <= 6; i++) _post(i)], loading: false, pageSizes: const [4, 2]));
-      expect(n, 1, reason: 'a page of 4 holds one campaign card, the page of 2 holds none');
+      expect(n, 2, reason: 'each page restarts the counter, so the page of 4 and the page of 2 each hold one card');
     });
   });
 
