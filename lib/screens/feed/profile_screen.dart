@@ -73,6 +73,20 @@ Future<void> Function(BuildContext context, Map profile) profileOpenChat =
 
 /// Another user's (or the viewer's own) profile: cover, avatar, bio, friend
 /// and follow actions, and their posts. Data comes from feed/profile.
+/// The profile's tab row, matching the site's own order: (view, label key).
+/// Friends is the site's friend list route, the rest are /feed/profile/tab views.
+const profileTabs = <(String, String)>[
+  ('all', 'All'),
+  ('friends', 'Friends'),
+  ('photos', 'Photos'),
+  ('videos', 'Videos'),
+  ('blogs', 'Blogs'),
+  ('products', 'Store'),
+  ('pages', 'Pages'),
+  ('groups', 'Groups'),
+  ('events', 'Events'),
+];
+
 class ProfileScreen extends ConsumerStatefulWidget {
   final String username;
   const ProfileScreen({super.key, required this.username});
@@ -167,8 +181,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         initialChildSize: 0.75,
         minChildSize: 0.5,
         maxChildSize: 0.95,
-        builder: (_, controller) => ReportContentModal(
-            id: '${profile['user_id']}', handle: 'user'),
+        builder: (_, controller) =>
+            ReportContentModal(id: '${profile['user_id']}', handle: 'user'),
       ),
     );
   }
@@ -319,8 +333,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               key: const ValueKey('profile-pokes'),
               icon: const Icon(Icons.waving_hand, size: 18),
               label: Text(tr('Pokes')),
-              onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PokesScreen())),
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const PokesScreen())),
             ),
         ]),
       );
@@ -358,7 +372,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (kTipsUiReleased && money.tips)
       buttons.add(OutlinedButton.icon(
         key: const ValueKey('profile-send-tip'),
-        onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => TipSheet(to: profile)),
+        onPressed: () => showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => TipSheet(to: profile)),
         icon: const Icon(Icons.volunteer_activism_outlined, size: 18),
         label: Text(tr('Send tip')),
       ));
@@ -372,8 +389,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     builder: (_) => PostComposerScreen(
                         spaceType: 'user',
                         spaceId: '${profile['user_id']}',
-                        spaceTitle: '${profile['user_firstname'] ?? profile['user_name'] ?? ''}')));
-                if (r != null && mounted) ref.invalidate(profileProvider(widget.username));
+                        spaceTitle:
+                            '${profile['user_firstname'] ?? profile['user_name'] ?? ''}')));
+                if (r != null && mounted)
+                  ref.invalidate(profileProvider(widget.username));
               },
         icon: const Icon(Icons.edit_note, size: 18),
         label: Text(tr('Write on wall')),
@@ -496,193 +515,216 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: Text(tr('Load more'))));
               }
               return Column(mainAxisSize: MainAxisSize.min, children: [
-              SizedBox(
-                height: 190,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      child: cover.isEmpty
-                          ? Container(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .surfaceContainerHighest)
-                          : CachedNetworkImage(
-                              imageUrl: cover, fit: BoxFit.cover),
-                    ),
-                    if (mine)
-                      PositionedDirectional(
-                        end: 12,
-                        top: 12,
-                        child: Material(
-                          color: Colors.black45,
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            key: const ValueKey('profile-cover-camera'),
-                            tooltip: tr('Editing your profile is not available yet'),
-                            icon: const Icon(Icons.photo_camera_outlined, color: Colors.white),
-                            onPressed: null,
-                          ),
-                        ),
+                SizedBox(
+                  height: 190,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: cover.isEmpty
+                            ? Container(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest)
+                            : CachedNetworkImage(
+                                imageUrl: cover, fit: BoxFit.cover),
                       ),
-                    PositionedDirectional(
-                      start: 16,
-                      bottom: -44,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          CircleAvatar(
-                            radius: 48,
-                            backgroundColor:
-                                Theme.of(context).scaffoldBackgroundColor,
-                            child: CircleAvatar(
-                              radius: 44,
-                              backgroundImage:
-                                  (p['user_picture'] ?? '').toString().isEmpty
-                                      ? null
-                                      : CachedNetworkImageProvider(
-                                          p['user_picture'].toString(),
-                                          maxWidth: 192),
+                      if (mine)
+                        PositionedDirectional(
+                          end: 12,
+                          top: 12,
+                          child: Material(
+                            color: Colors.black45,
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              key: const ValueKey('profile-cover-camera'),
+                              tooltip: tr(
+                                  'Editing your profile is not available yet'),
+                              icon: const Icon(Icons.photo_camera_outlined,
+                                  color: Colors.white),
+                              onPressed: null,
                             ),
                           ),
-                          if (mine)
-                            PositionedDirectional(
-                              end: -4,
-                              bottom: -4,
-                              child: Material(
-                                color: Colors.black45,
-                                shape: const CircleBorder(),
-                                child: IconButton(
-                                  key: const ValueKey('profile-avatar-camera'),
-                                  iconSize: 18,
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: tr(
-                                      'Editing your profile is not available yet'),
-                                  icon: const Icon(Icons.photo_camera_outlined,
-                                      color: Colors.white),
-                                  onPressed: null,
-                                ),
+                        ),
+                      PositionedDirectional(
+                        start: 16,
+                        bottom: -44,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            CircleAvatar(
+                              radius: 48,
+                              backgroundColor:
+                                  Theme.of(context).scaffoldBackgroundColor,
+                              child: CircleAvatar(
+                                radius: 44,
+                                backgroundImage:
+                                    (p['user_picture'] ?? '').toString().isEmpty
+                                        ? null
+                                        : CachedNetworkImageProvider(
+                                            p['user_picture'].toString(),
+                                            maxWidth: 192),
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 52),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        (p['user_fullname'] ?? '').toString(),
-                        style: const TextStyle(
-                            fontSize: 22, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    if (isTrue(p['user_verified']))
-                      const Padding(
-                        padding: EdgeInsets.only(left: 6),
-                        child: Icon(Icons.verified,
-                            size: 20, color: Color(0xFF1877F2)),
-                      ),
-                    if (_about != null)
-                      IconButton(
-                        key: const ValueKey('profile-name-menu'),
-                        tooltip: tr('About'),
-                        icon: const Icon(Icons.keyboard_arrow_down),
-                        onPressed: _openAboutSheet,
-                      ),
-                    // On your own profile the name row is where the other signed-in accounts live,
-                    // the way the site puts them under the name. Another profile has nothing to switch.
-                    if (mine)
-                      IconButton(
-                        key: const ValueKey('profile-accounts'),
-                        tooltip: tr('Accounts'),
-                        icon: const Icon(Icons.switch_account_outlined),
-                        onPressed: () => showAccountSwitcher(
-                          context,
-                          onAddAccount: () => context.router.push(const SignInRoute()),
-                          onSwitched: (_) => goHome(ref, context: context),
-                          onSignedOut: (left) {
-                            if (left == null) context.router.replaceAll([const SignInRoute()]);
-                          },
+                            if (mine)
+                              PositionedDirectional(
+                                end: -4,
+                                bottom: -4,
+                                child: Material(
+                                  color: Colors.black45,
+                                  shape: const CircleBorder(),
+                                  child: IconButton(
+                                    key:
+                                        const ValueKey('profile-avatar-camera'),
+                                    iconSize: 18,
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: tr(
+                                        'Editing your profile is not available yet'),
+                                    icon: const Icon(
+                                        Icons.photo_camera_outlined,
+                                        color: Colors.white),
+                                    onPressed: null,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              if (bio.isNotEmpty)
+                const SizedBox(height: 52),
                 Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                    child: Text(bio)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                child: InkWell(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => FriendsScreen(
-                        userId: p['user_id'].toString(),
-                        title: (p['user_fullname'] ?? '').toString()),
-                  )),
-                  child: Text('${p['friends_count'] ?? 0} ${tr('friends')}',
-                      style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontWeight: FontWeight.w600)),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          (p['user_fullname'] ?? '').toString(),
+                          style: const TextStyle(
+                              fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      if (isTrue(p['user_verified']))
+                        const Padding(
+                          padding: EdgeInsets.only(left: 6),
+                          child: Icon(Icons.verified,
+                              size: 20, color: Color(0xFF1877F2)),
+                        ),
+                      if (_about != null)
+                        IconButton(
+                          key: const ValueKey('profile-name-menu'),
+                          tooltip: tr('About'),
+                          icon: const Icon(Icons.keyboard_arrow_down),
+                          onPressed: _openAboutSheet,
+                        ),
+                      // On your own profile the name row is where the other signed-in accounts live,
+                      // the way the site puts them under the name. Another profile has nothing to switch.
+                      if (mine)
+                        IconButton(
+                          key: const ValueKey('profile-accounts'),
+                          tooltip: tr('Accounts'),
+                          icon: const Icon(Icons.switch_account_outlined),
+                          onPressed: () => showAccountSwitcher(
+                            context,
+                            onAddAccount: () =>
+                                context.router.push(const SignInRoute()),
+                            onSwitched: (_) => goHome(ref, context: context),
+                            onSignedOut: (left) {
+                              if (left == null)
+                                context.router
+                                    .replaceAll([const SignInRoute()]);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              if (_about != null)
-                ProfileDetails(
-                  about: _about!,
-                  onOpenFriend: (f) => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => ProfileScreen(username: f.userName))),
-                  onSeeAllFriends: () => Navigator.of(context).push(MaterialPageRoute(
+                if (bio.isNotEmpty)
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                      child: Text(bio)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => FriendsScreen(
                           userId: p['user_id'].toString(),
-                          title: (p['user_fullname'] ?? '').toString()))),
+                          title: (p['user_fullname'] ?? '').toString()),
+                    )),
+                    child: Text('${p['friends_count'] ?? 0} ${tr('friends')}',
+                        style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontWeight: FontWeight.w600)),
+                  ),
                 ),
-              _actions(p),
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  key: const ValueKey('profile-tabs'),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final v in const ['all', 'reels', 'photos', 'events'])
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ActionChip(
-                          key: ValueKey('profile-tab-$v'),
-                          label: Text(v == 'all' ? tr('All') : profileTabTitle(v)),
-                          /* All is this screen; the rest are the site's own views */
-                          onPressed: v == 'all'
-                              ? null
-                              : () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) => ProfileTabScreen(
-                                          username: widget.username, view: v))),
-                        ),
-                      ),
-                  ],
+                if (_about != null)
+                  ProfileDetails(
+                    about: _about!,
+                    onOpenFriend: (f) => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                ProfileScreen(username: f.userName))),
+                    onSeeAllFriends: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => FriendsScreen(
+                                userId: p['user_id'].toString(),
+                                title: (p['user_fullname'] ?? '').toString()))),
+                  ),
+                _actions(p),
+                SizedBox(
+                  height: 44,
+                  /* every chip is built up front so a tab is never a scroll away */
+                  child: SingleChildScrollView(
+                    key: const ValueKey('profile-tabs'),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        /* the site's own tab row, in its order */
+                        for (final t in profileTabs)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: ActionChip(
+                              key: ValueKey('profile-tab-${t.$1}'),
+                              label: Text(tr(t.$2)),
+                              /* All is this screen; Friends is its own list; the rest
+                             are the site's own read-only views */
+                              onPressed: t.$1 == 'all'
+                                  ? null
+                                  : () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) => t.$1 == 'friends'
+                                              ? FriendsScreen(
+                                                  userId:
+                                                      '${p['user_id'] ?? ''}',
+                                                  title:
+                                                      (p['user_fullname'] ?? '')
+                                                          .toString())
+                                              : ProfileTabScreen(
+                                                  username: widget.username,
+                                                  view: t.$1))),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              /* highlights, then the composer entry on your own profile, then the posts */
-              ProfileHighlights(
-                userId: mine ? 'me' : (p['user_id'] ?? '').toString(),
-                isMe: mine,
-                reloadToken: _highlightsVersion,
-                onOpen: (h) => _openHighlight(h, p, mine),
-                onNewHighlight: mine ? () => _newHighlight() : null,
-              ),
-              if (mine) _composerRow(p),
-              const Divider(height: 24),
-              if (posts.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Center(child: Text(tr('No posts yet'))),
+                /* highlights, then the composer entry on your own profile, then the posts */
+                ProfileHighlights(
+                  userId: mine ? 'me' : (p['user_id'] ?? '').toString(),
+                  isMe: mine,
+                  reloadToken: _highlightsVersion,
+                  onOpen: (h) => _openHighlight(h, p, mine),
+                  onNewHighlight: mine ? () => _newHighlight() : null,
                 ),
+                if (mine) _composerRow(p),
+                const Divider(height: 24),
+                if (posts.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Center(child: Text(tr('No posts yet'))),
+                  ),
               ]);
             },
           );
@@ -705,7 +747,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(tr('About'), style: Theme.of(ctx).textTheme.titleMedium)),
+                  child: Text(tr('About'),
+                      style: Theme.of(ctx).textTheme.titleMedium)),
             ),
             ProfileDetails(about: about),
           ]),
@@ -716,15 +759,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   /// Creates a highlight from your own stories, then reloads the row.
   Future<void> _newHighlight() async {
-    final created = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => const NewHighlightScreen()));
+    final created = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const NewHighlightScreen()));
     if (!mounted || created != true) return;
     setState(() => _highlightsVersion++);
   }
 
   /// Opens a highlight in the story viewer. The highlight's stories come from the site's own
   /// route, so the viewer shows the same media it would show from the tray.
-  Future<void> _openHighlight(StoryHighlight h, Map<String, dynamic> p, bool mine) async {
+  Future<void> _openHighlight(
+      StoryHighlight h, Map<String, dynamic> p, bool mine) async {
     final full = await StoryHighlightsClient().one(h.id);
     final items = [
       for (final s in full.stories)
@@ -757,8 +801,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: InkWell(
           key: const ValueKey('profile-composer'),
           borderRadius: BorderRadius.circular(12),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const PostComposerScreen())),
+          onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const PostComposerScreen())),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(children: [
@@ -766,12 +810,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 radius: 18,
                 backgroundImage: (p['user_picture'] ?? '').toString().isEmpty
                     ? null
-                    : CachedNetworkImageProvider(p['user_picture'].toString(), maxWidth: 96),
+                    : CachedNetworkImageProvider(p['user_picture'].toString(),
+                        maxWidth: 96),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(tr("What's on your mind?"),
-                    style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.outline)),
               ),
               Icon(Icons.photo_camera_outlined,
                   color: Theme.of(context).colorScheme.outline),
