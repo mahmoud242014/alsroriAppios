@@ -14,6 +14,7 @@ import '../../routes/router.gr.dart';
 import '../../utilities/accounts.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/account_switcher.dart';
+import '../../widgets/site_page_view.dart' show openSitePage;
 import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
 import '../feed/account_overview_screens.dart';
@@ -312,6 +313,11 @@ class _BodyState extends ConsumerState<_Body> {
             group(Icons.campaign_outlined, tr('Ads'), [
               row(Icons.campaign_outlined, tr('My ad campaigns'), () => _push(const MyCampaignsScreen())),
               row(Icons.account_balance_wallet_outlined, tr('Wallet & points'), () => _push(const WalletScreen())),
+              // the marketplace has no JSON route yet, so its own site page is shown read-only
+              row(Icons.receipt_long_outlined, tr('My orders'), () => openSitePage(context, 'market/orders', title: tr('My orders')),
+                  key: 'row_market_orders'),
+              row(Icons.storefront_outlined, tr('My sales'), () => openSitePage(context, 'market/sales', title: tr('My sales')),
+                  key: 'row_market_sales'),
             ], key: 'group_ads'),
             if (ref.watch(moneyStatusProvider).value?.supportCenter ?? false) ...[
               const SizedBox(height: 10),
