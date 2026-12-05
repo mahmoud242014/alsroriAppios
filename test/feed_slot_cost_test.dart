@@ -29,7 +29,14 @@ class _Disk extends AssetLoader {
 
 class _U extends UserNotifier {
   @override
-  Map<String, dynamic> build() => {'user_id': '1', 'user_fullname': 'Me', 'user_picture': ''};
+  Map<String, dynamic> build() => {
+        'user_id': '1',
+        'user_fullname': 'Me',
+        'user_picture': '',
+        'user_live_messages_counter': '0',
+      };
+
+  void put(String key, Object? value) => state = {...state, key: value};
 }
 
 Map<String, dynamic> _post(int i) => {
@@ -144,6 +151,65 @@ void main() {
     expect(tray, lessThanOrEqualTo(2), reason: 'the story tray must not rebuild while posts scroll');
     expect(screen, lessThanOrEqualTo(2), reason: 'scrolling must not rebuild the whole feed screen');
     /* the feed's own timers outlive the assertions; drain them so the framework is clean */
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 12));
+    t.takeException();
+  });
+
+  testWidgets('a change to an unrelated user field does not rebuild the feed screen', (t) async {
+    t.view.physicalSize = const Size(800, 1400);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final user = _U();
+    final log = <String>[];
+    final original = debugPrint;
+    await mockNetworkImagesFor(() async {
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          feedProvider.overrideWith(_Feed.new),
+          storiesProvider.overrideWith((ref) async => []),
+          feedAdsProvider.overrideWithValue(List<Map>.from(_ads)),
+          userProvider.overrideWith(() => user),
+        ],
+        child: EasyLocalization(
+          supportedLocales: const [Locale('en', 'US')],
+          path: 'assets/translations',
+          assetLoader: const _Disk(),
+          fallbackLocale: const Locale('en', 'US'),
+          startLocale: const Locale('en', 'US'),
+          child: Builder(builder: (c) {
+            final router = _R();
+            return MaterialApp.router(
+              locale: c.locale,
+              supportedLocales: c.supportedLocales,
+              localizationsDelegates: c.localizationDelegates,
+              routerConfig: router.config(),
+            );
+          }),
+        ),
+      ));
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+        await t.pump(const Duration(milliseconds: 300));
+        t.takeException();
+      }
+      expect(find.byType(FeedScreen), findsOneWidget);
+      debugPrint = (String? m, {int? wrapWidth}) => log.add(m ?? '');
+      debugPrintRebuildDirtyWidgets = true;
+      user.put('wallet_balance', '999');
+      await t.pump();
+      final unrelated = log.where((l) => l.contains('FeedScreen')).length;
+      log.clear();
+      user.put('user_live_messages_counter', '4');
+      await t.pump();
+      final counter = log.where((l) => l.contains('FeedScreen')).length;
+      debugPrintRebuildDirtyWidgets = false;
+      debugPrint = original;
+      // ignore: avoid_print
+      print('FEEDSELECT unrelated=$unrelated counter=$counter');
+      expect(unrelated, 0, reason: 'a wallet change must not rebuild the whole feed');
+      expect(counter, greaterThanOrEqualTo(1), reason: 'the message badge still updates');
+    });
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 12));
     t.takeException();
