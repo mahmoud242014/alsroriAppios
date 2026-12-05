@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'ad_video.dart';
 import 'in_app_link.dart';
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
@@ -32,6 +33,7 @@ class AdCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = (ad['image'] ?? '').toString();
+    final video = (ad['video'] ?? '').toString();
     final cta = adCta(ad);
     final tap = onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
     final grey = Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey.shade600;
@@ -63,7 +65,24 @@ class AdCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(adBody(ad), style: const TextStyle(fontSize: 15.5, height: 1.35)),
             ),
-          if (image.isNotEmpty)
+          if (video.isNotEmpty)
+            InkWell(
+              onTap: tap,
+              child: AspectRatio(
+                aspectRatio: 1.91,
+                child: Stack(fit: StackFit.expand, children: [
+                  if (image.isNotEmpty)
+                    imageBuilder != null
+                        ? imageBuilder!(image)
+                        : CachedNetworkImage(imageUrl: image, memCacheWidth: 1080, fit: BoxFit.cover, width: double.infinity)
+                  else
+                    Container(color: Colors.black),
+                  /* a video creative plays muted in the feed; the poster above stays as the fallback */
+                  AdVideo(key: ValueKey('ad-video-$video'), url: video, active: true, muted: true),
+                ]),
+              ),
+            )
+          else if (image.isNotEmpty)
             InkWell(
               onTap: tap,
               child: AspectRatio(
