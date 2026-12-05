@@ -15,6 +15,10 @@ enum NotifTarget {
   points,
   affiliates,
   adsCampaigns,
+  /// A page on the site itself (market orders, attendees, admin panel, tickets): the app shows
+  /// the site's own read-only page instead of guessing the payload. [NotificationTarget.id]
+  /// carries the site path.
+  sitePage,
   none
 }
 
@@ -49,6 +53,16 @@ const _commentNodes = {'post_comment', 'post_reply'};
 const _photoCommentNodes = {'photo_comment', 'photo_reply'};
 
 bool _numeric(String s) => RegExp(r'^\d+$').hasMatch(s);
+
+/// The site path a notification points at, when every segment is a plain path segment.
+NotificationTarget _sitePath(List<String> seg) {
+  if (seg.isEmpty || seg.length > 4) return NotificationTarget.none;
+  for (final part in seg) {
+    if (part == '.' || part == '..') return NotificationTarget.none;
+    if (!RegExp(r'^[A-Za-z0-9._~-]+$').hasMatch(part)) return NotificationTarget.none;
+  }
+  return NotificationTarget(NotifTarget.sitePage, seg.join('/'));
+}
 
 /// notify_id=comment_N from the payload URL, when present and numeric.
 String _commentId(Map n) {
@@ -111,9 +125,10 @@ NotificationTarget resolveNotificationTarget(Map n) {
     case 'settings':
       if (seg.length >= 2 && seg[1] == 'points') return const NotificationTarget(NotifTarget.points);
       if (seg.length >= 2 && seg[1] == 'affiliates') return const NotificationTarget(NotifTarget.affiliates);
-      return NotificationTarget.none;
+      /* any other settings page (market dashboard, verification ...) exists only on the site */
+      return _sitePath(seg);
     case 'ads':
-      return seg.length == 1 ? const NotificationTarget(NotifTarget.adsCampaigns) : NotificationTarget.none;
+      return seg.length == 1 ? const NotificationTarget(NotifTarget.adsCampaigns) : _sitePath(seg);
     case 'events':
       return seg.length >= 2 && _numeric(seg[1]) ? NotificationTarget(NotifTarget.space, seg[1], 'event') : NotificationTarget.none;
     case 'pages':
@@ -125,10 +140,11 @@ NotificationTarget resolveNotificationTarget(Map n) {
       }
       return NotificationTarget.none;
     default:
-      // admin panel, market orders, support tickets and unknowns have no native screen.
+      // admin panel, market orders, support tickets and anything else without a native screen
+      // open the site's own page read-only instead of doing nothing.
       if (seg.length == 1 && _profileActions.contains(action) && !_numeric(seg[0])) {
         return NotificationTarget(NotifTarget.profile, seg[0]);
       }
-      return NotificationTarget.none;
+      return _sitePath(seg);
   }
 }
