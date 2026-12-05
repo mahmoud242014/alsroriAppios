@@ -173,7 +173,8 @@ class PokesScreenState extends State<PokesScreen> {
                           },
                           leading: CircleAvatar(
                             backgroundImage:
-                                CachedNetworkImageProvider(_s(p['user_picture'])),
+                                CachedNetworkImageProvider(_s(p['user_picture']),
+                                    maxWidth: 192),
                           ),
                           title: Text(_s(p['user_fullname']).isEmpty
                               ? _s(p['user_name'])
