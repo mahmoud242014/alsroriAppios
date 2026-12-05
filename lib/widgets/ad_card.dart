@@ -7,6 +7,7 @@ import '../utilities/ad_billing.dart';
 import 'package:auto_route/auto_route.dart';
 import '../routes/router.gr.dart';
 import '../screens/feed/profile_screen.dart';
+import '../screens/feed/post_detail_screen.dart';
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
 /// app's own link viewer (never the system browser). Opening a link reports nothing: no view or click is sent to the site.
@@ -24,6 +25,12 @@ Future<void> Function(BuildContext context, Map ad) adOpenChat = (context, ad) a
         'user_fullname': ad['advertiser_name'],
         'user_picture': ad['advertiser_picture'],
       }));
+};
+
+/// Opens the promoted post of a post ad. Replaceable in tests.
+Future<void> Function(BuildContext context, int postId) adOpenPost = (context, postId) async {
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => PostDetailScreen(postId: '$postId')));
 };
 
 /// Text shown for the ad body: the feed module sends `description`.
@@ -110,9 +117,15 @@ class _AdCardState extends State<AdCard> {
     final custom = widget.onTap;
     if (custom != null) {
       custom();
-    } else {
-      openAdTarget(widget.ad, context);
+      return;
     }
+    /* a post ad promotes a real post: opening it is the click, and the post brings its own
+       comments, reactions and share */
+    if (_postId > 0) {
+      adOpenPost(context, _postId);
+      return;
+    }
+    openAdTarget(widget.ad, context);
   }
 
   @override
