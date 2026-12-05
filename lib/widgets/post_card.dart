@@ -22,46 +22,81 @@ import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
 
 /// One newsfeed post: header, text, photos, counts, actions.
+
+/// The stats the site prints under a post, in its own order, using the
+/// formatted strings the post object carries when the site sent them.
+/// Reactions stay on the left of the row, where the icons are.
+String postStatsLine(Map post, String Function(String) tr) {
+  String pick(String formatted, String raw) {
+    final f = '${post[formatted] ?? ''}'.trim();
+    if (f.isNotEmpty) return f;
+    final r = '${post[raw] ?? ''}'.trim();
+    return r.isEmpty ? '0' : r;
+  }
+
+  return [
+    '${pick('comments_formatted', 'comments')} ${tr('Comments')}',
+    '${pick('views_formatted', 'views')} ${tr('Views')}',
+    '${pick('reviews_count_formatted', 'reviews_count')} ${tr('Reviews')}',
+  ].join('  ');
+}
+
 class PostCard extends ConsumerStatefulWidget {
   final dynamic post;
   final PhotoBuilder? photoBuilder; // tests render with offline images
-  final ImageProvider Function(String url)? galleryProvider; // same, for the full screen viewer
+  final ImageProvider Function(String url)?
+      galleryProvider; // same, for the full screen viewer
 
-  const PostCard({super.key, required this.post, this.photoBuilder, this.galleryProvider});
+  const PostCard(
+      {super.key, required this.post, this.photoBuilder, this.galleryProvider});
 
   /// Sends the wanted reaction (null removes it). Returns 200 only for HTTP 200 with status "success",
   /// the API's own rejection code (400/401/403/404 with status "error"), or 0 for anything else
   /// (5xx, malformed or non-API body): then the server's state is UNKNOWN. Tests replace it.
-  static Future<int?> Function(String postId, String? reaction) reactRequest = (id, r) async {
+  static Future<int?> Function(String postId, String? reaction) reactRequest =
+      (id, r) async {
     final response = r == null
-        ? await sendAPIRequest('feed/post/unreact', method: 'POST', body: {'id': id})
-        : await sendAPIRequest('feed/post/react', method: 'POST', body: {'id': id, 'reaction': r});
+        ? await sendAPIRequest('feed/post/unreact',
+            method: 'POST', body: {'id': id})
+        : await sendAPIRequest('feed/post/react',
+            method: 'POST', body: {'id': id, 'reaction': r});
     final code = response['statusCode'];
     final b = response['body'];
     final st = b is Map ? b['status'] : null;
     if (code == 200 && st == 'success') return 200;
-    if (code is int && const [400, 401, 403, 404].contains(code) && st == 'error') return code;
+    if (code is int &&
+        const [400, 401, 403, 404].contains(code) &&
+        st == 'error') return code;
     return 0;
   };
 
   /// Re-reads one post (GET feed/post) so the real reaction state replaces an unconfirmed one.
   /// Returns the post map, or null when it could not be read or is not the post asked for.
-  static Future<Map<String, dynamic>?> Function(String postId) readRequest = (id) => postStateReader(id);
+  static Future<Map<String, dynamic>?> Function(String postId) readRequest =
+      (id) => postStateReader(id);
   static Duration reactTimeout = const Duration(seconds: 20);
 
   /// Post menu actions (save, hide, pin, comments). Same outcome model as reactions: 200 with status
   /// success is ok (data returned), 400/401/403/404 with status error is a known refusal (its message
   /// is shown), anything else is UNKNOWN: the screen keeps its state, says it is not confirmed and
   /// offers an explicit retry. Nothing is ever resent automatically. Tests replace it.
-  static Future<PostActionResult> Function(String endpoint, Map<String, dynamic> body) menuRequest = (endpoint, body) async {
+  static Future<PostActionResult> Function(
+          String endpoint, Map<String, dynamic> body) menuRequest =
+      (endpoint, body) async {
     try {
       final r = await sendAPIRequest(endpoint, method: 'POST', body: body);
       final code = r['statusCode'];
       final b = r['body'];
       final st = b is Map ? b['status'] : null;
-      if (code == 200 && st == 'success') return PostActionResult.ok(b['data'] is Map ? Map<String, dynamic>.from(b['data'] as Map) : const {});
-      if (code is int && const [400, 401, 403, 404].contains(code) && st == 'error') {
-        return PostActionResult.refused(b['message'] is String ? b['message'] as String : '');
+      if (code == 200 && st == 'success')
+        return PostActionResult.ok(b['data'] is Map
+            ? Map<String, dynamic>.from(b['data'] as Map)
+            : const {});
+      if (code is int &&
+          const [400, 401, 403, 404].contains(code) &&
+          st == 'error') {
+        return PostActionResult.refused(
+            b['message'] is String ? b['message'] as String : '');
       }
     } catch (_) {}
     return const PostActionResult.unknown();
@@ -108,6 +143,7 @@ class _PostCardState extends ConsumerState<PostCard> {
       if (mounted) setState(() => _burst = false);
     });
   }
+
   bool _shareBusy = false;
 
   /* post menu state: confirmed server values only (set from the post, then from a 200 answer) */
@@ -124,7 +160,8 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 
   /* one menu request at a time per card; the caller supplies what to do with a confirmed answer */
-  Future<void> _menuAction(String endpoint, Map<String, dynamic> body, bool Function(Map<String, dynamic> data) onOk,
+  Future<void> _menuAction(String endpoint, Map<String, dynamic> body,
+      bool Function(Map<String, dynamic> data) onOk,
       {required String okMessage}) async {
     if (_menuBusy) return;
     setState(() => _menuBusy = true);
@@ -139,56 +176,65 @@ class _PostCardState extends ConsumerState<PostCard> {
         if (confirmed) {
           _toast(tr(okMessage));
         } else {
-          _toast(tr('Not confirmed. The site did not answer clearly. Check before trying again.'),
-              retry: () => _menuAction(endpoint, body, onOk, okMessage: okMessage));
+          _toast(
+              tr(
+                  'Not confirmed. The site did not answer clearly. Check before trying again.'),
+              retry: () =>
+                  _menuAction(endpoint, body, onOk, okMessage: okMessage));
         }
       case PostActionKind.refused:
-        _toast(res.message.isNotEmpty ? res.message : tr('Could not complete the action'));
+        _toast(res.message.isNotEmpty
+            ? res.message
+            : tr('Could not complete the action'));
       case PostActionKind.unknown:
-        _toast(tr('Not confirmed. The site did not answer clearly. Check before trying again.'),
-            retry: () => _menuAction(endpoint, body, onOk, okMessage: okMessage));
+        _toast(
+            tr(
+                'Not confirmed. The site did not answer clearly. Check before trying again.'),
+            retry: () =>
+                _menuAction(endpoint, body, onOk, okMessage: okMessage));
     }
   }
 
   void _toggleSave() {
     final want = !_saved;
-    _menuAction('feed/post/save', {'post_id': '${post['post_id']}', 'save': want ? 1 : 0}, (d) {
-          if (d['i_save'] != want) return false;
-          _saved = want;
-          return true;
-        },
-        okMessage: want ? 'Post saved' : 'Post removed from saved');
+    _menuAction('feed/post/save',
+        {'post_id': '${post['post_id']}', 'save': want ? 1 : 0}, (d) {
+      if (d['i_save'] != want) return false;
+      _saved = want;
+      return true;
+    }, okMessage: want ? 'Post saved' : 'Post removed from saved');
   }
 
   void _togglePin() {
     final want = !_pinned;
-    _menuAction('feed/post/pin', {'post_id': '${post['post_id']}', 'pin': want ? 1 : 0}, (d) {
-          if (d['pinned'] != want) return false;
-          _pinned = want;
-          return true;
-        },
-        okMessage: want ? 'Post pinned' : 'Post unpinned');
+    _menuAction(
+        'feed/post/pin', {'post_id': '${post['post_id']}', 'pin': want ? 1 : 0},
+        (d) {
+      if (d['pinned'] != want) return false;
+      _pinned = want;
+      return true;
+    }, okMessage: want ? 'Post pinned' : 'Post unpinned');
   }
 
   void _toggleComments() {
     final enable = _commentsOff;
-    _menuAction('feed/post/comments_toggle', {'post_id': '${post['post_id']}', 'enable': enable ? 1 : 0},
-        (d) {
-          final off = d['comments_disabled'] == true || d['comments_disabled'] == '1' || d['comments_disabled'] == 1;
-          if (off == enable) return false;
-          _commentsOff = off;
-          return true;
-        },
-        okMessage: enable ? 'Comments turned on' : 'Comments turned off');
+    _menuAction('feed/post/comments_toggle',
+        {'post_id': '${post['post_id']}', 'enable': enable ? 1 : 0}, (d) {
+      final off = d['comments_disabled'] == true ||
+          d['comments_disabled'] == '1' ||
+          d['comments_disabled'] == 1;
+      if (off == enable) return false;
+      _commentsOff = off;
+      return true;
+    }, okMessage: enable ? 'Comments turned on' : 'Comments turned off');
   }
 
   void _hidePost() {
     _menuAction('feed/post/hide', {'post_id': '${post['post_id']}'}, (d) {
-          if (d['hidden'] != true) return false;
-          _hidden = true;
-          return true;
-        },
-        okMessage: 'Post hidden');
+      if (d['hidden'] != true) return false;
+      _hidden = true;
+      return true;
+    }, okMessage: 'Post hidden');
   }
 
   @override
@@ -202,7 +248,9 @@ class _PostCardState extends ConsumerState<PostCard> {
   void didUpdateWidget(covariant PostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_menuBusy &&
-        (oldWidget.post['i_save'] != post['i_save'] || oldWidget.post['pinned'] != post['pinned'] || oldWidget.post['comments_disabled'] != post['comments_disabled'])) {
+        (oldWidget.post['i_save'] != post['i_save'] ||
+            oldWidget.post['pinned'] != post['pinned'] ||
+            oldWidget.post['comments_disabled'] != post['comments_disabled'])) {
       _syncMeta();
     }
     if (!_reactBusy && _late == null && !_srvUnknown) _syncFromPost();
@@ -218,7 +266,8 @@ class _PostCardState extends ConsumerState<PostCard> {
     _wanted = _reaction;
   }
 
-  void _toast(String message, {VoidCallback? retry, String retryLabel = 'Retry'}) {
+  void _toast(String message,
+      {VoidCallback? retry, String retryLabel = 'Retry'}) {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
@@ -258,7 +307,8 @@ class _PostCardState extends ConsumerState<PostCard> {
               radius: 20,
               backgroundImage: CachedNetworkImageProvider(
                   post['post_author_picture']?.toString() ?? '',
-                  maxWidth: 192), /* decode at avatar size, not at the photo's full size */
+                  maxWidth:
+                      192), /* decode at avatar size, not at the photo's full size */
             ),
             title: Row(
               children: [
@@ -300,15 +350,27 @@ class _PostCardState extends ConsumerState<PostCard> {
                 }
               },
               itemBuilder: (_) => [
-                PopupMenuItem(value: 'save', child: Text(_saved ? tr('Unsave post') : tr('Save post'))),
+                PopupMenuItem(
+                    value: 'save',
+                    child: Text(_saved ? tr('Unsave post') : tr('Save post'))),
                 if (isTrue(post['manage_post'])) ...[
-                  PopupMenuItem(value: 'pin', child: Text(_pinned ? tr('Unpin post') : tr('Pin post'))),
-                  PopupMenuItem(value: 'comments', child: Text(_commentsOff ? tr('Turn on comments') : tr('Turn off comments'))),
+                  PopupMenuItem(
+                      value: 'pin',
+                      child: Text(_pinned ? tr('Unpin post') : tr('Pin post'))),
+                  PopupMenuItem(
+                      value: 'comments',
+                      child: Text(_commentsOff
+                          ? tr('Turn on comments')
+                          : tr('Turn off comments'))),
                   PopupMenuItem(value: 'edit', child: Text(tr('Edit post'))),
-                  PopupMenuItem(value: 'delete', child: Text(tr('Delete post'))),
+                  PopupMenuItem(
+                      value: 'delete', child: Text(tr('Delete post'))),
                 ] else
                   PopupMenuItem(value: 'hide', child: Text(tr('Hide post'))),
-                PopupMenuItem(value: 'report', key: const Key('post_report'), child: Text(tr('Report'))),
+                PopupMenuItem(
+                    value: 'report',
+                    key: const Key('post_report'),
+                    child: Text(tr('Report'))),
               ],
             ),
             subtitle: Row(
@@ -317,13 +379,26 @@ class _PostCardState extends ConsumerState<PostCard> {
                   Flexible(
                     child: Text(
                         timeago.format(time,
-                            locale: Localizations.localeOf(context).languageCode),
+                            locale:
+                                Localizations.localeOf(context).languageCode),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12)),
                   ),
-                if (_pinned) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.push_pin, key: Key('post_pinned_icon'), size: 12, color: Colors.grey)),
-                if (_saved) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.bookmark, key: Key('post_saved_icon'), size: 12, color: Colors.grey)),
+                if (_pinned)
+                  const Padding(
+                      padding: EdgeInsets.only(left: 4),
+                      child: Icon(Icons.push_pin,
+                          key: Key('post_pinned_icon'),
+                          size: 12,
+                          color: Colors.grey)),
+                if (_saved)
+                  const Padding(
+                      padding: EdgeInsets.only(left: 4),
+                      child: Icon(Icons.bookmark,
+                          key: Key('post_saved_icon'),
+                          size: 12,
+                          color: Colors.grey)),
                 const SizedBox(width: 4),
                 Icon(
                   post['privacy'] == 'public'
@@ -374,7 +449,13 @@ class _PostCardState extends ConsumerState<PostCard> {
             ),
           if (photos.isNotEmpty)
             Stack(alignment: Alignment.center, children: [
-              PostPhotosGrid(photos: photos, photoBuilder: widget.photoBuilder, onDoubleTap: _doubleTapReact, galleryProvider: widget.galleryProvider, galleryFooter: _viewerFooter, galleryListenable: _viewerTick),
+              PostPhotosGrid(
+                  photos: photos,
+                  photoBuilder: widget.photoBuilder,
+                  onDoubleTap: _doubleTapReact,
+                  galleryProvider: widget.galleryProvider,
+                  galleryFooter: _viewerFooter,
+                  galleryListenable: _viewerTick),
               IgnorePointer(
                 child: AnimatedScale(
                   scale: _burst ? 1.0 : 0.4,
@@ -382,7 +463,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                   child: AnimatedOpacity(
                     opacity: _burst ? 1 : 0,
                     duration: const Duration(milliseconds: 220),
-                    child: reactionFace(_reaction ?? 'like', 96, key: const Key('post_double_tap_burst')),
+                    child: reactionFace(_reaction ?? 'like', 96,
+                        key: const Key('post_double_tap_burst')),
                   ),
                 ),
               ),
@@ -399,18 +481,22 @@ class _PostCardState extends ConsumerState<PostCard> {
                      behind it so the frame is never a flat black box. */
                   ? FeedVideoPreview(
                       videoUrl: pickVideoSource(postMedia(post))!,
-                      posterUrl: (postMedia(post)?['thumbnail'] ?? '').toString().isNotEmpty
+                      posterUrl: (postMedia(post)?['thumbnail'] ?? '')
+                              .toString()
+                              .isNotEmpty
                           ? postMedia(post)!['thumbnail'].toString()
                           : null,
-                      onTap: () => Navigator.of(context).push(mediaRoute(
-                          (_) => post['post_type'] == 'reel'
-                              ? ReelsScreen(startPostId: post['post_id'].toString())
+                      onTap: () => Navigator.of(context).push(mediaRoute((_) =>
+                          post['post_type'] == 'reel'
+                              ? ReelsScreen(
+                                  startPostId: post['post_id'].toString())
                               : WatchScreen(post: post))),
                     )
                   : InkWell(
-                      onTap: () => Navigator.of(context).push(mediaRoute(
-                          (_) => post['post_type'] == 'reel'
-                              ? ReelsScreen(startPostId: post['post_id'].toString())
+                      onTap: () => Navigator.of(context).push(mediaRoute((_) =>
+                          post['post_type'] == 'reel'
+                              ? ReelsScreen(
+                                  startPostId: post['post_id'].toString())
                               : WatchScreen(post: post))),
                       child: Stack(fit: StackFit.expand, children: [
                         Container(color: Colors.black),
@@ -418,7 +504,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                             .toString()
                             .isNotEmpty)
                           CachedNetworkImage(
-                              imageUrl: postMedia(post)!['thumbnail'].toString(),
+                              imageUrl:
+                                  postMedia(post)!['thumbnail'].toString(),
                               memCacheWidth: 1080,
                               fit: BoxFit.cover),
                         const Center(
@@ -434,30 +521,35 @@ class _PostCardState extends ConsumerState<PostCard> {
                 GestureDetector(
                   key: const Key('post_reactors_open'),
                   behavior: HitTestBehavior.opaque,
-                  onTap: _count > 0 ? () => showReactorsSheet(context, post) : null,
+                  onTap: _count > 0
+                      ? () => showReactorsSheet(context, post)
+                      : null,
                   child: Row(children: [
-                for (final r in postReactionTypes(post, _reaction))
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 2),
-                    child: SizedBox(
-                      key: Key('post_reaction_badge_$r'),
-                      width: 18,
-                      height: 18,
-                      child: reactionFace(r, 18,
-                          fallback: Container(
-                              decoration: BoxDecoration(color: _reactionVisuals(r).$3, shape: BoxShape.circle),
-                              child: Icon(_reactionVisuals(r).$1, size: 10, color: Colors.white))),
-                    ),
-                  ),
-                const SizedBox(width: 4),
-                Text('$_count',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    for (final r in postReactionTypes(post, _reaction))
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 2),
+                        child: SizedBox(
+                          key: Key('post_reaction_badge_$r'),
+                          width: 18,
+                          height: 18,
+                          child: reactionFace(r, 18,
+                              fallback: Container(
+                                  decoration: BoxDecoration(
+                                      color: _reactionVisuals(r).$3,
+                                      shape: BoxShape.circle),
+                                  child: Icon(_reactionVisuals(r).$1,
+                                      size: 10, color: Colors.white))),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    Text('$_count',
+                        style:
+                            const TextStyle(fontSize: 12, color: Colors.grey)),
                   ]),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                      '${post['comments'] ?? 0} ${tr('comments')} · ${post['shares'] ?? 0} ${tr('shares')}',
+                  child: Text(postStatsLine(post, tr),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -475,11 +567,16 @@ class _PostCardState extends ConsumerState<PostCard> {
                 final reaction = _reaction;
                 final visuals = reacted
                     ? _reactionVisuals(reaction)
-                    : (Icons.sentiment_satisfied_alt_outlined, tr('React'), Colors.grey.shade600);
+                    : (
+                        Icons.sentiment_satisfied_alt_outlined,
+                        tr('React'),
+                        Colors.grey.shade600
+                      );
                 Rect anchor() {
                   final box = context.findRenderObject() as RenderBox;
                   return box.localToGlobal(Offset.zero) & box.size;
                 }
+
                 return GestureDetector(
                   key: const Key('post_react_button'),
                   onLongPressStart: (_) => _openStrip(context, anchor()),
@@ -487,7 +584,10 @@ class _PostCardState extends ConsumerState<PostCard> {
                   onLongPressEnd: (d) => _strip.release(d.globalPosition),
                   child: TextButton.icon(
                     onPressed: () => _react(reaction ?? 'like'),
-                    icon: reacted ? reactionFace(reaction ?? 'like', 22, fallback: Icon(visuals.$1, size: 20)) : Icon(visuals.$1, size: 20),
+                    icon: reacted
+                        ? reactionFace(reaction ?? 'like', 22,
+                            fallback: Icon(visuals.$1, size: 20))
+                        : Icon(visuals.$1, size: 20),
                     label: Text(visuals.$2),
                     style: TextButton.styleFrom(
                       foregroundColor:
@@ -543,11 +643,13 @@ class _PostCardState extends ConsumerState<PostCard> {
   bool _reading = false;
   Future<int?>? _late;
   String? _lateTarget;
-  ({bool reacted, String? reaction, int count}) _lateBefore = (reacted: false, reaction: null, count: 0);
+  ({bool reacted, String? reaction, int count}) _lateBefore =
+      (reacted: false, reaction: null, count: 0);
 
   int _countAfter(bool beforeReacted, int beforeCount, String? target) {
     if (!beforeReacted && target != null) return beforeCount + 1;
-    if (beforeReacted && target == null) return beforeCount > 0 ? beforeCount - 1 : 0;
+    if (beforeReacted && target == null)
+      return beforeCount > 0 ? beforeCount - 1 : 0;
     return beforeCount;
   }
 
@@ -567,7 +669,9 @@ class _PostCardState extends ConsumerState<PostCard> {
       }
     });
     if (_late != null || _srvUnknown) {
-      _toast(tr('Reaction not confirmed yet'), retry: _srvUnknown && !_reading ? _readBack : null, retryLabel: 'Check again');
+      _toast(tr('Reaction not confirmed yet'),
+          retry: _srvUnknown && !_reading ? _readBack : null,
+          retryLabel: 'Check again');
       return;
     }
     await _flush(retryWith: reaction);
@@ -581,7 +685,8 @@ class _PostCardState extends ConsumerState<PostCard> {
     while (mounted) {
       final want = _wanted;
       if (want == _srvReaction && (want != null) == _srvReacted) break;
-      final before = (reacted: _srvReacted, reaction: _srvReaction, count: _srvCount);
+      final before =
+          (reacted: _srvReacted, reaction: _srvReaction, count: _srvCount);
       final req = PostCard.reactRequest(post['post_id'].toString(), want);
       try {
         final r = await req.timeout(PostCard.reactTimeout);
@@ -623,7 +728,8 @@ class _PostCardState extends ConsumerState<PostCard> {
         _count = _srvCount;
         _wanted = _srvReaction;
       });
-      _toast(tr('Could not save your reaction'), retry: retryWith == null ? null : () => _react(retryWith));
+      _toast(tr('Could not save your reaction'),
+          retry: retryWith == null ? null : () => _react(retryWith));
     } else if (unsure) {
       _toast(tr('Reaction not confirmed yet'));
     }
@@ -646,7 +752,8 @@ class _PostCardState extends ConsumerState<PostCard> {
     final seq = ++_readSeq;
     Map<String, dynamic>? p;
     try {
-      p = await PostCard.readRequest(post['post_id'].toString()).timeout(PostCard.reactTimeout);
+      p = await PostCard.readRequest(post['post_id'].toString())
+          .timeout(PostCard.reactTimeout);
     } catch (_) {
       p = null;
     }
@@ -655,11 +762,13 @@ class _PostCardState extends ConsumerState<PostCard> {
     if (!mounted || seq != _readSeq || !_srvUnknown) return;
     if (p == null) {
       setState(() {});
-      _toast(tr('Reaction not confirmed. Could not check the post.'), retry: _readBack, retryLabel: 'Check again');
+      _toast(tr('Reaction not confirmed. Could not check the post.'),
+          retry: _readBack, retryLabel: 'Check again');
       return;
     }
     final truthReacted = p['i_react'] == true;
-    final truthReaction = truthReacted ? (p['i_reaction']?.toString() ?? 'like') : null;
+    final truthReaction =
+        truthReacted ? (p['i_reaction']?.toString() ?? 'like') : null;
     final truthCount = int.tryParse('${p['reactions_total_count'] ?? 0}') ?? 0;
     final target = _unknownTarget;
     final noNewerChoice = _wanted == target;
@@ -683,9 +792,13 @@ class _PostCardState extends ConsumerState<PostCard> {
       }
     });
     if (noNewerChoice) {
-      final saved = (target == truthReaction) && ((target != null) == truthReacted);
+      final saved =
+          (target == truthReaction) && ((target != null) == truthReacted);
       /* no resend action: the earlier write may still land, the user can pick again on purpose */
-      _toast(saved ? tr('Reaction saved') : tr('Your reaction is not currently shown on the post. It may still be saved.'));
+      _toast(saved
+          ? tr('Reaction saved')
+          : tr(
+              'Your reaction is not currently shown on the post. It may still be saved.'));
     } else {
       await _flush();
     }
@@ -747,9 +860,13 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 
   Widget _viewerFooter(BuildContext ctx) {
-    final visuals = _reacted ? _reactionVisuals(_reaction) : (Icons.sentiment_satisfied_alt_outlined, tr('React'), Colors.white);
+    final visuals = _reacted
+        ? _reactionVisuals(_reaction)
+        : (Icons.sentiment_satisfied_alt_outlined, tr('React'), Colors.white);
     final caption = decodeHtml((post['text_plain'] ?? '').toString());
-    Widget action(IconData icon, String label, VoidCallback? onTap, {Color color = Colors.white, Widget? lead}) => TextButton.icon(
+    Widget action(IconData icon, String label, VoidCallback? onTap,
+            {Color color = Colors.white, Widget? lead}) =>
+        TextButton.icon(
           onPressed: onTap,
           style: TextButton.styleFrom(foregroundColor: color),
           icon: lead ?? Icon(icon, size: 22),
@@ -761,12 +878,20 @@ class _PostCardState extends ConsumerState<PostCard> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(post['post_author_name']?.toString() ?? '',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16)),
         ),
         if (caption.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-            child: Text(caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+            child: Text(caption,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 14)),
           ),
         const Spacer(),
         if (_count > 0)
@@ -782,9 +907,13 @@ class _PostCardState extends ConsumerState<PostCard> {
                   for (final r in postReactionTypes(post, _reaction))
                     Padding(
                         padding: const EdgeInsetsDirectional.only(end: 2),
-                        child: reactionFace(r, 18, fallback: Icon(_reactionVisuals(r).$1, size: 16, color: _reactionVisuals(r).$3))),
+                        child: reactionFace(r, 18,
+                            fallback: Icon(_reactionVisuals(r).$1,
+                                size: 16, color: _reactionVisuals(r).$3))),
                   const SizedBox(width: 4),
-                  Text('$_count', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                  Text('$_count',
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 13)),
                 ]),
               ),
             ),
@@ -797,16 +926,25 @@ class _PostCardState extends ConsumerState<PostCard> {
                 final box = bctx.findRenderObject() as RenderBox;
                 return box.localToGlobal(Offset.zero) & box.size;
               }
+
               return GestureDetector(
                 key: const Key('viewer_react_button'),
                 onLongPressStart: (_) => _openStrip(bctx, anchor()),
                 onLongPressMoveUpdate: (d) => _strip.moveTo(d.globalPosition),
                 onLongPressEnd: (d) => _strip.release(d.globalPosition),
-                child: action(visuals.$1, '$_count', () => _react(_reaction ?? 'like'), color: _reacted ? visuals.$3 : Colors.white, lead: _reacted ? reactionFace(_reaction ?? 'like', 24, fallback: Icon(visuals.$1, size: 22)) : null),
+                child: action(
+                    visuals.$1, '$_count', () => _react(_reaction ?? 'like'),
+                    color: _reacted ? visuals.$3 : Colors.white,
+                    lead: _reacted
+                        ? reactionFace(_reaction ?? 'like', 24,
+                            fallback: Icon(visuals.$1, size: 22))
+                        : null),
               );
             }),
-            action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}', () => _showComments(ctx, ref)),
-            action(Icons.share_outlined, '${post['shares'] ?? 0}', _shareBusy ? null : () => _sharePost(ctx, ref)),
+            action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}',
+                () => _showComments(ctx, ref)),
+            action(Icons.share_outlined, '${post['shares'] ?? 0}',
+                _shareBusy ? null : () => _sharePost(ctx, ref)),
           ]),
         ),
       ]),
@@ -826,11 +964,20 @@ class _PostCardState extends ConsumerState<PostCard> {
     Map? enabled;
     try {
       final sys = ref.read(systemProvider);
-      if (sys['reactions_enabled'] is Map) enabled = sys['reactions_enabled'] as Map;
+      if (sys['reactions_enabled'] is Map)
+        enabled = sys['reactions_enabled'] as Map;
     } catch (_) {}
     if (enabled != null && enabled.isNotEmpty) {
       final keys = [for (final k in enabled.keys) k.toString()];
-      if (keys.every((k) => const ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'].contains(k))) types = keys;
+      if (keys.every((k) => const [
+            'like',
+            'love',
+            'haha',
+            'yay',
+            'wow',
+            'sad',
+            'angry'
+          ].contains(k))) types = keys;
     }
     _strip.show(
       context,
@@ -841,7 +988,8 @@ class _PostCardState extends ConsumerState<PostCard> {
         final v = _reactionVisuals(t);
         return (icon: v.$1, color: v.$3, label: v.$2);
       },
-      imageUrl: (t) => enabled?[t] is Map ? '${enabled![t]['image_url'] ?? ''}' : '',
+      imageUrl: (t) =>
+          enabled?[t] is Map ? '${enabled![t]['image_url'] ?? ''}' : '',
       onPick: _react,
     );
   }
@@ -975,15 +1123,20 @@ List<String> postReactionTypes(Map post, String? mine) {
     final n = int.tryParse('${v ?? 0}') ?? 0;
     if (n > 0) counts[t] = n;
   }
-  if (mine != null && order.contains(mine) && !counts.containsKey(mine)) counts[mine] = 1;
-  final types = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
-  if (types.isEmpty && (int.tryParse('${post['reactions_total_count'] ?? 0}') ?? 0) > 0) return ['like'];
+  if (mine != null && order.contains(mine) && !counts.containsKey(mine))
+    counts[mine] = 1;
+  final types = counts.keys.toList()
+    ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  if (types.isEmpty &&
+      (int.tryParse('${post['reactions_total_count'] ?? 0}') ?? 0) > 0)
+    return ['like'];
   return types.take(3).toList();
 }
 
 /// Reaction icon/label/color matching the website's reaction set.
 /// Icon, label and colour of a reaction type (shared with the reels screen).
-(IconData, String, Color) reactionVisuals(String? reaction) => _reactionVisuals(reaction);
+(IconData, String, Color) reactionVisuals(String? reaction) =>
+    _reactionVisuals(reaction);
 
 (IconData, String, Color) _reactionVisuals(String? reaction) {
   switch (reaction) {
