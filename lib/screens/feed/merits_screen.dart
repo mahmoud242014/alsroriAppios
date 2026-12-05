@@ -60,7 +60,7 @@ class _MeritsTabState extends State<MeritsTab> {
   Widget _person(Map u, {Widget? trailing, Key? key, Widget? lead}) => ListTile(
         key: key,
         contentPadding: EdgeInsets.zero,
-        leading: lead ?? CircleAvatar(backgroundImage: _s(u['user_picture']).isEmpty ? null : CachedNetworkImageProvider(_s(u['user_picture']))),
+        leading: lead ?? CircleAvatar(backgroundImage: _s(u['user_picture']).isEmpty ? null : CachedNetworkImageProvider(_s(u['user_picture']), maxWidth: 192)),
         title: Text(_name(u)),
         subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Text('@${_s(u['user_name'])}', textDirection: ui.TextDirection.ltr)),
         trailing: trailing,
