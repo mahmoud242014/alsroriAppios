@@ -13,6 +13,7 @@ import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/accounts.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/account_switcher.dart';
 import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
 import '../feed/account_overview_screens.dart';
@@ -288,6 +289,19 @@ class _BodyState extends ConsumerState<_Body> {
               row(Icons.language, tr('Language'), () => context.router.push(const SettingsLanguagesRoute())),
               row(Icons.brightness_6_outlined, tr('Appearance'), () => context.router.push(const SettingsThemeRoute())),
               row(Icons.block, tr('Blocking'), () => context.router.push(const SettingsBlockingRoute())),
+              row(
+                Icons.switch_account_outlined,
+                tr('Accounts'),
+                () => showAccountSwitcher(
+                  context,
+                  onAddAccount: () => context.router.push(const SignInRoute()),
+                  onSwitched: (_) => goHome(ref, context: context),
+                  onSignedOut: (left) {
+                    if (left == null) context.router.replaceAll([const SignInRoute()]);
+                  },
+                ),
+                key: 'row_accounts',
+              ),
               row(Icons.devices_outlined, tr('Active sessions'), () => _push(const SessionsScreen()), key: 'row_sessions'),
               row(Icons.verified_outlined, tr('Get verified'), () => _push(const VerificationScreen()), key: 'row_verification'),
               if (_invitationsOn) row(Icons.mail_outline, tr('Invitations'), () => _push(const InvitationsScreen()), key: 'row_invitations'),
