@@ -318,7 +318,7 @@ class _SiteSearchScreenState extends State<SiteSearchScreen> with SingleTickerPr
         final uname = (i['user_name'] ?? '').toString();
         return ListTile(
           key: Key('search_item_${tab}_${_idOf(tab, i)}'),
-          leading: CircleAvatar(backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic)),
+          leading: CircleAvatar(backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192)),
           title: Row(children: [
             Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
             if (tab == 'users' && isTrue(i['user_verified'])) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Icon(Icons.verified, size: 16, color: Color(0xFF1877F2))),
