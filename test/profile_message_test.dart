@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
 import 'package:alsrori_app/modals/report_modal.dart';
+import 'support/highlights_stub.dart';
 
 Future<void> pumpProfile(WidgetTester t, Map<String, dynamic> profile) async {
   await t.pumpWidget(ProviderScope(
@@ -17,6 +18,7 @@ Future<void> pumpProfile(WidgetTester t, Map<String, dynamic> profile) async {
 }
 
 void main() {
+  setUp(() => stubHighlights());
   tearDown(() {});
   test('chat user map: all strings, nothing invented', () {
     final u = chatUserFromProfile(
