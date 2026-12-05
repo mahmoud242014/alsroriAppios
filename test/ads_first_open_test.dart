@@ -146,11 +146,11 @@ void main() {
       await pp(t, const Duration(milliseconds: 300));
       expect(find.text('Late Offer'), findsNothing); // still on group C: page 3 did not exist
 
-      /* the fetch lands: a sponsored page is appended without reopening the viewer */
+      /* the fetch lands: the sponsored page appears at tray index 1 without reopening the viewer */
       final ctx = t.element(find.byType(PageView));
       ProviderScope.containerOf(ctx, listen: false).read(lateAds.notifier).deliver(const [_ad]);
       await pp(t, const Duration(milliseconds: 100));
-      await t.fling(find.byType(PageView), const Offset(-600, 0), 2000);
+      await t.fling(find.byType(PageView), const Offset(600, 0), 2000);
       await pp(t, const Duration(milliseconds: 300));
       expect(find.text('Late Offer'), findsOneWidget);
       expect(find.text('Acme'), findsOneWidget);
