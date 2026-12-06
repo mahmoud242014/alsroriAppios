@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_card.dart' show PostCard;
+import '../../widgets/photo_gallery.dart';
+import '../../widgets/gallery_post_footer.dart';
 import 'post_detail_screen.dart';
 import 'profile_screen.dart';
 import 'space_screen.dart';
@@ -15,6 +17,11 @@ import 'space_screen.dart';
 /// GET feed/profile/tab. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, String> query) profileTabFetcher =
     (q) => sendAPIRequest('feed/profile/tab', queryParameters: q);
+
+/// GET feed/photo/resolve {id}: the photo's owning post, its photos and the index.
+/// Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, String> query) profilePhotoResolve =
+    (q) => sendAPIRequest('feed/photo/resolve', queryParameters: q);
 
 /// POST feed/album/edit {album_id, title}. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body) albumEditor =
@@ -185,21 +192,37 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     }
   }
 
-  void _openPhoto(String url) {
-    showDialog(
-      context: context,
-      builder: (ctx) => Dialog.fullscreen(
-        child: Stack(children: [
-          Positioned.fill(child: InteractiveViewer(child: CachedNetworkImage(imageUrl: fullImageUrl(url), fit: BoxFit.contain))),
-          PositionedDirectional(
-            top: 8,
-            end: 8,
-            child: IconButton(tooltip: tr('Close'), icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-          ),
-        ]),
-      ),
-    );
+  /// Opens the native full-screen viewer over the whole Photos tab, on the tile
+  /// that was tapped. The bar under the photo comes from the post the site
+  /// resolves the photo to; when that fails the viewer still opens, without it.
+  Future<void> _openPhotoAt(int index) async {
+    final urls = [
+      for (final r in _rows)
+        if (_s(r['source']).isNotEmpty) _s(r['source'])
+    ];
+    if (urls.isEmpty || index < 0 || index >= urls.length) return;
+    Map? post;
+    final id = _s(_rows[index]['photo_id']);
+    if (id.isNotEmpty) {
+      try {
+        final r = await profilePhotoResolve({'id': id});
+        final d = r['statusCode'] == 200 && r['body']?['data'] is Map
+            ? r['body']!['data'] as Map
+            : null;
+        final p = d?['post'];
+        if (p is Map) post = p;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PhotoGalleryScreen(
+              urls: urls,
+              initialIndex: index,
+              footerBuilder:
+                  post == null ? null : (ctx) => GalleryPostFooter(post: post!),
+            )));
   }
+
 
   Widget _thumb(String url, {double size = 48, bool round = true}) => ClipRRect(
         borderRadius: BorderRadius.circular(round ? size / 2 : 8),
@@ -282,8 +305,10 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       crossAxisSpacing: 4,
       padding: const EdgeInsets.all(4),
       children: [
-        for (final r in _rows)
-          GestureDetector(
+        for (var i = 0; i < _rows.length; i++)
+          Builder(builder: (context) {
+            final r = _rows[i];
+            return GestureDetector(
             behavior: HitTestBehavior.opaque,
             key: Key(media ? 'ptab_${widget.view}_${_s(r['post_id'])}' : albums ? 'ptab_album_${_s(r['album_id'])}' : 'ptab_photo_${_s(r['photo_id'])}'),
             onTap: media
@@ -298,7 +323,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                         _load();
                       }
                     })
-                : () => _openPhoto(_s(r['source'])),
+                : () => _openPhotoAt(i),
             child: Stack(fit: StackFit.expand, children: [
               (media ? _s(r['thumbnail']) : _s(albums ? r['cover'] : r['source'])).isEmpty
                   ? const ColoredBox(color: Color(0x22888888))
@@ -316,7 +341,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   ),
                 ),
             ]),
-          ),
+            );
+          }),
       ],
     );
   }
