@@ -836,6 +836,7 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   final ReactionStripController _strip = ReactionStripController();
   final ValueNotifier<int> _viewerTick = ValueNotifier<int>(0);
+  bool _viewerCaptionOpen = false;
 
   @override
   void setState(VoidCallback fn) {
@@ -888,10 +889,19 @@ class _PostCardState extends ConsumerState<PostCard> {
         if (caption.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-            child: Text(caption,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white70, fontSize: 14)),
+            child: GestureDetector(
+              key: const Key('viewer_caption'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _viewerCaptionOpen = !_viewerCaptionOpen),
+              child: Text(
+                  _viewerCaptionOpen
+                      ? caption
+                      : '$caption${caption.length > 60 ? ' … ${tr('more')}' : ''}',
+                  key: const Key('viewer_caption_text'),
+                  maxLines: _viewerCaptionOpen ? null : 2,
+                  overflow: _viewerCaptionOpen ? null : TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 14)),
+            ),
           ),
         const Spacer(),
         if (_count > 0)
