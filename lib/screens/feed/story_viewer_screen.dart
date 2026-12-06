@@ -20,6 +20,7 @@ import '../../widgets/full_screen_ad.dart';
 import '../../widgets/reaction_strip.dart' show reactionFace;
 import '../../widgets/story_reply_box.dart';
 import '../../widgets/story_chrome.dart' show StoryHeader, StoryBottomBar, FloatingReactions, storyTimeLabel;
+import '../../widgets/music_card.dart';
 import 'feed_screen.dart' show reactionVisuals;
 
 /// POST feed/story/react {media_id, story_id?, reaction}. Replaceable in tests.
@@ -534,6 +535,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                           : CachedNetworkImageProvider(widget.group['photo'], maxWidth: 192),
                       name: (widget.group['name'] ?? '').toString(),
                       timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
+                      music: musicOf(item),
                       musicTitle: audioTitle.isNotEmpty
                           ? audioTitle
                           : (hasAudio ? tr('Original audio') : ''),
