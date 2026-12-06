@@ -310,14 +310,9 @@ class ChatMessage extends ConsumerWidget {
                                               (reaction) => Container(
                                                 margin: const EdgeInsets.only(
                                                     right: 1),
-                                                child: CachedNetworkImage(
-                                                  imageUrl: $system[
-                                                          'reactions_enabled'][
-                                                      reaction
-                                                          .key]['image_url'],
-                                                  width: 14,
-                                                  height: 14,
-                                                ),
+                                                child: reactionChipImage(
+                                                    $system['reactions_enabled'],
+                                                    reaction.key),
                                               ),
                                             ),
                                         SizedBox(width: 2),
@@ -353,4 +348,20 @@ class ChatMessage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The site's own reaction image for a type, or a neutral dot when the flag map
+/// has no entry for it. A message can still carry a type the map dropped, and
+/// that must never throw while the list is drawing.
+Widget reactionChipImage(dynamic enabled, String type) {
+  final entry = enabled is Map ? enabled[type] : null;
+  final url = (entry is Map ? entry['image_url'] : null)?.toString() ?? '';
+  if (url.isEmpty) {
+    return Container(
+        width: 14,
+        height: 14,
+        decoration: const BoxDecoration(
+            color: Color(0x33888888), shape: BoxShape.circle));
+  }
+  return CachedNetworkImage(imageUrl: url, width: 14, height: 14);
 }
