@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:video_player/video_player.dart';
+import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 import '../../utilities/functions.dart';
+import '../../modals/report_modal.dart';
 import '../../utilities/feed_slots.dart';
 import '../../providers/feed_provider.dart';
 import '../../widgets/full_screen_ad.dart';
@@ -17,10 +19,12 @@ import 'profile_screen.dart';
 import 'feed_screen.dart' show reactionVisuals;
 import '../../widgets/reaction_strip.dart';
 import '../../providers/system_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope, ProviderSubscription;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderScope, ProviderSubscription;
 import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
-import '../../widgets/tab_navigator.dart' show HidesDock, homeFullScreen, homeNavigatorKey, mediaRouteOnScreen;
+import '../../widgets/tab_navigator.dart'
+    show HidesDock, homeFullScreen, homeNavigatorKey, mediaRouteOnScreen;
 
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
 /// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
@@ -305,7 +309,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
                               reelAdEvery -
                               1
                           : s.index;
-                      if (postIdx >= _posts.length - 4) _loadMore(); /* two reels earlier: the next page lands before the swipe reaches it (M48 lag) */
+                      if (postIdx >= _posts.length - 4)
+                        _loadMore(); /* two reels earlier: the next page lands before the swipe reaches it (M48 lag) */
                     },
                     itemBuilder: (context, i) {
                       final s =
@@ -327,7 +332,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
                         onToggleMute: () => setState(() => _muted = !_muted),
                         midrollAd: i == _current ? _midrollAd() : null,
                         onMidrollConfig: (once) {
-                          if (_midrollOncePerSession != once) setState(() => _midrollOncePerSession = once);
+                          if (_midrollOncePerSession != once)
+                            setState(() => _midrollOncePerSession = once);
                         },
                         onMidrollShown: (ad) => _midrollSession
                             .markShown((ad['campaign_id'] ?? '').toString()),
@@ -360,7 +366,20 @@ class _ReelsScreenState extends State<ReelsScreen> {
 
 /// Test hook: replaces the reaction network call (ok / rejected / unknown).
 @visibleForTesting
-Future<ReactOutcome> Function(String postId, String? reaction) reelReactRequest =
+
+/// Test hook for the reel menu's save and hide calls.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(
+    String endpoint, Map<String, dynamic> body)? debugReelMenuRequest;
+
+Future<Map<String, dynamic>> _reelMenuRequest(
+        String endpoint, Map<String, dynamic> body) =>
+    debugReelMenuRequest != null
+        ? debugReelMenuRequest!(endpoint, body)
+        : sendAPIRequest(endpoint, method: 'POST', body: body);
+
+Future<ReactOutcome> Function(String postId, String? reaction)
+    reelReactRequest =
     (id, r) => apiReactOutcome(id, remove: r == null, reaction: r ?? 'like');
 
 /// Time allowed for one rendition to start before the next one is tried.
@@ -369,7 +388,9 @@ Duration reelInitTimeout = const Duration(seconds: 20);
 
 /* .mov files can keep their index at the end, so they need longer before a try is given up */
 Duration reelInitTimeoutFor(String url) =>
-    Uri.tryParse(url)?.path.toLowerCase().endsWith('.mov') == true ? reelInitTimeout * 2 : reelInitTimeout;
+    Uri.tryParse(url)?.path.toLowerCase().endsWith('.mov') == true
+        ? reelInitTimeout * 2
+        : reelInitTimeout;
 
 class ReelPage extends StatefulWidget {
   final dynamic post;
@@ -420,12 +441,15 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   int _comments = 0;
   bool _busy = false;
   bool _burst = false;
+  bool _saved = false;
+  bool _captionOpen = false;
   bool get _on => widget.active && widget.visible;
 
   @override
   void initState() {
     super.initState();
     _reacted = isTrue(widget.post['i_react']);
+    _saved = isTrue(widget.post['i_save']);
     _reaction =
         _reacted ? (widget.post['i_reaction']?.toString() ?? 'like') : null;
     _count = int.tryParse('${widget.post['reactions_total_count'] ?? 0}') ?? 0;
@@ -581,11 +605,13 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
           _count = prevC;
         });
         if (!_hasWant) {
-          showSnack(context, tr('Could not save your reaction'), retry: () => _setReaction(t));
+          showSnack(context, tr('Could not save your reaction'),
+              retry: () => _setReaction(t));
         }
       } else if (outcome == ReactOutcome.unknown) {
         /* the server may hold it: keep the choice shown, never resend it, read the real state back */
-        if (!_hasWant) showSnack(context, tr('Reaction not confirmed. Checking the post.'));
+        if (!_hasWant)
+          showSnack(context, tr('Reaction not confirmed. Checking the post.'));
         final truth = await readReactionTruth(id);
         if (!mounted) return;
         if (truth != null) {
@@ -596,7 +622,12 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               _count = truth.count;
             });
             final saved = truth.reaction == t;
-            showSnack(context, saved ? tr('Reaction saved') : tr('Your reaction is not currently shown on the post. It may still be saved.'));
+            showSnack(
+                context,
+                saved
+                    ? tr('Reaction saved')
+                    : tr(
+                        'Your reaction is not currently shown on the post. It may still be saved.'));
           } else {
             /* a newer choice waits: the truth is the base it is applied to */
             setState(() {
@@ -606,7 +637,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
             });
           }
         } else if (!_hasWant) {
-          showSnack(context, tr('Reaction not confirmed. Could not check the post.'));
+          showSnack(
+              context, tr('Reaction not confirmed. Could not check the post.'));
         }
       }
     }
@@ -679,18 +711,114 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                   lead ?? Icon(icon, color: color, size: 32),
                   if (label.isNotEmpty)
                     GestureDetector(
-                      key: onLabel == null ? null : const Key('reel-reactors-open'),
+                      key: onLabel == null
+                          ? null
+                          : const Key('reel-reactors-open'),
                       behavior: HitTestBehavior.opaque,
                       onTap: onLabel,
                       child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: onLabel == null ? 0 : 8, vertical: onLabel == null ? 0 : 2),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: onLabel == null ? 0 : 8,
+                            vertical: onLabel == null ? 0 : 2),
                         child: Text(label,
-                            style: const TextStyle(color: Colors.white, fontSize: 12)),
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 12)),
                       ),
                     ),
                 ]),
               ))),
     );
+  }
+
+  /// The reel's own menu: save, hide and report. Each answer is checked before
+  /// anything changes on screen.
+  void _openMenu(BuildContext context) {
+    final post = widget.post;
+    showModalBottomSheet(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            key: const ValueKey('reel-menu-save'),
+            leading: Icon(_saved ? Icons.bookmark : Icons.bookmark_border),
+            title: Text(_saved ? tr('Unsave post') : tr('Save post')),
+            onTap: () {
+              Navigator.pop(c);
+              _saveReel(!_saved);
+            },
+          ),
+          ListTile(
+            key: const ValueKey('reel-menu-hide'),
+            leading: const Icon(Icons.visibility_off_outlined),
+            title: Text(tr('Hide post')),
+            onTap: () {
+              Navigator.pop(c);
+              _hideReel();
+            },
+          ),
+          ListTile(
+            key: const ValueKey('reel-menu-report'),
+            leading: const Icon(Icons.flag_outlined),
+            title: Text(tr('Report')),
+            onTap: () {
+              Navigator.pop(c);
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => DraggableScrollableSheet(
+                  expand: false,
+                  initialChildSize: 0.75,
+                  minChildSize: 0.5,
+                  maxChildSize: 0.95,
+                  builder: (_, controller) => ReportContentModal(
+                      id: '${post['post_id']}', handle: 'post'),
+                ),
+              );
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
+  static const String _notConfirmed =
+      'Not confirmed. The site did not answer clearly. Check before trying again.';
+
+  Future<void> _saveReel(bool want) async {
+    final post = widget.post;
+    try {
+      final r = await _reelMenuRequest('feed/post/save',
+          {'post_id': '${post['post_id']}', 'save': want ? 1 : 0});
+      final ok =
+          r['statusCode'] == 200 && isTrue(r['body']?['data']?['i_save']) == want;
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _saved = want);
+      } else {
+        showSnack(context, tr(_notConfirmed));
+      }
+    } catch (_) {
+      if (mounted) showSnack(context, tr(_notConfirmed));
+    }
+  }
+
+  Future<void> _hideReel() async {
+    final post = widget.post;
+    try {
+      final r = await _reelMenuRequest(
+          'feed/post/hide', {'post_id': '${post['post_id']}'});
+      final ok =
+          r['statusCode'] == 200 && isTrue(r['body']?['data']?['hidden']);
+      if (!mounted) return;
+      showSnack(context, tr(ok ? 'Post hidden' : _notConfirmed));
+    } catch (_) {
+      if (mounted) showSnack(context, tr(_notConfirmed));
+    }
+  }
+
+  void _close() {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) nav.pop();
   }
 
   @override
@@ -702,6 +830,11 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     final text = (post['text_plain'] ?? '').toString();
     final author = (post['post_author_name'] ?? '').toString();
     final username = post['user_name']?.toString();
+    String ago = '';
+    try {
+      ago = timeago.format(convertedTime('${post['time'] ?? ''}'),
+          locale: Localizations.localeOf(context).languageCode);
+    } catch (_) {}
     return Stack(fit: StackFit.expand, children: [
       GestureDetector(
         onTap: _tap,
@@ -725,7 +858,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                       child: VideoPlayer(c)),
                 )
               : (thumb.isNotEmpty
-                  ? CachedNetworkImage(imageUrl: thumb, memCacheWidth: 1080, fit: BoxFit.cover)
+                  ? CachedNetworkImage(
+                      imageUrl: thumb, memCacheWidth: 1080, fit: BoxFit.cover)
                   : const DecoratedBox(
                       decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -733,7 +867,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                               end: Alignment.bottomCenter,
                               colors: [Color(0xFF1B2A2F), Color(0xFF05080A)])),
                       child: SizedBox.expand(
-                          child: Icon(Icons.play_circle_outline, color: Colors.white24, size: 72)))),
+                          child: Icon(Icons.play_circle_outline,
+                              color: Colors.white24, size: 72)))),
         ),
       ),
       IgnorePointer(
@@ -780,7 +915,67 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
             child: Center(
                 child: Icon(Icons.play_arrow_rounded,
                     color: Colors.white70, size: 96))),
-      /* bottom scrim + author + caption */
+      /* top row: who posted, when, the reel menu and a close button */
+      Positioned(
+        top: 0,
+        left: 0,
+        right: 0,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+              12, 10 + MediaQuery.paddingOf(context).top, 4, 22),
+          decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.black54, Colors.transparent])),
+          child: Row(children: [
+            GestureDetector(
+              onTap: username == null || username.isEmpty
+                  ? null
+                  : () => _openProfile(username),
+              child: Row(children: [
+                CircleAvatar(
+                    radius: 16,
+                    backgroundImage: CachedNetworkImageProvider(
+                        post['post_author_picture']?.toString() ?? '',
+                        maxWidth: 192)),
+                const SizedBox(width: 8),
+                Text(author,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15)),
+                if (isTrue(post['post_author_verified'])) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.verified,
+                      size: 15, color: Color(0xFF1877F2)),
+                ],
+                if (ago.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Text(ago,
+                      key: const ValueKey('reel_ago'),
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
+              ]),
+            ),
+            const Spacer(),
+            IconButton(
+              key: const ValueKey('reel_menu'),
+              tooltip: tr('More'),
+              icon: const Icon(Icons.more_horiz, color: Colors.white),
+              onPressed: () => _openMenu(context),
+            ),
+            IconButton(
+              key: const ValueKey('reel_close'),
+              tooltip: tr('Close'),
+              icon: const Icon(Icons.close, color: Colors.white),
+              onPressed: _close,
+            ),
+          ]),
+        ),
+      ),
+      /* bottom scrim: caption, then the music line */
       Positioned(
         left: 0,
         right: 72,
@@ -797,40 +992,40 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                InkWell(
-                  onTap: username == null || username.isEmpty
-                      ? null
-                      : () => _openProfile(username),
-                  child: Row(children: [
-                    CircleAvatar(
-                        radius: 16,
-                        backgroundImage: CachedNetworkImageProvider(
-                            post['post_author_picture']?.toString() ?? '',
-                            maxWidth: 192)), /* decode at avatar size, not at the photo's full size */
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(author,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15)),
-                    ),
-                    if (isTrue(post['post_author_verified'])) ...[
-                      const SizedBox(width: 4),
-                      const Icon(Icons.verified,
-                          size: 15, color: Color(0xFF1877F2)),
-                    ],
-                  ]),
-                ),
                 if (text.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                  GestureDetector(
+                    onTap: () => setState(() => _captionOpen = !_captionOpen),
                     child: Text(text,
-                        maxLines: 3,
+                        key: const ValueKey('reel_caption'),
+                        maxLines: _captionOpen ? 8 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white)),
                   ),
+                if (text.isNotEmpty && !_captionOpen)
+                  GestureDetector(
+                    onTap: () => setState(() => _captionOpen = true),
+                    child: Text(tr('... more'),
+                        key: const ValueKey('reel_caption_more'),
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12)),
+                  ),
+                /* the site prints "<author> • Original Audio" and sends no
+                   separate track name, so no other title is invented */
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    const Icon(Icons.music_note, size: 14, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text('$author • ${tr('Original Audio')}',
+                          key: const ValueKey('reel_music'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 12)),
+                    ),
+                  ]),
+                ),
               ]),
         ),
       ),
@@ -843,7 +1038,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               _toggleLike,
               color: _reacted ? const Color(0xFF1877F2) : Colors.white,
               key: const ValueKey('reel-like'),
-              onLabel: _count > 0 ? () => showReactorsSheet(context, post) : null,
+              onLabel:
+                  _count > 0 ? () => showReactorsSheet(context, post) : null,
               lead: _reacted
                   ? reactionFace(_reaction ?? 'like', 34,
                       fallback: Icon(reactionVisuals(_reaction).$1,
