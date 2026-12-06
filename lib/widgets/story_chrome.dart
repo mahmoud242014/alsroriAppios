@@ -3,6 +3,8 @@ import 'dart:math' show Random;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import 'music_card.dart';
+
 import 'reaction_strip.dart' show reactionFace;
 
 /// The viewer's chrome, in the shape the reference screens use: a header with the author, the time
@@ -26,6 +28,9 @@ class StoryHeader extends StatelessWidget {
   final String timeLabel; // "10h"
   final String musicTitle;
   final String musicArtist;
+
+  /// The site's structured music object, when the story carries one.
+  final Map? music;
   final VoidCallback? onMusic;
   final VoidCallback? onMenu;
   final VoidCallback? onClose;
@@ -41,6 +46,7 @@ class StoryHeader extends StatelessWidget {
     this.trailing,
     this.musicTitle = '',
     this.musicArtist = '',
+    this.music,
     this.onMusic,
     this.onMenu,
     this.onClose,
@@ -50,7 +56,7 @@ class StoryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final music = [musicTitle, musicArtist].where((s) => s.isNotEmpty).join(', ');
+    final musicLine = [musicTitle, musicArtist].where((s) => s.isNotEmpty).join(', ');
     return Column(
       key: const Key('story_header'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,7 +103,12 @@ class StoryHeader extends StatelessWidget {
             onPressed: onClose,
           ),
         ]),
-        if (music.isNotEmpty)
+        if (music != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 44, top: 2, right: 8),
+            child: MusicCard(key: const Key('story_music'), music: music!),
+          )
+        else if (musicLine.isNotEmpty)
           InkWell(
             key: const Key('story_music'),
             onTap: onMusic,
@@ -107,7 +118,7 @@ class StoryHeader extends StatelessWidget {
                 const Icon(Icons.graphic_eq, size: 13, color: Colors.white),
                 const SizedBox(width: 5),
                 Flexible(
-                  child: Text(music,
+                  child: Text(musicLine,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 12)),
