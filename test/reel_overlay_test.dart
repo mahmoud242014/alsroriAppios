@@ -233,6 +233,25 @@ void main() {
     await t.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('the music entry appears only on your own reel', (t) async {
+    final mine = Map<String, dynamic>.from(post())..['manage_post'] = true;
+    await show(t, postOverride: mine);
+    await t.tap(find.byKey(const ValueKey('reel_menu')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('reel-menu-music')), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('someone else\'s reel offers no music entry', (t) async {
+    await show(t);
+    await t.tap(find.byKey(const ValueKey('reel_menu')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('reel-menu-music')), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a reel that carries a track shows the music card', (t) async {
     final withMusic = Map<String, dynamic>.from(post())
       ..['music'] = {
