@@ -91,13 +91,13 @@ void main() {
   tearDown(() => debugReelMenuRequest = null);
 
   Future<void> show(WidgetTester t,
-      {bool asRoute = false, NavigatorObserver? observer}) async {
+      {bool asRoute = false, NavigatorObserver? observer, Map<String, dynamic>? postOverride}) async {
     t.view.physicalSize = const Size(900, 1600);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     final page = ReelPage(
         key: UniqueKey(),
-        post: post(),
+        post: postOverride ?? post(),
         active: true,
         visible: true,
         preload: false,
@@ -231,6 +231,29 @@ void main() {
     expect(find.text('Post hidden'), findsWidgets);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a reel that carries a track shows the music card', (t) async {
+    final withMusic = Map<String, dynamic>.from(post())
+      ..['music'] = {
+        'id': 12,
+        'title': 'Track',
+        'artist': 'Artist',
+        'audio_url': 'https://cdn.test/a.mp3',
+        'cover_url': null,
+      };
+    await show(t, postOverride: withMusic);
+    expect(find.byKey(const ValueKey('music_card')), findsOneWidget);
+    expect(find.text('Track • Artist'), findsOneWidget);
+    expect(find.textContaining('Original Audio'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a reel with no track keeps the author and Original Audio line', (t) async {
+    await show(t);
+    expect(find.byKey(const ValueKey('music_card')), findsNothing);
+    expect(find.textContaining('Original Audio'), findsWidgets);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('the close button pops the player off the stack', (t) async {
