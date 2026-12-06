@@ -6,6 +6,7 @@ import '../main/main_screen.dart' show dockSelect, DockItem;
 import '../../widgets/photo_grid.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/feed_greeting.dart';
+import '../../widgets/reels_strip.dart';
 // the reaction helpers moved to widgets/post_card.dart with PostCard; the screens that used to
 // import them from this file keep working through this export.
 export '../../widgets/post_card.dart'
@@ -110,10 +111,15 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
         child: ListView.builder(
           controller: _scrollController,
           padding: const EdgeInsets.only(bottom: 96),
-          /* clear the floating dock */
-          itemCount: slots + 2,
+          /* clear the floating dock; one extra slot for the Reels section */
+          itemCount: slots + 3,
           itemBuilder: (context, index) {
-            if (index == 0)
+            /* the Reels section sits inside the stream, after the first two
+               slots, the way the site's feed carries it between posts */
+            const stripAt = 3;
+            if (index == stripAt) return const ReelsStrip();
+            final i = index > stripAt ? index - 1 : index;
+            if (i == 0)
               return Column(children: [
                 FeedGreeting(
                   name: (ref.watch(userProvider.select((u) =>
@@ -129,12 +135,12 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
                       key: ValueKey(pending.id), post: pending.post),
               ]);
             final total = slots;
-            final slot = index <= total
-                ? feedPageSlotAt(pages, index - 1, showAds)
+            final slot = i <= total
+                ? feedPageSlotAt(pages, i - 1, showAds)
                 : null;
             if (slot != null && slot.isAd)
               return AdCard(ad: ads[slot.index % ads.length]);
-            if (index == total + 1) {
+            if (i == total + 1) {
               if (feed.isLoadingMore) {
                 return const Padding(
                   padding: EdgeInsets.all(16),
