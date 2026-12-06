@@ -9,6 +9,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 import '../../utilities/functions.dart';
 import '../../modals/report_modal.dart';
+import '../../widgets/music_card.dart';
 import '../../utilities/feed_slots.dart';
 import '../../providers/feed_provider.dart';
 import '../../widgets/full_screen_ad.dart';
@@ -829,6 +830,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     final thumb = (postMedia(post)?['thumbnail'] ?? '').toString();
     final text = (post['text_plain'] ?? '').toString();
     final author = (post['post_author_name'] ?? '').toString();
+    final music = musicOf(post);
     final username = post['user_name']?.toString();
     String ago = '';
     try {
@@ -1009,22 +1011,27 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                         style: const TextStyle(
                             color: Colors.white70, fontSize: 12)),
                   ),
-                /* the site prints "<author> • Original Audio" and sends no
-                   separate track name, so no other title is invented */
+                /* the site's own track when the payload carries one, otherwise
+                   the line it prints: "<author> • Original Audio" */
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Row(children: [
-                    const Icon(Icons.music_note, size: 14, color: Colors.white),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text('$author • ${tr('Original Audio')}',
-                          key: const ValueKey('reel_music'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 12)),
-                    ),
-                  ]),
+                  child: music != null
+                      ? MusicCard(
+                          music: music,
+                          textKey: const ValueKey('reel_music'))
+                      : Row(children: [
+                          const Icon(Icons.music_note,
+                              size: 14, color: Colors.white),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text('$author • ${tr('Original Audio')}',
+                                key: const ValueKey('reel_music'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 12)),
+                          ),
+                        ]),
                 ),
               ]),
         ),
