@@ -369,7 +369,11 @@ void showCommentsSheet(BuildContext context, String postId,
     String? focusCommentId,
     /* how much of the screen the sheet takes at first: a photo viewer passes a smaller share so
        the picture is not left as a strip above the sheet (device report, M71-O) */
-    double initialSize = 0.7}) {
+    double initialSize = 0.7,
+    /* the post's own comment count, when the caller has the post payload. The sheet needs it to
+       know whether the first page it was handed is the whole list: without it the "Load more"
+       button is drawn for every post, including one with a single comment. */
+    int? totalComments}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -382,7 +386,8 @@ void showCommentsSheet(BuildContext context, String postId,
         postId: postId,
         onPosted: onPosted,
         focusCommentId: focusCommentId,
-        initialSize: initialSize),
+        initialSize: initialSize,
+        totalComments: totalComments),
   );
 }
 
@@ -397,6 +402,9 @@ Future<String?> Function(BuildContext context)? commentVoiceUploader;
 
 class _CommentsSheet extends ConsumerStatefulWidget {
   final String postId;
+
+  /// The post's own comment count when the caller knows it; null means unknown.
+  final int? totalComments;
   final VoidCallback? onPosted;
 
   /// Comment a notification pointed at: shown first and highlighted when it is in the loaded page.
@@ -408,7 +416,8 @@ class _CommentsSheet extends ConsumerStatefulWidget {
       {required this.postId,
       this.onPosted,
       this.focusCommentId,
-      this.initialSize = 0.7});
+      this.initialSize = 0.7,
+      this.totalComments});
 
   @override
   ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
@@ -866,11 +875,15 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       if (r['statusCode'] == 200) {
         final got = List<dynamic>.from(r['body']['data'] ?? []);
         _commentPage += 1;
-        if (got.isEmpty) {
+        /* the site answers its other paginated reads with has_more (replies below, reactors,
+           notifications), so take its word when it sends one; an empty page still ends the list */
+        final hm = r['body']['has_more'];
+        if (hm != null) {
+          _noMoreComments = !(hm == true || hm == 1);
+        } else if (got.isEmpty) {
           _noMoreComments = true;
-        } else {
-          _moreComments.addAll(got);
         }
+        _moreComments.addAll(got);
       }
     } catch (_) {}
     if (mounted) setState(() => _loadingMoreComments = false);
@@ -914,9 +927,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           }
           return t;
         }
-        if (!_noMoreComments) {
+        /* the button is only drawn when there is something to load: the post's own comment count
+           says how many exist, so a single-comment post shows no button at all */
+        final total = widget.totalComments;
+        if (!_noMoreComments && (total == null || all.length < total)) {
           return Center(
               child: TextButton(
+                  key: const Key('comments_load_more'),
                   onPressed: _loadingMoreComments ? null : _loadMoreComments,
                   child: Text(tr('Load more'))));
         }
