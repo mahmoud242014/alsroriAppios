@@ -49,6 +49,36 @@ Future<Map<String, dynamic>> Function(int mediaId) storyDeleteApi =
 /// - music payload of an item shows as a bottom badge (audio playback lands
 ///   with the write-side milestone; read contract already carries it).
 @RoutePage()
+/* ---- ad stories ---------------------------------------------------------------------------
+   The site's /feed/stories returns sponsored groups beside real ones. A group is an ad when it
+   carries is_ad/is_ads true, or when its id is "ad_<campaign>". Its group story_id is the CAMPAIGN
+   id, not a story, and its items carry is_ad true with story_id null. A real story item has no
+   is_ad key at all, so every test below is == true, never a falsy test.
+   The site has no supported route for viewing, deleting or replying to an ad, so no story call is
+   ever made for an ad id: the ad is shown as an ad and nothing else. Whether story ads stay at all
+   is still open, so the whole presentation sits behind one switch. */
+
+/// One switch for the ad-story presentation. Off: ad groups are dropped from the viewer and real
+/// stories are untouched.
+bool storyAdsEnabled = true;
+
+bool isAdStoryGroup(Map g) =>
+    g['is_ad'] == true || g['is_ads'] == true || '${g['id'] ?? ''}'.startsWith('ad_');
+
+bool isAdStoryItem(Map it) => it['is_ad'] == true;
+
+/// The campaign an ad group belongs to: the group's story_id is the campaign id, so it is matched
+/// against the placement ads the app already holds (they carry the target and the call to action).
+Map? adCampaignForGroup(List<Map> ads, Map group) {
+  final id = '${group['campaign_id'] ?? group['story_id'] ?? ''}';
+  if (id.isEmpty) return null;
+  for (final a in ads) {
+    final cid = '${a['campaign_id'] ?? a['id'] ?? ''}';
+    if (cid.isNotEmpty && cid == id) return a;
+  }
+  return null;
+}
+
 class StoryViewerScreen extends StatefulWidget {
   static const routeName = '/story-viewer';
 
@@ -82,14 +112,20 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     });
   }
 
-  int get _pageCount => storySlotCount(widget.groups.length, _ads.length);
+  /* the groups the pager walks: with the switch off an ad group never reaches the story chrome */
+  List<dynamic> get _groups => storyAdsEnabled
+      ? widget.groups
+      : widget.groups.where((g) => !(g is Map && isAdStoryGroup(g))).toList();
+
+  int get _pageCount => storySlotCount(_groups.length, _ads.length);
 
   @override
   void initState() {
     super.initState();
     _ads = adsForContext(context, storiesAdsProvider);
     final start = widget.initialPage ??
-        storyPageForGroup(widget.initialGroup, widget.groups.length, _ads.length);
+        storyPageForGroup(widget.initialGroup.clamp(0, _groups.isEmpty ? 0 : _groups.length - 1),
+            _groups.length, _ads.length);
     _currentGroup = start;
     _pageController = PageController(initialPage: start);
   }
@@ -125,7 +161,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
         itemCount: _pageCount,
         onPageChanged: (i) => setState(() => _currentGroup = i),
         itemBuilder: (context, index) {
-          final slot = storySlotAt(index, widget.groups.length, _ads.length);
+          final slot = storySlotAt(index, _groups.length, _ads.length);
           if (slot.isAd) {
             return _StoryAdPage(
               key: ValueKey('story-ad-${slot.index}'),
@@ -135,7 +171,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
             );
           }
           return _StoryGroupPage(
-            group: widget.groups[slot.index],
+            group: _groups[slot.index],
+            ads: _ads,
             onFinished: _nextAuthor,
             onBack: _previousAuthor,
           );
@@ -147,10 +184,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
 class _StoryGroupPage extends StatefulWidget {
   final dynamic group;
+  final List<Map> ads;
   final VoidCallback onFinished;
   final VoidCallback onBack;
 
-  const _StoryGroupPage({required this.group, required this.onFinished, required this.onBack});
+  const _StoryGroupPage({required this.group, required this.ads, required this.onFinished, required this.onBack});
 
   @override
   State<_StoryGroupPage> createState() => _StoryGroupPageState();
@@ -176,10 +214,15 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   List<dynamic> get _items => List<dynamic>.from(widget.group['items'] ?? []);
 
+  /* an ad group: no story timer, no story video, no story chrome and no story call */
+  bool get _isAd => widget.group is Map && isAdStoryGroup(widget.group as Map);
+
   /* POST feed/story/react. The pick shows only after a definitive 200/success;
      a 400 shows the site's message; an unknown outcome changes nothing and
      never auto-resends (the viewer taps again). */
   Future<void> _react(int mediaId, int storyId, String type) async {
+    /* an ad has no reaction route: never send its id to feed/story/react */
+    if (_isAd || mediaId <= 0) return;
     if (_inFlight.containsKey(mediaId)) return;
     _inFlight[mediaId] = type;
     /* the burst plays on the tap; the highlight still waits for the site's answer */
@@ -220,6 +263,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   @override
   void initState() {
     super.initState();
+    if (_isAd) return;
     _startTimer();
     storyReplyEnabled().then((on) {
       if (mounted && on != _replyEnabled) setState(() => _replyEnabled = on);
@@ -331,6 +375,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   }
 
   Future<void> _confirmDelete(int mediaId) async {
+    /* an ad has no delete route: never send its id to feed/story/delete */
+    if (_isAd || mediaId <= 0) return;
     _timer?.cancel();
     final yes = await showDialog<bool>(
       context: context,
@@ -399,6 +445,13 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isAd) {
+      /* the ad's own page: label, title and one call to action. No reply pill, no quick
+         reactions, no delete, no viewer sheet and no "now" label, because none of those exist
+         for an ad on the site. */
+      return _AdStoryGroupPage(
+          group: widget.group as Map, ads: widget.ads, onFinished: widget.onFinished);
+    }
     if (_items.isEmpty) {
       return Center(child: Text(tr('No items'), style: TextStyle(color: Colors.white54)));
     }
@@ -767,4 +820,175 @@ class _StoryAdPageState extends State<_StoryAdPage> {
   @override
   Widget build(BuildContext context) =>
       FullScreenAd(ad: widget.ad, onClose: widget.onFinished, active: widget.current && !_covered, placement: 'stories');
+}
+
+
+/// An ad group's page: the app's own ad presentation when the campaign is known (its label, call
+/// to action and site-side billing), otherwise a neutral sponsored card built from the group's own
+/// ad_title / ad_description with no call to action. A target is never invented.
+class _AdStoryGroupPage extends StatelessWidget {
+  final Map group;
+  final List<Map> ads;
+  final VoidCallback onFinished;
+  const _AdStoryGroupPage({required this.group, required this.ads, required this.onFinished});
+
+  @override
+  Widget build(BuildContext context) {
+    final campaign = adCampaignForGroup(ads, group);
+    if (campaign != null) return _StoryAdPage(ad: campaign, onFinished: onFinished);
+    return _AdStoryCard(group: group, onFinished: onFinished);
+  }
+}
+
+class _AdStoryCard extends StatefulWidget {
+  final Map group;
+  final VoidCallback onFinished;
+  const _AdStoryCard({required this.group, required this.onFinished});
+
+  @override
+  State<_AdStoryCard> createState() => _AdStoryCardState();
+}
+
+class _AdStoryCardState extends State<_AdStoryCard> {
+  Timer? _timer;
+  VideoPlayerController? _vc;
+  bool _ready = false;
+
+  Map get _item {
+    final items = widget.group['items'];
+    if (items is List && items.isNotEmpty && items.first is Map) {
+      return Map<String, dynamic>.from(items.first as Map);
+    }
+    return const {};
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final it = _item;
+    final src = it['src']?.toString() ?? '';
+    if (it['type'] == 'video' && src.isNotEmpty) {
+      _startVideo(src);
+    } else {
+      /* a photo ad follows the story cadence; a video ad advances when it ends */
+      _timer = Timer(const Duration(seconds: 5), widget.onFinished);
+    }
+  }
+
+  Future<void> _startVideo(String src) async {
+    final c = VideoPlayerController.networkUrl(Uri.parse(fullImageUrl(src)));
+    _vc = c;
+    try {
+      await c.initialize();
+      await c.setVolume(0);
+      await c.play();
+      if (!mounted || _vc != c) return;
+      setState(() => _ready = true);
+      c.addListener(() {
+        final v = c.value;
+        if (mounted &&
+            _vc == c &&
+            v.isInitialized &&
+            v.duration > Duration.zero &&
+            v.position >= v.duration &&
+            !v.isPlaying) {
+          widget.onFinished();
+        }
+      });
+    } catch (_) {
+      if (!mounted || _vc != c) return;
+      _timer = Timer(const Duration(seconds: 5), widget.onFinished);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    final c = _vc;
+    _vc = null;
+    c?.dispose().catchError((_) {});
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final it = _item;
+    final title = '${widget.group['ad_title'] ?? ''}'.trim();
+    final desc = '${widget.group['ad_description'] ?? ''}'.trim();
+    return Stack(fit: StackFit.expand, children: [
+      Container(color: Colors.black),
+      if (it['type'] == 'video')
+        Center(
+          child: _ready && _vc != null
+              ? AspectRatio(
+                  aspectRatio: _vc!.value.aspectRatio > 0 ? _vc!.value.aspectRatio : 16 / 9,
+                  child: VideoPlayer(_vc!),
+                )
+              : const Center(
+                  child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2))),
+        )
+      else
+        CachedNetworkImage(
+          imageUrl: fullImageUrl(it['src']?.toString() ?? ''),
+          fit: BoxFit.contain,
+          placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+          errorWidget: (_, __, ___) =>
+              const Icon(Icons.broken_image, color: Colors.white54, size: 64),
+        ),
+      /* the sponsored bar: the label, the advertiser's own words and a close button */
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: SafeArea(
+          top: false,
+          child: Container(
+            key: const Key('ad_story_bar'),
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
+            color: Colors.black54,
+            child: Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration:
+                    BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+                child: Text(tr('Sponsored'),
+                    key: const Key('ad_story_badge'),
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (title.isNotEmpty)
+                        Text(title,
+                            key: const Key('ad_story_title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14)),
+                      if (desc.isNotEmpty)
+                        Text(desc,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    ]),
+              ),
+              IconButton(
+                  key: const Key('ad_story_close'),
+                  onPressed: widget.onFinished,
+                  icon: const Icon(Icons.close, color: Colors.white)),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
 }
