@@ -259,6 +259,18 @@ class _ReelsScreenState extends State<ReelsScreen> {
     _loadingMore = false;
   }
 
+  /// The screen's own bar (back + "Reels") belongs to the states that have no reel header of their
+  /// own: loading, error, an empty list, and an ad slot. A reel page draws its own header, and this
+  /// title used to print straight over the author's name (device report, M71-O).
+  bool get _screenBarWanted {
+    if (_loading || _error || _posts.isEmpty) return true;
+    try {
+      return feedSlotAt(_current, _ads.isNotEmpty, every: reelAdEvery).isAd;
+    } catch (_) {
+      return true;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final screen = Scaffold(
@@ -342,22 +354,25 @@ class _ReelsScreenState extends State<ReelsScreen> {
                       );
                     },
                   )),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Row(children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                  Text(tr('Reels'),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold)),
-                ]),
+            if (_screenBarWanted)
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Row(children: [
+                    IconButton(
+                      key: const Key('reels_back'),
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    Text(tr('Reels'),
+                        key: const Key('reels_title'),
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold)),
+                  ]),
+                ),
               ),
-            ),
           ]),
         ),
       ),
