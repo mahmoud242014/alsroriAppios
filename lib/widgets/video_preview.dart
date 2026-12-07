@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
+import '../utilities/functions.dart' show videoUri;
 
 // Video Preview Widget
 class VideoPreview extends StatefulWidget {
@@ -66,17 +67,21 @@ class _VideoPreviewState extends State<VideoPreview> {
         return;
       }
       // generate thumbnail
+      final resolved = videoUri(widget.videoUrl);
+      if (resolved == null) {
+        /* nothing playable: show the poster's error state, never a spinner */
+        if (mounted) setState(() { isLoading = false; hasError = true; });
+        return;
+      }
       final thumbnail = await VideoThumbnail.thumbnailFile(
-        video: widget.videoUrl,
+        video: resolved.toString(),
         thumbnailPath: (await Directory.systemTemp.createTemp()).path,
         imageFormat: ImageFormat.JPEG,
         maxWidth: 300,
         quality: 75,
       );
       // get video duration and aspect ratio using VideoPlayerController
-      final controller = VideoPlayerController.networkUrl(
-        Uri.parse(widget.videoUrl),
-      );
+      final controller = VideoPlayerController.networkUrl(resolved);
       await controller.initialize();
       final duration = controller.value.duration;
       final videoAspectRatio = controller.value.aspectRatio;
@@ -297,9 +302,9 @@ class _FullScreenVideoPlayerState extends State<FullScreenVideoPlayer> {
 
   // initialize video
   Future<void> _initializeVideo() async {
-    videoPlayerController = VideoPlayerController.networkUrl(
-      Uri.parse(widget.videoUrl),
-    );
+    final resolved = videoUri(widget.videoUrl);
+    if (resolved == null) return;
+    videoPlayerController = VideoPlayerController.networkUrl(resolved);
     await videoPlayerController.initialize();
     if (mounted) {
       setState(() {
