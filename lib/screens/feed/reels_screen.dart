@@ -1105,6 +1105,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               onLong: _openStrip),
           _rail(Icons.mode_comment_outlined, '$_comments', () {
             showCommentsSheet(context, post['post_id'].toString(),
+                totalComments: int.tryParse('${post['comments'] ?? ''}'),
                 onPosted: () {
               if (mounted) setState(() => _comments += 1);
             });
