@@ -18,7 +18,8 @@ import '../../utilities/functions.dart';
 import '../../providers/feed_provider.dart';
 import '../../utilities/notification_seen.dart';
 import '../../widgets/tab_navigator.dart';
-import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
+import '../../widgets/root_dock_overlay.dart'
+    show RootDockOverlay, dockRouteSignal;
 import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
 import '../feed/explore_screen.dart';
@@ -279,38 +280,49 @@ class ShellDockGate extends StatefulWidget {
 }
 
 class _ShellDockGateState extends State<ShellDockGate> {
-  bool _hide = false;
+  bool? _built;
+  bool _queued = false;
 
-  void _check() {
-    if (!mounted) return;
-    final h = homeFullScreen.value && mediaRouteOnScreen();
-    if (h != _hide) setState(() => _hide = h);
+  bool _compute() => homeFullScreen.value && mediaRouteOnScreen();
+
+  void _look() {
+    if (mounted) setState(() {});
   }
 
-  void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  /// The answer is worked out in build, never cached, and asked once more when the frame is done:
+  /// a tab switch settles after the frame that built it, and a route pushed over a media screen
+  /// turns its tickers off without changing homeFullScreen. Either way the old cached answer stayed
+  /// wrong and the dock stayed drawn over the reel (device report, M71-O).
+  void _recheck() {
+    if (_queued) return;
+    _queued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _queued = false;
+      if (mounted && _compute() != _built) setState(() {});
+    });
+  }
 
   @override
   void initState() {
     super.initState();
-    homeFullScreen.addListener(_later);
-    _later();
-  }
-
-  @override
-  void didUpdateWidget(ShellDockGate old) {
-    super.didUpdateWidget(old);
-    /* a tab switch: look again once the new tab is laid out */
-    _later();
+    homeFullScreen.addListener(_look);
+    dockRouteSignal.tick.addListener(_look);
   }
 
   @override
   void dispose() {
-    homeFullScreen.removeListener(_later);
+    homeFullScreen.removeListener(_look);
+    dockRouteSignal.tick.removeListener(_look);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => _hide ? const SizedBox.shrink() : widget.child;
+  Widget build(BuildContext context) {
+    final hide = _compute();
+    _built = hide;
+    _recheck();
+    return hide ? const SizedBox.shrink() : widget.child;
+  }
 }
 
 /// Reserves the floating dock's height at the bottom of every tab, so list
@@ -325,32 +337,36 @@ class ShellDockInset extends StatefulWidget {
 }
 
 class _ShellDockInsetState extends State<ShellDockInset> {
-  bool _shown = true;
+  bool? _built;
+  bool _queued = false;
 
-  void _check() {
-    if (!mounted) return;
-    final shown = !(homeFullScreen.value && mediaRouteOnScreen());
-    if (shown != _shown) setState(() => _shown = shown);
+  bool _compute() => !(homeFullScreen.value && mediaRouteOnScreen());
+
+  void _look() {
+    if (mounted) setState(() {});
   }
 
-  void _later() => WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  /* same fresh answer and same after-the-frame recheck as ShellDockGate (M71-O) */
+  void _recheck() {
+    if (_queued) return;
+    _queued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _queued = false;
+      if (mounted && _compute() != _built) setState(() {});
+    });
+  }
 
   @override
   void initState() {
     super.initState();
-    homeFullScreen.addListener(_later);
-    _later();
-  }
-
-  @override
-  void didUpdateWidget(ShellDockInset old) {
-    super.didUpdateWidget(old);
-    _later();
+    homeFullScreen.addListener(_look);
+    dockRouteSignal.tick.addListener(_look);
   }
 
   @override
   void dispose() {
-    homeFullScreen.removeListener(_later);
+    homeFullScreen.removeListener(_look);
+    dockRouteSignal.tick.removeListener(_look);
     super.dispose();
   }
 
@@ -360,7 +376,11 @@ class _ShellDockInsetState extends State<ShellDockInset> {
      media query) so the last item can scroll up above it. */
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final inset = _shown ? RootDockOverlay.barHeight + mq.viewPadding.bottom : 0.0;
+    /* asked fresh on every build, never cached (M71-O) */
+    final shown = _compute();
+    _built = shown;
+    _recheck();
+    final inset = shown ? RootDockOverlay.barHeight + mq.viewPadding.bottom : 0.0;
     return KeyedSubtree(
       key: const Key('shell_dock_inset'),
       child: MediaQuery(
