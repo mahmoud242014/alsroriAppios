@@ -82,6 +82,65 @@ NotifStyle notificationStyle(Map n) {
       return const NotifStyle(Icons.waving_hand, Color(0xFFF7B125));
     case 'gift':
       return const NotifStyle(Icons.card_giftcard, Color(0xFFF33E58));
+    /* the actions the site actually sends beyond the reactions and comments: money, ads,
+       moderation, support, system messages. Each one gets its own badge, so a list is readable
+       at a glance instead of a column of identical bells. */
+    case 'post_comment':
+    case 'photo_comment':
+      return const NotifStyle(Icons.chat_bubble, Color(0xFF45BD62));
+    case 'post_reply':
+    case 'photo_reply':
+      return const NotifStyle(Icons.reply, Color(0xFF45BD62));
+    case 'video_converted':
+    case 'video_converting':
+      return const NotifStyle(Icons.videocam, Color(0xFF8E5CF7));
+    case 'wallet_pin_reset_approved':
+    case 'wallet_pin_reset_declined':
+      return const NotifStyle(Icons.key, Color(0xFFF7B125));
+    case 'wallet_withdrawal_approved':
+    case 'wallet_withdrawal_declined':
+      return const NotifStyle(Icons.account_balance_wallet, Color(0xFF45BD62));
+    case 'points_withdrawal_approved':
+    case 'points_withdrawal_declined':
+      return const NotifStyle(Icons.stars, Color(0xFFF7B125));
+    case 'money_sent':
+    case 'money_received':
+      return const NotifStyle(Icons.payments, Color(0xFF45BD62));
+    case 'tip_sent':
+    case 'tip_received':
+      return const NotifStyle(Icons.paid, Color(0xFF45BD62));
+    case 'ads_campaign_approved':
+    case 'ads_campaign_declined':
+    case 'ads_campaign_pending':
+      return const NotifStyle(Icons.campaign, Color(0xFF2078F4));
+    case 'verification_request_approved':
+    case 'verification_request_declined':
+      return const NotifStyle(Icons.verified, Color(0xFF2078F4));
+    case 'market_order':
+    case 'market_order_status':
+      return const NotifStyle(Icons.shopping_bag, Color(0xFFF7B125));
+    case 'forum_reply':
+    case 'forum_thread_reply':
+      return const NotifStyle(Icons.forum, Color(0xFF45BD62));
+    case 'merit_sent':
+    case 'merits_reminder':
+      return const NotifStyle(Icons.military_tech, Color(0xFFF7B125));
+    case 'support_ticket_updated':
+    case 'support_ticket_replied':
+      return const NotifStyle(Icons.support_agent, Color(0xFF8E5CF7));
+    case 'profile_visit':
+      return const NotifStyle(Icons.visibility, Color(0xFF2078F4));
+    case 'pending_user':
+      return const NotifStyle(Icons.hourglass_top, Color(0xFFE9710F));
+    case 'group_join':
+    case 'group_join_request':
+      return const NotifStyle(Icons.group_add, Color(0xFF2078F4));
+    case 'page_invitation':
+    case 'page_like':
+      return const NotifStyle(Icons.flag, Color(0xFFE9710F));
+    case 'event_invitation':
+    case 'event_going':
+      return const NotifStyle(Icons.event, Color(0xFFF33E58));
     default:
       if (a.startsWith('group_'))
         return const NotifStyle(Icons.groups, Color(0xFF2078F4));
@@ -89,6 +148,7 @@ NotifStyle notificationStyle(Map n) {
         return const NotifStyle(Icons.flag, Color(0xFFE9710F));
       if (a.startsWith('event_'))
         return const NotifStyle(Icons.event, Color(0xFFF33E58));
+      /* an action the app does not know keeps the bell: never a blank badge */
       return const NotifStyle(Icons.notifications, Color(0xFF6A7380));
   }
 }
