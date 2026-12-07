@@ -244,6 +244,30 @@ final Map<String, String> thumbToFull = {};
 /// The original image for a resized address; the address itself when it was never resized.
 String fullImageUrl(String url) => thumbToFull[url] ?? url;
 
+/// A playable video URI from a payload value, or null when the value cannot be played.
+///
+/// The site can hand back a path ("content/uploads/videos/x.mp4") as well as a full URL. A relative
+/// value reaches the player as a URI with no host, initialize() throws, and every video on that
+/// surface fails at once, which is exactly the shape of "all videos are broken". Resolving against
+/// the site first removes that class. Anything that is not http(s) is refused instead of handed on.
+Uri? videoUri(String? raw) {
+  final v = (raw ?? '').trim();
+  if (v.isEmpty) return null;
+  final parsed = Uri.tryParse(v);
+  if (parsed == null) return null;
+  Uri resolved;
+  if (parsed.hasScheme) {
+    resolved = parsed;
+  } else {
+    final base = Uri.parse(config.apiURL);
+    resolved = v.startsWith('/') ? base.resolve(v) : base.resolve('/$v');
+  }
+  if (resolved.scheme != 'http' && resolved.scheme != 'https') return null;
+  if (resolved.host.isEmpty) return null;
+  return resolved;
+}
+
+
 void useThumbs(dynamic node) {
   if (node is List) {
     for (final e in node) {
