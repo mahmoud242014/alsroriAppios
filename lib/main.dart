@@ -73,7 +73,7 @@ Future<void> main() async {
 }
 
 /// One per app: the root navigator reports route changes to the root dock through it.
-final DockRouteSignal dockRouteSignal = DockRouteSignal();
+/* dockRouteSignal lives in widgets/root_dock_overlay.dart: the shell dock listens to it too. */
 
 class MyApp extends ConsumerWidget {
   final AppRouter appRouter;
