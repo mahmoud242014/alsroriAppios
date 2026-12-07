@@ -330,7 +330,13 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   Future<void> _startVideo(String url) async {
     _stopVideo();
-    final c = VideoPlayerController.networkUrl(Uri.parse(url));
+    final u = videoUri(url);
+    if (u == null) {
+      /* nothing playable: the photo cadence carries the story on rather than hanging on black */
+      _timer = Timer(_photoDuration, _next);
+      return;
+    }
+    final c = VideoPlayerController.networkUrl(u);
     _vc = c;
     try {
       await c.initialize().timeout(const Duration(seconds: 10));
@@ -877,7 +883,13 @@ class _AdStoryCardState extends State<_AdStoryCard> {
   }
 
   Future<void> _startVideo(String src) async {
-    final c = VideoPlayerController.networkUrl(Uri.parse(fullImageUrl(src)));
+    final u = videoUri(fullImageUrl(src));
+    if (u == null) {
+      setState(() => _failed = true);
+      _timer = Timer(const Duration(seconds: 5), widget.onFinished);
+      return;
+    }
+    final c = VideoPlayerController.networkUrl(u);
     _vc = c;
     try {
       await c.initialize();
