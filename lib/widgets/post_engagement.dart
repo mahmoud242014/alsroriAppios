@@ -365,7 +365,11 @@ Duration commentSendTimeout = const Duration(seconds: 20);
 /// Comments bottom sheet for any post id: read, write, replies, like,
 /// edit and delete (own comments, as the server allows).
 void showCommentsSheet(BuildContext context, String postId,
-    {VoidCallback? onPosted, String? focusCommentId}) {
+    {VoidCallback? onPosted,
+    String? focusCommentId,
+    /* how much of the screen the sheet takes at first: a photo viewer passes a smaller share so
+       the picture is not left as a strip above the sheet (device report, M71-O) */
+    double initialSize = 0.7}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -375,7 +379,10 @@ void showCommentsSheet(BuildContext context, String postId,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     clipBehavior: Clip.antiAlias,
     builder: (_) => _CommentsSheet(
-        postId: postId, onPosted: onPosted, focusCommentId: focusCommentId),
+        postId: postId,
+        onPosted: onPosted,
+        focusCommentId: focusCommentId,
+        initialSize: initialSize),
   );
 }
 
@@ -394,8 +401,14 @@ class _CommentsSheet extends ConsumerStatefulWidget {
 
   /// Comment a notification pointed at: shown first and highlighted when it is in the loaded page.
   final String? focusCommentId;
+
+  /// Share of the screen the sheet takes when it opens.
+  final double initialSize;
   const _CommentsSheet(
-      {required this.postId, this.onPosted, this.focusCommentId});
+      {required this.postId,
+      this.onPosted,
+      this.focusCommentId,
+      this.initialSize = 0.7});
 
   @override
   ConsumerState<_CommentsSheet> createState() => _CommentsSheetState();
@@ -930,7 +943,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       _kbOpen = keyboard > 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_sheetCtl.isAttached) return;
-        _sheetCtl.animateTo(_kbOpen ? 1.0 : 0.7,
+        _sheetCtl.animateTo(_kbOpen ? 1.0 : widget.initialSize,
             duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
       });
     }
@@ -939,7 +952,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         child: DraggableScrollableSheet(
           controller: _sheetCtl,
           expand: false,
-          initialChildSize: _kbOpen ? 1.0 : 0.7,
+          initialChildSize: _kbOpen ? 1.0 : widget.initialSize,
           builder: (context, scroll) => Padding(
             padding: EdgeInsets.zero,
             child: Column(children: [
