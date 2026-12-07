@@ -66,6 +66,9 @@ class _AdCardState extends State<AdCard> {
   bool _impressionSent = false;
   /* the site's ad video autoplays muted with a sound button; the card starts the same way */
   bool _muted = true;
+  /* the promoted post of a post ad: false once its read settled, so a post that never loads
+     does not leave a progress bar running under the card */
+  bool _postLoading = false;
   /* a post ad shows the promoted post itself, read from feed/post */
   Map<String, dynamic>? _post;
 
@@ -75,17 +78,53 @@ class _AdCardState extends State<AdCard> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeBillImpression());
-    if (_postId > 0) _loadPost();
+    if (_postId > 0) {
+      _postLoading = true;
+      _loadPost();
+    }
   }
 
   Future<void> _loadPost() async {
+    Map<String, dynamic>? p;
     try {
-      final p = await postStateReader('$_postId');
-      if (!mounted || p == null) return;
-      setState(() => _post = p);
+      p = await postStateReader('$_postId');
     } catch (_) {
       /* an unreadable post leaves the ad creative in place */
     }
+    if (!mounted) return;
+    setState(() {
+      _post = p;
+      _postLoading = false;
+    });
+  }
+
+  /// What a creative that will not load shows instead of a tall empty box: the advertiser's own
+  /// words on a neutral block (device report, M71-O).
+  Widget _creativeFallback(Map ad) {
+    final name = (ad['advertiser_name'] ?? ad['title'] ?? '').toString();
+    final body = adBody(ad);
+    return Container(
+      key: const Key('ad_creative_fallback'),
+      color: const Color(0xFFE4E6EB),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(20),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (name.isNotEmpty)
+          Text(name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        if (body.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(body,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13.5)),
+        ],
+      ]),
+    );
   }
 
   void _maybeBillImpression() {
@@ -191,7 +230,8 @@ class _AdCardState extends State<AdCard> {
           if (_post != null)
             PostCard(key: const Key('ad_post'), post: _post!)
           else ...[
-            if (_postId > 0) const LinearProgressIndicator(key: Key('ad_post_loading')),
+            if (_postId > 0 && _postLoading)
+              const LinearProgressIndicator(key: Key('ad_post_loading')),
           if (adBody(ad).isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -206,7 +246,12 @@ class _AdCardState extends State<AdCard> {
                   if (image.isNotEmpty)
                     imageBuilder != null
                         ? imageBuilder!(image)
-                        : CachedNetworkImage(imageUrl: image, memCacheWidth: 1080, fit: BoxFit.cover, width: double.infinity)
+                        : CachedNetworkImage(
+                            imageUrl: image,
+                            memCacheWidth: 1080,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            errorWidget: (_, __, ___) => _creativeFallback(ad))
                   else
                     Container(color: Colors.black),
                   /* the site's ad video: autoplay, muted, looping, with a sound button */
@@ -236,30 +281,58 @@ class _AdCardState extends State<AdCard> {
                 aspectRatio: 1.91,
                 child: imageBuilder != null
                     ? imageBuilder!(image)
-                    : CachedNetworkImage(imageUrl: image, memCacheWidth: 1080, fit: BoxFit.cover, width: double.infinity),
+                    : CachedNetworkImage(
+                        imageUrl: image,
+                        memCacheWidth: 1080,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        errorWidget: (_, __, ___) => _creativeFallback(ad)),
               ),
             ),
           Container(
             color: Theme.of(context).brightness == Brightness.dark ? Colors.white10 : const Color(0xFFF0F2F5),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(children: [
-              Expanded(
-                child: Text((ad['title'] ?? '').toString(),
-                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
-              if (_canMessage) ...[
-                const SizedBox(width: 12),
-                OutlinedButton(
-                  key: const Key('ad_message'),
-                  onPressed: () => adOpenChat(context, widget.ad),
-                  child: Text(tr('Send message')),
-                ),
-              ],
-              if (cta.isNotEmpty) ...[
-                const SizedBox(width: 12),
-                FilledButton.tonal(key: const Key('ad_cta'), onPressed: tap, child: Text(cta)),
-              ],
-            ]),
+            child: LayoutBuilder(builder: (context, box) {
+              /* One line, never broken inside a word: a narrow column split the advertiser's name
+                 into "Mahmo"/"ud Ali" next to the buttons (device report, M71-O). */
+              final title = Text((ad['title'] ?? '').toString(),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600));
+              final buttons = <Widget>[
+                if (_canMessage)
+                  OutlinedButton(
+                    key: const Key('ad_message'),
+                    onPressed: () => adOpenChat(context, widget.ad),
+                    child: Text(tr('Send message')),
+                  ),
+                if (cta.isNotEmpty)
+                  FilledButton.tonal(
+                      key: const Key('ad_cta'), onPressed: tap, child: Text(cta)),
+              ];
+              if (box.maxWidth < 420) {
+                /* narrow card: the title gets the full width and the buttons sit under it */
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    title,
+                    if (buttons.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: buttons),
+                    ],
+                  ],
+                );
+              }
+              return Row(children: [
+                Expanded(child: title),
+                for (final b in buttons) ...[const SizedBox(width: 12), b],
+              ]);
+            }),
           ),
           ],
         ],
