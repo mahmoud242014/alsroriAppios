@@ -167,7 +167,9 @@ class _GalleryPostFooterState extends State<GalleryPostFooter> {
             }),
             action(Icons.mode_comment_outlined,
                 '${widget.post['comments'] ?? 0}', () {
-              if (_postId.isNotEmpty) showCommentsSheet(context, _postId);
+              /* a smaller sheet in the photo viewer: the picture stays visible above it (M71-O) */
+              if (_postId.isNotEmpty)
+                showCommentsSheet(context, _postId, initialSize: 0.55);
             }),
             action(Icons.share_outlined, '${widget.post['shares'] ?? 0}', () {
               if (_postId.isNotEmpty) sharePostFlow(context, _postId);
