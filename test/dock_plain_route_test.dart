@@ -75,7 +75,7 @@ void main() {
 
   int docks() => find.byType(FloatingDock).evaluate().length;
 
-  for (final c in [('ConversationRoute', 'chat_photo'), ('StoryViewerRoute', 'story_open')]) {
+  for (final c in [('ConversationRoute', 'chat_photo')]) {
     testWidgets('${c.$1}: a plain route (photo/video/reels viewer) pushed over it has no dock; back shows one dock again', (t) async {
       final r = await boot(t);
       r.push(PageRouteInfo(c.$1));
@@ -91,6 +91,24 @@ void main() {
       expect(docks(), 1, reason: 'back on ${c.$1}: one dock');
     });
   }
+
+  testWidgets('StoryViewerRoute: a full-screen story has no dock, and a plain route over it neither; back on the shell shows one', (t) async {
+    final r = await boot(t);
+    r.push(const PageRouteInfo('StoryViewerRoute'));
+    await t.pumpAndSettle();
+    expect(docks(), 0, reason: 'a story fills the screen: no dock over it (M71-P)');
+    await t.tap(find.byKey(const Key('story_open')));
+    await t.pumpAndSettle();
+    expect(find.text('viewer'), findsOneWidget);
+    expect(docks(), 0, reason: 'a plain route over a story has no dock either');
+    Navigator.of(t.element(find.text('viewer'))).pop();
+    await t.pumpAndSettle();
+    expect(find.text('viewer'), findsNothing);
+    expect(docks(), 0, reason: 'back on the story: still no dock');
+    r.maybePop();
+    await t.pumpAndSettle();
+    expect(docks(), 1, reason: 'back on the shell: one dock');
+  });
 
   testWidgets('a dialog over a chat hides the overlay dock and it returns after closing', (t) async {
     final r = await boot(t);
