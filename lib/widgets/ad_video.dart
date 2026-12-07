@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import '../utilities/functions.dart' show videoUri;
 
 /// Muted looping video for a sponsored full-screen page (Reels pager, Stories viewer).
 /// Display only: no view or click is reported (billing stays off).
@@ -51,8 +52,8 @@ class _AdVideoState extends State<AdVideo> with WidgetsBindingObserver {
   }
 
   Future<void> _init() async {
-    final uri = Uri.tryParse(widget.url);
-    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
+    final uri = videoUri(widget.url);
+    if (uri == null) {
       _notifyFailed();
       return;
     }
