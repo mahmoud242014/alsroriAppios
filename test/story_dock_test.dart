@@ -51,7 +51,9 @@ void main() {
   });
 
   bool chatActive = false;
-  Widget app(Widget child, {bool dark = false}) {
+  /* the real decision: the overlay dock is drawn over a chat and chat info only, so a story (and a
+     reel, through mediaRouteOnScreen) shows none */
+  Widget app(Widget child, {bool dark = false, String topRoute = 'ConversationRoute'}) {
     return ProviderScope(
       overrides: [systemProvider.overrideWithValue({'chat_photos_enabled': '1', 'chat_voice_notes_enabled': '1', 'chat_typing_enabled': '0'})],
       child: EasyLocalization(
@@ -70,7 +72,7 @@ void main() {
                   home: child,
                   builder: (context, c) => RootDockOverlay(
                       listenable: ValueNotifier(0),
-                      showOn: () => true,
+                      showOn: () => dockOverlayShows(topRoute, DockRouteSignal()),
                       activeIndex: () => chatActive ? 1 : null,
                       user: const {'user_live_messages_counter': '2', 'user_live_notifications_counter': '0'},
                       child: c!),
@@ -79,7 +81,7 @@ void main() {
     );
   }
 
-  testWidgets('story viewer with the floating bar reserved below it, Arabic 320 px', (t) async {
+  testWidgets('story viewer fills the screen with no dock over it, Arabic 320 px', (t) async {
     final savedMoney = moneyStatusFetcher;
     moneyStatusFetcher = (p) async => {'statusCode': 200, 'body': {'data': {'story_reply_app_enabled': 1}}};
     addTearDown(() => moneyStatusFetcher = savedMoney);
@@ -87,14 +89,16 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await mockNetworkImagesFor(() async {
-      await t.pumpWidget(app(StoryViewerScreen(initialGroup: 0, groups: [group('A'), group('B')])));
+      await t.pumpWidget(app(StoryViewerScreen(initialGroup: 0, groups: [group('A'), group('B')]),
+          topRoute: 'StoryViewerRoute'));
       await settle(t);
-      expect(find.byKey(const ValueKey('dock-home')), findsOneWidget);
-      final viewerBottom = t.getBottomLeft(find.byType(StoryViewerScreen)).dy;
-      final dockTop = t.getTopLeft(find.byKey(const ValueKey('dock-home'))).dy;
-      expect(viewerBottom >= dockTop, true, reason: 'edge to edge: viewer $viewerBottom runs under the floating bar $dockTop');
+      /* M71-P: the dock is not drawn over a full-screen story at all */
+      expect(find.byKey(const ValueKey('dock-home')), findsNothing,
+          reason: 'a story fills the screen: no floating bar over it');
+      final screen = t.getSize(find.byType(MaterialApp));
+      final viewer = t.getSize(find.byType(StoryViewerScreen));
+      expect(viewer.height, screen.height, reason: 'the viewer is edge to edge: $viewer vs $screen');
       expect(find.text('cap A'), findsOneWidget);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/story_with_dock_ar_320.png'));
       await t.pumpWidget(app(const SizedBox()));
 
       chatActive = true;
