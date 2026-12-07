@@ -11,6 +11,10 @@ const camp = {'campaign_id': '11', 'campaign_title': 'Sale', 'campaign_start_dat
 
 void main() {
   setUp(() {
+    /* the create flow needs a picked image; this stands in for the gallery, no picker and no
+       upload, so the confirmation guard is what the create test exercises */
+    adImageSourceOverride = 'FX_COVER';
+    addTearDown(() => adImageSourceOverride = null);
     setWalletCaps({'ads_write': true, 'transfer': true, 'convert': true});
     moneyStatusFetcher = (path) async => {'statusCode': 200, 'body': {'data': {'ads_app_enabled': 1, 'transfers_app_enabled': 1}}};
   });
