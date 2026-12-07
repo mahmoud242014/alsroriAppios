@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/main/main_screen.dart';
-import 'tab_navigator.dart' show kMediaRoute;
+import 'tab_navigator.dart' show kMediaRoute, mediaRouteOnScreen;
 
 /// Shows the floating bottom bar over screens that live above the shell
 /// (chat conversation, story viewer) and reserves its height, so message
@@ -127,4 +127,11 @@ const Set<String> dockOverlayRoutes = {'ConversationRoute', 'ConversationInfoRou
 /// The overlay dock shows only when one of those pages is really on top, not when a plain route
 /// (photo, video, reels, profile, dialog) was pushed over it.
 bool dockOverlayShows(String? topRouterRoute, DockRouteSignal signal) =>
-    dockOverlayRoutes.contains(topRouterRoute) && !signal.plainOnTop;
+    dockOverlayRoutes.contains(topRouterRoute) &&
+    !signal.plainOnTop &&
+    /* never over a reel, photo or video that fills the screen (M71-O) */
+    !mediaRouteOnScreen();
+
+/// Every push and pop on the root navigator. The shell dock listens to it: a pop back onto a media
+/// screen does not change homeFullScreen, and the dock used to stay drawn over the reel after it.
+final DockRouteSignal dockRouteSignal = DockRouteSignal();
