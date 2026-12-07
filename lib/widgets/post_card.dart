@@ -1115,6 +1115,7 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   void _showComments(BuildContext context, WidgetRef ref) {
     showCommentsSheet(context, post['post_id'].toString(),
+        totalComments: int.tryParse('${post['comments'] ?? ''}'),
         onPosted: () => ref.invalidate(feedProvider));
   }
 }
