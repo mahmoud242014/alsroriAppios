@@ -11,6 +11,10 @@ import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 
 /// Test hook: --dart-define=FX_COVER=<source> skips the picker (web fixture only).
 const _fxAdImage = String.fromEnvironment('FX_COVER');
+
+/// Test seam: a source set here stands in for the gallery pick, so the create flow (and the
+/// confirmation that guards its send) can be driven in a test without a picker. Empty in builds.
+String? adImageSourceOverride;
 const _fxAdVideo = String.fromEnvironment('FX_AD_VIDEO');
 
 /// The pages, groups and events the viewer administers (GET feed/ads/targets). Replaceable in tests.
@@ -224,7 +228,8 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   }
 
   Future<void> _pickImage() async {
-    if (_fxAdImage.isNotEmpty) return setState(() => _image = _fxAdImage);
+    final fx = adImageSourceOverride ?? _fxAdImage;
+    if (fx.isNotEmpty) return setState(() => _image = fx);
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x == null || !mounted) return;
     final src = await uploadImage(context: context, file: x, handle: 'x-image', multiple: false, setUploadingState: (v) {
