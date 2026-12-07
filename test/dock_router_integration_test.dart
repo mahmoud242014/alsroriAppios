@@ -86,9 +86,9 @@ void main() {
     }
   });
 
-  testWidgets('chat, chat info and story over the shell: still exactly one visible dock; back to shell: one', (t) async {
+  testWidgets('chat and chat info over the shell: still exactly one visible dock; back to shell: one', (t) async {
     await boot(t);
-    for (final n in ['ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute']) {
+    for (final n in ['ConversationRoute', 'ConversationInfoRoute']) {
       await go(t, n);
       expect(find.byType(FloatingDock), findsOneWidget, reason: '$n shows one dock (overlay), shell dock is covered');
       router.maybePop();
@@ -96,6 +96,16 @@ void main() {
       expect(find.byType(FloatingDock), findsOneWidget, reason: 'after back from $n');
       expect(router.stack.length, 1, reason: 'back on the shell');
     }
+  });
+
+  testWidgets('a story over the shell shows no dock at all (M71-P); back on the shell: one', (t) async {
+    await boot(t);
+    await go(t, 'StoryViewerRoute');
+    expect(find.byType(FloatingDock), findsNothing, reason: 'a story fills the screen');
+    router.maybePop();
+    await t.pumpAndSettle();
+    expect(find.byType(FloatingDock), findsOneWidget, reason: 'back on the shell');
+    expect(router.stack.length, 1);
   });
 
   testWidgets('route without the dock (Other) shows none over it; 15 repeated chat/story pushes and pops leave one', (t) async {
@@ -106,8 +116,9 @@ void main() {
     router.maybePop();
     await t.pumpAndSettle();
     for (var i = 0; i < 15; i++) {
-      await go(t, i.isEven ? 'ConversationRoute' : 'StoryViewerRoute');
-      expect(find.byType(FloatingDock), findsOneWidget, reason: 'push $i');
+      final story = i.isOdd;
+      await go(t, story ? 'StoryViewerRoute' : 'ConversationRoute');
+      expect(find.byType(FloatingDock), story ? findsNothing : findsOneWidget, reason: 'push $i');
       shellTabs!.setActiveIndex(i % 5);
       router.maybePop();
       await t.pumpAndSettle();
@@ -145,7 +156,7 @@ void main() {
     expect(t.binding.hasScheduledFrame, isFalse, reason: 'idle with the overlay dock on');
     router.replace(const PageRouteInfo('StoryViewerRoute'));
     await t.pumpAndSettle();
-    expect(find.byType(FloatingDock), findsOneWidget, reason: 'replaced chat by story');
+    expect(find.byType(FloatingDock), findsNothing, reason: 'replaced chat by story: a story has no dock');
     expect(router.stack.length, 2);
     router.removeLast();
     await t.pumpAndSettle();
