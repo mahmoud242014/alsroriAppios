@@ -225,7 +225,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
     /* each rendition the site lists, smallest first, with a time limit per try */
     for (final url in urls) {
       if (!mounted) return;
-      final c = VideoPlayerController.networkUrl(Uri.parse(url));
+      final uri = videoUri(url);
+      if (uri == null) continue;
+      final c = VideoPlayerController.networkUrl(uri);
       _c = c;
       try {
         await c.initialize().timeout(const Duration(seconds: 20));
