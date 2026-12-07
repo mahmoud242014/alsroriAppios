@@ -510,7 +510,10 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     setState(() => _failed = false);
     for (final url in urls) {
       if (!mounted) return;
-      final c = VideoPlayerController.networkUrl(Uri.parse(url));
+      /* a path from the site resolves against it here; nothing hostless reaches the player */
+      final uri = videoUri(url);
+      if (uri == null) continue;
+      final c = VideoPlayerController.networkUrl(uri);
       _c = c;
       try {
         await c.initialize().timeout(reelInitTimeoutFor(url));
