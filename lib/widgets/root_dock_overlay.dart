@@ -122,7 +122,9 @@ class DockRouteSignal extends NavigatorObserver {
 }
 
 /// Router pages over which the shell's bar is drawn by the overlay.
-const Set<String> dockOverlayRoutes = {'ConversationRoute', 'ConversationInfoRoute', 'StoryViewerRoute'};
+/* A story fills the screen, so it is not in this set (M71-P): the dock is drawn over a chat and
+   chat info only. A story and a reel both hide it. */
+const Set<String> dockOverlayRoutes = {'ConversationRoute', 'ConversationInfoRoute'};
 
 /// The overlay dock shows only when one of those pages is really on top, not when a plain route
 /// (photo, video, reels, profile, dialog) was pushed over it.
