@@ -108,7 +108,9 @@ void main() {
   }
 
   test('pickVideoSources lists each distinct rendition in order', () {
-    expect(pickVideoSources({'source_720p': 'a', 'source_480p': '', 'source': 'b', 'source_240p': 'a'}), ['a', 'b']);
+    /* a value that is not a full url resolves against the site, so a bare path is still playable */
+    expect(pickVideoSources({'source_720p': 'a', 'source_480p': '', 'source': 'b', 'source_240p': 'a'}),
+        ['https://alsrori.com/a', 'https://alsrori.com/b']);
     expect(pickVideoSources({}), isEmpty);
     expect(pickVideoSources(null), isEmpty);
   });
