@@ -89,7 +89,9 @@ class _LoadedState extends State<_Loaded> {
     super.initState();
     if (widget.openComments) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showCommentsSheet(context, widget.post['post_id'].toString(), focusCommentId: widget.focusCommentId);
+        if (mounted) showCommentsSheet(context, widget.post['post_id'].toString(),
+            totalComments: int.tryParse('${widget.post['comments'] ?? ''}'),
+            focusCommentId: widget.focusCommentId);
       });
     }
   }
