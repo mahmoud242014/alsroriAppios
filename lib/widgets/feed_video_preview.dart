@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:alsrori_app/utilities/functions.dart' show videoUri;
 
 /// Facebook-style inline feed video: a muted, looping autoplay preview while the
 /// post is mostly on screen (GIF-like), the poster behind it so the frame is
@@ -77,7 +78,13 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
     }
     if (_c != null) return; /* init in flight */
     _attempts++;
-    final c = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
+    final u = videoUri(widget.videoUrl);
+    if (u == null) {
+      /* no playable url: keep the poster and the tap-to-open, never a spinner */
+      if (mounted) setState(() => _failed = true);
+      return;
+    }
+    final c = VideoPlayerController.networkUrl(u);
     _c = c;
     try {
       await c.initialize().timeout(FeedVideoPreview.initTimeout);
