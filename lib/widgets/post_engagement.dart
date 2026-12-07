@@ -33,9 +33,15 @@ String? pickVideoSource(dynamic media) {
 List<String> pickVideoSources(dynamic media) {
   if (media is! Map) return const [];
   final out = <String>[];
-  for (final k in ['source_720p', 'source_480p', 'source_360p', 'source_240p', 'source']) {
-    final v = media[k]?.toString() ?? '';
-    if (v.isNotEmpty && !out.contains(v)) out.add(v);
+  /* the rendition keys first, then the single-source keys the rest of the app already reads
+     (a story item's src, a post's video url). A payload that only carries one of those used to
+     come back empty, which the player can only read as "nothing to play". */
+  for (final k in [
+    'source_720p', 'source_480p', 'source_360p', 'source_240p', 'source',
+    'video_url', 'video', 'url', 'file', 'path', 'src'
+  ]) {
+    final u = videoUri(media[k]?.toString());
+    if (u != null && !out.contains(u.toString())) out.add(u.toString());
   }
   return out;
 }
