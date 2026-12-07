@@ -249,7 +249,13 @@ class _NetworkPlayerState extends State<_NetworkPlayer> {
 
   Future<void> _init() async {
     try {
-      final vc = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+      final u = videoUri(widget.url);
+      if (u == null) {
+        _err = true;
+        if (mounted) setState(() {});
+        return;
+      }
+      final vc = VideoPlayerController.networkUrl(u);
       await vc.initialize();
       _vc = vc;
       _cc = ChewieController(videoPlayerController: vc, autoPlay: false, aspectRatio: vc.value.aspectRatio);
