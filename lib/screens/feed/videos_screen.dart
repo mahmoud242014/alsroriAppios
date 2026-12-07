@@ -378,7 +378,9 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           ),
           TextButton.icon(
             key: const ValueKey('watch-comment'),
-            onPressed: () => showCommentsSheet(context, post['post_id'].toString(), onPosted: () {
+            onPressed: () => showCommentsSheet(context, post['post_id'].toString(),
+                totalComments: int.tryParse('${post['comments'] ?? ''}'),
+                onPosted: () {
               if (mounted) setState(() => _comments += 1);
             }),
             icon: const Icon(Icons.mode_comment_outlined, size: 18),
