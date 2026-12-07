@@ -853,6 +853,7 @@ class _AdStoryCardState extends State<_AdStoryCard> {
   Timer? _timer;
   VideoPlayerController? _vc;
   bool _ready = false;
+  bool _failed = false;
 
   Map get _item {
     final items = widget.group['items'];
@@ -897,6 +898,8 @@ class _AdStoryCardState extends State<_AdStoryCard> {
       });
     } catch (_) {
       if (!mounted || _vc != c) return;
+      /* an ad creative that will not play shows its own words, never an endless spinner on black */
+      setState(() => _failed = true);
       _timer = Timer(const Duration(seconds: 5), widget.onFinished);
     }
   }
@@ -910,85 +913,145 @@ class _AdStoryCardState extends State<_AdStoryCard> {
     super.dispose();
   }
 
+  /* the sponsored bar: the label, the advertiser's own words and a close button. No reply pill,
+     no reactions, no delete and no viewer count: an ad has none of those on the site. */
+  Widget _bar(String title, String desc) => Container(
+        key: const Key('ad_story_bar'),
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
+        color: Colors.black54,
+        child: Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration:
+                BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+            child: Text(tr('Sponsored'),
+                key: const Key('ad_story_badge'),
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (title.isNotEmpty)
+                    Text(title,
+                        key: const Key('ad_story_title'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                  if (desc.isNotEmpty)
+                    Text(desc,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ]),
+          ),
+          IconButton(
+              key: const Key('ad_story_close'),
+              onPressed: widget.onFinished,
+              icon: const Icon(Icons.close, color: Colors.white)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final it = _item;
     final title = '${widget.group['ad_title'] ?? ''}'.trim();
     final desc = '${widget.group['ad_description'] ?? ''}'.trim();
+    final ready = _ready && _vc != null;
+    final isVideo = it['type'] == 'video';
+    /* a creative that will not play, and the first frame while it loads, both show the ad's own
+       words instead of a black frame with a spinner */
+    if (_failed) {
+      return _AdPanel(
+          panelKey: const Key('ad_story_fallback'), title: title, desc: desc, loading: false);
+    }
+    if (isVideo && !ready) {
+      return _AdPanel(
+          panelKey: const Key('ad_story_loading'), title: title, desc: desc, loading: true);
+    }
+    final ratio = ready && _vc!.value.aspectRatio > 0 ? _vc!.value.aspectRatio : 16 / 9;
+    final media = isVideo
+        ? AspectRatio(aspectRatio: ratio, child: VideoPlayer(_vc!))
+        : CachedNetworkImage(
+            imageUrl: fullImageUrl(it['src']?.toString() ?? ''),
+            fit: BoxFit.contain,
+            placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
+            errorWidget: (_, __, ___) =>
+                const Icon(Icons.broken_image, color: Colors.white54, size: 64),
+          );
+    if (ready && ratio > 1.05) {
+      /* a landscape creative is shown whole inside its own card with the sponsored bar attached to
+         it. Letterboxed full-bleed under a bar at the screen edge is what read as a broken frame. */
+      return Container(
+        key: const Key('ad_story_landscape'),
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ClipRRect(borderRadius: BorderRadius.circular(12), child: media),
+          _bar(title, desc),
+        ]),
+      );
+    }
     return Stack(fit: StackFit.expand, children: [
       Container(color: Colors.black),
-      if (it['type'] == 'video')
-        Center(
-          child: _ready && _vc != null
-              ? AspectRatio(
-                  aspectRatio: _vc!.value.aspectRatio > 0 ? _vc!.value.aspectRatio : 16 / 9,
-                  child: VideoPlayer(_vc!),
-                )
-              : const Center(
-                  child: SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2))),
-        )
-      else
-        CachedNetworkImage(
-          imageUrl: fullImageUrl(it['src']?.toString() ?? ''),
-          fit: BoxFit.contain,
-          placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
-          errorWidget: (_, __, ___) =>
-              const Icon(Icons.broken_image, color: Colors.white54, size: 64),
-        ),
-      /* the sponsored bar: the label, the advertiser's own words and a close button */
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        child: SafeArea(
-          top: false,
-          child: Container(
-            key: const Key('ad_story_bar'),
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 12),
-            color: Colors.black54,
-            child: Row(children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration:
-                    BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
-                child: Text(tr('Sponsored'),
-                    key: const Key('ad_story_badge'),
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (title.isNotEmpty)
-                        Text(title,
-                            key: const Key('ad_story_title'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14)),
-                      if (desc.isNotEmpty)
-                        Text(desc,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                    ]),
-              ),
-              IconButton(
-                  key: const Key('ad_story_close'),
-                  onPressed: widget.onFinished,
-                  icon: const Icon(Icons.close, color: Colors.white)),
-            ]),
-          ),
-        ),
-      ),
+      Center(child: media),
+      Positioned(left: 0, right: 0, bottom: 0, child: SafeArea(top: false, child: _bar(title, desc))),
     ]);
+  }
+}
+
+/// The neutral panel an ad shows while its creative loads or when it cannot play: the sponsored
+/// label, the advertiser's own title and description on a dark surface, and nothing that pretends
+/// to be a story.
+class _AdPanel extends StatelessWidget {
+  final Key panelKey;
+  final String title;
+  final String desc;
+  final bool loading;
+  const _AdPanel(
+      {required this.panelKey, required this.title, required this.desc, required this.loading});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: panelKey,
+      color: const Color(0xFF14161A),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+          child: Text(tr('Sponsored'),
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(height: 14),
+        if (title.isNotEmpty)
+          Text(title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+        if (desc.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(desc,
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 13)),
+        ],
+        if (loading) ...[
+          const SizedBox(height: 18),
+          const SizedBox(
+              width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2)),
+        ],
+      ]),
+    );
   }
 }
