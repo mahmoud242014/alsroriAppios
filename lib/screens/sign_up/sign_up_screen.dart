@@ -6,7 +6,6 @@ import 'package:easy_localization/easy_localization.dart';
 
 // Import App Files
 import '../../widgets/language_selection_dialog.dart';
-import '../../widgets/theme_toggle_button.dart';
 import 'components/sign_up_form.dart';
 
 @RoutePage()
