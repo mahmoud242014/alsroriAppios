@@ -151,7 +151,12 @@ class ProfileDetails extends StatelessWidget {
     );
   }
 
-  Widget _friendsGrid(BuildContext context) => Padding(
+  Widget _friendsGrid(BuildContext context) {
+    /* Three on the profile, the same limit the site shows: a long grid pushes
+       everything else off the header. The rest are one tap away behind See all. */
+    final shown = about.friends.take(3).toList();
+    final more = about.friends.length > shown.length || about.friendsHasMore;
+    return Padding(
         key: const Key('profile_friends_grid'),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -165,7 +170,7 @@ class ProfileDetails extends StatelessWidget {
             mainAxisSpacing: 6,
             crossAxisSpacing: 6,
             children: [
-              for (final f in about.friends)
+              for (final f in shown)
                 InkWell(
                   key: Key('profile_friend_${f.userId}'),
                   onTap: onOpenFriend == null ? null : () => onOpenFriend!(f),
@@ -191,7 +196,7 @@ class ProfileDetails extends StatelessWidget {
                 ),
             ],
           ),
-          if (about.friendsHasMore)
+          if (more)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
@@ -202,4 +207,5 @@ class ProfileDetails extends StatelessWidget {
             ),
         ]),
       );
+  }
 }
