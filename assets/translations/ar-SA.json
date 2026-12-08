@@ -1077,5 +1077,9 @@
   "Notifications on this device": "الإشعارات على هذا الجهاز",
   "Notifications are off. Tap to open your phone settings and turn them on.": "الإشعارات مغلقة. اضغط لفتح إعدادات الهاتف وتشغيلها.",
   "Checking": "جارٍ التحقق",
-  "The site does not have this device yet. Tap to try again.": "الموقع لا يعرف هذا الجهاز بعد. اضغط للمحاولة مرة أخرى."
+  "The site does not have this device yet. Tap to try again.": "الموقع لا يعرف هذا الجهاز بعد. اضغط للمحاولة مرة أخرى.",
+  "Light mode": "الوضع الفاتح",
+  "Dark mode": "الوضع الداكن",
+  "Your account was not approved": "لم تتم الموافقة على حسابك",
+  "The site did not give a reason.": "لم يذكر الموقع سبباً."
 }
