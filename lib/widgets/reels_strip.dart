@@ -12,8 +12,8 @@ import 'post_engagement.dart' show postMedia;
 Future<Map<String, dynamic>> Function() reelsStripFetcher =
     () => sendAPIRequest('feed/posts', queryParameters: {'filter': 'reel'});
 
-/// The first page of reels, cached for the strip. A failed load is an empty
-/// strip, never an error row in the middle of the feed.
+/// The first page of reels, cached for the section. A failed load is an empty
+/// section, never an error row in the middle of the feed.
 final reelsStripProvider = FutureProvider<List<Map>>((ref) async {
   try {
     final r = await reelsStripFetcher();
@@ -44,19 +44,28 @@ String reelCardBadge(Map post) {
   return raw;
 }
 
-/// The Reels section inside the news feed: a header row and a horizontal row
-/// of vertical 9:16 preview cards. Tapping a card opens the reels player on
-/// that reel.
+/// The Reels section inside the news feed: a header row and tall portrait
+/// cards, one per row, the way the home feed carries reels. Tapping a card
+/// opens the reels player on that reel.
+///
+/// The cards are as wide as the feed and taller than they are wide; [maxCards]
+/// keeps a single section from becoming a wall of reels, and anything past it
+/// sits behind one row that opens the player.
 class ReelsStrip extends ConsumerWidget {
-  final double cardWidth;
-  const ReelsStrip({super.key, this.cardWidth = 116});
+  /// How many reels show as tall cards before the rest sit behind one row.
+  final int maxCards;
+  const ReelsStrip({super.key, this.maxCards = 3});
+
+  /// Taller than wide, capped so a tablet-width card does not swallow the feed.
+  static const double _portrait = 5 / 4;
+  static const double _maxHeight = 560;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reels = ref.watch(reelsStripProvider);
     final items = reels.asData?.value ?? const <Map>[];
     if (items.isEmpty) return const SizedBox.shrink();
-    final height = cardWidth * 16 / 9;
+    final shown = items.take(maxCards).toList();
     return Column(
       key: const Key('reels_strip'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,78 +80,100 @@ class ReelsStrip extends ConsumerWidget {
                     const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ]),
         ),
-        SizedBox(
-          height: height,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, i) {
-              final post = items[i];
-              final thumb = reelCardThumb(post);
-              final badge = reelCardBadge(post);
-              return GestureDetector(
-                key: ValueKey('reel_card-${post['post_id']}'),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) =>
-                        ReelsScreen(startPostId: '${post['post_id']}'))),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: cardWidth,
-                    height: height,
-                    child: Stack(fit: StackFit.expand, children: [
-                      if (thumb.isEmpty)
-                        const DecoratedBox(
-                            decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                  Color(0xFF1B2A2F),
-                                  Color(0xFF05080A)
-                                ])),
-                            child: Icon(Icons.play_circle_outline,
-                                color: Colors.white24, size: 40))
-                      else
-                        CachedNetworkImage(
-                            imageUrl: thumb,
-                            fit: BoxFit.cover,
-                            memCacheWidth: 360),
-                      const DecoratedBox(
-                          decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.center,
-                                  colors: [
-                            Colors.black54,
-                            Colors.transparent
-                          ]))),
-                      if (badge.isNotEmpty)
-                        PositionedDirectional(
-                          start: 6,
-                          bottom: 6,
-                          child: Row(children: [
-                            const Icon(Icons.play_arrow_rounded,
-                                size: 14, color: Colors.white),
-                            const SizedBox(width: 2),
-                            Text(badge,
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600)),
-                          ]),
-                        ),
-                    ]),
-                  ),
-                ),
-              );
-            },
+        for (final post in shown)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 10),
+            child: _ReelCard(post: post),
           ),
-        ),
+        if (items.length > shown.length)
+          InkWell(
+            key: const Key('reels_strip_see_all'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ReelsScreen(
+                    startPostId: '${items[shown.length]['post_id']}'))),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 16, 10),
+              child: Row(children: [
+                Text(tr('See all reels'),
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right, size: 18),
+              ]),
+            ),
+          ),
         const SizedBox(height: 6),
       ],
+    );
+  }
+}
+
+/// One full-width reel: the cover, the view badge and a play mark, sized taller
+/// than it is wide so the section reads as reels rather than a photo row.
+class _ReelCard extends StatelessWidget {
+  final Map post;
+  const _ReelCard({required this.post});
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = reelCardThumb(post);
+    final badge = reelCardBadge(post);
+    return GestureDetector(
+      key: ValueKey('reel_card-${post['post_id']}'),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ReelsScreen(startPostId: '${post['post_id']}'))),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = width * ReelsStrip._portrait > ReelsStrip._maxHeight
+            ? ReelsStrip._maxHeight
+            : width * ReelsStrip._portrait;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(fit: StackFit.expand, children: [
+              if (thumb.isEmpty)
+                const DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF1B2A2F), Color(0xFF05080A)])),
+                    child: Icon(Icons.play_circle_outline,
+                        color: Colors.white24, size: 40))
+              else
+                CachedNetworkImage(
+                    imageUrl: thumb, fit: BoxFit.cover, memCacheWidth: 720),
+              const DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.center,
+                          colors: [Colors.black54, Colors.transparent]))),
+              const Center(
+                child: Icon(Icons.play_circle_fill,
+                    color: Colors.white70, size: 52),
+              ),
+              if (badge.isNotEmpty)
+                PositionedDirectional(
+                  start: 10,
+                  bottom: 10,
+                  child: Row(children: [
+                    const Icon(Icons.play_arrow_rounded,
+                        size: 15, color: Colors.white),
+                    const SizedBox(width: 3),
+                    Text(badge,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+            ]),
+          ),
+        );
+      }),
     );
   }
 }
