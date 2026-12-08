@@ -1,3 +1,5 @@
+import 'functions.dart' show decodeHtmlEntities;
+
 /// The reaction a viewer left on a story, as the site reports it in `feed/story/viewers`.
 ///
 /// The row carries `has_reaction`, and `reaction_key` (one of the site's seven names) plus
@@ -29,8 +31,11 @@ bool _flag(dynamic v) {
 StoryViewerReaction storyViewerReaction(dynamic row) {
   if (row is! Map) return StoryViewerReaction.none;
   if (!_flag(row['has_reaction'])) return StoryViewerReaction.none;
-  final key = (row['reaction_key'] ?? '').toString().trim();
-  final emoji = (row['reaction_emoji'] ?? '').toString().trim();
+  /* The site can hand either field over HTML-encoded (`&hearts;`, `&#10084;`), and the viewers
+     sheet draws them as text, so an undecoded entity would reach the screen as those characters
+     instead of the heart. Decode at the edge, once, so every reader gets the real character. */
+  final key = decodeHtmlEntities((row['reaction_key'] ?? '').toString()).trim();
+  final emoji = decodeHtmlEntities((row['reaction_emoji'] ?? '').toString()).trim();
   if (key.isEmpty && emoji.isEmpty) return StoryViewerReaction.none;
   return StoryViewerReaction(key, emoji);
 }
