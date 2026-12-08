@@ -117,16 +117,16 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ads = adsForContext(context, storiesAdsProvider);
+    _ads = storyAdsToSplice(widget.groups, adsForContext(context, storiesAdsProvider));
     /* the placement fetch lands after the first frame: subscribe once so late ads still appear */
     _adsSub ??= listenPlacementAds(context, storiesAdsProvider, (ads) {
-      if (mounted) setState(() => _ads = ads);
+      if (mounted) setState(() => _ads = storyAdsToSplice(widget.groups, ads));
     });
   }
 
   /* the groups the pager walks: with the switch off an ad group never reaches the story chrome */
   List<dynamic> get _groups => storyAdsEnabled
-      ? widget.groups
+      ? storyGroupsUnique(widget.groups)
       : widget.groups.where((g) => !(g is Map && isAdStoryGroup(g))).toList();
 
   int get _pageCount => storySlotCount(_groups.length, _ads.length);
@@ -134,7 +134,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   @override
   void initState() {
     super.initState();
-    _ads = adsForContext(context, storiesAdsProvider);
+    _ads = storyAdsToSplice(widget.groups, adsForContext(context, storiesAdsProvider));
     final start = widget.initialPage ??
         storyPageForGroup(widget.initialGroup.clamp(0, _groups.isEmpty ? 0 : _groups.length - 1),
             _groups.length, _ads.length);
@@ -210,6 +210,22 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   /* the real number of viewers, per media id, as the viewers route reports it: the payload's own
      count was missing on his story, so the pill read 0 while the sheet listed two people */
   final Map<int, int> _viewersCount = {};
+  /* media ids whose real count has been asked for, so opening the viewer asks once per item */
+  final Set<int> _countAsked = {};
+
+  /* His highlights showed 0 until he opened the viewers sheet, because the count only arrived with
+     the sheet. The owner's count is now read as soon as the item is on screen, so the number is
+     right without opening anything. */
+  void _primeViewerCount(int mediaId) {
+    if (mediaId <= 0) return;
+    if (_viewersCount.containsKey(mediaId)) return;
+    if (!_countAsked.add(mediaId)) return;
+    storyViewersFetcher(mediaId).then((r) {
+      if (!mounted || r['statusCode'] != 200) return;
+      final list = List<dynamic>.from(r['body']?['data'] ?? const []);
+      setState(() => _viewersCount[mediaId] = list.length);
+    }).catchError((_) {});
+  }
   static const _photoDuration = Duration(seconds: 5);
 
   /* a caller can name the story to open first (a reaction notification points at one story
@@ -496,6 +512,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
     final isMe = widget.group['is_me'] == true;
     final mediaId = item['media_id'] is int ? item['media_id'] as int : int.tryParse('${item['media_id']}') ?? 0;
+    if (isMe) _primeViewerCount(mediaId);
     final viewsCount = _viewersCount[mediaId] ??
         storyCountOf(item, const ['views_count', 'views', 'viewers_count', 'viewer_count']);
     final storyId = int.tryParse('${item['story_id'] ?? widget.group['story_id'] ?? 0}') ?? 0;
