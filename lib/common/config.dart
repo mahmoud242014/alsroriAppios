@@ -21,8 +21,12 @@ const bool debugEnabled = false;
 /* 🔔 OneSignal Configuration 🔔 */
 /* =============================== */
 
-// OneSignal App ID (Optional)
-const String oneSignalAppId = "";
+// OneSignal App ID
+// The site's own app id: the same value alsrori.com initializes its public pages
+// with. It is a public identifier, not a secret. CI can override it with
+// --dart-define=ONESIGNAL_APP_ID=... ; an empty value keeps push off entirely,
+// and the app then never touches the SDK.
+const String oneSignalAppId = "e67e683b-fba8-4f63-9935-c641b134a400";
 
 /* =============================== */
 /* 🛑 DON'T EDIT BELOW THIS LINE 🛑 */
