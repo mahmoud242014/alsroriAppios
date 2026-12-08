@@ -28,14 +28,30 @@ bool _flag(dynamic v) {
 }
 
 /// The reaction on one viewer row, or [StoryViewerReaction.none].
+///
+/// The site has answered in more than one shape: the `reaction_key` / `reaction_emoji` pair, and
+/// a `reaction` field that is either the name or a map of the two. When `has_reaction` is present
+/// it decides, because that is the site stating it; when it is absent, a row that names a
+/// reaction is a row that has one. A row that names nothing is none either way.
 StoryViewerReaction storyViewerReaction(dynamic row) {
   if (row is! Map) return StoryViewerReaction.none;
-  if (!_flag(row['has_reaction'])) return StoryViewerReaction.none;
-  /* The site can hand either field over HTML-encoded (`&hearts;`, `&#10084;`), and the viewers
-     sheet draws them as text, so an undecoded entity would reach the screen as those characters
-     instead of the heart. Decode at the edge, once, so every reader gets the real character. */
-  final key = decodeHtmlEntities((row['reaction_key'] ?? '').toString()).trim();
-  final emoji = decodeHtmlEntities((row['reaction_emoji'] ?? '').toString()).trim();
+  var key = decodeHtmlEntities((row['reaction_key'] ?? '').toString()).trim();
+  var emoji = decodeHtmlEntities((row['reaction_emoji'] ?? '').toString()).trim();
+  final raw = row['reaction'];
+  if (raw is Map) {
+    if (key.isEmpty) {
+      key = decodeHtmlEntities((raw['key'] ?? raw['name'] ?? raw['reaction_key'] ?? '').toString()).trim();
+    }
+    if (emoji.isEmpty) {
+      emoji = decodeHtmlEntities((raw['emoji'] ?? raw['reaction_emoji'] ?? '').toString()).trim();
+    }
+  } else if (raw != null) {
+    final named = decodeHtmlEntities('$raw').trim();
+    if (key.isEmpty && emoji.isEmpty && named.isNotEmpty) key = named;
+  }
+  final hasFlag = row.containsKey('has_reaction');
+  final flagged = hasFlag ? _flag(row['has_reaction']) : null;
+  if (flagged == false) return StoryViewerReaction.none;
   if (key.isEmpty && emoji.isEmpty) return StoryViewerReaction.none;
   return StoryViewerReaction(key, emoji);
 }
