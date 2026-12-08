@@ -1,0 +1,130 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:easy_localization/src/localization.dart' show Localization;
+import 'package:easy_localization/src/translations.dart' show Translations;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:network_image_mock/network_image_mock.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:alsrori_app/utilities/profile_about.dart';
+import 'package:alsrori_app/widgets/in_app_link.dart';
+import 'package:alsrori_app/widgets/profile_details.dart';
+
+/// Contact info and links on the profile open inside the app when the site stored a link,
+/// and stay plain text when the value is only a handle.
+void _load(Locale locale, String file) {
+  final map =
+      jsonDecode(File('assets/translations/$file').readAsStringSync()) as Map<String, dynamic>;
+  Localization.load(locale, translations: Translations(map));
+}
+
+Map<String, dynamic> _about({String website = '', Map<String, String> social = const {}}) => {
+      'user_id': 9,
+      'user_name': 'mahmoud',
+      'user_fullname': 'Mahmoud Ali',
+      'is_me': true,
+      'visible': {
+        'gender': true,
+        'birthday': true,
+        'relationship': true,
+        'work': true,
+        'education': true,
+        'location': true,
+        'website': true,
+        'social': true,
+      },
+      'about': {
+        'gender': {'id': 1, 'name': 'Male'},
+        'birthday': {'date': '21 November', 'age': 27},
+        'relationship': {'status': 'single', 'label': 'Single'},
+        'work': {'title': 'Engineer', 'place': 'Alsrori', 'url': ''},
+        'education': {'major': 'CS', 'school': 'Cairo University', 'class': ''},
+        'location': {'city': 'Cairo', 'hometown': ''},
+        'website': website,
+        'social': social,
+      },
+      'counts': {'friends': 0, 'followers': 0, 'following': 0, 'posts': 0, 'mutual_friends': 0},
+      'friends': [],
+      'friends_has_more': 0,
+    };
+
+Future<ProfileDetails> _details(Map<String, dynamic> data) async {
+  profileAboutApi = (path, {Map<String, String>? query}) async =>
+      {'statusCode': 200, 'body': {'status': 'success', 'data': data}};
+  final about = (await ProfileAboutClient().load(userId: 9)).about!;
+  return ProfileDetails(about: about);
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    _load(const Locale('en', 'US'), 'en-US.json');
+  });
+
+  testWidgets('a stored link opens inside the app', (t) async {
+    await mockNetworkImagesFor(() async {
+      t.view.physicalSize = const Size(900, 2600);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+      final details = await _details(_about(website: 'alsrori.com'));
+      await t.pumpWidget(ProviderScope(
+          child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: details)))));
+      await t.pump();
+
+      expect(find.byKey(const Key('about_row_links_tap')), findsOneWidget,
+          reason: 'the row itself is the tap target');
+      await t.tap(find.byKey(const Key('about_row_links_tap')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.byType(InAppLinkScreen), findsOneWidget,
+          reason: 'it opens in the app viewer, not the system browser');
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('a contact that is a link opens, a handle stays plain text', (t) async {
+    await mockNetworkImagesFor(() async {
+      t.view.physicalSize = const Size(900, 2600);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+      final details = await _details(_about(social: {
+        'facebook': 'https://facebook.com/alsrori',
+        'telegram': 'alsrori_tg',
+      }));
+      await t.pumpWidget(ProviderScope(
+          child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: details)))));
+      await t.pump();
+
+      expect(find.byKey(const Key('about_row_contact')), findsOneWidget);
+      expect(find.byKey(const Key('about_contact_facebook')), findsOneWidget);
+      expect(find.byKey(const Key('about_contact_telegram')), findsNothing,
+          reason: 'a handle is not a link and must not pretend to be one');
+      expect(find.text('telegram: alsrori_tg'), findsOneWidget);
+
+      await t.tap(find.byKey(const Key('about_contact_facebook')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.byType(InAppLinkScreen), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('a value that is not a link is not tappable', (t) async {
+    await mockNetworkImagesFor(() async {
+      t.view.physicalSize = const Size(900, 2600);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+      final details = await _details(_about(website: 'my page'));
+      await t.pumpWidget(ProviderScope(
+          child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: details)))));
+      await t.pump();
+      expect(find.byKey(const Key('about_row_links_tap')), findsNothing);
+      expect(find.text('my page'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+}
