@@ -7,6 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 
 // Import App Files
 import '../providers/system_provider.dart';
+import '../utilities/language_flag.dart';
 import '../../../utilities/functions.dart';
 
 class LanguageSelectionDialog extends ConsumerWidget {
@@ -27,13 +28,7 @@ class LanguageSelectionDialog extends ConsumerWidget {
               await setSharedPref('x-lang', language['code']);
               Navigator.pop(context);
             },
-            leading: CachedNetworkImage(
-              imageUrl: language['flag'],
-              placeholder: (context, url) => CircularProgressIndicator(),
-              errorWidget: (context, url, error) => Icon(Icons.error),
-              width: 30,
-              height: 30,
-            ),
+            leading: languageFlag(language),
             title: Text(language['title']),
             trailing: (context.locale.languageCode == language['code'].split('_')[0]) ? const Icon(Icons.check) : null,
           ),
