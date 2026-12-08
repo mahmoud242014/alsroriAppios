@@ -115,9 +115,14 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                           trailing: reaction.isEmpty
                               ? null
                               : Semantics(
-                                  label: reaction,
-                                  child: reactionFace(reaction, 20,
-                                      fallback: Text(reaction,
+                                  label: reaction.key.isNotEmpty
+                                      ? reaction.key
+                                      : reaction.emoji,
+                                  child: reactionFace(reaction.key, 20,
+                                      fallback: Text(
+                                          reaction.emoji.isNotEmpty
+                                              ? reaction.emoji
+                                              : reaction.key,
                                           style: const TextStyle(
                                               color: Colors.white, fontSize: 16))),
                                 ),
