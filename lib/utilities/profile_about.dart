@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'functions.dart';
 
 /// The profile's details: GET feed/profile/about, with user_id or username as the parameter. Read-only.
@@ -229,20 +228,4 @@ class ProfileAboutClient {
       return const ProfileAboutResult(error: 'unknown');
     }
   }
-}
-
-/// The site sends gender names in its own language (Arabic on this site), so a
-/// list read straight from the API showed Arabic words in an English app. This
-/// maps the site's known names to the app's own label and leaves anything else
-/// exactly as the site sent it.
-String genderLabel(dynamic raw) {
-  final name = (raw ?? '').toString().trim();
-  if (name.isEmpty) return name;
-  final l = name.toLowerCase();
-  // "female" contains "male", so it is tested first.
-  if (l.contains('female') || name.contains('أنثى') || name.contains('انثى')) {
-    return tr('Female');
-  }
-  if (l.contains('male') || name.contains('ذكر')) return tr('Male');
-  return name;
 }
