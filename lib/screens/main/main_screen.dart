@@ -265,8 +265,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         }
         // Update previous index for next time
         dismissKeyboardOnTabChange(_previousIndex, currentIndex);
-        /* a tab switch always shows the bar again: the new tab starts at its own top */
-        if (_previousIndex != currentIndex) dockScrolledAway.value = false;
+        /* a tab switch always shows the bar again: the new tab starts at its own top. Set after
+           the frame, never during a build, or the dock's listener rebuilds mid-build. */
+        if (_previousIndex != currentIndex && dockScrolledAway.value) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => dockScrolledAway.value = false);
+        }
         _previousIndex = currentIndex;
         return ShellDockGate(
             activeIndex: tabsRouter.activeIndex,
