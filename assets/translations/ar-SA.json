@@ -753,6 +753,8 @@
   "Send message": "إرسال رسالة",
   "Send money": "إرسال أموال",
   "Send this gift to {}? It costs {} points and they leave your balance right away.": "أرسل هذه الهدية إلى {}؟ تكلفتها {} نقطة وتُخصم من رصيدك فورًا.",
+  "Sending the gift...": "جارٍ إرسال الهدية...",
+  "Sending the transfer...": "جارٍ تحويل الرصيد...",
   "Send tip": "إرسال إكرامية",
   "Send to": "إرسال إلى",
   "Send {} to {}? It leaves your wallet right away and the app cannot take it back.": "إرسال {} إلى {}؟ يخرج المبلغ من محفظتك فورًا ولا يستطيع التطبيق استرجاعه.",
