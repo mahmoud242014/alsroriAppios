@@ -1081,5 +1081,21 @@
   "Light mode": "الوضع الفاتح",
   "Dark mode": "الوضع الداكن",
   "Your account was not approved": "لم تتم الموافقة على حسابك",
-  "The site did not give a reason.": "لم يذكر الموقع سبباً."
+  "The site did not give a reason.": "لم يذكر الموقع سبباً.",
+  "Could not confirm the review. The status was re-read.": "تعذر تأكيد التقييم. أُعيدت قراءة الحالة.",
+  "Could not load the reviews. Try again later.": "تعذر تحميل التقييمات. حاول مرة أخرى لاحقاً.",
+  "Please select a valid rate": "يرجى اختيار تقييم صالح",
+  "Review this post": "قيّم هذا المنشور",
+  "Reviews are not available on this site yet.": "التقييمات غير متاحة على هذا الموقع بعد.",
+  "Reviews are not available right now.": "التقييمات غير متاحة الآن.",
+  "Save review": "حفظ التقييم",
+  "Saving a new review replaces your earlier one.": "حفظ تقييم جديد يستبدل تقييمك السابق.",
+  "Saving...": "جارٍ الحفظ...",
+  "Say what you thought (optional)": "اكتب رأيك (اختياري)",
+  "You already reviewed this before": "You already reviewed this before",
+  "You can't review your own post": "You can't review your own post",
+  "Your review": "تقييمك",
+  "Your review must be less than 1000 characters": "يجب أن يكون تقييمك أقل من 1000 حرف",
+  "Your review was saved.": "تم حفظ تقييمك.",
+  "reviews": "تقييمات"
 }

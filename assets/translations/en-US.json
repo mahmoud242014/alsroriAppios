@@ -956,5 +956,21 @@
   "Light mode": "Light mode",
   "Dark mode": "Dark mode",
   "Your account was not approved": "Your account was not approved",
-  "The site did not give a reason.": "The site did not give a reason."
+  "The site did not give a reason.": "The site did not give a reason.",
+  "Could not confirm the review. The status was re-read.": "Could not confirm the review. The status was re-read.",
+  "Could not load the reviews. Try again later.": "Could not load the reviews. Try again later.",
+  "Please select a valid rate": "Please select a valid rate",
+  "Review this post": "Review this post",
+  "Reviews are not available on this site yet.": "Reviews are not available on this site yet.",
+  "Reviews are not available right now.": "Reviews are not available right now.",
+  "Save review": "Save review",
+  "Saving a new review replaces your earlier one.": "Saving a new review replaces your earlier one.",
+  "Saving...": "Saving...",
+  "Say what you thought (optional)": "Say what you thought (optional)",
+  "You already reviewed this before": "You already reviewed this before",
+  "You can't review your own post": "You can't review your own post",
+  "Your review": "Your review",
+  "Your review must be less than 1000 characters": "Your review must be less than 1000 characters",
+  "Your review was saved.": "Your review was saved.",
+  "reviews": "reviews"
 }
