@@ -24,6 +24,8 @@ import '../../widgets/root_dock_overlay.dart'
 import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
 import '../feed/explore_screen.dart';
+import '../feed/profile_screen.dart';
+import '../../widgets/account_switcher.dart';
 
 enum DockItem { home, reels, explore, chats, notifications, account }
 
@@ -262,6 +264,22 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                   ? $user['user_picture'].toString()
                   : null,
               onSelect: dockSelect,
+              onAccountPress: () {
+                final uname = ($user['user_name'] ?? '').toString();
+                if (uname.isEmpty) return;
+                Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ProfileScreen(username: uname)));
+              },
+              onAccountLongPress: () => showAccountSwitcher(
+                context,
+                onAddAccount: () => context.router.push(const SignInRoute()),
+                onSwitched: (_) => goHome(ref, context: context),
+                onSignedOut: (left) {
+                  if (left == null) {
+                    context.router.replaceAll([const SignInRoute()]);
+                  }
+                },
+              ),
               messagesCounter: ($user.isNotEmpty &&
                       $user['user_live_messages_counter'] != null)
                   ? $user['user_live_messages_counter'].toString()
@@ -411,12 +429,19 @@ class FloatingDock extends StatelessWidget {
   final String messagesCounter;
   final String notificationsCounter;
 
+  /// The avatar opens the person's own profile straight away; a long press opens the accounts
+  /// sheet, where another account can be added. Both fall back to the settings tab.
+  final VoidCallback? onAccountPress;
+  final VoidCallback? onAccountLongPress;
+
   const FloatingDock({
     required this.activeIndex,
     required this.onSelect,
     required this.avatarUrl,
     required this.messagesCounter,
     required this.notificationsCounter,
+    this.onAccountPress,
+    this.onAccountLongPress,
   });
 
   @override
@@ -437,7 +462,7 @@ class FloatingDock extends StatelessWidget {
     // key: stable id used by tests; selected: highlighted; onPress: action.
     Widget item(String key, bool isActive, VoidCallback onPress, Widget icon,
         Widget activeIcon,
-        {String badge = "0", String? label}) {
+        {String badge = "0", String? label, VoidCallback? onLongPress}) {
       final showBadge = badge != "0" && badge.isNotEmpty;
       return Expanded(
         child: Semantics(
@@ -448,6 +473,7 @@ class FloatingDock extends StatelessWidget {
             key: ValueKey('dock-$key'),
             behavior: HitTestBehavior.opaque,
             onTap: onPress,
+            onLongPress: onLongPress,
             child: Center(
               child: Stack(
                 clipBehavior: Clip.none,
@@ -556,9 +582,10 @@ class FloatingDock extends StatelessWidget {
               const Icon(Icons.notifications),
               badge: notificationsCounter,
               label: tr('Notifications')),
-          item('account', activeIndex == 4, () => onSelect(DockItem.account),
+          item('account', activeIndex == 4,
+              onAccountPress ?? () => onSelect(DockItem.account),
               avatarIcon(false), avatarIcon(true),
-              label: tr('Settings')),
+              label: tr('Profile'), onLongPress: onAccountLongPress),
         ]);
       },
     );
