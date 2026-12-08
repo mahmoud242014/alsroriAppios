@@ -88,10 +88,19 @@ class _VerificationScreenState extends State<VerificationScreen> {
     });
   }
 
-  bool _hasField(String f) {
+  /// The site's data.fields is a list of objects ({name, required, kind}), not a
+  /// list of names, so a plain contains() never matched and the form rendered with
+  /// no message box and no document rows. This reads the entry's name instead.
+  Map? _field(String f) {
     final l = _data['fields'];
-    return l is List && l.contains(f);
+    if (l is! List) return null;
+    for (final e in l) {
+      if (e is Map && '${e['name']}' == f) return e;
+    }
+    return null;
   }
+
+  bool _hasField(String f) => _field(f) != null;
 
   Future<void> _pick(bool passport) async {
     if (_uploading) return;
