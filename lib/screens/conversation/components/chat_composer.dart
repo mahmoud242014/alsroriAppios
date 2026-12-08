@@ -458,6 +458,11 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                     ),
                     child: TextField(
                       controller: textMessageController,
+                      /* The phone keyboard's own send key sends the message, exactly
+                         like the arrow does. One composer, one behaviour, whichever
+                         way he sends it. */
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => sendMessage(),
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         errorBorder: InputBorder.none,
