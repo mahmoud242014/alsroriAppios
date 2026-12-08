@@ -2,10 +2,13 @@ import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
 import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, capBlockedRefreshing, setWalletCaps, showUnavailable;
 import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
+import '../../utilities/money_sound.dart';
+import '../../providers/user_provider.dart';
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -204,7 +207,7 @@ Future<bool?> convertToWallet(BuildContext context, Map source, AdsPost post, {b
   return ok;
 }
 
-class SendMoneyScreen extends StatefulWidget {
+class SendMoneyScreen extends ConsumerStatefulWidget {
   final String maxLabel, balanceLabel;
   final double max, balance;
   final AdsPost post;
@@ -213,10 +216,10 @@ class SendMoneyScreen extends StatefulWidget {
   final Map? to;
   const SendMoneyScreen({super.key, required this.maxLabel, required this.max, required this.balance, required this.balanceLabel, this.post = defaultAdsPost, this.search, this.to});
   @override
-  State<SendMoneyScreen> createState() => _SendMoneyScreenState();
+  ConsumerState<SendMoneyScreen> createState() => _SendMoneyScreenState();
 }
 
-class _SendMoneyScreenState extends State<SendMoneyScreen> {
+class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
   final _q = TextEditingController(), _amount = TextEditingController(), _pin = TextEditingController();
   List<Map> _found = [];
   Map? _to;
@@ -292,6 +295,10 @@ class _SendMoneyScreenState extends State<SendMoneyScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['statusCode'] == 200) {
+      /* the chime belongs to a confirmed success only: nothing plays on a failure or an
+         unknown outcome, and it obeys the phone's silent switch and the sound setting */
+      await playMoneySent(enabled: soundsOn(ref.read(userProvider)));
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Done'))));
       Navigator.of(context).pop(true);
     } else {
