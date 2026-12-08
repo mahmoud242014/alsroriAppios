@@ -11,6 +11,7 @@ import '../../routes/router.gr.dart';
 import '../../providers/system_provider.dart';
 import '../../widgets/divider_text.dart';
 import '../../widgets/language_selection_dialog.dart';
+import '../../widgets/theme_toggle_button.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/social_login_button.dart';
@@ -28,6 +29,7 @@ class SignInScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(tr("Sign In")),
         actions: [
+          const ThemeToggleButton(),
           IconButton(
             onPressed: () {
               showDialog(
