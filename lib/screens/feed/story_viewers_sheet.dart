@@ -4,6 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 
 // Import App Files
 import '../../utilities/functions.dart';
+import '../../utilities/story_viewer_reaction.dart';
+import '../../widgets/reaction_strip.dart' show reactionFace;
 
 /// Bottom sheet listing who viewed one story media item.
 ///
@@ -108,7 +110,17 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                       itemCount: viewers.length,
                       itemBuilder: (context, index) {
                         final viewer = viewers[index];
+                        final reaction = storyViewerReaction(viewer);
                         return ListTile(
+                          trailing: reaction.isEmpty
+                              ? null
+                              : Semantics(
+                                  label: reaction,
+                                  child: reactionFace(reaction, 20,
+                                      fallback: Text(reaction,
+                                          style: const TextStyle(
+                                              color: Colors.white, fontSize: 16))),
+                                ),
                           leading: CircleAvatar(
                             backgroundImage: CachedNetworkImageProvider(viewer['user_picture']?.toString() ?? '',
                                 maxWidth: 192),
