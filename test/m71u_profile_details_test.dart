@@ -133,7 +133,7 @@ void main() {
       final about = (await ProfileAboutClient().load(userId: 9)).about!;
       await t.pumpWidget(_app(ProfileDetails(about: about)));
       await t.pump();
-      for (final k in ['personal', 'work', 'education', 'location', 'links', 'contact']) {
+      for (final k in ['gender', 'birthday', 'relationship', 'work', 'education', 'location', 'links', 'contact']) {
         final row = find.byKey(Key('about_row_$k'));
         expect(row, findsOneWidget, reason: 'the row is kept for $k');
         expect(find.descendant(of: row, matching: find.byIcon(Icons.lock_outline)),
@@ -142,6 +142,7 @@ void main() {
         expect(t.widget<Text>(find.byKey(Key('about_value_$k'))).data, 'خاص');
       }
       /* the label no longer carries a trailing space that the value can run into */
+      expect(find.byKey(const Key('about_section_personal')), findsOneWidget);
       expect(find.text('العمل: '), findsNothing);
       expect(find.text('العمل:'), findsOneWidget);
     });
