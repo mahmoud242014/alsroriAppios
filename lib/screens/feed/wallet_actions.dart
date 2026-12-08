@@ -9,6 +9,7 @@ import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, ca
 import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 import '../../utilities/money_sound.dart';
 import '../../providers/user_provider.dart';
+import '../../widgets/alsrori_wait_overlay.dart';
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -280,6 +281,8 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
     );
     if (sure != true || !mounted) return;
     setState(() => _busy = true);
+    /* the site's branded waiting card, up from the tap until the server answers */
+    showAlsroriWait(context, tr('Sending the transfer...'));
     final ekey = '${_t(_to!['user_id'])}|${_plain(amount)}';
     if (_eventId == null || _eventKey != ekey) {
       _eventId = getGUID();
@@ -292,6 +295,8 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
       /* unknown outcome: no auto-resend; the user's explicit retry reuses the same event_id */
       r = const {'statusCode': 0, 'body': <String, dynamic>{}};
     }
+    /* the card comes down on any answer, success, refusal or unknown, and never stays behind */
+    hideAlsroriWait();
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['statusCode'] == 200) {
