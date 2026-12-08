@@ -35,10 +35,10 @@ void main() {
   });
 
   testWidgets(
-      'the strip shows the header and one card per reel, never the non-reels',
+      'the section shows the header and one tall card per reel, never the non-reels',
       (t) async {
     await mockNetworkImagesFor(() async {
-      t.view.physicalSize = const Size(900, 1600);
+      t.view.physicalSize = const Size(900, 3200);
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.reset);
       await t.pumpWidget(ProviderScope(
@@ -51,17 +51,22 @@ void main() {
       expect(find.byKey(const ValueKey('reel_card-2')), findsOneWidget);
       expect(find.byKey(const ValueKey('reel_card-3')), findsNothing);
       expect(find.text('12K'), findsWidgets);
+      /* tall, not a wide strip: the card is narrower than it is tall */
+      final card = t.getSize(find.byKey(const ValueKey('reel_card-1')));
+      expect(card.height, greaterThan(card.width));
     });
   });
 
   testWidgets('tapping a card opens the reels player on that reel', (t) async {
     await mockNetworkImagesFor(() async {
-      t.view.physicalSize = const Size(900, 1600);
+      t.view.physicalSize = const Size(900, 3200);
       t.view.devicePixelRatio = 2;
       addTearDown(t.view.reset);
       await t.pumpWidget(ProviderScope(
         child: const MaterialApp(home: Scaffold(body: ReelsStrip())),
       ));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('reel_card-2')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('reel_card-2')));
       await t.pump();
