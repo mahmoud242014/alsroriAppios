@@ -29,6 +29,9 @@ import '../providers/system_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/snackbar.dart';
 import '../widgets/in_app_link.dart';
+import '../widgets/push_banner.dart';
+import 'push/push_route.dart';
+import 'push/push_service.dart';
 
 // decodeHtmlEntities
 final HtmlUnescape _htmlUnescape = HtmlUnescape();
@@ -47,47 +50,30 @@ final Logger logger = Logger(
 
 // initOneSignal
 String? _lastNotificationId;
+
+/// Starts the push transport and wires what a notification does. Safe when no
+/// app id is configured: [pushService] then never touches the SDK.
 Future<void> initOneSignal(AppRouter appRouter) async {
-  if (config.oneSignalAppId.isEmpty) return;
-  OneSignal.initialize(config.oneSignalAppId);
-  OneSignal.Notifications.addClickListener((event) async {
-    if (_lastNotificationId == event.notification.notificationId) {
-      return;
-    }
-    _lastNotificationId = event.notification.notificationId;
-    final launchUrl = event.notification.launchUrl;
-    if (launchUrl != null && launchUrl.startsWith('sngine_messenger://')) {
-      try {
-        final urlWithoutScheme = launchUrl.replaceFirst('sngine_messenger://', '');
-        final parts = urlWithoutScheme.split('/').where((part) => part.isNotEmpty).toList();
-        final messagesIndex = parts.indexWhere((part) => part == 'messages');
-        if (messagesIndex != -1 && messagesIndex < parts.length - 1) {
-          final conversationId = parts[messagesIndex + 1];
-          if (conversationId.isNotEmpty) {
-            await appRouter.push(ConversationRoute(conversationId: conversationId));
-            await appRouter.root.replaceAll([
-              MainRoute(
-                children: [
-                  ChatsRoute(),
-                ],
-              ),
-            ]);
-          }
-        }
-      } catch (e) {
-        logger.e('Error parsing notification deep link: $e');
-      }
-    }
+  await pushService.start();
+  pushService.onTap((message) async {
+    if (_lastNotificationId != null && _lastNotificationId == message.id) return;
+    _lastNotificationId = message.id;
+    await applyPushTarget(
+      appRouter,
+      routeForPush(launchUrl: message.launchUrl, data: message.data),
+    );
   });
+  pushService.onForeground(PushBanners.show);
 }
 
 // getOneSignalId
-Future<String?> getOneSignalId() async {
-  final permission = await OneSignal.Notifications.permission;
-  if (permission != OSNotificationPermission.authorized) {
-    await OneSignal.Notifications.requestPermission(true);
-  }
-  return await OneSignal.User.pushSubscription.id;
+/// The device's push id, asking for permission first when [askPermission] is
+/// true. Null when push is off for this build or the device has not registered
+/// yet; callers must treat null as "not available", never as an error.
+Future<String?> getOneSignalId({bool askPermission = true}) async {
+  if (!pushService.isStarted) return null;
+  if (askPermission) await pushService.requestPermission();
+  return pushService.deviceId();
 }
 
 // goHome
