@@ -266,6 +266,13 @@ class _BodyState extends ConsumerState<_Body> {
                     ]),
                   ),
                 ),
+                /* adding another account from here, right beside the name, as he asked */
+                IconButton(
+                  key: const Key('add_account_card'),
+                  tooltip: tr('Add account'),
+                  onPressed: () => context.router.push(const SignInRoute()),
+                  icon: const Icon(Icons.person_add_alt_1),
+                ),
                 if (!isTrue($user['user_picture_default']))
                   IconButton(key: const Key('delete_picture'), tooltip: tr('Delete'), onPressed: deleteProfilePicture, icon: const Icon(Icons.delete_outline)),
               ]),
