@@ -186,14 +186,18 @@ const _systemNames = <String>{
   'النظام',
 };
 
-/// True when a notification came from the site itself: no picture and either a system action or
-/// the site's own sender name. A person with no avatar keeps the plain circle, because the mark
-/// would name the wrong sender.
+/// True when a notification came from the site itself.
+///
+/// The action decides first, and it decides even when the row carries a picture field: the site
+/// sends its own rows with a `user_picture` that can be a relative path, which no image loader can
+/// fetch, and that left a bare circle on his phone while the widget fixture (empty picture) drew
+/// the mark. The sender name only decides when there is no picture at all, so a person who happens
+/// to be called like the site keeps their own avatar.
 bool isSystemNotification(Map n) {
-  final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString().trim();
-  if (pic.isNotEmpty) return false;
   final a = (n['action'] ?? '').toString().trim();
   if (systemNotifActions.contains(a)) return true;
+  final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString().trim();
+  if (pic.isNotEmpty) return false;
   return _systemNames.contains((n['name'] ?? '').toString().trim().toLowerCase());
 }
 
@@ -374,7 +378,7 @@ class _NotificationRow extends StatelessWidget {
             backgroundColor: kSystemAvatarGround,
             child: const Padding(
               padding: EdgeInsets.all(9),
-              child: BrandLogo(),
+              child: const BrandLogo(),
             ),
           )
         : imageBuilder != null
