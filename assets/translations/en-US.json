@@ -949,5 +949,6 @@
   "Add account": "Add account",
   "Notifications on this device": "Notifications on this device",
   "Notifications are off. Tap to open your phone settings and turn them on.": "Notifications are off. Tap to open your phone settings and turn them on.",
-  "Checking": "Checking"
+  "Checking": "Checking",
+  "The site does not have this device yet. Tap to try again.": "The site does not have this device yet. Tap to try again."
 }
