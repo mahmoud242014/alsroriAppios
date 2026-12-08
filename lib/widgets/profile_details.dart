@@ -112,15 +112,25 @@ class ProfileDetails extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, size: 20, color: Theme.of(context).colorScheme.outline),
         const SizedBox(width: 10),
-        Text('$label: ', style: const TextStyle(fontWeight: FontWeight.w600)),
+        Text('$label:', style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            value,
-            key: Key('about_value_$key'),
-            style: private
-                ? TextStyle(color: Theme.of(context).colorScheme.outline, fontStyle: FontStyle.italic)
-                : null,
-          ),
+          child: private
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.lock_outline,
+                      size: 14, color: Theme.of(context).colorScheme.outline),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      tr('Private'),
+                      key: Key('about_value_$key'),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.outline,
+                          fontStyle: FontStyle.italic),
+                    ),
+                  ),
+                ])
+              : Text(value, key: Key('about_value_$key')),
         ),
       ]),
     );
