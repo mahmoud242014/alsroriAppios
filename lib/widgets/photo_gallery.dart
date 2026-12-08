@@ -3,6 +3,10 @@ import '../utilities/functions.dart' show fullImageUrl;
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 
+/// Test seam: a render test draws local bytes here for every image the viewer opens, so a
+/// screenshot shows the real picture without a network request. Production leaves it null.
+ImageProvider Function(String url)? photoGalleryImageProvider;
+
 /// Full-screen swipeable photo viewer with page counter and pinch zoom.
 class PhotoGalleryScreen extends StatefulWidget {
   final List<String> urls;
@@ -56,7 +60,8 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                       const BoxDecoration(color: Colors.black),
                   builder: (context, i) => PhotoViewGalleryPageOptions(
                     imageProvider: (widget.providerFor ??
-                        NetworkImage.new)(fullImageUrl(widget.urls[i])),
+                            photoGalleryImageProvider ??
+                            NetworkImage.new)(fullImageUrl(widget.urls[i])),
                     minScale: PhotoViewComputedScale.contained,
                     maxScale: PhotoViewComputedScale.covered * 3,
                     heroAttributes:
