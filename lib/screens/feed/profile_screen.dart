@@ -684,20 +684,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                       child: Text(bio)),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  child: InkWell(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => FriendsScreen(
-                          userId: p['user_id'].toString(),
-                          title: (p['user_fullname'] ?? '').toString()),
-                    )),
-                    child: Text('${p['friends_count'] ?? 0} ${tr('friends')}',
-                        style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                ),
                 if (_about != null)
                   ProfileDetails(
                     about: _about!,
