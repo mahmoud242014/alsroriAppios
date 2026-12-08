@@ -11,7 +11,6 @@ import '../../../providers/system_provider.dart';
 import '../../../providers/user_provider.dart';
 import '../../../utilities/accounts.dart';
 import '../../../utilities/functions.dart';
-import '../../../utilities/profile_about.dart';
 import '../../../common/themes.dart';
 import '../../../widgets/snackbar.dart';
 import '../../../widgets/custom_field.dart';
