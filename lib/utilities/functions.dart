@@ -71,9 +71,29 @@ Future<void> initOneSignal(AppRouter appRouter) async {
 /// true. Null when push is off for this build or the device has not registered
 /// yet; callers must treat null as "not available", never as an error.
 Future<String?> getOneSignalId({bool askPermission = true}) async {
+  /* starting is idempotent, and asking only once the SDK is up is what keeps a first frame that
+     beats main()'s initOneSignal from turning into a silent never-asked */
+  await pushService.start();
   if (!pushService.isStarted) return null;
   if (askPermission) await pushService.requestPermission();
   return pushService.deviceId();
+}
+
+/// Whether the phone currently allows this app's notifications, without prompting.
+Future<bool> pushPermissionGranted() async {
+  try {
+    return await pushService.hasPermission();
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Opens the phone's own notification settings for this app, so a refused permission can be
+/// changed without hunting through the settings app.
+Future<void> openNotificationSettings() async {
+  try {
+    await openAppSettings();
+  } catch (_) {}
 }
 
 // goHome
