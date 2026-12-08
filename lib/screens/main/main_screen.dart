@@ -117,10 +117,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     );
   }
 
+  /* the permission prompt is asked once per app session, so a user map that updates often never
+     nags, while a session that was not loaded yet still gets its one ask when it arrives */
+  bool _pushAsked = false;
+
   // API Call: registerOneSignalId
   Future<void> registerOneSignalId() async {
     if (ref.read(userProvider).isEmpty) return;
-    final id = await getOneSignalId();
+    final id = await getOneSignalId(askPermission: !_pushAsked);
+    _pushAsked = true;
     if (id != null && id.isNotEmpty) await sendOneSignalId(id);
     /* A device can register late, and a reinstall or a later permission grant
        gives it a new id. Tell the server again each time, or push stops after
@@ -204,6 +209,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   @override
   Widget build(BuildContext context) {
     final $user = ref.watch(userProvider);
+    /* The ask follows the signed-in user, not this screen's first frame: a session that lands on
+       a deep link, or whose user payload arrives after initState, still gets it. */
+    ref.listen(userProvider, (previous, next) {
+      if (next.isNotEmpty) registerOneSignalId();
+    });
     return AutoTabsScaffold(
       extendBody: true,
       /* Keep every tab's content above the floating dock: the inset wraps the
