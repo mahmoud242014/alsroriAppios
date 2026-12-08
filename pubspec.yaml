@@ -96,6 +96,7 @@ flutter:
     - assets/images/icons/navbar/
     - assets/images/icons/settings/
     - assets/images/icons/social/
+    - assets/images/flags/
     - assets/translations/
     - assets/sounds/
 
