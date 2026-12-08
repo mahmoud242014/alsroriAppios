@@ -30,18 +30,6 @@ Future<Map<String, dynamic>> Function(String, Map<String, dynamic>) storyReactor
 /// The site's reaction set, in site order.
 const storyReactionTypes = ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'];
 
-/// A count the site may send as an int, a number or a string, whichever field name it used.
-int storyCountOf(Map item, List<String> keys) {
-  for (final k in keys) {
-    final v = item[k];
-    if (v is int) return v;
-    if (v is num) return v.toInt();
-    final n = int.tryParse('$v');
-    if (n != null) return n;
-  }
-  return 0;
-}
-
 /// Deletes one of the viewer's own story media items. Replaceable in tests.
 /// How long a story delete may take before its outcome is treated as unknown.
 Duration storyDeleteTimeout = const Duration(seconds: 20);
@@ -117,16 +105,16 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ads = storyAdsToSplice(widget.groups, adsForContext(context, storiesAdsProvider));
+    _ads = adsForContext(context, storiesAdsProvider);
     /* the placement fetch lands after the first frame: subscribe once so late ads still appear */
     _adsSub ??= listenPlacementAds(context, storiesAdsProvider, (ads) {
-      if (mounted) setState(() => _ads = storyAdsToSplice(widget.groups, ads));
+      if (mounted) setState(() => _ads = ads);
     });
   }
 
   /* the groups the pager walks: with the switch off an ad group never reaches the story chrome */
   List<dynamic> get _groups => storyAdsEnabled
-      ? storyGroupsUnique(widget.groups)
+      ? widget.groups
       : widget.groups.where((g) => !(g is Map && isAdStoryGroup(g))).toList();
 
   int get _pageCount => storySlotCount(_groups.length, _ads.length);
@@ -134,7 +122,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   @override
   void initState() {
     super.initState();
-    _ads = storyAdsToSplice(widget.groups, adsForContext(context, storiesAdsProvider));
+    _ads = adsForContext(context, storiesAdsProvider);
     final start = widget.initialPage ??
         storyPageForGroup(widget.initialGroup.clamp(0, _groups.isEmpty ? 0 : _groups.length - 1),
             _groups.length, _ads.length);
@@ -207,39 +195,9 @@ class _StoryGroupPage extends StatefulWidget {
 }
 
 class _StoryGroupPageState extends State<_StoryGroupPage> {
-  /* the real number of viewers, per media id, as the viewers route reports it: the payload's own
-     count was missing on his story, so the pill read 0 while the sheet listed two people */
-  final Map<int, int> _viewersCount = {};
-  /* media ids whose real count has been asked for, so opening the viewer asks once per item */
-  final Set<int> _countAsked = {};
-
-  /* His highlights showed 0 until he opened the viewers sheet, because the count only arrived with
-     the sheet. The owner's count is now read as soon as the item is on screen, so the number is
-     right without opening anything. */
-  void _primeViewerCount(int mediaId) {
-    if (mediaId <= 0) return;
-    if (_viewersCount.containsKey(mediaId)) return;
-    if (!_countAsked.add(mediaId)) return;
-    storyViewersFetcher(mediaId).then((r) {
-      if (!mounted || r['statusCode'] != 200) return;
-      final list = List<dynamic>.from(r['body']?['data'] ?? const []);
-      setState(() => _viewersCount[mediaId] = list.length);
-    }).catchError((_) {});
-  }
   static const _photoDuration = Duration(seconds: 5);
 
-  /* a caller can name the story to open first (a reaction notification points at one story
-     inside a highlight); 0 when it does not */
-  late int _index = _startIndex();
-
-  int _startIndex() {
-    final raw = widget.group is Map ? (widget.group as Map)['start_index'] : null;
-    final at = raw is num ? raw.toInt() : int.tryParse('${raw ?? ''}') ?? 0;
-    final n = _items.length;
-    if (n == 0) return 0;
-    return at.clamp(0, n - 1);
-  }
-
+  int _index = 0;
   Timer? _timer;
   VideoPlayerController? _vc;
   bool _videoReady = false;
@@ -504,17 +462,14 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       return Center(child: Text(tr('No items'), style: TextStyle(color: Colors.white54)));
     }
     final item = _items[_index];
-    /* the site's caption is HTML text: decode it, or an entity reaches the screen as characters */
-    final caption = decodeHtmlEntities(item['linkText']?.toString() ?? '');
-    final audioTitle = decodeHtmlEntities(item['audio_title']?.toString() ?? '');
-    final audioArtist = decodeHtmlEntities(item['audio_artist']?.toString() ?? '');
+    final caption = item['linkText']?.toString() ?? '';
+    final audioTitle = item['audio_title']?.toString() ?? '';
+    final audioArtist = item['audio_artist']?.toString() ?? '';
     final hasAudio = (item['audio']?.toString() ?? '').isNotEmpty;
 
     final isMe = widget.group['is_me'] == true;
+    final viewsCount = item['views_count'] is int ? item['views_count'] as int : 0;
     final mediaId = item['media_id'] is int ? item['media_id'] as int : int.tryParse('${item['media_id']}') ?? 0;
-    if (isMe) _primeViewerCount(mediaId);
-    final viewsCount = _viewersCount[mediaId] ??
-        storyCountOf(item, const ['views_count', 'views', 'viewers_count', 'viewer_count']);
     final storyId = int.tryParse('${item['story_id'] ?? widget.group['story_id'] ?? 0}') ?? 0;
 
     return GestureDetector(
@@ -533,11 +488,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               if (velocity < -300) {
                 _timer?.cancel();
                 _vc?.pause();
-                showStoryViewersSheet(context, mediaId, onCount: (n) {
-                  if (mounted && n != _viewersCount[mediaId]) {
-                    setState(() => _viewersCount[mediaId] = n);
-                  }
-                }).then((_) {
+                showStoryViewersSheet(context, mediaId).then((_) {
                   if (_vc != null) {
                     _vc?.play();
                   } else {
@@ -641,7 +592,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       avatarProvider: (widget.group['photo'] ?? '').toString().isEmpty
                           ? null
                           : CachedNetworkImageProvider(widget.group['photo'], maxWidth: 192),
-                      name: decodeHtmlEntities((widget.group['name'] ?? '').toString()),
+                      name: (widget.group['name'] ?? '').toString(),
                       timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
                       music: musicOf(item),
                       musicTitle: audioTitle.isNotEmpty
@@ -676,11 +627,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                 child: GestureDetector(
                   onTap: () {
                     _timer?.cancel();
-                    showStoryViewersSheet(context, mediaId, onCount: (n) {
-                      if (mounted && n != _viewersCount[mediaId]) {
-                        setState(() => _viewersCount[mediaId] = n);
-                      }
-                    }).then((_) => _startTimer());
+                    showStoryViewersSheet(context, mediaId).then((_) => _startTimer());
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -694,9 +641,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       children: [
                         const Icon(Icons.remove_red_eye, color: Colors.white70, size: 15),
                         const SizedBox(width: 5),
-                        Text('$viewsCount',
-                            key: const Key('story_views_count'),
-                            style: const TextStyle(color: Colors.white, fontSize: 13)),
+                        Text('$viewsCount', style: const TextStyle(color: Colors.white, fontSize: 13)),
                       ],
                     ),
                   ),
@@ -831,37 +776,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 }
 
 /// Sponsored story page: shows for 5 seconds, then moves on. Skippable with the close control.
-/// Opens the reply sheet for a campaign ad story. A sponsored story is a campaigns row, not a
-/// stories row: the site resolves the advertiser from campaign_id, so the id goes in its own field
-/// and never in story_id. [resume] restarts the caller's own advance once the sheet closes.
-Future<void> openAdStoryReplySheet(
-  BuildContext context, {
-  required String campaignId,
-  required Map ad,
-  required VoidCallback resume,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-      child: StoryReplyBox(
-        sheet: true,
-        mediaId: 0,
-        storyId: 0,
-        campaignId: campaignId,
-        name: (ad['advertiser_name'] ?? '').toString(),
-        avatarUrl: (ad['image'] ?? '').toString(),
-        enabledOverride: true,
-        onSent: () => Navigator.of(ctx).maybePop(),
-      ),
-    ),
-  ).then((_) {
-    if (context.mounted) resume();
-  });
-}
-
 class _StoryAdPage extends StatefulWidget {
   final Map ad;
   final bool current; // this page is the one the pager shows
@@ -884,7 +798,6 @@ class _StoryAdPageState extends State<_StoryAdPage> {
   void initState() {
     super.initState();
     _timer = Timer(const Duration(seconds: 5), widget.onFinished);
-    _readReplySwitch();
   }
 
   bool _computeCovered() => !(ModalRoute.of(context)?.isCurrent ?? true);
@@ -910,88 +823,11 @@ class _StoryAdPageState extends State<_StoryAdPage> {
     super.dispose();
   }
 
-  bool _replyEnabled = false;
-  bool _askedReply = false;
-
-  /* The site switch decides whether a sponsored story can be answered at all. Read once, before
-     showing the pill, so the pill is absent rather than opening an empty sheet. */
-  void _readReplySwitch() {
-    if (_askedReply) return;
-    _askedReply = true;
-    storyReplyEnabled().then((v) {
-      if (mounted) setState(() => _replyEnabled = v);
-    });
-  }
-
-  /* The sheet is a route on top of the viewer, so the ad's own 5 s advance is held while someone
-     types and resumes when the sheet closes - the same pause a real story makes. */
-  void _openReplySheet(String campaignId) {
-    _timer?.cancel();
-    openAdStoryReplySheet(context,
-        campaignId: campaignId, ad: widget.ad, resume: () {
-      if (!mounted) return;
-      _timer?.cancel();
-      _timer = Timer(const Duration(seconds: 5), widget.onFinished);
-    });
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final campaignId =
-        (widget.ad['campaign_id'] ?? widget.ad['id'] ?? '').toString();
-    return Stack(children: [
-      Positioned.fill(
-        child: FullScreenAd(
-            ad: widget.ad,
-            onClose: widget.onFinished,
-            active: widget.current && !_covered,
-            placement: 'stories'),
-      ),
-      /* The ad's own layout leaves 56 px under its call to action, so the reply pill sits there: a
-         sponsored story can be answered like any other without covering the advertiser's button.
-         The campaign id goes as its own field; the site resolves the advertiser from it. */
-      if (campaignId.isNotEmpty && _replyEnabled)
-        PositionedDirectional(
-          start: 16,
-          end: 16,
-          bottom: 0,
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: 56,
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _AdReplyPill(onTap: () => _openReplySheet(campaignId)),
-              ),
-            ),
-          ),
-        ),
-    ]);
-  }
+  Widget build(BuildContext context) =>
+      FullScreenAd(ad: widget.ad, onClose: widget.onFinished, active: widget.current && !_covered, placement: 'stories');
 }
 
-/// The message pill on a campaign ad story. The page owns the sheet, so the ad's advance timer
-/// can be held while the sheet is open.
-class _AdReplyPill extends StatelessWidget {
-  final VoidCallback onTap;
-  const _AdReplyPill({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      key: const Key('ad_story_reply'),
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Colors.white54),
-        backgroundColor: Colors.black38,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      ),
-      icon: const Icon(Icons.chat_bubble_outline, size: 16, color: Colors.white),
-      label: Text(tr('Send message'), style: const TextStyle(fontSize: 13)),
-    );
-  }
-}
 
 /// An ad group's page: the app's own ad presentation when the campaign is known (its label, call
 /// to action and site-side billing), otherwise a neutral sponsored card built from the group's own
@@ -1024,33 +860,6 @@ class _AdStoryCardState extends State<_AdStoryCard> {
   VideoPlayerController? _vc;
   bool _ready = false;
   bool _failed = false;
-  bool _replyEnabled = false;
-  bool _askedReply = false;
-
-  String get _campaignId =>
-      '${widget.group['campaign_id'] ?? widget.group['story_id'] ?? ''}';
-
-  /* Same site switch as every other reply: absent pill rather than an empty sheet. */
-  void _readReplySwitch() {
-    if (_askedReply) return;
-    _askedReply = true;
-    storyReplyEnabled().then((v) {
-      if (mounted) setState(() => _replyEnabled = v);
-    });
-  }
-
-  void _openReplySheet() {
-    _timer?.cancel();
-    openAdStoryReplySheet(context,
-        campaignId: _campaignId, ad: widget.group, resume: () {
-      if (!mounted) return;
-      /* a photo ad advances on its own timer; a video ad advances when the video ends */
-      if (_vc == null) {
-        _timer?.cancel();
-        _timer = Timer(const Duration(seconds: 5), widget.onFinished);
-      }
-    });
-  }
 
   Map get _item {
     final items = widget.group['items'];
@@ -1071,7 +880,6 @@ class _AdStoryCardState extends State<_AdStoryCard> {
       /* a photo ad follows the story cadence; a video ad advances when it ends */
       _timer = Timer(const Duration(seconds: 5), widget.onFinished);
     }
-    _readReplySwitch();
   }
 
   Future<void> _startVideo(String src) async {
@@ -1153,13 +961,6 @@ class _AdStoryCardState extends State<_AdStoryCard> {
                         style: const TextStyle(color: Colors.white70, fontSize: 12)),
                 ]),
           ),
-          if (_replyEnabled && _campaignId.isNotEmpty)
-            IconButton(
-                key: const Key('ad_story_reply'),
-                tooltip: tr('Send message'),
-                onPressed: _openReplySheet,
-                icon: const Icon(Icons.chat_bubble_outline,
-                    color: Colors.white, size: 20)),
           IconButton(
               key: const Key('ad_story_close'),
               onPressed: widget.onFinished,
