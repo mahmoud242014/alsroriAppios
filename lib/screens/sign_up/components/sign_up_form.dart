@@ -18,6 +18,10 @@ import '../../../modals/static_page_modal.dart';
 import '../../../utilities/phone_number.dart';
 import '../../../utilities/countries.dart';
 import '../../../utilities/country_detect.dart';
+import '../../../utilities/countries_source.dart';
+import '../../../utilities/username_suggestion.dart';
+import '../../../utilities/username_check.dart';
+import 'dart:async';
 import '../../../widgets/country_picker.dart';
 
 /// The signup call itself, replaceable in tests so the form can be driven without the network.
@@ -43,6 +47,80 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
   /// The country the phone field starts on: detected from the phone itself, and Egypt
   /// when the phone does not name a country the site's list carries.
   AppCountry phoneCountry = kDefaultCountry;
+
+  /// The country list the picker offers: the bundled one to start with, replaced by the
+  /// site's own list when that call answers. The form never waits on it.
+  List<AppCountry> phoneCountries = kPhoneCountries;
+
+  /// The username suggestion: candidates from the person's name, the one currently in
+  /// the field, and whether the person has taken the field over.
+  List<String> usernameSuggestions = <String>[];
+  String suggestedUsername = '';
+  bool usernameTypedByPerson = false;
+
+  /// The name the site confirmed free, when it did.
+  String usernameCheckedFree = '';
+  Timer? usernameDebounce;
+  bool usernameChecking = false;
+  DateTime usernameBlockedUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Fills the username field from the name, but only while the person has not written
+  /// their own username: a suggestion never replaces what they typed.
+  void suggestUsername() {
+    if (usernameTypedByPerson) return;
+    final candidates = usernameCandidates(firstNameController.text, lastNameController.text);
+    final next = candidates.first;
+    if (next == suggestedUsername && usernameController.text == next) return;
+    usernameSuggestions = candidates;
+    suggestedUsername = next;
+    usernameCheckedFree = '';
+    usernameController.text = next;
+    verifySuggestion();
+  }
+
+  /// Asks the site whether the suggestion is free, on a pause rather than per keystroke,
+  /// and offers the first free one. A failed or rate-limited check leaves the name alone.
+  void scheduleSuggestion() {
+    usernameDebounce?.cancel();
+    usernameDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+      setState(suggestUsername);
+    });
+  }
+
+  Future<void> verifySuggestion() async {
+    if (usernameChecking || usernameTypedByPerson) return;
+    if (DateTime.now().isBefore(usernameBlockedUntil)) return;
+    usernameChecking = true;
+    try {
+      final picked = await firstAvailableUsername(usernameSuggestions, (name) async {
+        final result = await usernameCheck(name);
+        if (result.retryAfter != null) {
+          usernameBlockedUntil = DateTime.now().add(Duration(seconds: result.retryAfter!));
+        }
+        return result;
+      });
+      if (!mounted || usernameTypedByPerson) return;
+      setState(() {
+        if (picked != usernameController.text) {
+          suggestedUsername = picked;
+          usernameController.text = picked;
+        }
+        usernameCheckedFree = picked;
+      });
+    } finally {
+      usernameChecking = false;
+    }
+  }
+
+  /// The next name to offer after the site refused the one it was given.
+  void offerNextUsername() {
+    final next = nextUsernameCandidate(usernameSuggestions, usernameController.text);
+    if (next == null) return;
+    suggestedUsername = next;
+    usernameTypedByPerson = false;
+    usernameController.text = next;
+  }
   final passwordController = TextEditingController();
   final birthdateController = TextEditingController();
   bool isPasswordObscure = true;
@@ -136,6 +214,7 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
 
   @override
   void dispose() {
+    usernameDebounce?.cancel();
     super.dispose();
     invitationCodeController.dispose();
     firstNameController.dispose();
@@ -152,6 +231,15 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
     super.initState();
     initSignupForm();
     phoneCountry = detectPhoneCountry() ?? kDefaultCountry;
+    /* the site's own list, in the background: a failure leaves the bundled one in place */
+    fetchSiteCountries().then((countries) {
+      if (!mounted || countries == null) return;
+      setState(() {
+        phoneCountries = countries;
+        final mine = countryByCode(phoneCountry.code);
+        if (mine != null) phoneCountry = mine;
+      });
+    });
   }
 
   @override
@@ -188,7 +276,9 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                         children: [
                           // First Name
                           TextFormField(
+                            key: const Key('signup_first_name'),
                             controller: firstNameController,
+                            onChanged: (_) => scheduleSuggestion(),
                             decoration: InputDecoration(
                               labelText: tr("First Name"),
                             ),
@@ -202,7 +292,9 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                           const SizedBox(height: 20),
                           // Last Name
                           TextFormField(
+                            key: const Key('signup_last_name'),
                             controller: lastNameController,
+                            onChanged: (_) => scheduleSuggestion(),
                             decoration: InputDecoration(
                               labelText: tr("Last Name"),
                             ),
@@ -219,9 +311,23 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                     : const SizedBox(height: 0),
                 // Username
                 TextFormField(
+                  key: const Key('signup_username'),
                   controller: usernameController,
+                  onChanged: (value) {
+                    /* their own words win: once they write something else, the app stops
+                       suggesting over them */
+                    if (value != suggestedUsername) {
+                      usernameTypedByPerson = value.isNotEmpty;
+                      usernameCheckedFree = '';
+                    }
+                  },
                   decoration: InputDecoration(
                     labelText: tr("Username"),
+                    helperText: suggestedUsername.isNotEmpty && !usernameTypedByPerson
+                        ? (usernameCheckedFree == usernameController.text
+                            ? tr("This name is free on the site, you can change it")
+                            : tr("Suggested from your name, you can change it"))
+                        : null,
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
@@ -254,6 +360,7 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                   children: [
                     CountryPickerButton(
                       country: phoneCountry,
+                      countries: phoneCountries,
                       onChanged: (country) => setState(() => phoneCountry = country),
                     ),
                     const SizedBox(width: 10),
@@ -468,11 +575,17 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                         // navigate to the home screen
                         goHome(ref, context: context);
                       } else {
+                        final message = '${response['body']['message'] ?? ''}';
                         ScaffoldMessenger.of(context)
                           ..removeCurrentSnackBar()
                           ..showSnackBar(
-                            snackBarError(response['body']['message']),
+                            snackBarError(message),
                           );
+                        /* the site refused the name itself: offer the next one instead of
+                           leaving the person to guess, and only when the name is ours */
+                        if (!usernameTypedByPerson && usernameTakenMessage(message)) {
+                          setState(offerNextUsername);
+                        }
                       }
                     }
                   },
