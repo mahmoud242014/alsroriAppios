@@ -79,12 +79,22 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
               child: ListenableBuilder(
                 listenable:
                     widget.footerListenable ?? const AlwaysStoppedAnimation(0),
-                builder: (ctx, _) => SizedBox(
-                  key: const Key('gallery_footer'),
-                  height: _footerH,
-                  child: Material(
-                      color: Colors.black, child: widget.footerBuilder!(ctx)),
-                ),
+                /* the footer keeps the device's own bottom inset, never the shell dock's: the
+                   dock is not on this screen, and its height taken off the fixed footer left the
+                   post card's Column 29px short (a real overflow, caught by the media dock test) */
+                builder: (ctx, _) {
+                  final mq = MediaQuery.of(ctx);
+                  return MediaQuery(
+                    data: mq.copyWith(
+                        padding: mq.padding.copyWith(bottom: mq.viewPadding.bottom)),
+                    child: SizedBox(
+                      key: const Key('gallery_footer'),
+                      height: _footerH,
+                      child: Material(
+                          color: Colors.black, child: widget.footerBuilder!(ctx)),
+                    ),
+                  );
+                },
               ),
             ),
           Positioned(
