@@ -22,6 +22,8 @@ import 'providers/theme_provider.dart';
 import 'utilities/timeago_locale/timeago_locale.dart';
 import 'screens/main/main_screen.dart';
 import 'widgets/root_dock_overlay.dart';
+import 'widgets/push_banner.dart';
+import 'utilities/push/push_route.dart';
 
 Future<void> main() async {
   HttpOverrides.global = MyHttpOverrides(); /* For Development Only */
@@ -112,7 +114,7 @@ class MyApp extends ConsumerWidget {
               builder: (context, child) {
                 dockPopToMain = () => appRouter
                     .popUntil((r) => r.settings.name == MainRoute.name);
-                return RootDockOverlay(
+                final shell = RootDockOverlay(
                   listenable:
                       Listenable.merge([appRouter, dockRouteSignal.tick]),
                   showOn: () => dockOverlayShows(
@@ -125,6 +127,16 @@ class MyApp extends ConsumerWidget {
                       ? 1
                       : null,
                   child: child ?? const SizedBox.shrink(),
+                );
+                /* A push that lands while the app is open shows the app's own
+                   banner, and tapping it opens what it is about. */
+                return PushBannerHost(
+                  onTap: (message) => applyPushTarget(
+                    appRouter,
+                    routeForPush(
+                        launchUrl: message.launchUrl, data: message.data),
+                  ),
+                  child: shell,
                 );
               },
             );
