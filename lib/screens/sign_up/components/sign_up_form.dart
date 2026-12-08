@@ -15,6 +15,11 @@ import '../../../common/themes.dart';
 import '../../../widgets/snackbar.dart';
 import '../../../widgets/custom_field.dart';
 import '../../../modals/static_page_modal.dart';
+import '../../../utilities/phone_number.dart';
+
+/// The signup call itself, replaceable in tests so the form can be driven without the network.
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) signUpRequest =
+    (path, body) => sendAPIRequest(path, method: 'POST', body: body);
 
 class SignUpForm extends ConsumerStatefulWidget {
   const SignUpForm({super.key});
@@ -103,14 +108,20 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
   late Future<String> termsContnet;
   late Future<String> privacyConetnt;
   void initSignupForm() async {
-    // get genders
-    await getGenders();
-    // get user groups
-    await getUserGroups();
-    // get custom fields
-    await getCustomFields();
-    termsContnet = getStaticPageContent('terms');
-    privacyConetnt = getStaticPageContent('privacy');
+    // Whatever these return, the form has to appear: a failed fetch used to leave the
+    // signup page on its spinner for good.
+    try {
+      // get genders
+      await getGenders();
+      // get user groups
+      await getUserGroups();
+      // get custom fields
+      await getCustomFields();
+    } catch (_) {}
+    // An unreadable terms or privacy page must not take the form down with it.
+    termsContnet = getStaticPageContent('terms').catchError((_) => '');
+    privacyConetnt = getStaticPageContent('privacy').catchError((_) => '');
+    if (!mounted) return;
     setState(() {
       screenLoadingDone = true;
     });
@@ -227,27 +238,27 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                   },
                 ),
                 const SizedBox(height: 20),
-                // Phone
-                (isTrue($system['activation_enabled']) && $system['activation_type'] == 'sms')
-                    ? Column(
-                        children: [
-                          TextFormField(
-                            controller: phoneController,
-                            keyboardType: TextInputType.phone,
-                            decoration: InputDecoration(
-                              labelText: tr("Phone Number (e.g +1234567890)"),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return tr("Enter valid phone");
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 20),
-                        ],
-                      )
-                    : const SizedBox(height: 0),
+                // Phone: the site's own signup now requires it, so it is asked for and
+                // checked here whether or not SMS activation is on. It used to appear only
+                // when activation was by SMS.
+                TextFormField(
+                  key: const Key('signup_phone'),
+                  controller: phoneController,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: tr("Phone Number (e.g +1234567890)"),
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return tr("Enter valid phone");
+                    }
+                    if (!looksLikePhone(value)) {
+                      return tr("Enter valid phone");
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 20),
                 // Password
                 TextFormField(
                   controller: passwordController,
@@ -401,10 +412,9 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                       });
                       // connect to the server
                       var deviceInfo = await getDeviceInfo();
-                      final response = await sendAPIRequest(
+                      final response = await signUpRequest(
                         'auth/signup',
-                        method: 'POST',
-                        body: {
+                        {
                           "invitation_code": invitationCodeController.text,
                           "first_name": firstNameController.text,
                           "last_name": lastNameController.text,
