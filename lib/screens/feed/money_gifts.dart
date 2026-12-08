@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/config.dart' show apiURL;
 import '../../utilities/functions.dart';
 import 'ad_campaign_screens.dart' show AdsPost, adsErrorText, defaultAdsPost;
-import '../../widgets/alsrori_wait_overlay.dart';
+import '../../utilities/money_sound.dart' show showAlsroriWait, hideAlsroriWait;
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 double _n(dynamic v) => v is num ? v.toDouble() : (double.tryParse(_s(v)) ?? 0);
