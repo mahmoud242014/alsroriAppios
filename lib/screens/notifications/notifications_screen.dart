@@ -194,11 +194,30 @@ const _systemNames = <String>{
 /// the mark. The sender name only decides when there is no picture at all, so a person who happens
 /// to be called like the site keeps their own avatar.
 bool isSystemNotification(Map n) {
+  /* the site's own flag decides first: the live PIN reset row carries system_notification true,
+     action wallet_pin_reset_approved and a user_picture that is an SVG, which no Flutter image
+     loader can decode, so a picture field can never be read as "this came from a person" */
+  final flag = n['system_notification'];
+  if (flag == true || '${flag ?? ''}'.trim().toLowerCase() == 'true' || '${flag ?? ''}'.trim() == '1') {
+    return true;
+  }
   final a = (n['action'] ?? '').toString().trim();
   if (systemNotifActions.contains(a)) return true;
-  final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString().trim();
-  if (pic.isNotEmpty) return false;
+  /* rows that predate the flag, or that the app has not learned yet */
+  if (decodableAvatarUrl((n['user_picture'] ?? n['page_picture'] ?? '').toString())) return false;
   return _systemNames.contains((n['name'] ?? '').toString().trim().toLowerCase());
+}
+
+/// True when the app's image loader can actually draw this avatar.
+///
+/// The site sends SVG avatars for its own rows (…/images/svg/dashboard.svg), and Flutter cannot
+/// decode SVG: the row fell back to a bare circle. An address the loader cannot draw counts as no
+/// picture at all.
+bool decodableAvatarUrl(String url) {
+  final u = url.trim().toLowerCase().split('?').first.split('#').first;
+  if (u.isEmpty) return false;
+  if (u.endsWith('.svg')) return false;
+  return true;
 }
 
 /// The circle a system row wears: the same wordmark the waiting card uses, on the card's own
@@ -367,7 +386,8 @@ class _NotificationRow extends StatelessWidget {
     try {
       time = convertedTime(n['time'].toString()); /* the site stores UTC */
     } catch (_) {}
-    final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString();
+    final rawPic = (n['user_picture'] ?? n['page_picture'] ?? '').toString();
+    final pic = decodableAvatarUrl(rawPic) ? rawPic : '';
     final primary = theme.colorScheme.primary;
     final base = theme.textTheme.bodyMedium?.color;
     final system = isSystemNotification(n);
