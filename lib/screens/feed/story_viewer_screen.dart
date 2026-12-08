@@ -30,6 +30,18 @@ Future<Map<String, dynamic>> Function(String, Map<String, dynamic>) storyReactor
 /// The site's reaction set, in site order.
 const storyReactionTypes = ['like', 'love', 'haha', 'yay', 'wow', 'sad', 'angry'];
 
+/// A count the site may send as an int, a number or a string, whichever field name it used.
+int storyCountOf(Map item, List<String> keys) {
+  for (final k in keys) {
+    final v = item[k];
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    final n = int.tryParse('$v');
+    if (n != null) return n;
+  }
+  return 0;
+}
+
 /// Deletes one of the viewer's own story media items. Replaceable in tests.
 /// How long a story delete may take before its outcome is treated as unknown.
 Duration storyDeleteTimeout = const Duration(seconds: 20);
@@ -195,6 +207,9 @@ class _StoryGroupPage extends StatefulWidget {
 }
 
 class _StoryGroupPageState extends State<_StoryGroupPage> {
+  /* the real number of viewers, per media id, as the viewers route reports it: the payload's own
+     count was missing on his story, so the pill read 0 while the sheet listed two people */
+  final Map<int, int> _viewersCount = {};
   static const _photoDuration = Duration(seconds: 5);
 
   /* a caller can name the story to open first (a reaction notification points at one story
@@ -480,8 +495,9 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     final hasAudio = (item['audio']?.toString() ?? '').isNotEmpty;
 
     final isMe = widget.group['is_me'] == true;
-    final viewsCount = item['views_count'] is int ? item['views_count'] as int : 0;
     final mediaId = item['media_id'] is int ? item['media_id'] as int : int.tryParse('${item['media_id']}') ?? 0;
+    final viewsCount = _viewersCount[mediaId] ??
+        storyCountOf(item, const ['views_count', 'views', 'viewers_count', 'viewer_count']);
     final storyId = int.tryParse('${item['story_id'] ?? widget.group['story_id'] ?? 0}') ?? 0;
 
     return GestureDetector(
@@ -500,7 +516,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               if (velocity < -300) {
                 _timer?.cancel();
                 _vc?.pause();
-                showStoryViewersSheet(context, mediaId).then((_) {
+                showStoryViewersSheet(context, mediaId, onCount: (n) {
+                  if (mounted && n != _viewersCount[mediaId]) {
+                    setState(() => _viewersCount[mediaId] = n);
+                  }
+                }).then((_) {
                   if (_vc != null) {
                     _vc?.play();
                   } else {
@@ -639,7 +659,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                 child: GestureDetector(
                   onTap: () {
                     _timer?.cancel();
-                    showStoryViewersSheet(context, mediaId).then((_) => _startTimer());
+                    showStoryViewersSheet(context, mediaId, onCount: (n) {
+                      if (mounted && n != _viewersCount[mediaId]) {
+                        setState(() => _viewersCount[mediaId] = n);
+                      }
+                    }).then((_) => _startTimer());
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -653,7 +677,9 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       children: [
                         const Icon(Icons.remove_red_eye, color: Colors.white70, size: 15),
                         const SizedBox(width: 5),
-                        Text('$viewsCount', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                        Text('$viewsCount',
+                            key: const Key('story_views_count'),
+                            style: const TextStyle(color: Colors.white, fontSize: 13)),
                       ],
                     ),
                   ),
