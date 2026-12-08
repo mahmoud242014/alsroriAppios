@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../common/config.dart' show apiURL;
 import '../../utilities/functions.dart';
 import 'ad_campaign_screens.dart' show AdsPost, adsErrorText, defaultAdsPost;
+import '../../widgets/alsrori_wait_overlay.dart';
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 double _n(dynamic v) => v is num ? v.toDouble() : (double.tryParse(_s(v)) ?? 0);
@@ -162,6 +163,8 @@ class SendGiftSheetState extends State<SendGiftSheet> {
       _busy = true;
       _err = null;
     });
+    /* the site's branded waiting card, up from the tap until the server answers */
+    showAlsroriWait(context, tr('Sending the gift...'));
     final key = '${_s(widget.to['user_id'])}|$giftId';
     if (_eventId == null || _eventKey != key) {
       _eventId = getGUID();
@@ -178,6 +181,8 @@ class SendGiftSheetState extends State<SendGiftSheet> {
       /* unknown outcome: no auto-resend; the user's explicit retry reuses the same event_id */
       r = const {'statusCode': 0, 'body': <String, dynamic>{}};
     }
+    /* the card comes down on any answer, success, refusal or unknown, and never stays behind */
+    hideAlsroriWait();
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['statusCode'] == 200) {
