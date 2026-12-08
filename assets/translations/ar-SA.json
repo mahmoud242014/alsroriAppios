@@ -359,7 +359,7 @@
   "Funding earnings": "أرباح التمويل",
   "Gallery": "المعرض",
   "Games": "ألعاب",
-  "Gender": "جنس",
+  "Gender": "الجنس",
   "Get latest activities from our popular users": "الحصول على أحدث الأنشطة من مستخدمينا الشعبيين",
   "Get verified": "توثيق الحساب",
   "Getting Started": "البدء",
@@ -1070,8 +1070,9 @@
   "This name is free on the site, you can change it": "هذا الاسم متاح على الموقع ويمكنك تغييره",
   "Phone number": "رقم الموبايل",
   "Personal details": "التفاصيل الشخصية",
-  "Gender": "الجنس",
   "Birthday": "عيد الميلاد",
-  "Relationship": "الحالة الاجتماعية",
-  "age_years": "سنة"
+  "age_years": "سنة",
+  "Notifications on this device": "الإشعارات على هذا الجهاز",
+  "Notifications are off. Tap to open your phone settings and turn them on.": "الإشعارات مغلقة. اضغط لفتح إعدادات الهاتف وتشغيلها.",
+  "Checking": "جارٍ التحقق"
 }
