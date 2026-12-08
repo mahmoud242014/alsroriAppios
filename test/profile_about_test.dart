@@ -149,7 +149,7 @@ void main() {
       final about = (await ProfileAboutClient().load(userId: 9)).about!;
       await t.pumpWidget(_app(ProfileDetails(about: about)));
       await t.pump();
-      for (final k in ['personal', 'work', 'education', 'location', 'links', 'contact']) {
+      for (final k in ['gender', 'birthday', 'relationship', 'work', 'education', 'location', 'links', 'contact']) {
         expect(find.byKey(Key('about_row_$k')), findsOneWidget, reason: 'the row is kept for $k');
         expect(t.widget<Text>(find.byKey(Key('about_value_$k'))).data, 'Private');
       }
@@ -171,6 +171,8 @@ void main() {
       expect(find.byKey(const Key('profile_friends_grid')), findsOneWidget);
       await t.tap(find.byKey(const Key('profile_friend_21')));
       expect(opened?.userId, 21);
+      await t.ensureVisible(find.byKey(const Key('profile_friends_see_all')));
+      await t.pump();
       await t.tap(find.byKey(const Key('profile_friends_see_all')));
       expect(seeAll, 1);
     });
