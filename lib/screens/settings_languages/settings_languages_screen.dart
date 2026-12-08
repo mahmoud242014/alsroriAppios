@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Import App Files
 import '../../providers/system_provider.dart';
+import '../../utilities/language_flag.dart';
 import '../../utilities/functions.dart';
 
 @RoutePage()
@@ -45,11 +46,7 @@ class SettingsLanguagesScreen extends ConsumerWidget {
                           context.locale.countryCode == language['code'].split('_')[1].toUpperCase())
                       ? const Icon(Icons.check)
                       : null,
-                  leading: Image.network(
-                    language['flag'],
-                    width: 30,
-                    height: 30,
-                  ),
+                  leading: languageFlag(language),
                 ),
             ],
           ),
