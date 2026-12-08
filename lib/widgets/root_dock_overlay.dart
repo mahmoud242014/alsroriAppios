@@ -1,5 +1,9 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import '../routes/router.gr.dart';
+import '../screens/feed/profile_screen.dart';
 import '../screens/main/main_screen.dart';
+import 'account_switcher.dart';
 import 'tab_navigator.dart' show kMediaRoute, mediaRouteOnScreen;
 
 /// Shows the floating bottom bar over screens that live above the shell
@@ -77,6 +81,17 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
                   activeIndex: activeIndex?.call() ?? shellTabs?.activeIndex ?? 0,
                   avatarUrl: (user.isNotEmpty && user['user_picture'] != null) ? user['user_picture'].toString() : null,
                   onSelect: dockSelect,
+                  onAccountPress: () {
+                    final uname = (user['user_name'] ?? '').toString();
+                    if (uname.isEmpty) return;
+                    Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ProfileScreen(username: uname)));
+                  },
+                  onAccountLongPress: () => showAccountSwitcher(
+                    context,
+                    onAddAccount: () => context.router.push(const SignInRoute()),
+                    onSwitched: (_) => context.router.replaceAll([const MainRoute()]),
+                  ),
                   messagesCounter: c('user_live_messages_counter'),
                   notificationsCounter: c('user_live_notifications_counter'),
                 ),
