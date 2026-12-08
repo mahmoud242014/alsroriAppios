@@ -197,7 +197,18 @@ class _StoryGroupPage extends StatefulWidget {
 class _StoryGroupPageState extends State<_StoryGroupPage> {
   static const _photoDuration = Duration(seconds: 5);
 
-  int _index = 0;
+  /* a caller can name the story to open first (a reaction notification points at one story
+     inside a highlight); 0 when it does not */
+  late int _index = _startIndex();
+
+  int _startIndex() {
+    final raw = widget.group is Map ? (widget.group as Map)['start_index'] : null;
+    final at = raw is num ? raw.toInt() : int.tryParse('${raw ?? ''}') ?? 0;
+    final n = _items.length;
+    if (n == 0) return 0;
+    return at.clamp(0, n - 1);
+  }
+
   Timer? _timer;
   VideoPlayerController? _vc;
   bool _videoReady = false;
