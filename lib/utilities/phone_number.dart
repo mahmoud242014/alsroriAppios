@@ -6,6 +6,8 @@
 /// add the code twice, so the app sends the national digits.
 library;
 
+import 'countries.dart';
+
 String _digits(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
 
 /// The national digits for [raw], given the dial code the user picked.
@@ -33,6 +35,19 @@ String e164(String dialCode, String raw) {
   final code = _digits(dialCode);
   final n = nationalDigits(raw, dialCode: dialCode);
   return n.isEmpty ? '' : '+$code$n';
+}
+
+/// The phone fields the site's own signup form posts for [typed]: the hidden
+/// `country_code`, the national number in `phone_number`, and `phone` built the way the
+/// site's script builds it, the dial code in front of the digits with their leading
+/// zeros dropped.
+Map<String, String> signupPhoneFields(AppCountry country, String typed) {
+  final national = nationalDigits(typed, dialCode: country.dial);
+  return {
+    'country_code': country.dial,
+    'phone_number': national,
+    'phone': national.isEmpty ? '' : '${country.dial}$national',
+  };
 }
 
 /// Whether this reads as a phone number rather than a username or an email.
