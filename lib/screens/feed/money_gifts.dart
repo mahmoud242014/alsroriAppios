@@ -9,6 +9,7 @@ import '../../common/config.dart' show apiURL;
 import '../../utilities/functions.dart';
 import 'ad_campaign_screens.dart' show AdsPost, adsErrorText, defaultAdsPost;
 import '../../utilities/money_sound.dart' show showAlsroriWait, hideAlsroriWait;
+import 'wallet_actions.dart' show normalizePin, validPin, pinField;
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 double _n(dynamic v) => v is num ? v.toDouble() : (double.tryParse(_s(v)) ?? 0);
@@ -88,11 +89,19 @@ class SendGiftSheetState extends State<SendGiftSheet> {
   String? _err;
   String? _eventId;
   String _eventKey = '';
+  /* the wallet PIN is typed for this send, kept only until the answer, then cleared */
+  final _pin = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -138,6 +147,12 @@ class SendGiftSheetState extends State<SendGiftSheet> {
     if (_busy || _picked == null) return;
     final giftId = _s(_picked!['gift_id']);
     final pts = _n(_picked!['points']);
+    /* a gift is paid with points, and the site requires the wallet PIN for that */
+    final pin = normalizePin(_pin.text);
+    if (!validPin(pin)) {
+      setState(() => _err = tr('Enter your 8-digit wallet PIN.'));
+      return;
+    }
     final sure = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -176,6 +191,7 @@ class SendGiftSheetState extends State<SendGiftSheet> {
         'user_id': _s(widget.to['user_id']),
         'gift_id': giftId,
         'event_id': _eventId!,
+        'wallet_pin': pin,
       });
     } catch (_) {
       /* unknown outcome: no auto-resend; the user's explicit retry reuses the same event_id */
@@ -183,6 +199,8 @@ class SendGiftSheetState extends State<SendGiftSheet> {
     }
     /* the card comes down on any answer, success, refusal or unknown, and never stays behind */
     hideAlsroriWait();
+    /* the PIN does not outlive the request */
+    _pin.clear();
     if (!mounted) return;
     setState(() => _busy = false);
     if (r['statusCode'] == 200) {
@@ -190,7 +208,10 @@ class SendGiftSheetState extends State<SendGiftSheet> {
           .showSnackBar(SnackBar(content: Text(tr('Gift sent'))));
       Navigator.of(context).pop(true);
     } else {
-      setState(() => _err = adsErrorText(r));
+      final msg = r['body'] is Map ? '${(r['body'] as Map)['message'] ?? ''}' : '';
+      setState(() => _err = msg.contains('||NO_PIN')
+          ? tr('Set your wallet PIN on the site first')
+          : adsErrorText(r));
     }
   }
 
@@ -277,6 +298,7 @@ class SendGiftSheetState extends State<SendGiftSheet> {
                   ),
               ],
             ),
+            pinField(_pin, key: const Key('gift_pin')),
             if (_err != null)
               Padding(
                   padding: const EdgeInsets.only(top: 8),
