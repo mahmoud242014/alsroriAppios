@@ -23,6 +23,10 @@ jobs:
           python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
           python3 tool/generate_brand_assets.py
       - run: flutter pub get
+      # The two screens added tonight. The older suite has failures of its own, so this runs the
+      # named files rather than the whole directory; widen it once the older suite is green.
+      - name: Widget tests (verification form, waiting page refresh)
+        run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart
       - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true
       - uses: actions/upload-artifact@v6
         with:
