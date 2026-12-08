@@ -2,13 +2,14 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../utilities/functions.dart' show genderLabel;
 import '../utilities/profile_about.dart';
 import 'in_app_link.dart';
 
 /// The profile's details block: counts, the four detail rows, and the friends grid. Everything here
 /// comes from the site's about route. A section the viewer may not see says "Private" instead of
 /// disappearing; a section that is visible but empty is left out; nothing is invented, so gender
-/// reads as the site's own name, and work and education show no dates because the route has none.
+/// is translated from the site's own name when the site names it in its own language, and work and education show no dates because the route has none.
 class ProfileDetails extends StatelessWidget {
   final ProfileAbout about;
   final VoidCallback? onSeeAllFriends;
@@ -31,7 +32,7 @@ class ProfileDetails extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w700)),
     ));
     if (v.gender && a.gender.isNotEmpty) {
-      rows.add(_row(context, Icons.wc_outlined, tr('Gender'), a.gender, 'gender'));
+      rows.add(_row(context, Icons.wc_outlined, tr('Gender'), genderLabel(a.gender), 'gender'));
     } else if (!v.gender) {
       rows.add(_row(context, Icons.wc_outlined, tr('Gender'), tr('Private'), 'gender', private: true));
     }
