@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../utilities/accounts.dart' show genderLabel;
 import '../utilities/profile_about.dart';
 import 'in_app_link.dart';
 
