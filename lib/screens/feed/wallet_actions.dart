@@ -9,7 +9,7 @@ import 'ad_campaign_screens.dart' show AdsPost, defaultAdsPost, adsErrorText, ca
 import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 import '../../utilities/money_sound.dart';
 import '../../providers/user_provider.dart';
-import '../../widgets/alsrori_wait_overlay.dart';
+import '../../utilities/money_sound.dart' show showAlsroriWait, hideAlsroriWait;
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
