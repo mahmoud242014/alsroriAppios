@@ -11,7 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/router.gr.dart';
 import '../../../utilities/accounts.dart';
 import '../../../utilities/signin_outcome.dart';
+import '../../../utilities/countries.dart';
 import '../../../utilities/phone_number.dart';
+import '../../../widgets/country_picker.dart';
 import '../../../widgets/lockout_notice.dart';
 import '../../../widgets/sign_in_attempts_hint.dart';
 import '../../../providers/user_provider.dart';
@@ -38,7 +40,9 @@ class _SignInFormState extends ConsumerState<SignInForm> {
   final usernameEmailController = TextEditingController();
   final passwordController = TextEditingController();
   final phoneController = TextEditingController();
-  final dialCodeController = TextEditingController(text: '+20');
+  /* The country is a picker, not a typed dial code: the box shows the flag and the code, and a
+     tap opens the same list the signup screen uses. Egypt is the default. */
+  AppCountry signinCountry = kDefaultCountry;
   /* which path he is on: the account he was given, or his phone number */
   bool byPhone = false;
   bool isPasswordObscure = true;
@@ -56,7 +60,6 @@ class _SignInFormState extends ConsumerState<SignInForm> {
     usernameEmailController.dispose();
     passwordController.dispose();
     phoneController.dispose();
-    dialCodeController.dispose();
   }
 
   @override
@@ -106,17 +109,10 @@ class _SignInFormState extends ConsumerState<SignInForm> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 88,
-                  child: TextFormField(
-                    key: const Key('signin_dial_code'),
-                    controller: dialCodeController,
-                    keyboardType: TextInputType.phone,
-                    textDirection: ui.TextDirection.ltr,
-                    decoration: InputDecoration(
-                      labelText: tr('Country code'),
-                    ),
-                  ),
+                CountryPickerButton(
+                  key: const Key('signin_dial_code'),
+                  country: signinCountry,
+                  onChanged: (country) => setState(() => signinCountry = country),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -130,7 +126,7 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                     ),
                     validator: (value) {
                       final national = nationalDigits(value ?? '',
-                          dialCode: dialCodeController.text);
+                          dialCode: signinCountry.dial);
                       if (national.length < 7) {
                         return tr("Enter a valid phone number");
                       }
@@ -201,12 +197,12 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                   'auth/signin',
                   {
                     if (byPhone) ...{
-                      "phone_number": nationalDigits(phoneController.text,
-                          dialCode: dialCodeController.text),
+                      /* the same three fields the site's own signup posts: the dial code, the
+                         national digits, and the number built from them. Its sign-in answers
+                         "You must fill in all of the fields" when the built number is absent,
+                         so it is never left out here. */
+                      ...signupPhoneFields(signinCountry, phoneController.text),
                       "login_by_phone": "1",
-                      "country_code": dialCodeController.text.trim().isEmpty
-                          ? '+20'
-                          : dialCodeController.text.trim(),
                     } else
                       "username_email": usernameEmailController.text,
                     "password": passwordController.text,
