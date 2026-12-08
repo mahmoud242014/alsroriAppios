@@ -242,7 +242,9 @@ class _PostCardState extends ConsumerState<PostCard> {
   void initState() {
     /* a colored post may arrive before the composer was ever opened, so the pattern list is
        read once here; until it lands the post draws as its text, then repaints with its background */
-    if (postPatternId(widget.post) > 0 && postPatterns.isEmpty) {
+    if (postPatternOf(widget.post) == null &&
+        postPatternId(widget.post) > 0 &&
+        postPatterns.isEmpty) {
       ensurePostPatterns().then((_) {
         if (mounted) setState(() {});
       });
