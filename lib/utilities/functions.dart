@@ -12,6 +12,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+import 'push/push_registration.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:logger/logger.dart';
@@ -77,6 +79,32 @@ Future<String?> getOneSignalId({bool askPermission = true}) async {
   if (!pushService.isStarted) return null;
   if (askPermission) await pushService.requestPermission();
   return pushService.deviceId();
+}
+
+/// Sends this device's push id to the site, retrying a refused or dropped write instead of
+/// losing it. Records the outcome in [pushRegistrationState] so a screen can show it.
+Future<bool> sendPushIdToSite(String id,
+    {Future<Map<String, dynamic>> Function(String id)? post,
+    List<Duration> backoff = const [Duration(seconds: 1), Duration(seconds: 2)]}) async {
+  final send = post ??
+      (i) => sendAPIRequest('user/onesignal',
+          method: 'POST', body: {'onesignal_id': i});
+  pushRegistrationState.value = PushRegistrationState.sending;
+  for (var attempt = 1; attempt <= pushIdWriteAttempts; attempt++) {
+    try {
+      final r = await send(id);
+      if (r['statusCode'] == 200) {
+        pushRegistrationState.value = PushRegistrationState.sent;
+        return true;
+      }
+    } catch (_) {}
+    if (attempt < pushIdWriteAttempts && backoff.isNotEmpty) {
+      final i = attempt - 1;
+      await Future<void>.delayed(backoff[i < backoff.length ? i : backoff.length - 1]);
+    }
+  }
+  pushRegistrationState.value = PushRegistrationState.failed;
+  return false;
 }
 
 /// Whether the phone currently allows this app's notifications, without prompting.
