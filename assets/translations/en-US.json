@@ -942,5 +942,10 @@
   "Photos": "Photos",
   "Suggested from your name, you can change it": "Suggested from your name, you can change it",
   "This name is free on the site, you can change it": "This name is free on the site, you can change it",
-  "Phone number": "Phone number"
+  "Phone number": "Phone number",
+  "Personal details": "Personal details",
+  "Gender": "Gender",
+  "Birthday": "Birthday",
+  "Relationship": "Relationship",
+  "age_years": "age_years"
 }
