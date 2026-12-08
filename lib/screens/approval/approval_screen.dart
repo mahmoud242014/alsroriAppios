@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +16,11 @@ import '../../utilities/accounts.dart';
 import '../../utilities/push/push_service.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/language_selection_dialog.dart';
+
+/// GET app/settings returns data.user, the same user object login returns, with
+/// user_approved "0" pending, "1" approved, "2" rejected. Replaceable in tests.
+Future<Map<String, dynamic>> Function() approvalStateApi = () =>
+    sendAPIRequest('app/settings');
 
 /// POST auth/signout. Replaceable in tests; no test may reach the live host.
 Future<Map<String, dynamic>> Function() approvalSignOutApi = () =>
@@ -47,8 +55,86 @@ class ApprovalScreen extends ConsumerStatefulWidget {
   ConsumerState<ApprovalScreen> createState() => _ApprovalScreenState();
 }
 
-class _ApprovalScreenState extends ConsumerState<ApprovalScreen> {
+class _ApprovalScreenState extends ConsumerState<ApprovalScreen>
+    with WidgetsBindingObserver {
   bool _leaving = false;
+
+  /* The screen used to sit still until the app was closed and reopened. It now
+     asks the site for the account state on its own: 10 seconds at first, then
+     1.5x each quiet round up to a 60 second ceiling, and back to 10 seconds the
+     moment the state changes. No request is made while the screen is not the
+     visible route (TickerMode off) or the app is in the background. */
+  Timer? _poll;
+  Duration _wait = const Duration(seconds: 10);
+  bool _foreground = true;
+  String? _rejectionReason;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _schedule();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) _schedule(const Duration(seconds: 10));
+  }
+
+  void _schedule([Duration? after]) {
+    _poll?.cancel();
+    _poll = Timer(after ?? _wait, _tick);
+  }
+
+  bool get _onScreen => mounted && TickerMode.of(context);
+
+  Future<void> _tick() async {
+    if (!mounted) return;
+    if (!_foreground || !_onScreen) {
+      /* hidden: no request, just look again later */
+      _schedule();
+      return;
+    }
+    Map<String, dynamic>? user;
+    try {
+      final r = await approvalStateApi();
+      final b = r['body'];
+      if (r['statusCode'] == 200 && b is Map && b['status'] == 'success' && b['data'] is Map) {
+        final u = (b['data'] as Map)['user'];
+        if (u is Map) user = Map<String, dynamic>.from(u);
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    final found = user;
+    final current = ref.read(userProvider);
+    final changed =
+        found != null && '${found['user_approved']}' != '${current['user_approved']}';
+    if (found != null && changed) {
+      _wait = const Duration(seconds: 10);
+      ref.read(userProvider.notifier).set(found);
+      if ('${found['user_approved']}' == '1') {
+        /* approved: the same guard the app runs at launch takes it from here */
+        goHome(ref, context: context);
+        return;
+      }
+      if ('${found['user_approved']}' == '2') {
+        setState(() => _rejectionReason = '${found['user_rejection_reason'] ?? ''}');
+        return;
+      }
+    } else {
+      final next = (_wait.inMilliseconds * 1.5).round();
+      _wait = Duration(milliseconds: math.min(next, 60000));
+    }
+    _schedule();
+  }
 
   Future<void> _leave() async {
     if (_leaving) return;
@@ -87,16 +173,20 @@ class _ApprovalScreenState extends ConsumerState<ApprovalScreen> {
           ),
         ],
       ),
-      body: _Body(onSignOut: _leaving ? null : _leave, leaving: _leaving),
+      body: _Body(
+          onSignOut: _leaving ? null : _leave,
+          leaving: _leaving,
+          rejectionReason: _rejectionReason),
     );
   }
 }
 
 class _Body extends StatelessWidget {
-  const _Body({this.onSignOut, this.leaving = false});
+  const _Body({this.onSignOut, this.leaving = false, this.rejectionReason});
 
   final VoidCallback? onSignOut;
   final bool leaving;
+  final String? rejectionReason;
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +206,10 @@ class _Body extends StatelessWidget {
               ),
               const SizedBox(height: 60),
               Text(
-                tr("Your account is pending approval"),
+                rejectionReason == null
+                    ? tr("Your account is pending approval")
+                    : tr("Your account was not approved"),
+                key: const Key('approval_headline'),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -124,7 +217,12 @@ class _Body extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                tr("Your account is pending approval. You will receive a notification once your account is approved"),
+                rejectionReason == null
+                    ? tr("Your account is pending approval. You will receive a notification once your account is approved")
+                    : (rejectionReason!.isEmpty
+                        ? tr("The site did not give a reason.")
+                        : rejectionReason!),
+                key: const Key('approval_body'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 15,
