@@ -39,6 +39,14 @@ class ChatComposer extends ConsumerStatefulWidget {
   /// Asked to re-read the conversation after a send whose outcome is unknown.
   final Future<void> Function()? onCheckDelivery;
 
+  /// The message the user just sent, handed over before the server answers so
+  /// the thread can draw it straight away.
+  final Function(Map<String, dynamic> message)? onPendingMessage;
+
+  /// That pending message is finished: [real] is the server's own message, or
+  /// null when the send failed or its outcome is unknown and the row must go.
+  final Function(String localId, Map<String, dynamic>? real)? onPendingResolved;
+
   const ChatComposer({
     super.key,
     this.conversationId,
@@ -48,6 +56,8 @@ class ChatComposer extends ConsumerStatefulWidget {
     this.onSendMessage,
     this.onNewMessage,
     this.onCheckDelivery,
+    this.onPendingMessage,
+    this.onPendingResolved,
   });
 
   @override
@@ -101,6 +111,16 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   /* No answer, a 5xx or a 200 without the message does not prove the message was not delivered: keep the
      text, never resend by itself, and ask the conversation to re-read so a delivered message shows up
      before the user retries. */
+  /* The text goes back into the box only when he has not started writing
+     something else, so a failure never eats a newer message. */
+  void _giveTextBack(String text) {
+    if (!mounted) return;
+    if (text.trim().isEmpty) return;
+    if (textMessageController.text.trim().isNotEmpty) return;
+    textMessageController.text = text;
+    setState(() => isTyping = text.isNotEmpty);
+  }
+
   Future<void> _outcomeUnknown() async {
     if (!mounted) return;
     setState(() {
@@ -162,6 +182,29 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       if (isNew && (widget.selectedContacts == null || widget.selectedContacts!.isEmpty) && widget.user != null)
         'recipients': [widget.user!['user_id']],
     };
+    /* The box empties and the bubble appears the moment he sends. Waiting for
+       the server to answer before either happened is what made a send feel like
+       nothing was happening. */
+    final localId = 'local-${DateTime.now().microsecondsSinceEpoch}';
+    final nowUtc = DateTime.now()
+        .toUtc()
+        .toIso8601String()
+        .replaceFirst('T', ' ')
+        .substring(0, 19);
+    widget.onPendingMessage?.call({
+      'message_id': localId,
+      'message_decoded': sentText,
+      'image': imageUrl,
+      'video': videoUrl,
+      'voice_note': voiceNoteUrl,
+      'time': nowUtc,
+      'reactions': const [],
+      'reactions_total_count': 0,
+      'user_picture': '',
+      'user_fullname': '',
+      'pending': true,
+    });
+    if (textMessageController.text == sentText) textMessageController.clear();
     setState(() {
       _sending = true;
       _unsure = false;
@@ -170,6 +213,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     try {
       response = await (isNew ? chatConversationCreate(body) : chatSendRequest(body)).timeout(chatSendTimeout);
     } catch (_) {
+      widget.onPendingResolved?.call(localId, null);
+      _giveTextBack(sentText);
       await _outcomeUnknown();
       return;
     }
@@ -177,6 +222,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     final code = response['statusCode'];
     final data = response['body'] is Map ? response['body']['data'] : null;
     if (code is int && code >= 500 || (code == 200 && !(data is Map && data.isNotEmpty))) {
+      widget.onPendingResolved?.call(localId, null);
+      _giveTextBack(sentText);
       await _outcomeUnknown();
       return;
     }
@@ -184,6 +231,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     if (response['statusCode'] == 200) {
       if (response['body']['data'] is Map &&
           response['body']['data'].isNotEmpty) {
+        widget.onPendingResolved
+            ?.call(localId, response['body']['data']['last_message']);
         widget.onNewMessage?.call(response['body']['data']);
         widget.onSendMessage?.call(response['body']['data']);
         setState(() {
@@ -199,6 +248,10 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
         });
       }
     } else if (response['statusCode'] != 500) {
+      /* The site refused it: the row goes and the text comes back, so a
+         rejection never eats what he wrote. */
+      widget.onPendingResolved?.call(localId, null);
+      _giveTextBack(sentText);
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
