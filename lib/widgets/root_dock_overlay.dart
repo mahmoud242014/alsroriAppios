@@ -77,7 +77,8 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
               bottom: 0,
               child: Material(
                 type: MaterialType.transparency,
-                child: FloatingDock(
+                child: DockSlide(
+                    child: FloatingDock(
                   activeIndex: activeIndex?.call() ?? shellTabs?.activeIndex ?? 0,
                   avatarUrl: (user.isNotEmpty && user['user_picture'] != null) ? user['user_picture'].toString() : null,
                   onSelect: dockSelect,
@@ -94,7 +95,7 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
                   ),
                   messagesCounter: c('user_live_messages_counter'),
                   notificationsCounter: c('user_live_notifications_counter'),
-                ),
+                )),
               ),
             ),
         ]);
