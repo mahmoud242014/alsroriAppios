@@ -606,7 +606,6 @@
   "Reels and Stories ads can use a video. Add a video, an image, or both.": "Reels and Stories ads can use a video. Add a video, an image, or both.",
   "Referred User": "Referred User",
   "Rejected": "Rejected",
-  "Relationship": "Relationship",
   "Remaining": "Remaining",
   "Remaining today": "Remaining today",
   "Remove": "Remove",
@@ -943,5 +942,8 @@
   "Could not delete the notifications": "Could not delete the notifications",
   "Delete All": "Delete All",
   "Store": "Store",
-  "Photos": "Photos"
+  "Photos": "Photos",
+  "Phone number": "Phone number",
+  "Country code": "Country code",
+  "Enter a valid phone number": "Enter a valid phone number"
 }
