@@ -39,6 +39,40 @@ Color? postPatternColor(dynamic v) {
 
 int _idOf(dynamic v) => v is int ? v : int.tryParse('$v') ?? 0;
 
+/// Feed posts carry the image path relative to the site's uploads folder; the composer options
+/// carry it absolute. Both resolve to a URL here.
+const String kPostPatternUploads = 'https://alsrori.com/content/uploads/';
+
+String postPatternImageUrl(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty) return '';
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  return kPostPatternUploads + (s.startsWith('/') ? s.substring(1) : s);
+}
+
+/// A colored post as the feed sends it: an object with string values, for example
+/// `{"pattern_id":"5","type":"image","background_image":"patterns/5.jpg",
+///   "background_color_1":null,"background_color_2":null,"text_color":"#FFFFFF"}`.
+/// The composer options list is the other shape (an int id and an absolute image URL), so both
+/// are accepted and neither is required.
+PostPattern? postPatternFromObject(dynamic v) {
+  if (v is! Map) return null;
+  final id = _idOf(v['pattern_id'] ?? v['id']);
+  final type = (v['type'] ?? '').toString().trim();
+  final img = postPatternImageUrl((v['background_image'] ?? '').toString());
+  final c1 = postPatternColor(v['background_color_1']);
+  final c2 = postPatternColor(v['background_color_2']);
+  if (id <= 0 && img.isEmpty && c1 == null && c2 == null) return null;
+  return PostPattern(
+    id: id,
+    type: type.isNotEmpty ? type : (img.isNotEmpty ? 'image' : 'color'),
+    image: img,
+    color1: c1,
+    color2: c2,
+    textColor: postPatternColor(v['text_color']) ?? Colors.white,
+  );
+}
+
 /// The patterns the app has seen, by id. Filled from GET feed/composer/options, which the
 /// composer already reads, so a feed post that carries only a pattern id can still be drawn.
 final Map<int, PostPattern> postPatterns = <int, PostPattern>{};
@@ -83,14 +117,33 @@ Future<void> ensurePostPatterns() async {
 }
 
 /// The pattern id a post carries, whichever of the site's field names it used. 0 when none.
-int postPatternId(Map post) => _idOf(post['colored_pattern'] ??
-    post['post_colored_pattern'] ??
-    post['pattern_id'] ??
-    post['color_id'] ??
-    post['post_pattern']);
+int postPatternId(Map post) {
+  for (final k in const [
+    'colored_pattern',
+    'post_colored_pattern',
+    'pattern_id',
+    'color_id',
+    'post_pattern',
+  ]) {
+    final v = post[k];
+    if (v is Map) {
+      final id = _idOf(v['pattern_id'] ?? v['id']);
+      if (id > 0) return id;
+      continue;
+    }
+    final id = _idOf(v);
+    if (id > 0) return id;
+  }
+  return 0;
+}
 
 /// The background for [post], or null when it has none.
 PostPattern? postPatternOf(Map post) {
+  /* the feed's own shape first: the object carries everything needed, no lookup */
+  for (final k in const ['colored_pattern', 'post_colored_pattern', 'post_pattern']) {
+    final obj = postPatternFromObject(post[k]);
+    if (obj != null) return obj;
+  }
   final id = postPatternId(post);
   final inlineImage = (post['background_image'] ?? '').toString();
   final inline1 = postPatternColor(post['background_color_1']);
