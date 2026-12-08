@@ -47,9 +47,15 @@ String flagEmoji(String code) {
 /// The dial code chip the signup screen shows next to the phone field: flag and code
 /// ready without touching anything, and a tap to change it.
 class CountryPickerButton extends StatelessWidget {
-  const CountryPickerButton({super.key, required this.country, required this.onChanged});
+  const CountryPickerButton({
+    super.key,
+    required this.country,
+    required this.onChanged,
+    this.countries = kPhoneCountries,
+  });
 
   final AppCountry country;
+  final List<AppCountry> countries;
   final ValueChanged<AppCountry> onChanged;
 
   @override
@@ -62,7 +68,7 @@ class CountryPickerButton extends StatelessWidget {
         key: const Key('signup_country'),
         borderRadius: BorderRadius.circular(12),
         onTap: () async {
-          final picked = await showCountryPicker(context, country);
+          final picked = await showCountryPicker(context, country, countries: countries);
           if (picked != null && picked.code != country.code) onChanged(picked);
         },
         child: Container(
@@ -92,7 +98,8 @@ class CountryPickerButton extends StatelessWidget {
 }
 
 /// The site's own country list, in a sheet, with the current one marked.
-Future<AppCountry?> showCountryPicker(BuildContext context, AppCountry current) {
+Future<AppCountry?> showCountryPicker(BuildContext context, AppCountry current,
+    {List<AppCountry> countries = kPhoneCountries}) {
   final arabic = Localizations.localeOf(context).languageCode == 'ar';
   return showModalBottomSheet<AppCountry>(
     context: context,
@@ -116,9 +123,9 @@ Future<AppCountry?> showCountryPicker(BuildContext context, AppCountry current) 
               Expanded(
                 child: ListView.builder(
                   key: const Key('country_picker_list'),
-                  itemCount: kPhoneCountries.length,
+                  itemCount: countries.length,
                   itemBuilder: (context, i) {
-                    final country = kPhoneCountries[i];
+                    final country = countries[i];
                     final selected = country.code == current.code;
                     return ListTile(
                       key: Key('country_row_${country.code}'),
