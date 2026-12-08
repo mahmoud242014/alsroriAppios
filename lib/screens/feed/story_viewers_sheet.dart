@@ -20,19 +20,23 @@ import '../../widgets/reaction_strip.dart' show reactionFace;
 Future<Map<String, dynamic>> Function(int mediaId) storyViewersFetcher = (mediaId) =>
     sendAPIRequest('feed/story/viewers', queryParameters: {'media_id': '$mediaId'});
 
-Future<void> showStoryViewersSheet(BuildContext context, int mediaId) {
+/// [onCount] receives the number of rows the site returned, so the viewer's own count pill can
+/// show the real number instead of a payload field that may be missing or stale.
+Future<void> showStoryViewersSheet(BuildContext context, int mediaId,
+    {ValueChanged<int>? onCount}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (context) => _StoryViewersSheet(mediaId: mediaId),
+    builder: (context) => _StoryViewersSheet(mediaId: mediaId, onCount: onCount),
   );
 }
 
 class _StoryViewersSheet extends StatefulWidget {
   final int mediaId;
+  final ValueChanged<int>? onCount;
 
-  const _StoryViewersSheet({required this.mediaId});
+  const _StoryViewersSheet({required this.mediaId, this.onCount});
 
   @override
   State<_StoryViewersSheet> createState() => _StoryViewersSheetState();
@@ -52,7 +56,9 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
     if (response['statusCode'] != 200) {
       throw Exception(response['body']?['message'] ?? 'Error');
     }
-    return List<dynamic>.from(response['body']?['data'] ?? []);
+    final list = List<dynamic>.from(response['body']?['data'] ?? []);
+    widget.onCount?.call(list.length);
+    return list;
   }
 
   @override
@@ -116,20 +122,6 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                         final viewer = viewers[index];
                         final reaction = storyViewerReaction(viewer);
                         return ListTile(
-                          trailing: reaction.isEmpty
-                              ? null
-                              : Semantics(
-                                  label: reaction.key.isNotEmpty
-                                      ? reaction.key
-                                      : reaction.emoji,
-                                  child: reactionFace(reaction.key, 20,
-                                      fallback: Text(
-                                          reaction.emoji.isNotEmpty
-                                              ? reaction.emoji
-                                              : reaction.key,
-                                          style: const TextStyle(
-                                              color: Colors.white, fontSize: 16))),
-                                ),
                           leading: CircleAvatar(
                             backgroundImage: CachedNetworkImageProvider(viewer['user_picture']?.toString() ?? '',
                                 maxWidth: 192),
@@ -148,6 +140,19 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                               if (viewer['user_verified'] == true) ...[
                                 const SizedBox(width: 4),
                                 const Icon(Icons.verified, color: Colors.blue, size: 15),
+                              ],
+                              /* the reaction sits beside the name, where he looked for it, and
+                                 only when the row actually carries one */
+                              if (reaction.isNotEmpty) ...[
+                                const SizedBox(width: 6),
+                                Semantics(
+                                  label: reaction.key.isNotEmpty ? reaction.key : reaction.emoji,
+                                  child: reactionFace(reaction.key, 18,
+                                      key: const Key('viewer_reaction'),
+                                      fallback: Text(
+                                          reaction.emoji.isNotEmpty ? reaction.emoji : reaction.key,
+                                          style: const TextStyle(color: Colors.white, fontSize: 15))),
+                                ),
                               ],
                             ],
                           ),
