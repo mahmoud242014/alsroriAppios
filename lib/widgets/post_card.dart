@@ -17,6 +17,7 @@ import '../utilities/functions.dart';
 import '../utilities/post_pattern.dart';
 import 'feed_video_preview.dart';
 import 'photo_grid.dart';
+import '../screens/feed/review_sheet.dart';
 import 'post_engagement.dart';
 import 'reaction_strip.dart' show ReactionStripController, reactionFace;
 import 'tab_navigator.dart' show mediaRoute;
@@ -615,6 +616,16 @@ class _PostCardState extends ConsumerState<PostCard> {
               })),
               Expanded(
                 child: TextButton.icon(
+                  key: const Key('post_review_button'),
+                  onPressed: () => _openReview(context),
+                  style: TextButton.styleFrom(
+                      foregroundColor: Colors.grey.shade600),
+                  icon: const Icon(Icons.rate_review_outlined, size: 20),
+                  label: Text(tr('Review')),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
                   onPressed: () => _showComments(context, ref),
                   style: TextButton.styleFrom(
                       foregroundColor: Colors.grey.shade600),
@@ -968,6 +979,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                         : null),
               );
             }),
+            action(Icons.rate_review_outlined, tr('Review'),
+                () => _openReview(context)),
             action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}',
                 () => _showComments(ctx, ref)),
             action(Icons.share_outlined, '${post['shares'] ?? 0}',
@@ -1128,6 +1141,18 @@ class _PostCardState extends ConsumerState<PostCard> {
     if (outcome == 'ok' || outcome == 'unknown') {
       ref.invalidate(feedProvider);
     }
+  }
+
+  /// The review sheet asks the site first: it shows the form only when the site says
+  /// can_review and the viewer is not the author, and shows the site's own sentence otherwise.
+  Future<void> _openReview(BuildContext context) async {
+    final id = '${post['post_id'] ?? ''}';
+    if (id.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ReviewSheet(nodeId: id, nodeTitle: '${post['text_plain'] ?? ''}'),
+    );
   }
 
   void _showComments(BuildContext context, WidgetRef ref) {
