@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -10,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../routes/router.gr.dart';
 import '../../../utilities/accounts.dart';
 import '../../../utilities/signin_outcome.dart';
+import '../../../utilities/phone_number.dart';
 import '../../../widgets/lockout_notice.dart';
 import '../../../widgets/sign_in_attempts_hint.dart';
 import '../../../providers/user_provider.dart';
@@ -35,6 +37,10 @@ class _SignInFormState extends ConsumerState<SignInForm> {
   final formKey = GlobalKey<FormState>();
   final usernameEmailController = TextEditingController();
   final passwordController = TextEditingController();
+  final phoneController = TextEditingController();
+  final dialCodeController = TextEditingController(text: '+20');
+  /* which path he is on: the account he was given, or his phone number */
+  bool byPhone = false;
   bool isPasswordObscure = true;
   bool isSubmitLoading = false;
   // set only when the site says the account is locked out; the button waits it out
@@ -49,6 +55,8 @@ class _SignInFormState extends ConsumerState<SignInForm> {
     super.dispose();
     usernameEmailController.dispose();
     passwordController.dispose();
+    phoneController.dispose();
+    dialCodeController.dispose();
   }
 
   @override
@@ -57,20 +65,81 @@ class _SignInFormState extends ConsumerState<SignInForm> {
       key: formKey,
       child: Column(
         children: [
-          // Username or Email
-          TextFormField(
-            controller: usernameEmailController,
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(
-              labelText: tr("Email or Username"),
-            ),
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return tr("Enter valid email or username");
-              }
-              return null;
-            },
+          /* The site has its own phone path: a number that matches no account is
+             refused there rather than retried as a username, so the app offers
+             the two as separate paths instead of guessing from what he typed. */
+          SegmentedButton<bool>(
+            key: const Key('signin_mode'),
+            segments: [
+              ButtonSegment(
+                value: false,
+                icon: const Icon(Icons.person_outline, size: 18),
+                label: Text(tr('Account'), key: const Key('signin_mode_account')),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: const Icon(Icons.phone_iphone, size: 18),
+                label: Text(tr('Phone'), key: const Key('signin_mode_phone')),
+              ),
+            ],
+            selected: {byPhone},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => byPhone = s.first),
           ),
+          const SizedBox(height: 16),
+          if (!byPhone)
+            // Username or Email
+            TextFormField(
+              controller: usernameEmailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: tr("Email or Username"),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return tr("Enter valid email or username");
+                }
+                return null;
+              },
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 88,
+                  child: TextFormField(
+                    key: const Key('signin_dial_code'),
+                    controller: dialCodeController,
+                    keyboardType: TextInputType.phone,
+                    textDirection: ui.TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: tr('Country code'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    key: const Key('signin_phone'),
+                    controller: phoneController,
+                    keyboardType: TextInputType.phone,
+                    textDirection: ui.TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: tr('Phone number'),
+                    ),
+                    validator: (value) {
+                      final national = nationalDigits(value ?? '',
+                          dialCode: dialCodeController.text);
+                      if (national.length < 7) {
+                        return tr("Enter a valid phone number");
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: 20),
           // Password
           TextFormField(
@@ -131,7 +200,15 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                 final response = await signInRequest(
                   'auth/signin',
                   {
-                    "username_email": usernameEmailController.text,
+                    if (byPhone) ...{
+                      "phone_number": nationalDigits(phoneController.text,
+                          dialCode: dialCodeController.text),
+                      "login_by_phone": "1",
+                      "country_code": dialCodeController.text.trim().isEmpty
+                          ? '+20'
+                          : dialCodeController.text.trim(),
+                    } else
+                      "username_email": usernameEmailController.text,
                     "password": passwordController.text,
                     "device_name": deviceInfo['name'],
                     "device_type": (Platform.isAndroid) ? "A" : "I",
