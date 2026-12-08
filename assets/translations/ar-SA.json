@@ -687,7 +687,6 @@
   "Reels and Stories ads can use a video. Add a video, an image, or both.": "يمكن لإعلانات الريلز والستوري استخدام فيديو. أضف فيديو أو صورة أو الاثنين.",
   "Referred User": "دعوة مستخدم",
   "Rejected": "مرفوض",
-  "Relationship": "الحالة الاجتماعية",
   "Remaining": "المتبقي",
   "Remaining today": "المتبقي اليوم",
   "Remove": "إزالة",
@@ -1069,5 +1068,8 @@
   "All notifications deleted": "تم حذف كل الإشعارات",
   "Could not delete the notifications": "تعذّر حذف الإشعارات",
   "Delete All": "حذف الكل",
-  "Store": "المتجر"
+  "Store": "المتجر",
+  "Phone number": "رقم الموبايل",
+  "Country code": "كود الدولة",
+  "Enter a valid phone number": "أدخل رقم موبايل صحيح"
 }
