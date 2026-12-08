@@ -18,6 +18,10 @@ class FakePush implements PushService {
   bool started;
   String? id;
   int permissionRequests = 0;
+  bool permission = false;
+
+  @override
+  Future<bool> hasPermission() async => permission;
   int starts = 0;
   int signOuts = 0;
   PushMessageHandler? tap;
@@ -64,6 +68,17 @@ class FakePush implements PushService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('the ask does not depend on main() starting the SDK first', () {
+    test('a call before initOneSignal starts the SDK and asks', () async {
+      final fake = FakePush(configured: true, started: false, id: 'dev-1');
+      pushService = fake;
+      final id = await getOneSignalId();
+      expect(fake.starts, 1, reason: 'start is idempotent and happens here');
+      expect(fake.permissionRequests, 1);
+      expect(id, 'dev-1');
+    });
+  });
 
   group('an unconfigured transport stays off', () {
     test('nothing starts, no permission prompt, no device id', () async {
