@@ -952,5 +952,9 @@
   "Notifications on this device": "Notifications on this device",
   "Notifications are off. Tap to open your phone settings and turn them on.": "Notifications are off. Tap to open your phone settings and turn them on.",
   "Checking": "Checking",
-  "The site does not have this device yet. Tap to try again.": "The site does not have this device yet. Tap to try again."
+  "The site does not have this device yet. Tap to try again.": "The site does not have this device yet. Tap to try again.",
+  "Light mode": "Light mode",
+  "Dark mode": "Dark mode",
+  "Your account was not approved": "Your account was not approved",
+  "The site did not give a reason.": "The site did not give a reason."
 }
