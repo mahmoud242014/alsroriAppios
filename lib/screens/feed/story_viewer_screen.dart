@@ -473,9 +473,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       return Center(child: Text(tr('No items'), style: TextStyle(color: Colors.white54)));
     }
     final item = _items[_index];
-    final caption = item['linkText']?.toString() ?? '';
-    final audioTitle = item['audio_title']?.toString() ?? '';
-    final audioArtist = item['audio_artist']?.toString() ?? '';
+    /* the site's caption is HTML text: decode it, or an entity reaches the screen as characters */
+    final caption = decodeHtmlEntities(item['linkText']?.toString() ?? '');
+    final audioTitle = decodeHtmlEntities(item['audio_title']?.toString() ?? '');
+    final audioArtist = decodeHtmlEntities(item['audio_artist']?.toString() ?? '');
     final hasAudio = (item['audio']?.toString() ?? '').isNotEmpty;
 
     final isMe = widget.group['is_me'] == true;
@@ -603,7 +604,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       avatarProvider: (widget.group['photo'] ?? '').toString().isEmpty
                           ? null
                           : CachedNetworkImageProvider(widget.group['photo'], maxWidth: 192),
-                      name: (widget.group['name'] ?? '').toString(),
+                      name: decodeHtmlEntities((widget.group['name'] ?? '').toString()),
                       timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
                       music: musicOf(item),
                       musicTitle: audioTitle.isNotEmpty
