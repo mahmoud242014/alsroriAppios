@@ -402,15 +402,13 @@ class StoryTray extends ConsumerWidget {
 /// them, with `is_ad` true for the Sponsored label.
 List<Map> storyTrayEntries(List<dynamic> groups, List<Map> ads) {
   final out = <Map>[
-    for (final g in storyGroupsUnique(groups))
+    for (final g in groups)
       if (g is Map) Map<String, dynamic>.from(g)
   ];
-  /* one entry per campaign: an ad the payload already carries is never spliced in again */
-  final splice = storyAdsToSplice(groups, ads);
-  if (splice.isEmpty) return out;
+  if (ads.isEmpty) return out;
   final start = out.isEmpty ? 0 : 1;
-  for (var i = 0; i < splice.length; i++) {
-    final ad = splice[i];
+  for (var i = 0; i < ads.length; i++) {
+    final ad = ads[i];
     final image = (ad['image'] ?? '').toString();
     final name = (ad['advertiser_name'] ?? ad['title'] ?? '').toString();
     out.insert(start + i, <String, dynamic>{
