@@ -14,6 +14,32 @@ Future<Map<String, dynamic>> Function(Map<String, dynamic> body) storyReplyApi =
 /// How long a reply may take before its outcome is treated as unknown.
 Duration storyReplyTimeout = const Duration(seconds: 20);
 
+bool _digits(String s) => s.isNotEmpty && RegExp(r'^\d+$').hasMatch(s);
+
+/// The body a story reply sends.
+///
+/// A real story goes by its media id, or its story id when there is no media. A campaign ad story
+/// is not a stories row at all: the site builds it from the ads campaigns table, the advertiser is
+/// the campaign's owner, and the site resolves them from campaign_id. A campaign id in story_id
+/// would be a not-found by design, so the two never share a field here.
+Map<String, dynamic> storyReplyBody({
+  required String message,
+  required String eventId,
+  int mediaId = 0,
+  String storyId = '',
+  String campaignId = '',
+}) {
+  final body = <String, dynamic>{'message': message, 'event_id': eventId};
+  if (_digits(campaignId)) {
+    body['campaign_id'] = int.parse(campaignId);
+  } else if (mediaId > 0) {
+    body['media_id'] = mediaId;
+  } else if (_digits(storyId)) {
+    body['story_id'] = int.parse(storyId);
+  }
+  return body;
+}
+
 String _newEventId() {
   const abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
   final r = Random.secure();
@@ -38,6 +64,9 @@ Future<bool> storyReplyEnabled() async {
 class StoryReplyBox extends StatefulWidget {
   final int mediaId;
   final int storyId;
+
+  /// The campaign of a campaign ad story. Sent as its own field, never as a story id.
+  final String campaignId;
   /// Called with true while the field has focus (the story timer pauses) and false when it loses it.
   final ValueChanged<bool>? onFocusChanged;
   /// Called once the site switch is known, so the page can make room for the box only when it shows.
@@ -56,6 +85,7 @@ class StoryReplyBox extends StatefulWidget {
     super.key,
     required this.mediaId,
     this.storyId = 0,
+    this.campaignId = '',
     this.onFocusChanged,
     this.onEnabled,
     this.sheet = false,
@@ -137,11 +167,13 @@ class _StoryReplyBoxState extends State<StoryReplyBox> {
     var ok = false, unknown = false;
     String? err;
     try {
-      final r = await storyReplyApi({
-        if (widget.mediaId > 0) 'media_id': widget.mediaId else 'story_id': widget.storyId,
-        'message': msg,
-        'event_id': _eventId,
-      }).timeout(storyReplyTimeout);
+      final r = await storyReplyApi(storyReplyBody(
+        message: msg,
+        eventId: _eventId!,
+        mediaId: widget.mediaId,
+        storyId: widget.storyId > 0 ? '${widget.storyId}' : '',
+        campaignId: widget.campaignId,
+      )).timeout(storyReplyTimeout);
       final b = r['body'];
       final code = r['statusCode'];
       if (code == 200 && b is Map && b['status'] == 'success') {
