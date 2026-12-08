@@ -13,6 +13,7 @@ import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/accounts.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/push/push_service.dart';
 import '../../widgets/account_switcher.dart';
 import '../../widgets/site_page_view.dart' show openSitePage;
 import '../../widgets/snackbar.dart';
@@ -332,6 +333,8 @@ class _BodyState extends ConsumerState<_Body> {
               onPressed: () async {
                 final response = await sendAPIRequest('auth/signout', method: 'POST');
                 if (response['statusCode'] == 200) {
+                  /* This device must stop receiving the account that left. */
+                  await pushService.signOut();
                   // only the account that signed out loses its token; the other signed-in accounts
                   // on this phone keep theirs, and one of them takes over when there is one left.
                   AccountSession? left;
