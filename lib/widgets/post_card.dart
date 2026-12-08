@@ -475,7 +475,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                   post['post_type'] == 'combo'))
             AspectRatio(
               key: ValueKey('post-video-${post['post_id']}'),
-              aspectRatio: 16 / 9,
+              /* a reel is tall: the wide 16:9 frame it used to share with ordinary videos made
+                 every reel on the feed look like a landscape clip */
+              aspectRatio: post['post_type'] == 'reel' ? 9 / 16 : 16 / 9,
               child: pickVideoSource(postMedia(post)) != null
                   /* Facebook-style muted autoplay preview; the poster stays
                      behind it so the frame is never a flat black box. */
