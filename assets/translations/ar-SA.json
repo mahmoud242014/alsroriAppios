@@ -620,10 +620,6 @@
   "followers": "متابع",
   "Contact info": "معلومات التواصل",
   "Links": "الروابط",
-  "Personal details": "التفاصيل الشخصية",
-  "Birthday": "تاريخ الميلاد",
-  "Relationship": "الحالة الاجتماعية",
-  "age_years": "سنة",
   "Private": "خاص",
   "The highlight was created but the stories could not be confirmed. Tap save to try again.": "تم إنشاء الإبراز لكن لم نتمكن من التأكد من إضافة القصص. اضغط حفظ للمحاولة مرة أخرى.",
   "Highlight created. Open the profile again to add the stories to it.": "تم إنشاء الإبراز. افتح الملف الشخصي مرة أخرى لإضافة القصص إليه.",
@@ -687,6 +683,7 @@
   "Reels and Stories ads can use a video. Add a video, an image, or both.": "يمكن لإعلانات الريلز والستوري استخدام فيديو. أضف فيديو أو صورة أو الاثنين.",
   "Referred User": "دعوة مستخدم",
   "Rejected": "مرفوض",
+  "Relationship": "الحالة الاجتماعية",
   "Remaining": "المتبقي",
   "Remaining today": "المتبقي اليوم",
   "Remove": "إزالة",
@@ -1069,7 +1066,7 @@
   "Could not delete the notifications": "تعذّر حذف الإشعارات",
   "Delete All": "حذف الكل",
   "Store": "المتجر",
-  "Phone number": "رقم الموبايل",
-  "Country code": "كود الدولة",
-  "Enter a valid phone number": "أدخل رقم موبايل صحيح"
+  "Suggested from your name, you can change it": "مقترح من اسمك ويمكنك تغييره",
+  "This name is free on the site, you can change it": "هذا الاسم متاح على الموقع ويمكنك تغييره",
+  "Phone number": "رقم الموبايل"
 }
