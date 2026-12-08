@@ -420,7 +420,7 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                             items: genders.map<DropdownMenuItem<String>>((gender) {
                               return DropdownMenuItem<String>(
                                 value: gender['gender_id'],
-                                child: Text(gender['gender_name']),
+                                child: Text(genderLabel(gender['gender_name'])),
                               );
                             }).toList(),
                             onChanged: (value) {
