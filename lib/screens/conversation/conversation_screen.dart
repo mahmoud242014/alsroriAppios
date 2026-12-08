@@ -78,6 +78,23 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Timer? heartbeatTimer;
   Map<String, dynamic> conversation = {};
 
+  /// Who a transfer from this conversation would go to, or null when the app cannot
+  /// name exactly one person: a group, or a conversation with no user id. The money
+  /// control stays hidden then instead of paying the wrong person.
+  Map<String, dynamic>? get _moneyRecipient {
+    if (isTrue(conversation['multiple_recipients'])) return null;
+    final u = widget.user;
+    final id = u?['user_id'] ?? conversation['user_id'] ?? widget.userId;
+    if (id == null || '\$id'.trim().isEmpty) return null;
+    final handle = u?['user_name'] ?? conversation['user_name'] ?? '';
+    final name = u?['user_fullname'] ?? conversation['name'] ?? '';
+    return {
+      'user_id': id,
+      'user_name': handle,
+      'user_fullname': name,
+    };
+  }
+
   /// What he just sent, drawn before the server answers. The server's own
   /// message replaces the row when it arrives.
   final List<Map<String, dynamic>> _pending = [];
@@ -728,6 +745,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                 conversationId: widget.conversationId,
                 conversation: conversation as Map<String, dynamic>?,
                 user: widget.user,
+                moneyRecipient: _moneyRecipient,
                 onCheckDelivery: chatHeartbeat,
                 onPendingMessage: (message) {
                   if (!mounted) return;
