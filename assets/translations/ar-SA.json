@@ -1068,5 +1068,10 @@
   "Store": "المتجر",
   "Suggested from your name, you can change it": "مقترح من اسمك ويمكنك تغييره",
   "This name is free on the site, you can change it": "هذا الاسم متاح على الموقع ويمكنك تغييره",
-  "Phone number": "رقم الموبايل"
+  "Phone number": "رقم الموبايل",
+  "Personal details": "التفاصيل الشخصية",
+  "Gender": "الجنس",
+  "Birthday": "عيد الميلاد",
+  "Relationship": "الحالة الاجتماعية",
+  "age_years": "سنة"
 }
