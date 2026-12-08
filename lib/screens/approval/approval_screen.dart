@@ -10,6 +10,7 @@ import 'package:flutter_svg/svg.dart';
 import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart' show SignInRoute;
 import '../../utilities/accounts.dart';
+import '../../utilities/push/push_service.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/language_selection_dialog.dart';
 
@@ -24,6 +25,8 @@ Future<bool> leavePendingApproval() async {
   try {
     await approvalSignOutApi();
   } catch (_) {}
+  /* Leaving the account also detaches this device from its push. */
+  await pushService.signOut();
   final id = await activeAccount().then((a) => a?.userId);
   if (id == null) {
     await clearAccounts();
