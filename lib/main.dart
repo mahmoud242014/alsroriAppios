@@ -10,6 +10,7 @@ import 'package:easy_localization/easy_localization.dart';
 // Import App Files
 import 'utilities/dev/http_overrides.dart';
 import 'utilities/functions.dart';
+import 'utilities/country_detect.dart';
 import 'common/themes.dart';
 import 'routes/router.dart';
 import 'routes/router.gr.dart';
@@ -67,6 +68,9 @@ Future<void> main() async {
         ],
         path: 'assets/translations',
         fallbackLocale: const Locale('en', 'US'),
+        /* before anyone picks a language: the detected country's own, when it is one of
+           the two the app really speaks; otherwise the app's usual start */
+        startLocale: startLocaleForDevice(),
         child: MyApp(appRouter: appRouter),
       ),
     ),
