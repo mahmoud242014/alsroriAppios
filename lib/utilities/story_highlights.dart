@@ -130,7 +130,7 @@ StoryHighlight _parseHighlight(dynamic raw) {
   return StoryHighlight(
     id: _asInt(raw['highlight_id'] ?? raw['id']),
     userId: _asInt(raw['user_id']),
-    title: _asString(raw['title']),
+    title: decodeHtmlEntities(_asString(raw['title'])),
     count: _asInt(raw['count']),
     cover: _asString(raw['cover']),
     coverMediaId: _asInt(raw['cover_media_id']),
