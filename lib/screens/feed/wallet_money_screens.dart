@@ -356,11 +356,18 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
       'method': _method!,
       'method_value': _dest.text.trim(),
       'wallet_pin': pin,
-      'idempotency_key': key,
+      /* the site's idempotency key for this route is event_id: 8-64 of A-Za-z0-9_-
+         and the same one on a retry returns the stored result instead of paying twice */
+      'event_id': key,
     });
     if (!mounted) return;
     setState(() => _busy = false);
-    if (r['statusCode'] == 200) {
+    final msg = r['body'] is Map ? '${(r['body'] as Map)['message'] ?? ''}' : '';
+    if (msg.contains('||NO_PIN')) {
+      /* the site's marker for an account with no wallet PIN: set it, do not retry */
+      setState(() => _err = tr('Set your wallet PIN on the site first'));
+    } else if (r['statusCode'] == 200) {
+      /* status 0 means the request is PENDING admin approval, not that money moved */
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(tr('Request sent. The admin will review it.'))));
       Navigator.of(context).pop(true);
