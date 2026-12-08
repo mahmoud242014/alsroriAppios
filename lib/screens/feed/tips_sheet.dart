@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart';
 import 'wallet_actions.dart' show normalizePin, validPin, pinField;
 
-/// Tips are built but NOT shown. The profile button needs the server flag
+/// Tips are built and shown. The profile button needs the server flag
 /// (GET feed/money/status tips_app_enabled and tips_enabled) AND this release switch.
-/// The switch stays false until the owner approves tips.
-const bool kTipsUiReleased = false;
+/// The owner asked for Review and Tip on app posts on the evening of 8 Dec, which
+/// replaced the earlier "tips stay hidden" instruction, so the switch is on.
+const bool kTipsUiReleased = true;
 
 /// Replaceable in tests. Reads and the one write of the tip flow.
 Future<Map<String, dynamic>> Function(String endpoint, {String method, Map<String, dynamic>? body}) tipsApi =
@@ -102,10 +103,16 @@ class _TipSheetState extends State<TipSheet> {
       }).timeout(tipsTimeout);
       final b = r['body'];
       final c = r['statusCode'];
-      if (c == 200 && b is Map && b['status'] == 'success') {
+      if (c == 200 && b is Map && '${b['message'] ?? ''}'.contains('||NO_PIN')) {
+        err = tr('Set your wallet PIN on the site first');
+        _eventId = null;
+      } else if (c == 200 && b is Map && b['status'] == 'success') {
         done = true;
       } else if (c is int && c >= 400 && c < 500 && b is Map && b['message'] != null) {
-        err = '${b['message']}';
+        final m = '${b['message']}';
+        /* the site's "||NO_PIN" marker means this account has no wallet PIN yet. It is not a
+           failure to retry: the PIN has to be set on the site first. */
+        err = m.contains('||NO_PIN') ? tr('Set your wallet PIN on the site first') : m;
         _eventId = null; /* refused: nothing was sent */
       } else {
         err = tr('Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice.');
