@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -13,6 +14,12 @@ import '../../widgets/reaction_strip.dart' show reactionFace;
 /// the sheet only opens for the owner's own stories, and the server
 /// re-checks ownership regardless. Dismiss with swipe-down (default
 /// modal sheet behavior) or the close button.
+/// Test seam for the viewers read (default: the site API). A widget test can hand the sheet a
+/// fixture row instead of making a production request.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(int mediaId) storyViewersFetcher = (mediaId) =>
+    sendAPIRequest('feed/story/viewers', queryParameters: {'media_id': '$mediaId'});
+
 Future<void> showStoryViewersSheet(BuildContext context, int mediaId) {
   return showModalBottomSheet<void>(
     context: context,
@@ -41,10 +48,7 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
   }
 
   Future<List<dynamic>> _loadViewers() async {
-    final response = await sendAPIRequest(
-      'feed/story/viewers',
-      queryParameters: {'media_id': '${widget.mediaId}'},
-    );
+    final response = await storyViewersFetcher(widget.mediaId);
     if (response['statusCode'] != 200) {
       throw Exception(response['body']?['message'] ?? 'Error');
     }
