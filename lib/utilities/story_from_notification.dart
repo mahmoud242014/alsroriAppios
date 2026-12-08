@@ -1,12 +1,12 @@
 import 'story_highlights.dart';
 
-/// Where a story notification leads: the tray when the story is still live, otherwise the
-/// highlight that holds it.
+/// Where a story reaction notification leads: the tray when the story is still live, otherwise
+/// the highlight that holds it.
 ///
-/// The site notifies a reaction to a highlight with the story's id, but a highlight is not in the
-/// 24 hour tray, so looking only there ended in "no longer available" for exactly the
-/// notifications that said someone reacted. A highlight keeps its stories after they expire, so
-/// the notification can still open the right one.
+/// The site notifies a reaction with the story's id, but a highlight is not in the 24 hour tray,
+/// so looking only there ended in "no longer available" for exactly the notifications that said
+/// someone reacted. A highlight keeps its stories after they expire, so the notification can
+/// still open the right one.
 class StoryFromNotification {
   /// One viewer group, shaped the way the story viewer reads it, and the index of the story the
   /// notification named inside it.
@@ -15,82 +15,73 @@ class StoryFromNotification {
   const StoryFromNotification(this.group, this.index);
 }
 
-/// The keys the site's notification payload has used for the person it is about.
-const List<String> storyNotificationOwnerKeys = [
-  'user_id',
-  'notifier_id',
-  'sender_id',
-  'from_id',
-  'story_user_id',
-];
+bool _numeric(String s) => RegExp(r'^\d+$').hasMatch(s);
 
-/// The person a story notification is about, or an empty string when the payload does not say.
+/// The story's owner, from the notification's `to_user_id`. Empty when the payload does not say.
 String storyNotificationOwner(Map n) {
-  for (final k in storyNotificationOwnerKeys) {
-    final v = (n[k] ?? '').toString();
-    if (RegExp(r'^\d+$').hasMatch(v)) return v;
-  }
-  return '';
+  final v = (n['to_user_id'] ?? '').toString().trim();
+  return _numeric(v) ? v : '';
 }
 
-/// The highlight holding [storyId], for [ownerId] when the payload named them, or the highlight
-/// itself when the notification named one. Null means no highlight could be read.
+/// The story the notification names: `node_url` carries the story id as a string.
+String storyNotificationStoryId(Map n) {
+  final v = (n['story_id'] ?? n['node_url'] ?? '').toString().trim();
+  return _numeric(v) ? v : '';
+}
+
+/// The media the notification names: `notify_id` carries the media id.
+String storyNotificationMediaId(Map n) {
+  final v = (n['notify_id'] ?? '').toString().trim();
+  return _numeric(v) ? v : '';
+}
+
+/// The highlight holding the story, read from that person's highlights.
 ///
-/// Reads only: two site routes, both of which the profile already uses.
+/// The payload has no highlight id, so the only way to the right highlight is to read the
+/// owner's highlights and find the one whose stories contain the story id, or the media id when
+/// the payload carried only that. Reads only: routes the profile already uses. Null means no
+/// highlight could be read, and the caller keeps its own message.
 Future<StoryFromNotification?> highlightForStory({
   required String storyId,
+  String mediaId = '',
   required String ownerId,
   StoryHighlightsClient? client,
 }) async {
-  if (storyId.isEmpty) return null;
+  if (!_numeric(storyId) && !_numeric(mediaId)) return null;
+  if (!_numeric(ownerId)) return null;
   final api = client ?? StoryHighlightsClient();
 
-  /// A highlight's stories are not always carried in the list answer, so a highlight that could
-  /// hold the story is read once.
-  Future<StoryFromNotification?> fromHighlight(StoryHighlight h) async {
+  List<StoryHighlight> list;
+  try {
+    list = await api.forUser(ownerId);
+  } catch (_) {
+    return null;
+  }
+
+  for (final h in list.take(24)) {
     var full = h;
-    if (!_holds(h, storyId)) {
+    if (!_holds(h, storyId, mediaId)) {
+      /* the list answer does not always carry a highlight's stories */
       try {
         full = await api.one(h.id);
       } catch (_) {
-        return null;
+        continue;
       }
     }
-    return _holds(full, storyId) ? _group(full, storyId) : null;
-  }
-
-  if (ownerId.isNotEmpty) {
-    List<StoryHighlight> list;
-    try {
-      list = await api.forUser(ownerId);
-    } catch (_) {
-      list = const [];
-    }
-    for (final h in list.take(24)) {
-      final found = await fromHighlight(h);
-      if (found != null) return found;
-    }
-  }
-
-  /// Some payloads put the highlight's own id where the story id goes; one read settles it.
-  if (RegExp(r'^\d+$').hasMatch(storyId)) {
-    try {
-      final direct = await api.one(int.parse(storyId));
-      /* only when the id named the highlight itself; a highlight that merely exists is not it */
-      if (direct.id.toString() == storyId) return _group(direct, storyId);
-    } catch (_) {
-      return null;
-    }
+    if (_holds(full, storyId, mediaId)) return _group(full, storyId, mediaId);
   }
   return null;
 }
 
-bool _holds(StoryHighlight h, String storyId) => h.stories.any((s) => _isStory(s, storyId));
+bool _isStory(HighlightStory s, String storyId, String mediaId) {
+  if (_numeric(storyId) && s.storyId.toString() == storyId) return true;
+  return _numeric(mediaId) && s.mediaId.toString() == mediaId;
+}
 
-bool _isStory(HighlightStory s, String storyId) =>
-    s.storyId.toString() == storyId || s.mediaId.toString() == storyId;
+bool _holds(StoryHighlight h, String storyId, String mediaId) =>
+    h.stories.any((s) => _isStory(s, storyId, mediaId));
 
-StoryFromNotification? _group(StoryHighlight h, String storyId) {
+StoryFromNotification? _group(StoryHighlight h, String storyId, String mediaId) {
   final items = [
     for (final s in h.stories)
       {
@@ -103,13 +94,15 @@ StoryFromNotification? _group(StoryHighlight h, String storyId) {
       }
   ];
   if (items.isEmpty) return null;
-  final at = h.stories.indexWhere((s) => _isStory(s, storyId));
+  final at = h.stories.indexWhere((s) => _isStory(s, storyId, mediaId));
   return StoryFromNotification({
     'name': h.title,
     'photo': h.cover,
     'is_me': false,
     'story_id': 0,
     'highlight_id': h.id,
+    /* the viewer opens this story first, so the tap lands on the one reacted to */
+    'start_index': at < 0 ? 0 : at,
     'items': items,
   }, at < 0 ? 0 : at);
 }
