@@ -12,6 +12,7 @@ import '../../providers/system_provider.dart';
 import '../../widgets/divider_text.dart';
 import '../../widgets/language_selection_dialog.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/brand_logo.dart';
 import '../../widgets/social_login_button.dart';
 import 'components/sign_in_form.dart';
 
@@ -54,7 +55,11 @@ class _Body extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Column(
           children: [
-            const SizedBox(height: 40),
+            const SizedBox(height: 24),
+            /* the same wordmark the feed header, the splash and the loading screen draw, which is
+               generated from the site's own logo file */
+            const BrandLogo(height: 72),
+            const SizedBox(height: 28),
             Text(
               tr("Sign In to your Account"),
               textAlign: TextAlign.center,
