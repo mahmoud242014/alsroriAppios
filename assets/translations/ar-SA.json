@@ -1074,5 +1074,6 @@
   "age_years": "سنة",
   "Notifications on this device": "الإشعارات على هذا الجهاز",
   "Notifications are off. Tap to open your phone settings and turn them on.": "الإشعارات مغلقة. اضغط لفتح إعدادات الهاتف وتشغيلها.",
-  "Checking": "جارٍ التحقق"
+  "Checking": "جارٍ التحقق",
+  "The site does not have this device yet. Tap to try again.": "الموقع لا يعرف هذا الجهاز بعد. اضغط للمحاولة مرة أخرى."
 }
