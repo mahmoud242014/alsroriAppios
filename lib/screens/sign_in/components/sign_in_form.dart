@@ -196,15 +196,14 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                 final response = await signInRequest(
                   'auth/signin',
                   {
-                    if (byPhone) ...{
-                      /* the same three fields the site's own signup posts: the dial code, the
-                         national digits, and the number built from them. Its sign-in answers
-                         "You must fill in all of the fields" when the built number is absent,
-                         so it is never left out here. */
-                      ...signupPhoneFields(signinCountry, phoneController.text),
-                      "login_by_phone": "1",
-                    } else
-                      "username_email": usernameEmailController.text,
+                    /* The site's sign-in reads username_email and password, nothing else: it finds
+                       a phone inside username_email itself (digits with an optional + or 00, 7 to
+                       16 digits) and drops a leading 0. So the phone tab sends the number in
+                       international shape, +<dial><national>, and no separate dial-code,
+                       national-number or login_by_phone field, which that route never reads. */
+                    "username_email": byPhone
+                        ? signupPhoneFields(signinCountry, phoneController.text)['phone'] ?? ''
+                        : usernameEmailController.text,
                     "password": passwordController.text,
                     "device_name": deviceInfo['name'],
                     "device_type": (Platform.isAndroid) ? "A" : "I",
