@@ -98,8 +98,8 @@ void main() {
     expect(bodies.length, 1);
     expect(bodies.first['message'], 'hello');
     expect(bodies.first['conversation_id'], '5');
-    expect(find.text('hello'), findsOneWidget,
-        reason: 'text kept while in flight');
+    expect(find.text('hello'), findsNothing,
+        reason: 'the box empties the moment he sends, not when the server answers');
     c.complete({
       'statusCode': 200,
       'body': {
