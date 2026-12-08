@@ -15,6 +15,7 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 //import '../../providers/socket_provider.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/push/push_service.dart';
 import '../../providers/feed_provider.dart';
 import '../../utilities/notification_seen.dart';
 import '../../widgets/tab_navigator.dart';
@@ -72,6 +73,9 @@ class MainScreen extends ConsumerStatefulWidget {
   ConsumerState<MainScreen> createState() => _MainScreenState();
 }
 
+/// One observer for the whole app: the shell can be rebuilt, the listener cannot stack.
+bool _watchingPushSubscription = false;
+
 class _MainScreenState extends ConsumerState<MainScreen> {
   Timer? heartbeatTimer;
   int? _previousIndex;
@@ -113,30 +117,34 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
   // API Call: registerOneSignalId
   Future<void> registerOneSignalId() async {
-    final $user = ref.read(userProvider);
-    /* check if oneSignalId is already registered */
-    if ($user.isEmpty ||
-        ($user['session_onesignal_user_id'] != null &&
-            $user['session_onesignal_user_id'].isNotEmpty)) {
-      return;
-    }
-    /* get oneSignalId */
-    final oneSignalId = await getOneSignalId();
-    if (oneSignalId == null) {
-      return;
-    }
-    /* register oneSignalId */
+    if (ref.read(userProvider).isEmpty) return;
+    final id = await getOneSignalId();
+    if (id != null && id.isNotEmpty) await sendOneSignalId(id);
+    /* A device can register late, and a reinstall or a later permission grant
+       gives it a new id. Tell the server again each time, or push stops after
+       the first install. */
+    if (_watchingPushSubscription) return;
+    _watchingPushSubscription = true;
+    pushService.onSubscriptionChange((changed) {
+      if (changed != null && changed.isNotEmpty) sendOneSignalId(changed);
+    });
+  }
+
+  // API Call: sendOneSignalId
+  Future<void> sendOneSignalId(String id) async {
+    if (ref.read(userProvider).isEmpty) return;
+    if (ref.read(userProvider)['session_onesignal_user_id'] == id) return;
     final response = await sendAPIRequest(
       'user/onesignal',
       method: 'POST',
       body: {
-        'onesignal_id': oneSignalId,
+        'onesignal_id': id,
       },
     );
     if (response['statusCode'] == 200) {
       ref
           .read(userProvider.notifier)
-          .update('session_onesignal_user_id', oneSignalId);
+          .update('session_onesignal_user_id', id);
     }
   }
 
