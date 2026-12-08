@@ -402,13 +402,15 @@ class StoryTray extends ConsumerWidget {
 /// them, with `is_ad` true for the Sponsored label.
 List<Map> storyTrayEntries(List<dynamic> groups, List<Map> ads) {
   final out = <Map>[
-    for (final g in groups)
+    for (final g in storyGroupsUnique(groups))
       if (g is Map) Map<String, dynamic>.from(g)
   ];
-  if (ads.isEmpty) return out;
+  /* one entry per campaign: an ad the payload already carries is never spliced in again */
+  final splice = storyAdsToSplice(groups, ads);
+  if (splice.isEmpty) return out;
   final start = out.isEmpty ? 0 : 1;
-  for (var i = 0; i < ads.length; i++) {
-    final ad = ads[i];
+  for (var i = 0; i < splice.length; i++) {
+    final ad = splice[i];
     final image = (ad['image'] ?? '').toString();
     final name = (ad['advertiser_name'] ?? ad['title'] ?? '').toString();
     out.insert(start + i, <String, dynamic>{
@@ -476,4 +478,57 @@ class PendingPostCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The campaign a stories ad belongs to, or '' when it carries no id at all.
+String storyAdKey(Map ad) => '${ad['campaign_id'] ?? ad['id'] ?? ''}';
+
+bool storyIsAdGroup(Map g) =>
+    g['is_ad'] == true || g['is_ads'] == true || '${g['id'] ?? ''}'.startsWith('ad_');
+
+String _storyAdGroupKey(Map g) =>
+    '${g['campaign_id'] ?? g['story_id'] ?? g['id'] ?? ''}';
+
+/// Story groups with a repeated sponsored group removed.
+///
+/// The site sends sponsored groups inside /feed/stories, and the app also holds the placement
+/// ads for the same campaigns from its own ads call. A campaign could therefore reach the tray
+/// twice: once from the payload and once spliced in from the ads call. Only sponsored groups are
+/// collapsed here; real authors stay exactly as sent, in their own order.
+List<dynamic> storyGroupsUnique(List<dynamic> groups) {
+  final seen = <String>{};
+  final out = <dynamic>[];
+  for (final g in groups) {
+    if (g is Map && storyIsAdGroup(g)) {
+      final key = _storyAdGroupKey(g);
+      if (key.isNotEmpty && !seen.add(key)) continue;
+    }
+    out.add(g);
+  }
+  return out;
+}
+
+/// The placement ads still to splice into the tray and the viewer: each campaign once, and never
+/// a campaign the stories payload already carries as its own sponsored group.
+List<Map> storyAdsToSplice(List<dynamic> groups, List<Map> ads) {
+  if (ads.isEmpty) return const <Map>[];
+  final inPayload = <String>{};
+  for (final g in groups) {
+    if (g is Map && storyIsAdGroup(g)) {
+      final key = _storyAdGroupKey(g);
+      if (key.isNotEmpty) inPayload.add(key);
+    }
+  }
+  final seen = <String>{};
+  final out = <Map>[];
+  for (final ad in ads) {
+    final key = storyAdKey(ad);
+    if (key.isNotEmpty && inPayload.contains(key)) continue;
+    final dedupe = key.isNotEmpty
+        ? key
+        : '${ad['image'] ?? ''}|${ad['advertiser_name'] ?? ''}|${ad['title'] ?? ''}';
+    if (!seen.add(dedupe)) continue;
+    out.add(ad);
+  }
+  return out;
 }
