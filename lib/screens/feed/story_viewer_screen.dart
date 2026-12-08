@@ -787,6 +787,37 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 }
 
 /// Sponsored story page: shows for 5 seconds, then moves on. Skippable with the close control.
+/// Opens the reply sheet for a campaign ad story. A sponsored story is a campaigns row, not a
+/// stories row: the site resolves the advertiser from campaign_id, so the id goes in its own field
+/// and never in story_id. [resume] restarts the caller's own advance once the sheet closes.
+Future<void> openAdStoryReplySheet(
+  BuildContext context, {
+  required String campaignId,
+  required Map ad,
+  required VoidCallback resume,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+      child: StoryReplyBox(
+        sheet: true,
+        mediaId: 0,
+        storyId: 0,
+        campaignId: campaignId,
+        name: (ad['advertiser_name'] ?? '').toString(),
+        avatarUrl: (ad['image'] ?? '').toString(),
+        enabledOverride: true,
+        onSent: () => Navigator.of(ctx).maybePop(),
+      ),
+    ),
+  ).then((_) {
+    if (context.mounted) resume();
+  });
+}
+
 class _StoryAdPage extends StatefulWidget {
   final Map ad;
   final bool current; // this page is the one the pager shows
@@ -809,6 +840,7 @@ class _StoryAdPageState extends State<_StoryAdPage> {
   void initState() {
     super.initState();
     _timer = Timer(const Duration(seconds: 5), widget.onFinished);
+    _readReplySwitch();
   }
 
   bool _computeCovered() => !(ModalRoute.of(context)?.isCurrent ?? true);
@@ -834,11 +866,88 @@ class _StoryAdPageState extends State<_StoryAdPage> {
     super.dispose();
   }
 
+  bool _replyEnabled = false;
+  bool _askedReply = false;
+
+  /* The site switch decides whether a sponsored story can be answered at all. Read once, before
+     showing the pill, so the pill is absent rather than opening an empty sheet. */
+  void _readReplySwitch() {
+    if (_askedReply) return;
+    _askedReply = true;
+    storyReplyEnabled().then((v) {
+      if (mounted) setState(() => _replyEnabled = v);
+    });
+  }
+
+  /* The sheet is a route on top of the viewer, so the ad's own 5 s advance is held while someone
+     types and resumes when the sheet closes - the same pause a real story makes. */
+  void _openReplySheet(String campaignId) {
+    _timer?.cancel();
+    openAdStoryReplySheet(context,
+        campaignId: campaignId, ad: widget.ad, resume: () {
+      if (!mounted) return;
+      _timer?.cancel();
+      _timer = Timer(const Duration(seconds: 5), widget.onFinished);
+    });
+  }
+
   @override
-  Widget build(BuildContext context) =>
-      FullScreenAd(ad: widget.ad, onClose: widget.onFinished, active: widget.current && !_covered, placement: 'stories');
+  Widget build(BuildContext context) {
+    final campaignId =
+        (widget.ad['campaign_id'] ?? widget.ad['id'] ?? '').toString();
+    return Stack(children: [
+      Positioned.fill(
+        child: FullScreenAd(
+            ad: widget.ad,
+            onClose: widget.onFinished,
+            active: widget.current && !_covered,
+            placement: 'stories'),
+      ),
+      /* The ad's own layout leaves 56 px under its call to action, so the reply pill sits there: a
+         sponsored story can be answered like any other without covering the advertiser's button.
+         The campaign id goes as its own field; the site resolves the advertiser from it. */
+      if (campaignId.isNotEmpty && _replyEnabled)
+        PositionedDirectional(
+          start: 16,
+          end: 16,
+          bottom: 0,
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: 56,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _AdReplyPill(onTap: () => _openReplySheet(campaignId)),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
 }
 
+/// The message pill on a campaign ad story. The page owns the sheet, so the ad's advance timer
+/// can be held while the sheet is open.
+class _AdReplyPill extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AdReplyPill({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      key: const Key('ad_story_reply'),
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Colors.white54),
+        backgroundColor: Colors.black38,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      ),
+      icon: const Icon(Icons.chat_bubble_outline, size: 16, color: Colors.white),
+      label: Text(tr('Send message'), style: const TextStyle(fontSize: 13)),
+    );
+  }
+}
 
 /// An ad group's page: the app's own ad presentation when the campaign is known (its label, call
 /// to action and site-side billing), otherwise a neutral sponsored card built from the group's own
@@ -871,6 +980,33 @@ class _AdStoryCardState extends State<_AdStoryCard> {
   VideoPlayerController? _vc;
   bool _ready = false;
   bool _failed = false;
+  bool _replyEnabled = false;
+  bool _askedReply = false;
+
+  String get _campaignId =>
+      '${widget.group['campaign_id'] ?? widget.group['story_id'] ?? ''}';
+
+  /* Same site switch as every other reply: absent pill rather than an empty sheet. */
+  void _readReplySwitch() {
+    if (_askedReply) return;
+    _askedReply = true;
+    storyReplyEnabled().then((v) {
+      if (mounted) setState(() => _replyEnabled = v);
+    });
+  }
+
+  void _openReplySheet() {
+    _timer?.cancel();
+    openAdStoryReplySheet(context,
+        campaignId: _campaignId, ad: widget.group, resume: () {
+      if (!mounted) return;
+      /* a photo ad advances on its own timer; a video ad advances when the video ends */
+      if (_vc == null) {
+        _timer?.cancel();
+        _timer = Timer(const Duration(seconds: 5), widget.onFinished);
+      }
+    });
+  }
 
   Map get _item {
     final items = widget.group['items'];
@@ -891,6 +1027,7 @@ class _AdStoryCardState extends State<_AdStoryCard> {
       /* a photo ad follows the story cadence; a video ad advances when it ends */
       _timer = Timer(const Duration(seconds: 5), widget.onFinished);
     }
+    _readReplySwitch();
   }
 
   Future<void> _startVideo(String src) async {
@@ -972,6 +1109,13 @@ class _AdStoryCardState extends State<_AdStoryCard> {
                         style: const TextStyle(color: Colors.white70, fontSize: 12)),
                 ]),
           ),
+          if (_replyEnabled && _campaignId.isNotEmpty)
+            IconButton(
+                key: const Key('ad_story_reply'),
+                tooltip: tr('Send message'),
+                onPressed: _openReplySheet,
+                icon: const Icon(Icons.chat_bubble_outline,
+                    color: Colors.white, size: 20)),
           IconButton(
               key: const Key('ad_story_close'),
               onPressed: widget.onFinished,
