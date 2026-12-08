@@ -20,6 +20,9 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.1.0" apply false
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "8.9.1" apply false
+    /* reads android/app/google-services.json: without this the file has no effect and the
+       build does not warn, and the app then has no FCM sender id to register with */
+    id("com.google.gms.google-services") version "4.4.2" apply false
 }
 
 include(":app")
