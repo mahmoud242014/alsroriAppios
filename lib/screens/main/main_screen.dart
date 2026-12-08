@@ -220,7 +220,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
          tab body (not the dock) and collapses exactly when the dock hides. */
       transitionBuilder: (context, child, animation) => FadeTransition(
         opacity: animation,
-        child: ShellDockInset(child: child),
+        child: ShellDockInset(child: DockScrollWatcher(child: child)),
       ),
       routes: [
         FeedRoute(),
@@ -265,10 +265,13 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         }
         // Update previous index for next time
         dismissKeyboardOnTabChange(_previousIndex, currentIndex);
+        /* a tab switch always shows the bar again: the new tab starts at its own top */
+        if (_previousIndex != currentIndex) dockScrolledAway.value = false;
         _previousIndex = currentIndex;
         return ShellDockGate(
             activeIndex: tabsRouter.activeIndex,
-            child: FloatingDock(
+            child: DockSlide(
+                child: FloatingDock(
               activeIndex: tabsRouter.activeIndex,
               avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null)
                   ? $user['user_picture'].toString()
@@ -298,8 +301,117 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       $user['user_live_notifications_counter'] != null)
                   ? $user['user_live_notifications_counter'].toString()
                   : "0",
-            ));
+            )));
       },
+    );
+  }
+}
+
+/// True while the floating dock is tucked away because the person scrolled down.
+///
+/// One value for the whole app: the shell's tabs, the reel player and the screens the overlay
+/// dock covers all read it, so the bar behaves the same everywhere and a tab switch never leaves
+/// it stranded off screen.
+final dockScrolledAway = ValueNotifier<bool>(false);
+
+/// Feeds the dock's hide/show from the scroll of whatever it wraps.
+///
+/// A small threshold (24 px of travel in one direction) keeps a jittery finger or a bounce from
+/// flickering the bar; reaching the top always brings it back, and a nested list never drives it
+/// (only depth 0), so a horizontal story row or a comment sheet inside a post cannot hide the bar.
+class DockScrollWatcher extends StatefulWidget {
+  final Widget child;
+  const DockScrollWatcher({super.key, required this.child});
+
+  @override
+  State<DockScrollWatcher> createState() => _DockScrollWatcherState();
+}
+
+class _DockScrollWatcherState extends State<DockScrollWatcher> {
+  static const double threshold = 24;
+  double _carry = 0;
+
+  void _set(bool away) {
+    if (dockScrolledAway.value != away) dockScrolledAway.value = away;
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth > 0) return false;
+    if (n is ScrollStartNotification) {
+      _carry = 0;
+      return false;
+    }
+    if (n is! ScrollUpdateNotification) return false;
+    if (n.metrics.pixels <= 0) {
+      _carry = 0;
+      _set(false);
+      return false;
+    }
+    final d = n.scrollDelta ?? 0;
+    if (d > 0 && !dockScrolledAway.value) {
+      _carry += d;
+      if (_carry >= threshold) {
+        _carry = 0;
+        _set(true);
+      }
+    } else if (d < 0 && dockScrolledAway.value) {
+      _carry -= d;
+      if (_carry >= threshold) {
+        _carry = 0;
+        _set(false);
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
+      onNotification: _onScroll, child: widget.child);
+}
+
+/// Slides the dock out of the way while [dockScrolledAway] is true, and back when it is false.
+/// It stays in the tree (so its height and the tab layout never jump) and stops taking taps while
+/// it is away.
+class DockSlide extends StatefulWidget {
+  final Widget child;
+  final Duration duration;
+  const DockSlide({super.key, required this.child, this.duration = const Duration(milliseconds: 220)});
+
+  @override
+  State<DockSlide> createState() => _DockSlideState();
+}
+
+class _DockSlideState extends State<DockSlide> {
+  @override
+  void initState() {
+    super.initState();
+    dockScrolledAway.addListener(_look);
+  }
+
+  @override
+  void dispose() {
+    dockScrolledAway.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final away = dockScrolledAway.value;
+    return AnimatedSlide(
+      key: const Key('dock_slide'),
+      offset: away ? const Offset(0, 1.4) : Offset.zero,
+      duration: widget.duration,
+      curve: Curves.easeOutCubic,
+      child: AnimatedOpacity(
+        opacity: away ? 0 : 1,
+        duration: widget.duration,
+        curve: Curves.easeOut,
+        child: IgnorePointer(ignoring: away, child: widget.child),
+      ),
     );
   }
 }
