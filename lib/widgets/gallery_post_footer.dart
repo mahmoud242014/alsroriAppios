@@ -42,28 +42,37 @@ class _GalleryPostFooterState extends State<GalleryPostFooter> {
   Future<void> _react(String type) async {
     if (_busy || _postId.isEmpty) return;
     final wasMine = _reaction;
+    final wasCount = _count;
     final remove = wasMine == type;
-    setState(() => _busy = true);
-    final outcome = await apiReactOutcome(_postId, remove: remove, reaction: type);
-    if (!mounted) return;
+    // The face and the count move now, before the request: the tap is the
+    // user's, and waiting for the round trip made it feel stuck. The server
+    // reply only decides whether this stands or is put back.
     setState(() {
-      _busy = false;
-      if (outcome == ReactOutcome.ok) {
-        if (remove) {
-          _count = _count > 0 ? _count - 1 : 0;
-          _reaction = null;
-        } else {
-          if (wasMine == null) _count += 1;
-          _reaction = type;
-        }
+      _busy = true;
+      if (remove) {
+        _count = _count > 0 ? _count - 1 : 0;
+        _reaction = null;
+      } else {
+        if (wasMine == null) _count += 1;
+        _reaction = type;
       }
     });
-    if (outcome != ReactOutcome.ok) {
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text(tr('Reaction not confirmed. Checking the post.'))));
+    final outcome = await apiReactOutcome(_postId, remove: remove, reaction: type);
+    if (!mounted) return;
+    if (outcome == ReactOutcome.ok) {
+      setState(() => _busy = false);
+      return;
     }
+    // Not confirmed: put the strip back the way it was, and say so plainly.
+    setState(() {
+      _busy = false;
+      _reaction = wasMine;
+      _count = wasCount;
+    });
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(tr('Reaction not confirmed. Checking the post.'))));
   }
 
   void _openStrip(BuildContext context, Rect anchor) {
