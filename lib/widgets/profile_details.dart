@@ -21,17 +21,32 @@ class ProfileDetails extends StatelessWidget {
     final v = about.visible;
     final rows = <Widget>[];
 
-    /* Personal details: gender, birthday and relationship, each shown only when it is visible */
-    final personal = <String>[
-      if (v.gender && a.gender.isNotEmpty) a.gender,
-      if (v.birthday && a.birthdayDate.isNotEmpty)
-        a.birthdayAge > 0 ? '${a.birthdayDate} · ${a.birthdayAge}' : a.birthdayDate,
-      if (v.relationship && a.relationshipLabel.isNotEmpty) a.relationshipLabel,
-    ];
-    if (personal.isNotEmpty) {
-      rows.add(_row(context, Icons.person_outline, tr('Personal details'), personal.join(' · '), 'personal'));
-    } else if (!v.gender || !v.birthday || !v.relationship) {
-      rows.add(_row(context, Icons.person_outline, tr('Personal details'), tr('Private'), 'personal', private: true));
+    /* Personal details as their own labelled rows, the same shape as work and education, so
+       three facts never arrive as one unlabelled run. A hidden fact carries its own mark. */
+    rows.add(Padding(
+      key: const Key('about_section_personal'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: Text(tr('Personal details'),
+          style: const TextStyle(fontWeight: FontWeight.w700)),
+    ));
+    if (v.gender && a.gender.isNotEmpty) {
+      rows.add(_row(context, Icons.wc_outlined, tr('Gender'), a.gender, 'gender'));
+    } else if (!v.gender) {
+      rows.add(_row(context, Icons.wc_outlined, tr('Gender'), tr('Private'), 'gender', private: true));
+    }
+    /* the age is labelled inside the row, so "21 November (27 سنة)" cannot read as a cut-off date */
+    final birthday = a.birthdayAge > 0
+        ? '${a.birthdayDate} (${a.birthdayAge} ${tr('age_years')})'
+        : a.birthdayDate;
+    if (v.birthday && birthday.isNotEmpty) {
+      rows.add(_row(context, Icons.cake_outlined, tr('Birthday'), birthday, 'birthday'));
+    } else if (!v.birthday) {
+      rows.add(_row(context, Icons.cake_outlined, tr('Birthday'), tr('Private'), 'birthday', private: true));
+    }
+    if (v.relationship && a.relationshipLabel.isNotEmpty) {
+      rows.add(_row(context, Icons.favorite_border, tr('Relationship'), a.relationshipLabel, 'relationship'));
+    } else if (!v.relationship) {
+      rows.add(_row(context, Icons.favorite_border, tr('Relationship'), tr('Private'), 'relationship', private: true));
     }
 
     if (v.work && (a.workTitle.isNotEmpty || a.workPlace.isNotEmpty)) {
