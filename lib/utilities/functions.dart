@@ -230,6 +230,30 @@ final Map<String, String> thumbToFull = {};
 /// The original image for a resized address; the address itself when it was never resized.
 String fullImageUrl(String url) => thumbToFull[url] ?? url;
 
+/// An image address the loader can actually fetch.
+///
+/// The site answers some fields with a full URL and others with a bare path
+/// ("content/uploads/covers/x.jpg"). A bare path has no host, so the loader fails on it and
+/// the picture simply never appears, and a viewer handed that address opens on nothing.
+/// Resolving against the site first removes that class. Anything that is not http(s) comes
+/// back empty rather than being handed on.
+String absoluteImageUrl(String raw) {
+  final v = raw.trim();
+  if (v.isEmpty) return '';
+  final parsed = Uri.tryParse(v);
+  if (parsed == null) return '';
+  if (parsed.hasScheme) {
+    return (parsed.scheme == 'http' || parsed.scheme == 'https') ? parsed.toString() : '';
+  }
+  final base = Uri.parse(config.apiURL);
+  final resolved = v.startsWith('/') ? base.resolve(v) : base.resolve('/$v');
+  return resolved.toString();
+}
+
+/// The address to hand to an image widget or a viewer: the original for a resized one,
+/// resolved against the site when the site gave a bare path.
+String imageToOpen(String raw) => absoluteImageUrl(fullImageUrl(raw));
+
 /// A playable video URI from a payload value, or null when the value cannot be played.
 ///
 /// The site can hand back a path ("content/uploads/videos/x.mp4") as well as a full URL. A relative
