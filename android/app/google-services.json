@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "814933263679",
+    "project_id": "alsrori-8c4ec",
+    "storage_bucket": "alsrori-8c4ec.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:814933263679:android:75288becae975863423f8a",
+        "android_client_info": {
+          "package_name": "site.alsrori.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtyWA_t62rgYTIjQIa7CnFJQm5Cf894vQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
