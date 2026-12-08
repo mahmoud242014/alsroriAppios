@@ -14,6 +14,7 @@ import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/story_from_notification.dart';
 import '../../utilities/notification_target.dart';
+import '../../widgets/brand_logo.dart';
 import '../../widgets/site_page_view.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
@@ -153,6 +154,52 @@ NotifStyle notificationStyle(Map n) {
       return const NotifStyle(Icons.notifications, Color(0xFF6A7380));
   }
 }
+
+/// Actions the site sends as itself rather than from a person. Their rows carry no picture, so
+/// the list drew a bare circle where the avatar goes; the Alsrori mark belongs there instead,
+/// with the same type badge beside it.
+const systemNotifActions = <String>{
+  'wallet_pin_reset_approved',
+  'wallet_pin_reset_declined',
+  'wallet_withdrawal_approved',
+  'wallet_withdrawal_declined',
+  'points_withdrawal_approved',
+  'points_withdrawal_declined',
+  'ads_campaign_approved',
+  'ads_campaign_declined',
+  'ads_campaign_pending',
+  'verification_request_approved',
+  'verification_request_declined',
+  'market_order',
+  'market_order_status',
+  'support_ticket_updated',
+  'support_ticket_replied',
+  'video_converted',
+  'video_converting',
+};
+
+/// The site's own sender names, for a system row whose action the app does not list yet.
+const _systemNames = <String>{
+  'system message',
+  'system',
+  'رسالة النظام',
+  'النظام',
+};
+
+/// True when a notification came from the site itself: no picture and either a system action or
+/// the site's own sender name. A person with no avatar keeps the plain circle, because the mark
+/// would name the wrong sender.
+bool isSystemNotification(Map n) {
+  final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString().trim();
+  if (pic.isNotEmpty) return false;
+  final a = (n['action'] ?? '').toString().trim();
+  if (systemNotifActions.contains(a)) return true;
+  return _systemNames.contains((n['name'] ?? '').toString().trim().toLowerCase());
+}
+
+/// The circle a system row wears: the same wordmark the waiting card uses, on the card's own
+/// dark ground, so it reads as the site speaking and not as a person.
+const Color kSystemAvatarGround = Color(0xFF111A2E);
 
 /// The filter row above the list, in the site's own order.
 const notifFilters = <String>[
@@ -319,13 +366,24 @@ class _NotificationRow extends StatelessWidget {
     final pic = (n['user_picture'] ?? n['page_picture'] ?? '').toString();
     final primary = theme.colorScheme.primary;
     final base = theme.textTheme.bodyMedium?.color;
-    final avatar = imageBuilder != null
-        ? imageBuilder!(pic, 56)
-        : CircleAvatar(
+    final system = isSystemNotification(n);
+    final avatar = system
+        ? CircleAvatar(
+            key: const Key('system_notif_avatar'),
             radius: 28,
-            backgroundImage: pic.isEmpty
-                ? null
-                : CachedNetworkImageProvider(pic, maxWidth: 192));
+            backgroundColor: kSystemAvatarGround,
+            child: const Padding(
+              padding: EdgeInsets.all(9),
+              child: BrandLogo(),
+            ),
+          )
+        : imageBuilder != null
+            ? imageBuilder!(pic, 56)
+            : CircleAvatar(
+                radius: 28,
+                backgroundImage: pic.isEmpty
+                    ? null
+                    : CachedNetworkImageProvider(pic, maxWidth: 192));
     return Material(
       color: unread ? primary.withValues(alpha: 0.10) : Colors.transparent,
       child: InkWell(
