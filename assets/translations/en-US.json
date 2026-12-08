@@ -946,5 +946,8 @@
   "Personal details": "Personal details",
   "Birthday": "Birthday",
   "age_years": "age_years",
-  "Add account": "Add account"
+  "Add account": "Add account",
+  "Notifications on this device": "Notifications on this device",
+  "Notifications are off. Tap to open your phone settings and turn them on.": "Notifications are off. Tap to open your phone settings and turn them on.",
+  "Checking": "Checking"
 }
