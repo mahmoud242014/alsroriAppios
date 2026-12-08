@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../utilities/profile_about.dart';
+import 'in_app_link.dart';
 
 /// The profile's details block: counts, the four detail rows, and the friends grid. Everything here
 /// comes from the site's about route. A section the viewer may not see says "Private" instead of
@@ -71,7 +72,12 @@ class ProfileDetails extends StatelessWidget {
     }
 
     if (v.website && a.website.isNotEmpty) {
-      rows.add(_row(context, Icons.link, tr('Links'), a.website, 'links'));
+      final site = _linkTarget(a.website);
+      rows.add(_row(context, Icons.link, tr('Links'), a.website, 'links',
+          link: site,
+          valueWidget: site == null
+              ? null
+              : _linkText(context, _shownLink(a.website), site, key: 'about_links_value')));
     } else if (!v.website) {
       rows.add(_row(context, Icons.link, tr('Links'), tr('Private'), 'links', private: true));
     }
@@ -80,7 +86,29 @@ class ProfileDetails extends StatelessWidget {
       for (final e in a.social.entries) '${e.key}: ${e.value}',
     ];
     if (v.social && social.isNotEmpty) {
-      rows.add(_row(context, Icons.alternate_email, tr('Contact info'), social.join(' · '), 'contact'));
+      /* Each way of reaching him gets its own full-width line: a stored link opens inside
+         the app, a handle that is not a link stays plain text rather than pretending to be
+         one. Full width keeps a handle like facebook.com/alsrori from being cut off. */
+      final color = Theme.of(context).colorScheme.outline;
+      rows.add(Padding(
+        key: const Key('about_row_contact'),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.alternate_email, size: 20, color: color),
+            const SizedBox(width: 10),
+            Text('${tr('Contact info')}:', style: const TextStyle(fontWeight: FontWeight.w600)),
+          ]),
+          for (final e in a.social.entries)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 30, top: 4),
+              child: _linkTarget(e.value) != null
+                  ? _linkText(context, '${e.key}: ${_shownLink(e.value)}', _linkTarget(e.value)!,
+                      key: 'about_contact_${e.key}')
+                  : Text('${e.key}: ${e.value}', key: Key('about_contact_${e.key}_plain')),
+            ),
+        ]),
+      ));
     } else if (!v.social) {
       rows.add(_row(context, Icons.alternate_email, tr('Contact info'), tr('Private'), 'contact', private: true));
     }
@@ -120,8 +148,8 @@ class ProfileDetails extends StatelessWidget {
       );
 
   Widget _row(BuildContext context, IconData icon, String label, String value, String key,
-      {bool private = false}) {
-    return Padding(
+      {bool private = false, String? link, Widget? valueWidget}) {
+    final row = Padding(
       key: Key('about_row_$key'),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -145,8 +173,51 @@ class ProfileDetails extends StatelessWidget {
                     ),
                   ),
                 ])
-              : Text(value, key: Key('about_value_$key')),
+              : (valueWidget ?? Text(value, key: Key('about_value_$key'))),
         ),
+      ]),
+    );
+    if (link == null) return row;
+    /* the whole row is the tap target for a single link, not just its text */
+    return InkWell(
+      key: Key('about_row_${key}_tap'),
+      onTap: () => openInApp(context, link),
+      child: row,
+    );
+  }
+
+  /// A value as something the in-app viewer can open, or null when it is not a link.
+  /// A stored host without a scheme gets https, and anything with a space is left alone.
+  String? _linkTarget(String raw) {
+    final v = raw.trim();
+    if (v.isEmpty || v.contains(' ')) return null;
+    final withScheme =
+        (v.startsWith('http://') || v.startsWith('https://')) ? v : 'https://$v';
+    if (!isWebTarget(withScheme)) return null;
+    /* a bare word is a handle, not a host: a host needs at least one dot and a real suffix,
+       so "alsrori_tg" stays plain text while "alsrori.com" opens */
+    final host = Uri.parse(withScheme).host.toLowerCase();
+    final shape = RegExp(r'^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$');
+    return shape.hasMatch(host) ? withScheme : null;
+  }
+
+  /// What a link reads as on the row: the scheme is dropped so the handle stays visible.
+  String _shownLink(String raw) => raw.trim().replaceFirst(RegExp(r'^https?://'), '');
+
+  Widget _linkText(BuildContext context, String text, String url, {required String key}) {
+    final color = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      key: Key(key),
+      onTap: () => openInApp(context, url),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: color, decoration: TextDecoration.underline)),
+        ),
+        const SizedBox(width: 4),
+        Icon(Icons.open_in_new, size: 14, color: color),
       ]),
     );
   }
