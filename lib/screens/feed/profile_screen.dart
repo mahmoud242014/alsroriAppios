@@ -20,10 +20,19 @@ import 'story_viewer_screen.dart';
 import 'new_highlight_screen.dart';
 import '../../utilities/story_highlights.dart';
 import '../../widgets/profile_highlights.dart';
+import '../../widgets/photo_gallery.dart';
 import '../../widgets/account_switcher.dart';
 import '../../widgets/profile_details.dart';
 import '../../utilities/profile_about.dart';
 import '../../modals/report_modal.dart';
+
+/// The original address behind a possibly resized profile image. The site's own `<key>_full`
+/// wins when it sent one; otherwise the thumb -> original map filled by [useThumbs] is asked, so
+/// the full-screen viewer shows the real picture rather than the resized copy drawn on the header.
+String profileImageFull(Map p, String key, String value) {
+  final f = (p['${key}_full'] ?? '').toString();
+  return f.isNotEmpty ? f : fullImageUrl(value);
+}
 
 /// The user map the conversation header needs, built from a feed/profile payload. Every field the
 /// header reads is a non-null string; nothing is invented (no last seen when the profile has none).
@@ -89,7 +98,13 @@ const profileTabs = <(String, String)>[
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final String username;
-  const ProfileScreen({super.key, required this.username});
+
+  /// Test seam: a render test draws local bytes here instead of fetching the site's images.
+  /// Production passes nothing and the cached network providers are used.
+  final ImageProvider Function(String url)? imageProvider;
+
+  const ProfileScreen(
+      {super.key, required this.username, this.imageProvider});
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -132,6 +147,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   /// Set once the profile is loaded and it is not the viewer's own.
   Map<String, dynamic>? _otherUserProfile;
+
+  /// Opens one image full screen in the app's own viewer (pinch zoom, page counter).
+  void _openPhoto(String url) {
+    if (url.trim().isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => PhotoGalleryScreen(urls: [url], initialIndex: 0)));
+  }
 
   bool _blocking = false;
 
@@ -494,6 +516,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ];
           final hasMorePosts = _postsMore ?? (data['has_more'] == true);
           final cover = p['user_cover']?.toString() ?? '';
+          final pic = p['user_picture']?.toString() ?? '';
           final mine = isTrue(p['is_me']) || _friendship == 'me';
           final bio = (p['user_biography'] ?? '').toString();
           /* header is one item; posts build lazily so a long history does not
@@ -526,8 +549,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .surfaceContainerHighest)
-                            : CachedNetworkImage(
-                                imageUrl: cover, fit: BoxFit.cover),
+                            : GestureDetector(
+                                key: const ValueKey('profile-cover-tap'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _openPhoto(
+                                    profileImageFull(p, 'user_cover', cover)),
+                                child: widget.imageProvider != null
+                                    ? Image(
+                                        image: widget.imageProvider!(cover),
+                                        fit: BoxFit.cover)
+                                    : CachedNetworkImage(
+                                        imageUrl: cover, fit: BoxFit.cover),
+                              ),
                       ),
                       if (mine)
                         PositionedDirectional(
@@ -552,18 +585,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            CircleAvatar(
-                              radius: 48,
-                              backgroundColor:
-                                  Theme.of(context).scaffoldBackgroundColor,
+                            GestureDetector(
+                              key: const ValueKey('profile-avatar-tap'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: pic.isEmpty
+                                  ? null
+                                  : () => _openPhoto(
+                                      profileImageFull(p, 'user_picture', pic)),
                               child: CircleAvatar(
-                                radius: 44,
-                                backgroundImage:
-                                    (p['user_picture'] ?? '').toString().isEmpty
-                                        ? null
-                                        : CachedNetworkImageProvider(
-                                            p['user_picture'].toString(),
-                                            maxWidth: 192),
+                                radius: 48,
+                                backgroundColor:
+                                    Theme.of(context).scaffoldBackgroundColor,
+                                child: CircleAvatar(
+                                  radius: 44,
+                                  backgroundImage: pic.isEmpty
+                                      ? null
+                                      : (widget.imageProvider?.call(pic) ??
+                                          CachedNetworkImageProvider(pic,
+                                              maxWidth: 192)),
+                                ),
                               ),
                             ),
                             if (mine)
@@ -810,8 +850,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 radius: 18,
                 backgroundImage: (p['user_picture'] ?? '').toString().isEmpty
                     ? null
-                    : CachedNetworkImageProvider(p['user_picture'].toString(),
-                        maxWidth: 96),
+                    : (widget.imageProvider
+                            ?.call(p['user_picture'].toString()) ??
+                        CachedNetworkImageProvider(p['user_picture'].toString(),
+                            maxWidth: 96)),
               ),
               const SizedBox(width: 10),
               Expanded(
