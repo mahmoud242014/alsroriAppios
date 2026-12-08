@@ -31,7 +31,7 @@ import '../../modals/report_modal.dart';
 /// the full-screen viewer shows the real picture rather than the resized copy drawn on the header.
 String profileImageFull(Map p, String key, String value) {
   final f = (p['${key}_full'] ?? '').toString();
-  return f.isNotEmpty ? f : fullImageUrl(value);
+  return imageToOpen(f.isNotEmpty ? f : value);
 }
 
 /// The user map the conversation header needs, built from a feed/profile payload. Every field the
@@ -515,8 +515,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 .where((e) => seenIds.add((e as Map)['post_id'].toString()))
           ];
           final hasMorePosts = _postsMore ?? (data['has_more'] == true);
-          final cover = p['user_cover']?.toString() ?? '';
-          final pic = p['user_picture']?.toString() ?? '';
+          /* the site answers a bare path on some accounts and a full address on others: both
+             are resolved here so the picture draws and the viewer has something to open */
+          final cover = imageToOpen(p['user_cover']?.toString() ?? '');
+          final pic = imageToOpen(p['user_picture']?.toString() ?? '');
           final mine = isTrue(p['is_me']) || _friendship == 'me';
           final bio = (p['user_biography'] ?? '').toString();
           /* header is one item; posts build lazily so a long history does not
