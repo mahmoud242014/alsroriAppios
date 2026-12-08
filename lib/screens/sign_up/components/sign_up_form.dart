@@ -16,6 +16,9 @@ import '../../../widgets/snackbar.dart';
 import '../../../widgets/custom_field.dart';
 import '../../../modals/static_page_modal.dart';
 import '../../../utilities/phone_number.dart';
+import '../../../utilities/countries.dart';
+import '../../../utilities/country_detect.dart';
+import '../../../widgets/country_picker.dart';
 
 /// The signup call itself, replaceable in tests so the form can be driven without the network.
 Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) signUpRequest =
@@ -36,6 +39,10 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
   final usernameController = TextEditingController();
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
+
+  /// The country the phone field starts on: detected from the phone itself, and Egypt
+  /// when the phone does not name a country the site's list carries.
+  AppCountry phoneCountry = kDefaultCountry;
   final passwordController = TextEditingController();
   final birthdateController = TextEditingController();
   bool isPasswordObscure = true;
@@ -144,6 +151,7 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
   void initState() {
     super.initState();
     initSignupForm();
+    phoneCountry = detectPhoneCountry() ?? kDefaultCountry;
   }
 
   @override
@@ -241,22 +249,34 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                 // Phone: the site's own signup now requires it, so it is asked for and
                 // checked here whether or not SMS activation is on. It used to appear only
                 // when activation was by SMS.
-                TextFormField(
-                  key: const Key('signup_phone'),
-                  controller: phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: tr("Phone Number (e.g +1234567890)"),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return tr("Enter valid phone");
-                    }
-                    if (!looksLikePhone(value)) {
-                      return tr("Enter valid phone");
-                    }
-                    return null;
-                  },
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CountryPickerButton(
+                      country: phoneCountry,
+                      onChanged: (country) => setState(() => phoneCountry = country),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        key: const Key('signup_phone'),
+                        controller: phoneController,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: tr("Phone number"),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return tr("Enter valid phone");
+                          }
+                          if (!looksLikePhone(value)) {
+                            return tr("Enter valid phone");
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 20),
                 // Password
@@ -420,7 +440,7 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                           "last_name": lastNameController.text,
                           "username": usernameController.text,
                           "email": emailController.text,
-                          "phone": phoneController.text,
+                          ...signupPhoneFields(phoneCountry, phoneController.text),
                           "password": passwordController.text,
                           "gender": selectedGender,
                           "custom_user_group": selectedUserGroup,
