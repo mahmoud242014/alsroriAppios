@@ -49,6 +49,10 @@ abstract class PushService {
   /// not registered yet. Never prompts: permission is a separate, visible step.
   Future<String?> deviceId();
 
+  /// Whether the OS currently allows this app to show notifications. Never prompts, so a
+  /// settings row can say what the phone already decided.
+  Future<bool> hasPermission() async => false;
+
   /// Detaches this device from the user who is signing out.
   Future<void> signOut();
 
@@ -102,6 +106,17 @@ class OneSignalPushService implements PushService {
       return await OneSignal.Notifications.permission;
     } catch (e) {
       debugPrint('push: permission failed: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> hasPermission() async {
+    if (!_started) return false;
+    try {
+      return await OneSignal.Notifications.permission;
+    } catch (e) {
+      debugPrint('push: permission read failed: $e');
       return false;
     }
   }
