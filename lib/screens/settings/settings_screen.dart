@@ -13,6 +13,7 @@ import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/accounts.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/push/push_registration.dart';
 import '../../utilities/push/push_service.dart';
 import '../../widgets/account_switcher.dart';
 import '../../widgets/site_page_view.dart' show openSitePage;
@@ -370,29 +371,62 @@ class _BodyState extends ConsumerState<_Body> {
   }
 }
 
-/// Whether the phone lets this app notify him, with a way to change it. The app used to ask once
-/// and then say nothing if the answer was no, so a refused permission looked exactly like a
+/// Whether the phone lets this app notify him, and whether the site actually holds this device's
+/// push id, with a way to change either. The app used to ask once, write the id once, and say
+/// nothing when either failed, so a refused permission or a dropped write looked exactly like a
 /// feature that does not exist.
-class _NotificationPermissionRow extends StatefulWidget {
+class _NotificationPermissionRow extends ConsumerStatefulWidget {
   const _NotificationPermissionRow();
 
   @override
-  State<_NotificationPermissionRow> createState() =>
+  ConsumerState<_NotificationPermissionRow> createState() =>
       _NotificationPermissionRowState();
 }
 
-class _NotificationPermissionRowState extends State<_NotificationPermissionRow> {
+class _NotificationPermissionRowState
+    extends ConsumerState<_NotificationPermissionRow> {
   bool? _on;
+  bool _retrying = false;
 
   @override
   void initState() {
     super.initState();
     _read();
+    pushRegistrationState.addListener(_rebuild);
+  }
+
+  @override
+  void dispose() {
+    pushRegistrationState.removeListener(_rebuild);
+    super.dispose();
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _read() async {
     final on = await pushPermissionGranted();
     if (mounted) setState(() => _on = on);
+  }
+
+  /// Writes the device id to the site again, so a write that failed earlier is not lost.
+  Future<void> _retry() async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    try {
+      final id = await getOneSignalId(askPermission: false);
+      if (id != null && id.isNotEmpty) {
+        final stored = await sendPushIdToSite(id);
+        if (stored && mounted) {
+          ref
+              .read(userProvider.notifier)
+              .update('session_onesignal_user_id', id);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
   }
 
   @override
@@ -401,30 +435,46 @@ class _NotificationPermissionRowState extends State<_NotificationPermissionRow> 
     final ink = theme.colorScheme.onSurface;
     final on = _on;
     final off = on == false;
+    final notStored =
+        on == true && pushRegistrationState.value == PushRegistrationState.failed;
     final red = Colors.red.shade400;
+    final String line = on == null
+        ? tr('Checking')
+        : off
+            ? tr('Notifications are off. Tap to open your phone settings and turn them on.')
+            : notStored
+                ? tr('The site does not have this device yet. Tap to try again.')
+                : tr('On');
     return ListTile(
       key: const Key('row_device_notifications'),
       dense: true,
       leading: Icon(
           off
               ? Icons.notifications_off_outlined
-              : Icons.notifications_active_outlined,
-          color: off ? red : ink),
+              : notStored
+                  ? Icons.notifications_paused_outlined
+                  : Icons.notifications_active_outlined,
+          color: off || notStored ? red : ink),
       title: Text(tr('Notifications on this device'),
           style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
-      subtitle: Text(
-        on == null
-            ? tr('Checking')
-            : off
-                ? tr('Notifications are off. Tap to open your phone settings and turn them on.')
-                : tr('On'),
-        style: TextStyle(
-            color: off ? red : theme.colorScheme.outline, fontSize: 12),
-      ),
-      trailing: const Icon(Icons.chevron_right, size: 20),
+      subtitle: Text(line,
+          style: TextStyle(
+              color: off || notStored ? red : theme.colorScheme.outline,
+              fontSize: 12)),
+      trailing: _retrying
+          ? const SizedBox(
+              width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.chevron_right, size: 20),
       onTap: () async {
-        await openNotificationSettings();
-        await _read();
+        if (off) {
+          await openNotificationSettings();
+          await _read();
+        } else if (notStored) {
+          await _retry();
+        } else {
+          await openNotificationSettings();
+          await _read();
+        }
       },
     );
   }
