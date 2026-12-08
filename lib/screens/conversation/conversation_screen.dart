@@ -77,6 +77,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   final scrollController = ScrollController();
   Timer? heartbeatTimer;
   Map<String, dynamic> conversation = {};
+
+  /// What he just sent, drawn before the server answers. The server's own
+  /// message replaces the row when it arrives.
+  final List<Map<String, dynamic>> _pending = [];
   bool isRecipientsTyping = false;
   String isRecipientsTypingName = '';
   bool isRecipientsSeen = false;
@@ -605,7 +609,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             children: [
               // Messages
               Expanded(
-                child: (conversation.isEmpty)
+                child: (conversation.isEmpty && _pending.isEmpty)
                     ? ListView.builder(
                         reverse: true,
                         itemCount: 0,
@@ -618,9 +622,23 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                         padding: EdgeInsets.only(bottom: 20),
                         reverse: true,
                         itemCount: conversation['messages'].length +
+                            _pending.length +
                             (isLoading && hasMore ? 1 : 0),
                         itemBuilder: (context, index) {
-                          if (index == conversation['messages'].length) {
+                          /* What he just sent, drawn before the server answers:
+                             newest first, so it sits at the bottom of the thread. */
+                          if (index < _pending.length) {
+                            final pending = _pending[_pending.length - 1 - index];
+                            return ChatMessage(
+                              key: ValueKey<String>(pending['message_id']),
+                              message: pending,
+                              isCurrentUser: true,
+                              isMultipleRecipients: false,
+                              onReact: (_) {},
+                            );
+                          }
+                          if (index ==
+                              _pending.length + conversation['messages'].length) {
                             return Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(8.0),
@@ -628,8 +646,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                               ),
                             );
                           }
-                          final message = conversation['messages']
-                              [conversation['messages'].length - 1 - index];
+                          final message = conversation['messages'][
+                              conversation['messages'].length -
+                                  1 -
+                                  (index - _pending.length)];
                           return ChatMessage(
                             key: ValueKey<String>(message['message_id']),
                             message: message,
@@ -709,6 +729,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                 conversation: conversation as Map<String, dynamic>?,
                 user: widget.user,
                 onCheckDelivery: chatHeartbeat,
+                onPendingMessage: (message) {
+                  if (!mounted) return;
+                  setState(() => _pending.add(message));
+                },
+                onPendingResolved: (localId, real) {
+                  if (!mounted) return;
+                  setState(() => _pending
+                      .removeWhere((p) => p['message_id'] == localId));
+                },
                 onNewMessage: (data) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) _refreshGate.request();
