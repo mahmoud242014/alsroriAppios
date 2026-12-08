@@ -474,7 +474,9 @@ Future<void> openNotification(
       }
       /* A reaction to a highlight is not in the tray, but the highlight still holds the story. */
       final inHighlight = await highlightForStory(
-          storyId: t.id, ownerId: storyNotificationOwner(n));
+          storyId: storyNotificationStoryId(n),
+          mediaId: storyNotificationMediaId(n),
+          ownerId: storyNotificationOwner(n));
       if (!context.mounted) return;
       if (inHighlight != null) {
         context.router
