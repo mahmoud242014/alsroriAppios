@@ -14,6 +14,7 @@ import '../screens/feed/reactors_sheet.dart';
 import '../screens/feed/reels_screen.dart';
 import '../screens/feed/videos_screen.dart' show WatchScreen;
 import '../utilities/functions.dart';
+import '../utilities/post_pattern.dart';
 import 'feed_video_preview.dart';
 import 'photo_grid.dart';
 import 'post_engagement.dart';
@@ -239,6 +240,13 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   @override
   void initState() {
+    /* a colored post may arrive before the composer was ever opened, so the pattern list is
+       read once here; until it lands the post draws as its text, then repaints with its background */
+    if (postPatternId(widget.post) > 0 && postPatterns.isEmpty) {
+      ensurePostPatterns().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
     super.initState();
     _syncFromPost();
     _syncMeta();
@@ -413,15 +421,20 @@ class _PostCardState extends ConsumerState<PostCard> {
             ),
           ),
           if (text.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text(text,
-                  style: (photos.isEmpty &&
-                          text.length <= 85 &&
-                          !text.contains('\n'))
-                      ? const TextStyle(fontSize: 22, height: 1.3)
-                      : const TextStyle(fontSize: 15.5, height: 1.35)),
-            ),
+            /* a colored post keeps its background: the site stores the pattern with the post,
+               and drawing the text alone is what made it look like a plain post */
+            if (postPatternOf(post) != null)
+              ColoredPostBody(pattern: postPatternOf(post)!, text: text)
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Text(text,
+                    style: (photos.isEmpty &&
+                            text.length <= 85 &&
+                            !text.contains('\n'))
+                        ? const TextStyle(fontSize: 22, height: 1.3)
+                        : const TextStyle(fontSize: 15.5, height: 1.35)),
+              ),
           if (post['post_type'] == 'shared')
             /* A share carries the original post in `origin` (absolute URLs);
                without it the card showed only the sharer's line. The site
