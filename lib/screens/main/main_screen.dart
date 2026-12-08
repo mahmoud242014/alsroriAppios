@@ -15,6 +15,7 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 //import '../../providers/socket_provider.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/push/push_registration.dart';
 import '../../utilities/push/push_service.dart';
 import '../../providers/feed_provider.dart';
 import '../../utilities/notification_seen.dart';
@@ -140,15 +141,14 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   // API Call: sendOneSignalId
   Future<void> sendOneSignalId(String id) async {
     if (ref.read(userProvider).isEmpty) return;
-    if (ref.read(userProvider)['session_onesignal_user_id'] == id) return;
-    final response = await sendAPIRequest(
-      'user/onesignal',
-      method: 'POST',
-      body: {
-        'onesignal_id': id,
-      },
-    );
-    if (response['statusCode'] == 200) {
+    if (ref.read(userProvider)['session_onesignal_user_id'] == id) {
+      pushRegistrationState.value = PushRegistrationState.sent;
+      return;
+    }
+    /* retried, and the outcome recorded: a write that fails quietly is a site that never sends
+       anything while the phone looks fine */
+    final stored = await sendPushIdToSite(id);
+    if (stored) {
       ref
           .read(userProvider.notifier)
           .update('session_onesignal_user_id', id);
