@@ -295,6 +295,7 @@ class _BodyState extends ConsumerState<_Body> {
               row(Icons.tune_outlined, tr('My settings'), () => _push(const MySettingsScreen())),
               row(Icons.lock_outline, tr('Privacy'), () => _push(const PrivacySettingsScreen()), key: 'row_privacy'),
               row(Icons.notifications_outlined, tr('Notifications'), () => _push(const NotificationsSettingsScreen()), key: 'row_notifications'),
+              const _NotificationPermissionRow(),
               row(Icons.language, tr('Language'), () => context.router.push(const SettingsLanguagesRoute())),
               row(Icons.brightness_6_outlined, tr('Appearance'), () => context.router.push(const SettingsThemeRoute())),
               row(Icons.block, tr('Blocking'), () => context.router.push(const SettingsBlockingRoute())),
@@ -365,6 +366,66 @@ class _BodyState extends ConsumerState<_Body> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Whether the phone lets this app notify him, with a way to change it. The app used to ask once
+/// and then say nothing if the answer was no, so a refused permission looked exactly like a
+/// feature that does not exist.
+class _NotificationPermissionRow extends StatefulWidget {
+  const _NotificationPermissionRow();
+
+  @override
+  State<_NotificationPermissionRow> createState() =>
+      _NotificationPermissionRowState();
+}
+
+class _NotificationPermissionRowState extends State<_NotificationPermissionRow> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  Future<void> _read() async {
+    final on = await pushPermissionGranted();
+    if (mounted) setState(() => _on = on);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ink = theme.colorScheme.onSurface;
+    final on = _on;
+    final off = on == false;
+    final red = Colors.red.shade400;
+    return ListTile(
+      key: const Key('row_device_notifications'),
+      dense: true,
+      leading: Icon(
+          off
+              ? Icons.notifications_off_outlined
+              : Icons.notifications_active_outlined,
+          color: off ? red : ink),
+      title: Text(tr('Notifications on this device'),
+          style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
+      subtitle: Text(
+        on == null
+            ? tr('Checking')
+            : off
+                ? tr('Notifications are off. Tap to open your phone settings and turn them on.')
+                : tr('On'),
+        style: TextStyle(
+            color: off ? red : theme.colorScheme.outline, fontSize: 12),
+      ),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: () async {
+        await openNotificationSettings();
+        await _read();
+      },
     );
   }
 }
