@@ -13,6 +13,7 @@ import '../../../utilities/voice_recorder.dart';
 import '../../../widgets/snackbar.dart';
 import '../../../widgets/stickers.dart';
 import '../../../widgets/timer.dart';
+import '../../feed/wallet_actions.dart' show openSendMoneyTo, transferClosed;
 
 /// POST chat/message. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
@@ -47,6 +48,11 @@ class ChatComposer extends ConsumerStatefulWidget {
   /// null when the send failed or its outcome is unknown and the row must go.
   final Function(String localId, Map<String, dynamic>? real)? onPendingResolved;
 
+  /// Who a transfer started from this conversation would go to. Null in a group, or when
+  /// the conversation does not name a single user: the money control is then not shown at
+  /// all rather than guessing a recipient.
+  final Map<String, dynamic>? moneyRecipient;
+
   const ChatComposer({
     super.key,
     this.conversationId,
@@ -58,6 +64,7 @@ class ChatComposer extends ConsumerStatefulWidget {
     this.onCheckDelivery,
     this.onPendingMessage,
     this.onPendingResolved,
+    this.moneyRecipient,
   });
 
   @override
@@ -85,6 +92,15 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     loadStickers().then((l) {
       if (mounted && l != null && l.isNotEmpty) setState(() => _stickers = l);
     });
+    if (widget.moneyRecipient != null) _loadMoneySwitch();
+  }
+
+  /* Send money is offered only when the site's own switch says app transfers are on; an
+     unreadable answer counts as off, the same rule the wallet tab uses. */
+  bool _moneyOn = false;
+  Future<void> _loadMoneySwitch() async {
+    final closed = await transferClosed();
+    if (mounted) setState(() => _moneyOn = !closed);
   }
 
   /* A sticker goes into the text as its raw token; the site sends the message raw and the
@@ -530,6 +546,18 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                     ),
                   ),
                 ),
+                /* Send money to the person in this conversation. It opens the app's
+                   existing transfer flow with the recipient already chosen; the flow
+                   keeps its own PIN, amount and closed-transfer checks. */
+                if (widget.moneyRecipient != null && _moneyOn)
+                  IconButton(
+                    key: const Key('chat_money'),
+                    tooltip: tr('Send money'),
+                    onPressed: () =>
+                        openSendMoneyTo(context, widget.moneyRecipient!),
+                    icon: Icon(Icons.attach_money_rounded,
+                        color: xPrimaryColor),
+                  ),
                 /* Send Message Button */
                 if (isTyping || imageUrl.isNotEmpty || videoUrl.isNotEmpty)
                   IconButton(
