@@ -12,6 +12,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 import '../../providers/feed_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/story_from_notification.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/site_page_view.dart';
 import '../../widgets/tab_navigator.dart';
@@ -470,6 +471,15 @@ Future<void> openNotification(
           context.router.push(StoryViewerRoute(initialGroup: i, groups: data));
           return;
         }
+      }
+      /* A reaction to a highlight is not in the tray, but the highlight still holds the story. */
+      final inHighlight = await highlightForStory(
+          storyId: t.id, ownerId: storyNotificationOwner(n));
+      if (!context.mounted) return;
+      if (inHighlight != null) {
+        context.router
+            .push(StoryViewerRoute(initialGroup: 0, groups: [inHighlight.group]));
+        return;
       }
       say('This story is no longer available');
       return;
