@@ -10,6 +10,7 @@ import 'profile_screen.dart';
 import 'space_screen.dart';
 import '../../widgets/post_engagement.dart' show decodeHtml;
 import 'explore_screen.dart' show stripTags;
+import '../../widgets/family_badge.dart';
 
 /// Site-wide search over GET /feed/search (read-only). Tabs follow the server's own `tab` switch in
 /// the search trait: users, posts, pages, groups, events, blogs, plus hashtags (contract C:
@@ -321,7 +322,14 @@ class _SiteSearchScreenState extends State<SiteSearchScreen> with SingleTickerPr
           leading: CircleAvatar(backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192)),
           title: Row(children: [
             Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            if (tab == 'users' && isTrue(i['user_verified'])) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Icon(Icons.verified, size: 16, color: Color(0xFF1877F2))),
+            if (tab == 'users' && (isTrue(i['user_verified']) || familyFlagOf(i)))
+              Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 4),
+                  child: VerifiedMarks(
+                      verified: isTrue(i['user_verified']),
+                      family: familyFlagOf(i),
+                      size: 16,
+                      color: const Color(0xFF1877F2))),
           ]),
           subtitle: sub.isEmpty ? null : Text(sub, maxLines: tab == 'posts' || tab == 'blogs' ? 2 : 1, overflow: TextOverflow.ellipsis),
           /* people open their profile, posts and blogs open the post screen, pages/groups/events open SpaceScreen (GET feed/space, the site applies its privacy rules); any of them only with a usable id */

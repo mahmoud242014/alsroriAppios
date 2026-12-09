@@ -14,6 +14,7 @@ import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import 'profile_screen.dart';
 import 'reels_screen.dart';
+import '../../widgets/family_badge.dart';
 
 /// Watch: browsable list of video posts (feed/posts?filter=video), with a
 /// Reels shortcut. Tapping a video opens the native player page.
@@ -361,9 +362,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 child: Text((post['post_author_name'] ?? '').toString(),
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600))),
-            if (isTrue(post['post_author_verified'])) ...[
+            if (isTrue(post['post_author_verified']) ||
+                familyFlagOf(post)) ...[
               const SizedBox(width: 4),
-              const Icon(Icons.verified, size: 14, color: Color(0xFF1877F2)),
+              VerifiedMarks(
+                  verified: isTrue(post['post_author_verified']),
+                  family: familyFlagOf(post),
+                  size: 14,
+                  color: const Color(0xFF1877F2)),
             ],
           ]),
           subtitle: Text('${post['views'] ?? 0} ${tr('views')}'),

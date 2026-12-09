@@ -27,6 +27,7 @@ import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
 import '../../widgets/tab_navigator.dart'
     show HidesDock, homeFullScreen, homeNavigatorKey, mediaRouteOnScreen;
+import '../../widgets/family_badge.dart';
 
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
 /// (the outgoing one is paused), tap to pause, mute toggle, like / comment /
@@ -1000,10 +1001,14 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                         fontSize: 15)),
-                if (isTrue(post['post_author_verified'])) ...[
+                if (isTrue(post['post_author_verified']) ||
+                    familyFlagOf(post)) ...[
                   const SizedBox(width: 4),
-                  const Icon(Icons.verified,
-                      size: 15, color: Color(0xFF1877F2)),
+                  VerifiedMarks(
+                      verified: isTrue(post['post_author_verified']),
+                      family: familyFlagOf(post),
+                      size: 15,
+                      color: const Color(0xFF1877F2)),
                 ],
                 if (ago.isNotEmpty) ...[
                   const SizedBox(width: 6),

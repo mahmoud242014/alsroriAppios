@@ -25,6 +25,7 @@ import '../../widgets/account_switcher.dart';
 import '../../widgets/profile_details.dart';
 import '../../utilities/profile_about.dart';
 import '../../modals/report_modal.dart';
+import '../../widgets/family_badge.dart';
 
 /// The original address behind a possibly resized profile image. The site's own `<key>_full`
 /// wins when it sent one; otherwise the thumb -> original map filled by [useThumbs] is asked, so
@@ -647,11 +648,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               fontSize: 22, fontWeight: FontWeight.bold),
                         ),
                       ),
-                      if (isTrue(p['user_verified']))
-                        const Padding(
-                          padding: EdgeInsets.only(left: 6),
-                          child: Icon(Icons.verified,
-                              size: 20, color: Color(0xFF1877F2)),
+                      if (isTrue(p['user_verified']) || familyFlagOf(p))
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: VerifiedMarks(
+                              verified: isTrue(p['user_verified']),
+                              family: familyFlagOf(p),
+                              size: 20,
+                              color: const Color(0xFF1877F2)),
                         ),
                       if (_about != null)
                         IconButton(

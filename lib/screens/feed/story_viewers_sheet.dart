@@ -7,6 +7,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/story_viewer_reaction.dart';
 import '../../widgets/reaction_strip.dart' show reactionFace;
+import '../../widgets/family_badge.dart';
 
 /// Bottom sheet listing who viewed one story media item.
 ///
@@ -137,9 +138,14 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              if (viewer['user_verified'] == true) ...[
+                              if (viewer['user_verified'] == true ||
+                                  familyFlagOf(viewer)) ...[
                                 const SizedBox(width: 4),
-                                const Icon(Icons.verified, color: Colors.blue, size: 15),
+                                VerifiedMarks(
+                                    verified: viewer['user_verified'] == true,
+                                    family: familyFlagOf(viewer),
+                                    size: 15,
+                                    color: Colors.blue),
                               ],
                               /* the reaction sits beside the name, where he looked for it, and
                                  only when the row actually carries one */
