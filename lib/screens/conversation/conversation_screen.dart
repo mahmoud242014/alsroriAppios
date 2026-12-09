@@ -22,6 +22,7 @@ import 'reaction_action.dart';
 import '../../utilities/load_state.dart';
 import '../../utilities/timeago_locale/timeago_locale.dart';
 import '../../widgets/error.dart';
+import '../../widgets/family_badge.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile_avatars_overlapping.dart';
@@ -525,10 +526,31 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              decodeHtmlEntities(widget.user!['user_fullname']),
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    decodeHtmlEntities(
+                                        widget.user!['user_fullname']),
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                /* the family badge and the blue tick, beside the name, the
+                                   way the site draws them */
+                                if (isTrue(widget.user!['user_verified']) ||
+                                    familyFlagOf(widget.user!)) ...[
+                                  const SizedBox(width: 4),
+                                  VerifiedMarks(
+                                      verified: isTrue(
+                                          widget.user!['user_verified']),
+                                      family: familyFlagOf(widget.user!),
+                                      size: 15),
+                                ],
+                              ],
                             ),
                             Text(
                               (isTrue(widget.user!['user_is_online']))
@@ -564,10 +586,31 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              conversation['name'],
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '${conversation['name'] ?? ''}',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                /* a group has no single person to mark, so the marks only
+                                   appear on a one-to-one conversation */
+                                if (!isTrue(conversation['multiple_recipients']) &&
+                                    (isTrue(conversation['user_verified']) ||
+                                        familyFlagOf(conversation))) ...[
+                                  const SizedBox(width: 4),
+                                  VerifiedMarks(
+                                      verified:
+                                          isTrue(conversation['user_verified']),
+                                      family: familyFlagOf(conversation),
+                                      size: 15),
+                                ],
+                              ],
                             ),
                             (!isTrue(conversation['multiple_recipients']))
                                 ? Text(
