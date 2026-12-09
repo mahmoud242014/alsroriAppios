@@ -1,0 +1,110 @@
+import 'upload_job.dart';
+
+/// One request to the site. Injected so the worker can be tested without a network, and so the
+/// background isolate can hand it its own client.
+typedef JobSend = Future<Map<String, dynamic>> Function(
+  String endpoint, {
+  Map<String, String>? fields,
+  String? filePath,
+  void Function(int sent, int total)? onProgress,
+});
+
+/// Whether the site already holds these bytes, so nothing is sent again.
+typedef JobCheck = Future<UploadJobFile?> Function(UploadJobFile file);
+
+/// Runs a whole upload away from the screen: every file through the site's own upload route, then
+/// the publish call, exactly as the composer would have done in the app.
+///
+/// Files go one at a time here on purpose. A background service is given a few minutes of grace and
+/// a shared connection; sending several at once makes each one slower and makes a partial failure
+/// harder to explain. The order of the finished sources follows the order he chose.
+Future<UploadJobResult> runUploadJob(
+  UploadJob job, {
+  required JobSend send,
+  JobCheck? check,
+  void Function(int index, int sent, int total)? onProgress,
+  void Function(String note)? onNote,
+}) async {
+  final sources = <String>[];
+  String? videoSource;
+  var uploaded = 0;
+  for (var i = 0; i < job.files.length; i++) {
+    final file = job.files[i];
+    final held = check == null ? null : await check(file);
+    if (held != null) {
+      /* the site already has these bytes: nothing to send, and the post can reference them */
+      onNote?.call('already uploaded');
+      if (held.isPhoto) {
+        sources.add(held.path);
+      } else {
+        videoSource = held.path;
+      }
+      uploaded++;
+      continue;
+    }
+    final up = await send(
+      'data/upload',
+      fields: <String, String>{
+        'type': file.kind,
+        'handle': file.isPhoto ? 'x-image' : 'publisher-${file.kind}',
+        'multiple': 'false',
+        'name': file.name,
+        'guid': _guid(file, i),
+      },
+      filePath: file.path,
+      onProgress: (sent, total) => onProgress?.call(i, sent, total),
+    );
+    final data = up['data'];
+    if (up['statusCode'] != 200 || data == null) {
+      final said = (up['message'] ?? '').toString().trim();
+      return UploadJobResult(
+        ok: false,
+        message: said.isEmpty ? 'upload failed' : said,
+        uploaded: uploaded,
+      );
+    }
+    if (file.isPhoto) {
+      sources.add(data.toString());
+    } else {
+      videoSource = data.toString();
+    }
+    uploaded++;
+  }
+  final body = <String, dynamic>{
+    ...job.publish,
+    if (sources.isNotEmpty) 'photos': sources,
+    if (videoSource != null) job.videoKind: videoSource,
+  };
+  final res = await send('feed/post/publish', fields: _asFields(body));
+  if (res['statusCode'] != 200) {
+    final said = (res['message'] ?? '').toString().trim();
+    return UploadJobResult(
+      ok: false,
+      message: said.isEmpty ? 'the post did not go through' : said,
+      uploaded: uploaded,
+    );
+  }
+  return UploadJobResult(
+    ok: true,
+    message: '',
+    published: true,
+    uploaded: uploaded,
+  );
+}
+
+/// A guid per file, so two files in one job can never collide on the site's chunk bookkeeping.
+String _guid(UploadJobFile file, int index) {
+  final now = DateTime.now().microsecondsSinceEpoch;
+  return 'bg${now}_$index';
+}
+
+/// The publish body is JSON; the sender takes string fields, so the caller's own encoder decides
+/// how a nested value travels. Keys stay as they are.
+Map<String, String> _asFields(Map<String, dynamic> body) {
+  final out = <String, String>{};
+  body.forEach((k, v) {
+    if (v == null) return;
+    out[k] = v is List ? v.join(',') : v.toString();
+  });
+  return out;
+}
