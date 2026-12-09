@@ -52,7 +52,9 @@ class ChatMessage extends ConsumerWidget {
     final double avatarRadius = 20;
     final double avatarDiameter = avatarRadius * 2;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      // 12 a side: the bubble used to sit 8 from the edge, which read as glued
+      // to the screen once the row mirrored for RTL.
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Column(
         crossAxisAlignment:
             isCurrentUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -310,14 +312,17 @@ class ChatMessage extends ConsumerWidget {
                                         ...message['reactions']
                                             .entries
                                             .where((reaction) =>
-                                                reactionCountOf(reaction.value) > 0)
+                                                reactionCountOf(
+                                                    reaction.value) >
+                                                0)
                                             .take(3)
                                             .map(
                                               (reaction) => Container(
                                                 margin: const EdgeInsets.only(
                                                     right: 1),
                                                 child: reactionChipImage(
-                                                    $system['reactions_enabled'],
+                                                    $system[
+                                                        'reactions_enabled'],
                                                     reaction.key),
                                               ),
                                             ),
