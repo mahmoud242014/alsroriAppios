@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../utilities/converting_posts.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -546,6 +547,10 @@ void _push(BuildContext context, WidgetBuilder page) {
 Future<void> openNotification(
     BuildContext context, WidgetRef ref, Map n) async {
   final t = resolveNotificationTarget(n);
+  /* the site says this post finished converting: it is no longer one this device is waiting on */
+  if ((n['action'] ?? '').toString() == 'video_converted') {
+    await ConvertingPosts.remove(t.id);
+  }
   final messenger = ScaffoldMessenger.of(context);
   void say(String m) => messenger.showSnackBar(SnackBar(content: Text(tr(m))));
   switch (t.kind) {
