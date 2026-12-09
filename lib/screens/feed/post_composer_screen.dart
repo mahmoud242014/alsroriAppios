@@ -84,7 +84,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   String? _uploadNote;
   /* One queue for the composer's life: a file that fails keeps its own row, its own error and its
      own retry, and a file that finished is never sent a second time. */
-  late final UploadQueue _uploads = UploadQueue(run: _runUpload);
+  /* three photos side by side; a video always goes alone */
+  late final UploadQueue _uploads = UploadQueue(run: _runUpload, concurrency: 3);
   bool? _audienceChoice; /* null = not known yet (loading or the read failed) */
   bool _modulesFailed = false;
   /* feelings and location come from GET feed/composer/options; if that read fails the rows stay hidden */
