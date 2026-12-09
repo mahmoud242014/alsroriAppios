@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 
 import 'package:alsrori_app/screens/conversation_info/conversation_info_screen.dart';
-import 'package:alsrori_app/screens/feed/profile_screen.dart' show profileBlockApi;
+import 'package:alsrori_app/screens/feed/profile_screen.dart'
+    show profileBlockApi;
+import 'package:alsrori_app/utilities/profile_about.dart';
 
 final _group = <String, dynamic>{
   'conversation_id': '77',
@@ -30,8 +32,14 @@ class _R extends RootStackRouter {
   RouteType get defaultRouteType => const RouteType.material();
   @override
   List<AutoRoute> get routes => [
-        AutoRoute(page: PageInfo('InfoRoute', builder: (_) => ConversationInfoScreen(conversation: conversation)), initial: true),
-        AutoRoute(page: PageInfo('RootRoute', builder: (_) => const Scaffold(body: Text('root')))),
+        AutoRoute(
+            page: PageInfo('InfoRoute',
+                builder: (_) =>
+                    ConversationInfoScreen(conversation: conversation)),
+            initial: true),
+        AutoRoute(
+            page: PageInfo('RootRoute',
+                builder: (_) => const Scaffold(body: Text('root')))),
       ];
 }
 
@@ -42,6 +50,10 @@ void main() {
 
   setUp(() {
     calls = [];
+    profileAboutApi = (path, {query}) async => {
+          'statusCode': 200,
+          'body': {'status': 'success', 'data': <String, dynamic>{}},
+        };
     chatActionsApi = (endpoint, {method = 'GET', body}) async {
       calls.add({'endpoint': endpoint, 'method': method, 'body': body});
       return {
@@ -52,22 +64,25 @@ void main() {
   });
 
   tearDown(() {
-    chatActionsApi = (e, {method = 'GET', body}) => throw StateError('chatActionsApi must be stubbed in tests');
+    chatActionsApi = (e, {method = 'GET', body}) =>
+        throw StateError('chatActionsApi must be stubbed in tests');
     profileBlockApi = (id) async => false;
+    profileAboutApi = (path, {query}) async =>
+        throw StateError('profileAboutApi must be stubbed in tests');
   });
 
   Future<void> open(WidgetTester t, Map<String, dynamic> conv) async {
     await mockNetworkImagesFor(() async {
       final r = _R(conv);
-      await t.pumpWidget(ProviderScope(child: MaterialApp.router(routerConfig: r.config())));
+      await t.pumpWidget(
+          ProviderScope(child: MaterialApp.router(routerConfig: r.config())));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
     });
   }
 
-
-
-  testWidgets('leaving a group posts the conversation id to the leave action', (t) async {
+  testWidgets('leaving a group posts the conversation id to the leave action',
+      (t) async {
     await open(t, _group);
     await t.tap(find.text('Leave Group'));
     await t.pumpAndSettle();
@@ -81,7 +96,9 @@ void main() {
     expect((calls.single['body'] as Map)['conversation_id'], '77');
   });
 
-  testWidgets('deleting a chat asks first and then calls the delete route with the id', (t) async {
+  testWidgets(
+      'deleting a chat asks first and then calls the delete route with the id',
+      (t) async {
     await open(t, _direct);
     await t.tap(find.text('Delete Chat'));
     await t.pumpAndSettle();
@@ -113,7 +130,10 @@ void main() {
   testWidgets('a refusal shows the site message', (t) async {
     chatActionsApi = (endpoint, {method = 'GET', body}) async => {
           'statusCode': 403,
-          'body': {'status': 'error', 'message': 'You are not allowed to leave'},
+          'body': {
+            'status': 'error',
+            'message': 'You are not allowed to leave'
+          },
         };
     await open(t, _group);
     await t.tap(find.text('Leave Group'));
@@ -132,7 +152,8 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 200));
     expect(calls, isEmpty);
-    expect(find.text('Leave Group'), findsOneWidget, reason: 'still on the info screen');
+    expect(find.text('Leave Group'), findsOneWidget,
+        reason: 'still on the info screen');
   });
 
   testWidgets('cancelling the block dialog sends nothing', (t) async {
@@ -151,10 +172,10 @@ void main() {
     expect(calls, isEmpty);
   });
 
-
   testWidgets('groups do not offer delete, direct chats do', (t) async {
     await open(t, _group);
-    expect(find.text('Delete Chat'), findsNothing, reason: 'delete is 1:1 only');
+    expect(find.text('Delete Chat'), findsNothing,
+        reason: 'delete is 1:1 only');
     await open(t, _direct);
     expect(find.text('Delete Chat'), findsOneWidget);
   });
@@ -192,7 +213,9 @@ void main() {
     expect(conversationColors.length, 25);
   });
 
-  testWidgets('a colour refusal shows the site message and keeps the old colour', (t) async {
+  testWidgets(
+      'a colour refusal shows the site message and keeps the old colour',
+      (t) async {
     chatActionsApi = (endpoint, {method = 'GET', body}) async => {
           'statusCode': 400,
           'body': {'status': 'error', 'message': 'Invalid color'},
@@ -205,7 +228,6 @@ void main() {
     expect(find.text('Invalid color'), findsOneWidget);
   });
 
-
   testWidgets('the picked colour is shown on the screen', (t) async {
     await open(t, _direct);
     await t.tap(find.text('Chat Colour'));
@@ -215,5 +237,4 @@ void main() {
     final appBar = t.widget<AppBar>(find.byType(AppBar).first);
     expect(appBar.backgroundColor, const Color(0xFFAA2294));
   });
-
 }
