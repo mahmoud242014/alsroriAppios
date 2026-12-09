@@ -26,6 +26,8 @@ import '../feed/post_detail_screen.dart';
 import '../feed/profile_screen.dart';
 import '../feed/space_screen.dart';
 import '../../widgets/photo_gallery.dart';
+import '../../widgets/gallery_post_footer.dart'
+    show ResolvedGalleryFooter;
 
 /// Visual kind of a notification, taken from the site's own action names.
 class NotifStyle {
@@ -615,7 +617,15 @@ Future<void> openNotification(
       }();
       final toPost = cid.isNotEmpty && RegExp(r'^\d+$').hasMatch(pid);
       if (urls.isNotEmpty && !toPost) {
-        _push(context, (_) => PhotoGalleryScreen(urls: urls, initialIndex: at));
+        /* the notification names the post, so the viewer carries the same post
+           bar the feed's viewer does: comments and the reaction list, there */
+        final WidgetBuilder? footer = RegExp(r'^\d+$').hasMatch(pid)
+            ? (_) => ResolvedGalleryFooter(postId: pid)
+            : null;
+        _push(
+            context,
+            (_) => PhotoGalleryScreen(
+                urls: urls, initialIndex: at, footerBuilder: footer));
       } else if (RegExp(r'^\d+$').hasMatch(pid)) {
         _push(
             context,
