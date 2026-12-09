@@ -71,6 +71,7 @@ dependencies:
   qr_flutter: ^4.1.0
   html_unescape: ^2.0.0
   crop_your_image: ^2.0.1
+  flutter_background_service: ^5.1.0
 
 dependency_overrides:
   intl: ^0.20.2
