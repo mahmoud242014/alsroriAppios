@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/chats_provider.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/profile_avatars_overlapping.dart';
+import '../../widgets/family_badge.dart';
 import '../../widgets/snackbar.dart';
 import '../../modals/report_modal.dart';
 import '../settings/components/menu_tile.dart';
@@ -289,10 +290,28 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
                         backgroundImage: NetworkImage(widget.conversation['picture'] ?? ''),
                       ),
                     const SizedBox(height: 16),
-                    Text(
-                      decodeHtmlEntities(widget.conversation['name']),
-                      style: Theme.of(context).textTheme.titleLarge,
-                      textAlign: TextAlign.center,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            decodeHtmlEntities(widget.conversation['name']),
+                            style: Theme.of(context).textTheme.titleLarge,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        if (!isGroup &&
+                            (isTrue(widget.conversation['user_verified']) ||
+                                familyFlagOf(widget.conversation))) ...[
+                          const SizedBox(width: 6),
+                          VerifiedMarks(
+                              verified:
+                                  isTrue(widget.conversation['user_verified']),
+                              family: familyFlagOf(widget.conversation),
+                              size: 18),
+                        ],
+                      ],
                     ),
                   ],
                 ),
