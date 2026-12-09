@@ -14,6 +14,7 @@ import '../../../routes/router.gr.dart';
 import '../../../widgets/profile_avatar.dart';
 import '../../../widgets/profile_avatars_overlapping.dart';
 import '../../../modals/report_modal.dart';
+import '../../../widgets/family_badge.dart';
 
 class ConversationItem extends StatelessWidget {
   final Map<String, dynamic> conversation;
@@ -132,9 +133,14 @@ class ConversationItem extends StatelessWidget {
                   ),
                 ),
               ),
-              if (isTrue(conversation['user_verified'])) ...[
+              if (isTrue(conversation['user_verified']) ||
+                  familyFlagOf(conversation)) ...[
                 const SizedBox(width: 4),
-                const Icon(Icons.verified, size: 15, color: Color(0xFF1877F2)),
+                VerifiedMarks(
+                    verified: isTrue(conversation['user_verified']),
+                    family: familyFlagOf(conversation),
+                    size: 15,
+                    color: const Color(0xFF1877F2)),
               ],
               if (!isTrue(conversation['seen'])) ...[
                 const SizedBox(width: 5),
