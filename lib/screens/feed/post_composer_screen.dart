@@ -22,6 +22,7 @@ import '../../utilities/background_upload_service.dart';
 import '../../utilities/ios_background_upload.dart';
 import '../../utilities/family_state.dart' show appLanguageCode;
 import '../../utilities/upload_job.dart';
+import '../../utilities/upload_activity.dart';
 import '../../utilities/upload_queue.dart';
 import '../../widgets/snackbar.dart';
 import '../../widgets/upload_queue_view.dart';
@@ -631,6 +632,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     for (final i in left) {
       _uploads.cancel(i.id);
     }
+    ref.read(uploadActivityProvider.notifier).handedOff(Platform.isIOS
+        ? tr('Continuing when you come back')
+        : tr('Continuing in the background'));
     setState(() {
       _busy = false;
       _uploadNote = Platform.isIOS
@@ -651,6 +655,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     });
     try {
       _fillQueue();
+      /* the thin bar at the top of the app follows this job from any screen he navigates to */
+      ref.read(uploadActivityProvider.notifier).begin(_uploads);
       await _uploads.start();
       if (!mounted) return;
       if (_uploads.hasFailure) {
