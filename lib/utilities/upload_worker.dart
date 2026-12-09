@@ -1,3 +1,4 @@
+import 'chunk_upload.dart' show describeUploadError;
 import 'upload_job.dart';
 
 /// One request to the site. Injected so the worker can be tested without a network, and so the
@@ -42,18 +43,28 @@ Future<UploadJobResult> runUploadJob(
       uploaded++;
       continue;
     }
-    final up = await send(
-      'data/upload',
-      fields: <String, String>{
-        'type': file.kind,
-        'handle': file.isPhoto ? 'x-image' : 'publisher-${file.kind}',
-        'multiple': 'false',
-        'name': file.name,
-        'guid': _guid(file, i),
-      },
-      filePath: file.path,
-      onProgress: (sent, total) => onProgress?.call(i, sent, total),
-    );
+    Map<String, dynamic> up;
+    try {
+      up = await send(
+        'data/upload',
+        fields: <String, String>{
+          'type': file.kind,
+          'handle': file.isPhoto ? 'x-image' : 'publisher-${file.kind}',
+          'multiple': 'false',
+          'name': file.name,
+          'guid': _guid(file, i),
+        },
+        filePath: file.path,
+        onProgress: (sent, total) => onProgress?.call(i, sent, total),
+      );
+    } catch (e) {
+      /* a dropped connection or a host error page is a reason, not a bare "upload failed" */
+      return UploadJobResult(
+        ok: false,
+        message: describeUploadError(e),
+        uploaded: uploaded,
+      );
+    }
     final data = up['data'];
     if (up['statusCode'] != 200 || data == null) {
       final said = (up['message'] ?? '').toString().trim();
@@ -75,7 +86,16 @@ Future<UploadJobResult> runUploadJob(
     if (sources.isNotEmpty) 'photos': sources,
     if (videoSource != null) job.videoKind: videoSource,
   };
-  final res = await send('feed/post/publish', fields: _asFields(body));
+  Map<String, dynamic> res;
+  try {
+    res = await send('feed/post/publish', fields: _asFields(body));
+  } catch (e) {
+    return UploadJobResult(
+      ok: false,
+      message: describeUploadError(e),
+      uploaded: uploaded,
+    );
+  }
   if (res['statusCode'] != 200) {
     final said = (res['message'] ?? '').toString().trim();
     return UploadJobResult(

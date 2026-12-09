@@ -185,6 +185,9 @@ Future<Map<String, dynamic>> sendAPIRequest(
   void Function(int sent, int total)? onSendProgress,
   /// Completing this future stops the request where it is (package:http's abort).
   Future<void>? abortTrigger,
+  /// How long one request may take before it is reported as stalled. Null keeps the old
+  /// behaviour (wait forever), which is only right for a request nobody is watching.
+  Duration? timeout,
 }) async {
   http.Response response;
   Map<String, String> initHeaders = getSecureHeaders();
@@ -197,6 +200,7 @@ Future<Map<String, dynamic>> sendAPIRequest(
     logger.i('Request ➜ $method $uri');
     if (body != null) logger.i('Body ➜ ${JsonEncoder.withIndent('  ').convert(body)}');
   }
+  Future<http.Response> perform() async {
   switch (method) {
     case 'POST':
       response = await http.post(
@@ -256,17 +260,53 @@ Future<Map<String, dynamic>> sendAPIRequest(
       );
       break;
   }
+  return response;
+  }
+
+  response = timeout == null ? await perform() : await perform().timeout(timeout);
   if (config.debugEnabled) {
     logger.i('Response Status ➜ ${response.statusCode}');
     logger.i('Response Body ➜ ${response.body}');
   }
-  final decoded = jsonDecode(response.body);
+  final decoded = decodeAPIResponse(response);
   /* reads only: show the site's resized copy where it sends one (never touches writes/uploads) */
   if (method == 'GET') useThumbs(decoded);
   return {
     "statusCode": response.statusCode,
     "body": decoded,
   };
+}
+
+/// What a response that is not JSON means, in one line a screen can show: the status, the type the
+/// host sent, and a short look at the body. A host error page, an empty reply and a proxy timeout
+/// all used to reach the caller as a thrown FormatException with no information in it.
+String nonJsonAnswer(int statusCode, String? contentType, String body) {
+  final type = (contentType ?? '').split(';').first.trim();
+  final head = statusCode == 200
+      ? 'the site answered 200 with a page the app could not read'
+      : 'HTTP $statusCode';
+  final preview = body.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final shown = preview.isEmpty
+      ? ' (empty reply)'
+      : ' · ${preview.length > 120 ? preview.substring(0, 120) : preview}';
+  return type.isEmpty ? '$head$shown' : '$head · $type$shown';
+}
+
+/// The body of a response, always as a map. A body that is not JSON is reported rather than
+/// thrown, so a caller like the upload row can say what came back instead of "upload failed".
+dynamic decodeAPIResponse(http.Response response) {
+  try {
+    return jsonDecode(response.body);
+  } catch (_) {
+    final said = nonJsonAnswer(
+        response.statusCode, response.headers['content-type'], response.body);
+    logger.w('Not JSON ➜ $said');
+    return <String, dynamic>{
+      'status': 'error',
+      'message': said,
+      'raw': response.body.length > 400 ? response.body.substring(0, 400) : response.body,
+    };
+  }
 }
 
 /// A multipart upload that reports the bytes it has handed to the connection, and that can be
