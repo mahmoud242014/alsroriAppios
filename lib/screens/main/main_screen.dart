@@ -27,6 +27,7 @@ import '../feed/reels_screen.dart';
 import '../feed/explore_screen.dart';
 import '../feed/profile_screen.dart';
 import '../../widgets/account_switcher.dart';
+import '../../widgets/family_badge.dart';
 
 enum DockItem { home, reels, explore, chats, notifications, account }
 
@@ -213,6 +214,13 @@ class _MainScreenState extends ConsumerState<MainScreen> {
        a deep link, or whose user payload arrives after initState, still gets it. */
     ref.listen(userProvider, (previous, next) {
       if (next.isNotEmpty) registerOneSignalId();
+    });
+    /* badges_visible from app/settings decides whether a family mark may be drawn anywhere; the
+       rows deep inside lists read this flag rather than each reaching for the settings provider */
+    familyBadgesAllowed.value =
+        familyBadgesVisible(ref.read(familyFlagsProvider));
+    ref.listen(familyFlagsProvider, (previous, next) {
+      familyBadgesAllowed.value = familyBadgesVisible(next);
     });
     return AutoTabsScaffold(
       extendBody: true,
