@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart' show tr;
 
 // Import App Files
 import '../../../../widgets/reaction_icon_button.dart';
+import '../../chat_reaction_state.dart' show chatReactionTypes;
 import '../../../../modals/report_modal.dart';
 
 class HeroDialogMessage extends StatelessWidget {
@@ -84,7 +85,12 @@ class HeroDialogMessage extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          for (var reaction in reactions.values) ReactionIconButton(message: message, reaction: reaction, onReact: onReact),
+                          for (final type in chatReactionTypes(reactions))
+                            ReactionIconButton(
+                                message: message,
+                                reaction: {'reaction': type},
+                                enabled: reactions,
+                                onReact: onReact),
                         ],
                       ),
                     ),
