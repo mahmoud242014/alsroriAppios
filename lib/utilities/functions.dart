@@ -337,6 +337,26 @@ String absoluteImageUrl(String raw) {
   return resolved.toString();
 }
 
+/// A playable address for a file the site stored itself.
+///
+/// The site answers a story's track with a path relative to its own uploads folder
+/// ("sounds/2026/12/x.mp3"), not a URL. Handed to the player unchanged it has no host and
+/// nothing plays, which is the same class of breakage the video and image resolvers above
+/// exist to stop. Resolving against the uploads folder first removes it.
+String absoluteUploadUrl(String raw) {
+  final v = raw.trim();
+  if (v.isEmpty) return '';
+  final parsed = Uri.tryParse(v);
+  if (parsed == null) return '';
+  if (parsed.hasScheme) {
+    return (parsed.scheme == 'http' || parsed.scheme == 'https') ? parsed.toString() : '';
+  }
+  var path = v.startsWith('/') ? v.substring(1) : v;
+  const uploads = 'content/uploads/';
+  if (!path.startsWith(uploads)) path = '$uploads$path';
+  return '${config.apiURL}/$path';
+}
+
 /// The address to hand to an image widget or a viewer: the original for a resized one,
 /// resolved against the site when the site gave a bare path.
 String imageToOpen(String raw) => absoluteImageUrl(fullImageUrl(raw));
