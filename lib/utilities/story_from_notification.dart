@@ -17,23 +17,30 @@ class StoryFromNotification {
 
 bool _numeric(String s) => RegExp(r'^\d+$').hasMatch(s);
 
-/// The story's owner, from the notification's `to_user_id`. Empty when the payload does not say.
-String storyNotificationOwner(Map n) {
-  final v = (n['to_user_id'] ?? '').toString().trim();
-  return _numeric(v) ? v : '';
+/// The id a notification field carries. The site says node_url holds the story id as a string,
+/// but a field with that name can also arrive as a path ("story/123", or a full link), so a value
+/// that is not a bare number is reduced to the trailing digits of its last segment. Empty when
+/// there is no number to take.
+String _idOf(dynamic raw) {
+  final s = (raw ?? '').toString().trim();
+  if (s.isEmpty) return '';
+  if (_numeric(s)) return s;
+  final segs = s.split(RegExp(r'[/?&=#]')).where((e) => e.isNotEmpty);
+  for (final seg in segs.toList().reversed) {
+    final m = RegExp(r'(\d+)$').firstMatch(seg);
+    if (m != null) return m.group(1)!;
+  }
+  return '';
 }
+
+/// The story's owner, from the notification's `to_user_id`. Empty when the payload does not say.
+String storyNotificationOwner(Map n) => _idOf(n['to_user_id']);
 
 /// The story the notification names: `node_url` carries the story id as a string.
-String storyNotificationStoryId(Map n) {
-  final v = (n['story_id'] ?? n['node_url'] ?? '').toString().trim();
-  return _numeric(v) ? v : '';
-}
+String storyNotificationStoryId(Map n) => _idOf(n['story_id'] ?? n['node_url']);
 
 /// The media the notification names: `notify_id` carries the media id.
-String storyNotificationMediaId(Map n) {
-  final v = (n['notify_id'] ?? '').toString().trim();
-  return _numeric(v) ? v : '';
-}
+String storyNotificationMediaId(Map n) => _idOf(n['notify_id']);
 
 /// The highlight holding the story, read from that person's highlights.
 ///
@@ -58,7 +65,10 @@ Future<StoryFromNotification?> highlightForStory({
     return null;
   }
 
-  for (final h in list.take(24)) {
+  /* every highlight, not the first page of them: a story can sit in the oldest one, and the list
+     route answers them all in one call. The per-highlight read below only happens for the ones
+     whose list entry does not carry their stories. */
+  for (final h in list) {
     var full = h;
     if (!_holds(h, storyId, mediaId)) {
       /* the list answer does not always carry a highlight's stories */
