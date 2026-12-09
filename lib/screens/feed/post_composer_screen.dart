@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -13,6 +15,8 @@ import '../../providers/user_provider.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
+import '../../utilities/upload_queue.dart';
+import '../../widgets/upload_queue_view.dart';
 import '../../utilities/pending_posts.dart';
 
 /// Reads and the publish write of the composer. Replaceable in tests.
@@ -78,6 +82,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
   List<Map<String, dynamic>> _cats = [];
   int? _catId;
   String? _uploadNote;
+  /* One queue for the composer's life: a file that fails keeps its own row, its own error and its
+     own retry, and a file that finished is never sent a second time. */
+  late final UploadQueue _uploads = UploadQueue(run: _runUpload);
   bool? _audienceChoice; /* null = not known yet (loading or the read failed) */
   bool _modulesFailed = false;
   /* feelings and location come from GET feed/composer/options; if that read fails the rows stay hidden */
@@ -181,6 +188,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _onTool());
     _loadModules();
     _loadOptions();
+    _uploads.addListener(_onUploads);
   }
 
   Future<void> _loadModules() async {
@@ -248,6 +256,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
   @override
   void dispose() {
+    _uploads.removeListener(_onUploads);
+    _uploads.dispose();
     _toolCtl.dispose();
     _locCtl.dispose();
     _albumCtl.dispose();
@@ -320,25 +330,6 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     });
   }
 
-  /// Chunked upload through the site's own data/upload handler (type video|reel).
-  /// Returns the stored source the publish call must reference.
-  Future<String> _uploadVideo(File f, String type) async {
-    final seam = composerVideoUploader;
-    if (seam != null) return seam(f, type);
-    try {
-      return await uploadChunked(
-        file: f,
-        type: type,
-        send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
-        onProgress: (done, total) {
-          if (mounted) setState(() => _uploadNote = '${tr('Uploading')} ${(done * 100 / total).round()}%');
-        },
-      );
-    } on String catch (m) {
-      throw m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m;
-    }
-  }
-
   /// Poster frame for the video, uploaded as a photo the publish call can reference.
   /// A failure here never blocks posting: the host's ffmpeg (when on) makes one instead.
   Future<String?> _uploadPoster(File video) async {
@@ -380,25 +371,30 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     }
   }
 
-  Future<void> _publish() async {
-    if (!_canPost) return;
-    if (_schedAt != null && !_schedAt!.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
-      setState(() => _error = tr('Choose a time in the future'));
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final sources = <String>[];
-      for (final file in _photos) {
-        final hit = await checkUploaded(file, 'photos');
-        if (hit != null && hit.found) {
-          sources.add(hit.src);
-          if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
-          continue;
-        }
+  void _onUploads() {
+    if (mounted) setState(() {});
+  }
+
+  /// One file through the site's own upload route, with byte progress and an abort the queue pulls
+  /// when the person cancels. A file the site already holds by sha256 is not sent again.
+  Future<UploadResult> _runUpload(
+    UploadItem item, {
+    required void Function(int sent, int total) onProgress,
+    required bool Function() isCancelled,
+  }) async {
+    final file = File(item.path);
+    if (item.isPhoto) {
+      final hit = await checkUploaded(file, 'photos');
+      if (hit != null && hit.found) {
+        if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
+        return UploadResult.done(hit.src);
+      }
+      final abort = Completer<void>();
+      /* a photo is one request, so cancellation is watched and the request is aborted in place */
+      final watch = Timer.periodic(const Duration(milliseconds: 300), (_) {
+        if (isCancelled() && !abort.isCompleted) abort.complete();
+      });
+      try {
         final up = await sendAPIRequest(
           'data/upload',
           method: 'UPLOAD',
@@ -410,26 +406,132 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
             'guid': getGUID(),
           },
           files: [file.path],
+          onSendProgress: onProgress,
+          abortTrigger: abort.future,
         );
-        if (up['statusCode'] != 200 || up['body']?['data'] == null) {
-          throw tr('Photo upload failed');
+        final data = up['body']?['data'];
+        if (up['statusCode'] != 200 || data == null) {
+          final said = (up['body']?['message'] ?? '').toString().trim();
+          return UploadResult.failed(said.isEmpty ? tr('Photo upload failed') : said);
         }
-        sources.add(up['body']['data'].toString());
+        return UploadResult.done(data.toString());
+      } on http.ClientException {
+        /* the only thing that aborts this request is the person cancelling that file */
+        return const UploadResult.cancelled();
+      } finally {
+        watch.cancel();
       }
+    }
+    final hit = await checkUploaded(file, item.kind);
+    if (hit != null && hit.found) {
+      if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
+      final poster = hit.thumbnail.isNotEmpty ? hit.thumbnail : await _uploadPoster(file);
+      return UploadResult.done(hit.src, thumb: poster ?? '');
+    }
+    final seam = composerVideoUploader;
+    if (seam != null) {
+      /* test seam: the chunked upload is replaced, the queue around it is still the real one */
+      try {
+        return UploadResult.done(await seam(file, item.kind));
+      } on String catch (m) {
+        return UploadResult.failed(m);
+      }
+    }
+    final length = await file.length();
+    if (length <= 0) return UploadResult.failed(tr('Video upload failed'));
+    try {
+      final src = await uploadChunked(
+        file: file,
+        type: item.kind,
+        isCancelled: isCancelled,
+        send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+        onProgress: (done, total) => onProgress(((done * length) / total).round(), length),
+      );
+      final poster = await _uploadPoster(file);
+      return UploadResult.done(src, thumb: poster ?? '');
+    } on UploadCancelled {
+      return const UploadResult.cancelled();
+    } on String catch (m) {
+      return UploadResult.failed(m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m);
+    }
+  }
+
+  /// One queue item per chosen file. Whatever already finished stays finished, so a retry of one
+  /// failed file never re-sends the ones that landed, and a file the person removed drops out.
+  void _fillQueue() {
+    final wanted = <String, String>{
+      for (final f in _photos) f.path: 'photos',
+      if (_video != null) _video!.path: _videoKind,
+    };
+    _uploads.items.removeWhere((i) => !wanted.containsKey(i.path));
+    final queued = {for (final i in _uploads.items) i.path};
+    final add = <UploadItem>[];
+    var n = _uploads.items.length;
+    for (final entry in wanted.entries) {
+      if (queued.contains(entry.key)) continue;
+      add.add(UploadItem(
+        id: 'u${DateTime.now().microsecondsSinceEpoch}_${n++}',
+        path: entry.key,
+        name: entry.key.split(RegExp(r'[/\\]')).last,
+        kind: entry.value,
+      ));
+    }
+    if (add.isNotEmpty) _uploads.add(add);
+  }
+
+  /// Cancelling a file means that file is not in the post any more, so it leaves the composer too.
+  void _cancelUpload(String id) {
+    final item = _uploads.byId(id);
+    if (item == null) return;
+    _uploads.cancel(id);
+    setState(() {
+      if (item.isPhoto) {
+        _photos.removeWhere((f) => f.path == item.path);
+      } else if (_video?.path == item.path) {
+        _video = null;
+      }
+    });
+  }
+
+  /// A retry of the file that failed, then the post finishes on its own without re-sending
+  /// anything that already landed.
+  Future<void> _retryUpload(String id) async {
+    await _uploads.retry(id);
+    if (!mounted || _uploads.hasFailure) return;
+    if (!_busy) await _publish();
+  }
+
+  Future<void> _publish() async {
+    if (!_canPost) return;
+    if (_schedAt != null && !_schedAt!.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
+      setState(() => _error = tr('Choose a time in the future'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      _fillQueue();
+      await _uploads.start();
+      if (!mounted) return;
+      if (_uploads.hasFailure) {
+        /* the failed file keeps its own row and its own retry; nothing is published until it lands */
+        setState(() => _busy = false);
+        return;
+      }
+      final sources = [
+        for (final i in _uploads.items)
+          if (i.isPhoto && i.state == UploadState.done && (i.src ?? '').isNotEmpty) i.src!,
+      ];
       String? videoSource;
       String? thumbSource;
-      if (_video != null) {
-        /* the site keeps uploads by sha256: if it already holds this file, skip the upload and
-           publish straight to the stored source (and the poster it made, when it has one) */
-        final hit = await checkUploaded(_video!, _videoKind);
-        if (hit != null && hit.found) {
-          videoSource = hit.src;
-          thumbSource = hit.thumbnail.isNotEmpty ? hit.thumbnail : await _uploadPoster(_video!);
-          if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
-        } else {
-          videoSource = await _uploadVideo(_video!, _videoKind);
-          thumbSource = await _uploadPoster(_video!);
-        }
+      final videoItems = _uploads.items
+          .where((i) => !i.isPhoto && i.state == UploadState.done && (i.src ?? '').isNotEmpty)
+          .toList();
+      if (videoItems.isNotEmpty) {
+        videoSource = videoItems.first.src;
+        thumbSource = videoItems.first.thumb.isEmpty ? null : videoItems.first.thumb;
       }
       final response = await composerApi('feed/post/publish', method: 'POST', body: {
         'message': _controller.text.trim(),
@@ -813,6 +915,11 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
                         if (_uploadNote != null) Text(_uploadNote!, style: const TextStyle(color: Colors.grey)),
                       ]),
                     ),
+                  UploadQueueView(
+                    queue: _uploads,
+                    onCancel: _cancelUpload,
+                    onRetry: _retryUpload,
+                  ),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
