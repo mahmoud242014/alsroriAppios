@@ -9,6 +9,7 @@ import '../../../utilities/functions.dart';
 import '../../../utilities/timeago_locale/timeago_locale.dart';
 import '../../../routes/router.gr.dart';
 import '../../../widgets/profile_avatar.dart';
+import '../../../widgets/family_badge.dart';
 
 class ContactItem extends StatelessWidget {
   final Map<String, dynamic> user;
@@ -19,6 +20,25 @@ class ContactItem extends StatelessWidget {
     required this.user,
     this.onContactSelected,
   });
+
+  /// The person's name with the badges that belong beside it. Nothing is added when the
+  /// route sends neither flag.
+  Widget _name() => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(decodeHtmlEntities(user['user_fullname']),
+                overflow: TextOverflow.ellipsis),
+          ),
+          if (isTrue(user['user_verified']) || familyFlagOf(user)) ...[
+            const SizedBox(width: 4),
+            VerifiedMarks(
+                verified: isTrue(user['user_verified']),
+                family: familyFlagOf(user),
+                size: 15),
+          ],
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -38,14 +58,14 @@ class ContactItem extends StatelessWidget {
                 imageUrl: user['user_picture'],
                 isOnline: (user['user_is_online'] == '1') ? true : false,
               ),
-              title: Text(decodeHtmlEntities(user['user_fullname'])),
+              title: _name(),
             )
           : ListTile(
               leading: ProfileAvatar(
                 imageUrl: user['user_picture'],
                 isOnline: (user['user_is_online'] == '1') ? true : false,
               ),
-              title: Text(decodeHtmlEntities(user['user_fullname'])),
+              title: _name(),
               subtitle: Text(timeago.format(convertedTime(user['user_last_seen']), locale: languageCode)),
             ),
     );
