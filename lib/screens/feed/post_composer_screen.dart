@@ -15,6 +15,9 @@ import '../../providers/user_provider.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
+import '../../utilities/background_upload_service.dart';
+import '../../utilities/family_state.dart' show appLanguageCode;
+import '../../utilities/upload_job.dart';
 import '../../utilities/upload_queue.dart';
 import '../../widgets/upload_queue_view.dart';
 import '../../utilities/pending_posts.dart';
@@ -56,7 +59,8 @@ class PostComposerScreen extends ConsumerStatefulWidget {
   ConsumerState<PostComposerScreen> createState() => _PostComposerScreenState();
 }
 
-class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
+class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
+    with WidgetsBindingObserver {
   final ScrollController _toolCtl = ScrollController();
   bool _cue = true;
   void _onTool() {
@@ -86,6 +90,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
      own retry, and a file that finished is never sent a second time. */
   /* three photos side by side; a video always goes alone */
   late final UploadQueue _uploads = UploadQueue(run: _runUpload, concurrency: 3);
+  /* true once the remaining files belong to the background service, not to this screen */
+  bool _handedOff = false;
   bool? _audienceChoice; /* null = not known yet (loading or the read failed) */
   bool _modulesFailed = false;
   /* feelings and location come from GET feed/composer/options; if that read fails the rows stay hidden */
@@ -190,6 +196,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     _loadModules();
     _loadOptions();
     _uploads.addListener(_onUploads);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   Future<void> _loadModules() async {
@@ -257,6 +264,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _uploads.removeListener(_onUploads);
     _uploads.dispose();
     _toolCtl.dispose();
@@ -502,6 +510,76 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
     if (!_busy) await _publish();
   }
 
+  /// The publish call's body, built once so the app and the background service cannot disagree
+  /// about what a post is.
+  Map<String, dynamic> _publishBody({
+    List<String> sources = const [],
+    String? videoSource,
+    String? thumbSource,
+  }) =>
+      {
+        'message': _controller.text.trim(),
+        'privacy': _inSpace ? 'public' : _privacy, /* the server forces public inside a space */
+        if (_inSpace) ...{'space_type': widget.spaceType, 'space_id': widget.spaceId},
+        if (sources.isNotEmpty) 'photos': sources,
+        if (_pollMode) 'poll_options': _pollOptions,
+        if (videoSource != null) _videoKind: videoSource,
+        if (videoSource != null && _videoKind == 'video') 'video_category': _catId,
+        if (videoSource != null && thumbSource != null) 'thumbnail': thumbSource,
+        if (_feelAction != null && _feelValue != null)
+          ...{'feeling_action': _feelAction, 'feeling_value': _feelValue},
+        if (_albumCtl.text.trim().isNotEmpty && sources.isNotEmpty && !_inSpace)
+          'album_title': _albumCtl.text.trim(),
+        if (_colorId != 0 && _pattern != null) 'colored_pattern': _colorId,
+        if (_schedAt != null) ...{'is_schedule': true, 'schedule_date': _utc(_schedAt!)},
+        if (_canLocation && _locMode && _locCtl.text.trim().isNotEmpty)
+          'location': _locCtl.text.trim(),
+      };
+
+  /// He left the app while files were still going. Android hands the rest to a foreground service,
+  /// which keeps the upload and the post running without him; iOS has no equivalent, so the app
+  /// says plainly that it will continue when he comes back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused && state != AppLifecycleState.hidden) return;
+    if (!_busy || _handedOff) return;
+    final left = _uploads.items.where((i) => i.isActive).toList();
+    if (left.isEmpty) return;
+    if (!Platform.isAndroid) return;
+    _handOff(left);
+  }
+
+  Future<void> _handOff(List<UploadItem> left) async {
+    _handedOff = true;
+    final headers = getSecureHeaders();
+    headers['x-lang'] = await getSharedPref('x-lang') ?? appLanguageCode();
+    headers['x-auth-token'] = await getSharedPref('x-auth-token') ?? '';
+    final job = UploadJob(
+      files: [
+        for (final i in left)
+          UploadJobFile(path: i.path, kind: i.kind, name: i.name),
+      ],
+      publish: _publishBody(),
+      token: headers['x-auth-token'] ?? '',
+      lang: headers['x-lang'] ?? '',
+      headers: headers,
+      videoKind: _videoKind,
+    );
+    final started = await startBackgroundUpload(job);
+    if (!mounted) return;
+    if (!started) {
+      _handedOff = false;
+      return;
+    }
+    for (final i in left) {
+      _uploads.cancel(i.id);
+    }
+    setState(() {
+      _busy = false;
+      _uploadNote = tr('Continuing in the background');
+    });
+  }
+
   Future<void> _publish() async {
     if (!_canPost) return;
     if (_schedAt != null && !_schedAt!.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
@@ -534,21 +612,13 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen> {
         videoSource = videoItems.first.src;
         thumbSource = videoItems.first.thumb.isEmpty ? null : videoItems.first.thumb;
       }
-      final response = await composerApi('feed/post/publish', method: 'POST', body: {
-        'message': _controller.text.trim(),
-        'privacy': _inSpace ? 'public' : _privacy, /* the server forces public inside a space */
-        if (_inSpace) ...{'space_type': widget.spaceType, 'space_id': widget.spaceId},
-        if (sources.isNotEmpty) 'photos': sources,
-        if (_pollMode) 'poll_options': _pollOptions,
-        if (videoSource != null) _videoKind: videoSource,
-        if (videoSource != null && _videoKind == 'video') 'video_category': _catId,
-        if (videoSource != null && thumbSource != null) 'thumbnail': thumbSource,
-        if (_feelAction != null && _feelValue != null) ...{'feeling_action': _feelAction, 'feeling_value': _feelValue},
-        if (_albumCtl.text.trim().isNotEmpty && sources.isNotEmpty && !_inSpace) 'album_title': _albumCtl.text.trim(), /* the site turns a photo post with a title into an album */
-        if (_colorId != 0 && _pattern != null) 'colored_pattern': _colorId,
-        if (_schedAt != null) ...{'is_schedule': true, 'schedule_date': _utc(_schedAt!)},
-        if (_canLocation && _locMode && _locCtl.text.trim().isNotEmpty) 'location': _locCtl.text.trim(),
-      });
+      final response = await composerApi('feed/post/publish',
+          method: 'POST',
+          body: _publishBody(
+            sources: sources,
+            videoSource: videoSource,
+            thumbSource: thumbSource,
+          ));
       final code = response['statusCode'];
       if (code != 200) {
         final message = response['body']?['message']?.toString();
