@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'swipe_down_to_close.dart';
 import '../utilities/functions.dart' show fullImageUrl;
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
@@ -35,6 +36,9 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
   late int _index = widget.initialIndex;
   static const double _footerH = 150;
 
+  /// One zoom controller per page, so the pull-to-close can stay out of the way of a zoomed photo.
+  final Map<int, PhotoViewController> _viewers = {};
+
   @override
   void dispose() {
     _controller.dispose();
@@ -45,7 +49,11 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
+      body: SwipeDownToClose(
+        key: const Key('gallery_swipe_close'),
+        /* a zoomed photo keeps its own drag: pulling it down would fight the pan */
+        enabled: () => (_viewers[_index]?.scale ?? 1) <= 1.02,
+        child: Stack(
         fit: StackFit.expand,
         children: [
           Positioned.fill(
@@ -59,6 +67,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                   backgroundDecoration:
                       const BoxDecoration(color: Colors.black),
                   builder: (context, i) => PhotoViewGalleryPageOptions(
+                    controller: _viewers.putIfAbsent(i, PhotoViewController.new),
                     imageProvider: (widget.providerFor ??
                             photoGalleryImageProvider ??
                             NetworkImage.new)(fullImageUrl(widget.urls[i])),
@@ -131,6 +140,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

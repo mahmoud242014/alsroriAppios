@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'swipe_down_to_close.dart';
 
 // Import Third Party Packages
 import 'package:video_thumbnail/video_thumbnail.dart';
@@ -344,17 +345,21 @@ class _FullScreenVideoPlayerState extends State<FullScreenVideoPlayer> {
           icon: const Icon(Icons.close, color: Colors.white),
         ),
       ),
-      body: (isInitialized && chewieController != null)
-          ? Padding(
-              padding: const EdgeInsets.all(8),
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: Chewie(controller: chewieController!),
+      body: SwipeDownToClose(
+        key: const Key('video_swipe_close'),
+        child: (isInitialized && chewieController != null)
+            ? Padding(
+                padding: const EdgeInsets.all(8),
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Chewie(controller: chewieController!),
+                  ),
                 ),
-              ),
-            )
-          : const Center(child: CircularProgressIndicator(color: Colors.white)),
+              )
+            : const Center(
+                child: CircularProgressIndicator(color: Colors.white)),
+      ),
     );
   }
 }
