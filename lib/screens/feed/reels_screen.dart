@@ -44,6 +44,33 @@ Future<Map<String, dynamic>> _reelsApi(String endpoint,
         ? debugReelsApi!(endpoint, query)
         : sendAPIRequest(endpoint, queryParameters: query);
 
+/// What the site said about a reel it will not give us yet, in its own words.
+///
+/// A reel that is still converting comes back without a reel body and with a message explaining
+/// that; a reel the site says does not exist is not "pending", so a plain 404 keeps the old line.
+@visibleForTesting
+String? reelPendingMessage(Map<String, dynamic> r) {
+  if (r['statusCode'] == 404) return null;
+  final body = r['body'];
+  if (body is! Map) return null;
+  for (final key in const ['message', 'error', 'msg']) {
+    final v = body[key];
+    if (v is String && v.trim().isNotEmpty) return v.trim();
+  }
+  return null;
+}
+
+/// The site's own marker for a post that exists but is not finished yet: a 200 whose data carries
+/// `processing: true`. The reel is not ready, so it must not be reported as missing.
+@visibleForTesting
+bool reelStillProcessing(Map<String, dynamic> r) {
+  if (r['statusCode'] != 200) return false;
+  final body = r['body'];
+  if (body is! Map) return false;
+  final data = body['data'];
+  return data is Map && data['processing'] == true;
+}
+
 class ReelsScreen extends StatefulWidget {
   final String? startPostId;
 
@@ -214,7 +241,18 @@ class _ReelsScreenState extends State<ReelsScreen> {
             setState(() => _posts = [d, ..._posts]);
             i = 0;
           } else {
-            showSnack(context, tr('This reel is not available'));
+            final said = reelPendingMessage(one);
+            if (reelStillProcessing(one) || said != null) {
+              /* the reel exists but the site will not hand it over yet: say so in the site's own
+                 words, then ask again shortly instead of calling it missing */
+              showSnack(
+                  context,
+                  said ??
+                      tr('Published, still processing. It will show when it is ready.'));
+              _awaitPendingReel(start);
+            } else {
+              showSnack(context, tr('This reel is not available'));
+            }
           }
         }
         if (i > 0) {
@@ -237,6 +275,32 @@ class _ReelsScreenState extends State<ReelsScreen> {
         _loading = false;
         _error = true;
       });
+    }
+  }
+
+  /// A reel the site knows about but is still working on (converting): it answers with its own
+  /// message and no reel. Ask again a few times, then stop, so a reel that never finishes does not
+  /// poll forever and a reel that becomes ready opens by itself.
+  Future<void> _awaitPendingReel(String id, {int tries = 4}) async {
+    for (var n = 0; n < tries; n++) {
+      await Future.delayed(const Duration(seconds: 4));
+      if (!mounted) return;
+      Map<String, dynamic> one;
+      try {
+        one = await _reelsApi('feed/post', {'id': id});
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
+      final d = one['statusCode'] == 200 ? one['body']['data'] : null;
+      if (d is Map &&
+          d['post_type'] == 'reel' &&
+          pickVideoSource(postMedia(d)) != null) {
+        setState(() => _posts = [d, ..._posts]);
+        if (_pager.hasClients) _pager.jumpToPage(_current);
+        return;
+      }
+      if (!reelStillProcessing(one) && reelPendingMessage(one) == null) return;
     }
   }
 
