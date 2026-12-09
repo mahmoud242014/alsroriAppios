@@ -430,6 +430,11 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       } on http.ClientException {
         /* the only thing that aborts this request is the person cancelling that file */
         return const UploadResult.cancelled();
+      } catch (e) {
+        /* everything else says what it was: a status, a host error page, a dropped connection */
+        final said = describeUploadError(e);
+        logger.w('photo upload failed: $said');
+        return UploadResult.failed(said);
       } finally {
         watch.cancel();
       }
@@ -465,6 +470,11 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       return const UploadResult.cancelled();
     } on String catch (m) {
       return UploadResult.failed(m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m);
+    } catch (e) {
+      /* anything that is not the site answering in words: the row says what actually happened */
+      final said = describeUploadError(e);
+      logger.w('video upload failed: $said');
+      return UploadResult.failed(said);
     }
   }
 
