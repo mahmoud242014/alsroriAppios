@@ -41,6 +41,79 @@ void main() {
     expect(result.uploaded, 3);
   });
 
+  test('a video goes direct first; the host path only carries it when direct gives nothing',
+      () async {
+    final calls = <String>[];
+    final notes = <String>[];
+    final result = await runUploadJob(
+      job([clip]),
+      direct: (f, onProgress) async {
+        calls.add('direct:${f.kind}');
+        onProgress?.call(50, 100);
+        return null; /* the direct route could not do it: the host must take over */
+      },
+      onNote: notes.add,
+      send: (endpoint, {fields, filePath, onProgress}) async {
+        calls.add(endpoint);
+        return endpoint == 'data/upload'
+            ? {'statusCode': 200, 'data': 'src-host.mp4'}
+            : {'statusCode': 200};
+      },
+    );
+    expect(calls, ['direct:video', 'data/upload', 'feed/post/publish']);
+    expect(result.ok, isTrue);
+    expect(result.uploaded, 1);
+    expect(notes, isEmpty);
+  });
+
+  test('a direct source is used as-is, with no host upload for that file', () async {
+    final calls = <String>[];
+    final publish = <String, String>{};
+    final result = await runUploadJob(
+      job([clip]),
+      direct: (f, onProgress) async => 'uploads/2026/12/reel.mp4',
+      send: (endpoint, {fields, filePath, onProgress}) async {
+        calls.add(endpoint);
+        publish.addAll(fields ?? const {});
+        return {'statusCode': 200};
+      },
+    );
+    expect(calls, ['feed/post/publish']);
+    expect(publish['video'], 'uploads/2026/12/reel.mp4');
+    expect(result.ok, isTrue);
+  });
+
+  test('a direct route that throws is silent and the host still sends the file', () async {
+    final calls = <String>[];
+    final result = await runUploadJob(
+      job([clip]),
+      direct: (f, onProgress) async => throw StateError('mint exploded'),
+      send: (endpoint, {fields, filePath, onProgress}) async {
+        calls.add(endpoint);
+        return endpoint == 'data/upload'
+            ? {'statusCode': 200, 'data': 'src-host.mp4'}
+            : {'statusCode': 200};
+      },
+    );
+    expect(calls, ['data/upload', 'feed/post/publish']);
+    expect(result.ok, isTrue);
+  });
+
+  test('a photo never takes the direct route', () async {
+    var directCalled = false;
+    await runUploadJob(
+      job([photoA]),
+      direct: (f, onProgress) async {
+        directCalled = true;
+        return 'x';
+      },
+      send: (endpoint, {fields, filePath, onProgress}) async => endpoint == 'data/upload'
+          ? {'statusCode': 200, 'data': 'src-a.jpg'}
+          : {'statusCode': 200},
+    );
+    expect(directCalled, isFalse);
+  });
+
   test('a file the site already holds is never sent again', () async {
     final sent = <String>[];
     final result = await runUploadJob(
