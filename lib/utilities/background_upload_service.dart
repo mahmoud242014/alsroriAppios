@@ -113,6 +113,15 @@ void uploadServiceEntry(ServiceInstance service) async {
         final pct = total <= 0 ? 0 : (sent * 100 / total).round();
         final which = index + 1;
         unawaited(say('Uploading $which/${job.files.length} - $pct%'));
+        try {
+          /* the app's own bar follows this, so it is honest while the work happens out here */
+          service.invoke('uploadProgress', {
+            'index': index,
+            'sent': sent,
+            'total': total,
+            'files': job.files.length,
+          });
+        } catch (_) {/* a lost event only costs a frame of the bar */}
       },
       send: (endpoint, {fields, filePath, onProgress}) =>
           _send(client, job, endpoint,
@@ -121,6 +130,13 @@ void uploadServiceEntry(ServiceInstance service) async {
     client.close();
     await uploadResultFile().then((f) => f.writeAsString(jsonEncode(result.toJson()), flush: true));
     await say(result.published ? 'Posted' : 'Upload finished');
+    try {
+      service.invoke('uploadDone', {
+        'ok': result.ok,
+        'files': job.files.length,
+        'message': result.message ?? '',
+      });
+    } catch (_) {}
   } catch (e) {
     final failed = UploadJobResult(ok: false, message: e is String ? e : 'upload failed');
     try {
