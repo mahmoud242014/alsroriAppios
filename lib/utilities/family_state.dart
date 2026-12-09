@@ -1,0 +1,193 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:http/http.dart' as http;
+
+import '../common/config.dart';
+import 'functions.dart' show getSecureHeaders, getSharedPref, sendAPIRequest;
+
+/// The five states the site reports for a family request.
+class FamilyStatus {
+  static const none = 'none';
+  static const pending = 'pending';
+  static const approved = 'approved';
+  static const rejected = 'rejected';
+  static const revoked = 'revoked';
+}
+
+/// The site's family-verification state, from GET /feed/family/state.
+///
+/// Every field is read defensively: a missing key is the neutral value, never an exception, because
+/// this state decides what a person is allowed to send and a crash here would lock the screen.
+class FamilyState {
+  final bool enabled;
+  final String status;
+  final bool verified;
+  final String reason;
+  final DateTime? requestedAt;
+  final DateTime? decidedAt;
+  final bool canRequest;
+
+  /// The site sends this in UTC; the screen shows it in the phone's own time.
+  final DateTime? nextRequestAt;
+  final bool signupPromptDue;
+
+  const FamilyState({
+    this.enabled = false,
+    this.status = FamilyStatus.none,
+    this.verified = false,
+    this.reason = '',
+    this.requestedAt,
+    this.decidedAt,
+    this.canRequest = false,
+    this.nextRequestAt,
+    this.signupPromptDue = false,
+  });
+
+  static const FamilyState unknown = FamilyState();
+
+  static bool _flag(dynamic v) {
+    if (v == true) return true;
+    if (v is num) return v != 0;
+    final s = (v ?? '').toString().trim().toLowerCase();
+    return s == '1' || s == 'true' || s == 'yes';
+  }
+
+  /// A site timestamp. A value with no zone is UTC, which is what the contract says this route
+  /// sends; a value that cannot be read is null rather than a wrong date.
+  static DateTime? _when(dynamic raw) {
+    final s = (raw ?? '').toString().trim();
+    if (s.isEmpty || s == '0' || s == 'null') return null;
+    final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(s);
+    return DateTime.tryParse(hasZone ? s : '${s.replaceFirst(' ', 'T')}Z')?.toLocal();
+  }
+
+  factory FamilyState.fromJson(Map raw) {
+    final status = (raw['status'] ?? '').toString().trim().toLowerCase();
+    return FamilyState(
+      enabled: _flag(raw['enabled']),
+      status: const [
+        FamilyStatus.none,
+        FamilyStatus.pending,
+        FamilyStatus.approved,
+        FamilyStatus.rejected,
+        FamilyStatus.revoked
+      ].contains(status)
+          ? status
+          : FamilyStatus.none,
+      verified: _flag(raw['verified']),
+      reason: (raw['reason'] ?? '').toString().trim(),
+      requestedAt: _when(raw['requested_at']),
+      decidedAt: _when(raw['decided_at']),
+      canRequest: _flag(raw['can_request']),
+      nextRequestAt: _when(raw['next_request_at']),
+      signupPromptDue: _flag(raw['signup_prompt_due']),
+    );
+  }
+
+  bool get isApproved => verified || status == FamilyStatus.approved;
+
+  /// Whether the request form may be shown at all: never asked, or refused and allowed to ask again.
+  bool get canOpenForm =>
+      status == FamilyStatus.none ||
+      (status == FamilyStatus.rejected && canRequest) ||
+      (status == FamilyStatus.revoked && canRequest);
+}
+
+/// The ID document the site accepts, and the size it accepts.
+const List<String> kFamilyIdExtensions = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+const int kFamilyIdMaxBytes = 8 * 1024 * 1024;
+
+/// Why this file cannot be sent, in the account's language, or null when it can.
+Future<String?> familyIdProblem(String path) async {
+  final name = path.split(RegExp(r'[/\\]')).last;
+  final dot = name.lastIndexOf('.');
+  final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  if (!kFamilyIdExtensions.contains(ext)) {
+    return tr('The ID must be a jpg, png, webp or pdf file');
+  }
+  final file = File(path);
+  if (!await file.exists()) return tr('That file could not be read');
+  if (await file.length() > kFamilyIdMaxBytes) {
+    return tr('The ID file must be 8 MB or smaller');
+  }
+  return null;
+}
+
+/// What a write answered: the site's own sentence when it refused, ours when it never arrived.
+class FamilyWriteResult {
+  final bool ok;
+  final String message;
+  const FamilyWriteResult(this.ok, this.message);
+}
+
+/// The three routes of the family feature. Replaceable in tests.
+class FamilyClient {
+  const FamilyClient();
+
+  static Map _decoded(String body) {
+    try {
+      final d = body.isEmpty ? null : jsonDecode(body);
+      return d is Map ? d : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static String _message(Map body, bool ok) {
+    final m = (body['message'] ?? '').toString().trim();
+    if (m.isNotEmpty) return m;
+    return ok
+        ? tr('Request sent')
+        : tr('The request did not go through. Try again');
+  }
+
+  Future<FamilyState?> state() async {
+    try {
+      final r = await sendAPIRequest('feed/family/state');
+      final body = r['body'];
+      if (r['statusCode'] == 200 && body is Map) {
+        final data = body['data'];
+        if (data is Map) return FamilyState.fromJson(data);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Sends the request as multipart, the file under `id_document`, in one call.
+  Future<FamilyWriteResult> request({
+    required String fullName,
+    required String filePath,
+    String message = '',
+  }) async {
+    try {
+      final headers = getSecureHeaders();
+      headers['x-lang'] = await getSharedPref('x-lang') ?? '';
+      headers['x-auth-token'] = await getSharedPref('x-auth-token') ?? '';
+      final req = http.MultipartRequest(
+          'POST', Uri.parse('$apiBaseURL/feed/family/request'));
+      req.headers.addAll(headers);
+      req.fields['full_name'] = fullName.trim();
+      if (message.trim().isNotEmpty) req.fields['message'] = message.trim();
+      req.files.add(await http.MultipartFile.fromPath('id_document', filePath));
+      final res = await http.Response.fromStream(await req.send());
+      final body = _decoded(res.body);
+      final ok = res.statusCode == 200;
+      return FamilyWriteResult(ok, _message(body, ok));
+    } catch (_) {
+      return FamilyWriteResult(false, tr('The request did not go through. Try again'));
+    }
+  }
+
+  Future<FamilyWriteResult> skip() async {
+    try {
+      final r = await sendAPIRequest('feed/family/skip', method: 'POST', body: {});
+      final body = r['body'];
+      final ok = r['statusCode'] == 200;
+      return FamilyWriteResult(ok, _message(body is Map ? body : const {}, ok));
+    } catch (_) {
+      return FamilyWriteResult(false, tr('The answer did not go through'));
+    }
+  }
+}
