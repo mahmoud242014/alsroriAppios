@@ -16,9 +16,11 @@ import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
 import '../../utilities/background_upload_service.dart';
+import '../../utilities/ios_background_upload.dart';
 import '../../utilities/family_state.dart' show appLanguageCode;
 import '../../utilities/upload_job.dart';
 import '../../utilities/upload_queue.dart';
+import '../../widgets/snackbar.dart';
 import '../../widgets/upload_queue_view.dart';
 import '../../utilities/pending_posts.dart';
 
@@ -541,12 +543,33 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
   /// says plainly that it will continue when he comes back.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _collectIosOutcome();
+      return;
+    }
     if (state != AppLifecycleState.paused && state != AppLifecycleState.hidden) return;
     if (!_busy || _handedOff) return;
     final left = _uploads.items.where((i) => i.isActive).toList();
     if (left.isEmpty) return;
-    if (!Platform.isAndroid) return;
     _handOff(left);
+  }
+
+  /// Back in the app: on iOS the files may have finished while it was asleep, and the post itself
+  /// is published here, now.
+  Future<void> _collectIosOutcome() async {
+    if (!Platform.isIOS) return;
+    final outcome = await takeIosUploadOutcome();
+    if (outcome == null || !mounted) return;
+    setState(() {
+      _busy = false;
+      _handedOff = false;
+      _uploadNote = null;
+      _error = outcome.ok ? null : outcome.message;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(outcome.ok
+        ? snackBarSuccess(tr('Posted'))
+        : snackBarError(outcome.message));
+    if (outcome.ok) ref.invalidate(feedProvider);
   }
 
   Future<void> _handOff(List<UploadItem> left) async {
@@ -565,7 +588,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       headers: headers,
       videoKind: _videoKind,
     );
-    final started = await startBackgroundUpload(job);
+    final started = Platform.isIOS
+        ? await startIosBackgroundUpload(job)
+        : await startBackgroundUpload(job);
     if (!mounted) return;
     if (!started) {
       _handedOff = false;
@@ -576,7 +601,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     }
     setState(() {
       _busy = false;
-      _uploadNote = tr('Continuing in the background');
+      _uploadNote = Platform.isIOS
+          ? tr('Continuing when you come back')
+          : tr('Continuing in the background');
     });
   }
 
