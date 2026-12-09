@@ -1,7 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../utilities/functions.dart' show decodeHtmlEntities, isTrue;
+import '../utilities/functions.dart'
+    show decodeHtmlEntities, isTrue, sendAPIRequest;
 import 'post_card.dart' show postReactionTypes, reactionVisuals;
 import 'post_engagement.dart'
     show apiReactOutcome, ReactOutcome, showCommentsSheet, sharePostFlow;
@@ -187,5 +188,52 @@ class _GalleryPostFooterState extends State<GalleryPostFooter> {
         ),
       ]),
     );
+  }
+}
+
+/// The same post bar, for a viewer opened from somewhere that names the post
+/// but does not carry it (a photo notification): it reads the post first.
+///
+/// Nothing is drawn until the post is in hand, and a failed read draws nothing
+/// at all, so the bar never invents an author, a caption or a count.
+Future<Map<String, dynamic>> Function(String postId) galleryPostFetcher =
+    (postId) =>
+        sendAPIRequest('feed/post', queryParameters: {'id': postId});
+
+class ResolvedGalleryFooter extends StatefulWidget {
+  final String postId;
+
+  const ResolvedGalleryFooter({super.key, required this.postId});
+
+  @override
+  State<ResolvedGalleryFooter> createState() => _ResolvedGalleryFooterState();
+}
+
+class _ResolvedGalleryFooterState extends State<ResolvedGalleryFooter> {
+  Map<String, dynamic>? _post;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await galleryPostFetcher(widget.postId);
+      if (!mounted) return;
+      final b = r['body'];
+      final d = r['statusCode'] == 200 && b is Map ? b['data'] : null;
+      if (d is Map) {
+        setState(() => _post = Map<String, dynamic>.from(d));
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final post = _post;
+    if (post == null) return const SizedBox.shrink();
+    return GalleryPostFooter(post: post);
   }
 }
