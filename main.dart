@@ -1,0 +1,162 @@
+import 'utilities/keyboard_dismiss.dart';
+import 'dart:io';
+import 'package:flutter/material.dart';
+
+// Import Third Party Packages
+import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:easy_localization/easy_localization.dart';
+
+// Import App Files
+import 'utilities/dev/http_overrides.dart';
+import 'utilities/functions.dart';
+import 'utilities/country_detect.dart';
+import 'utilities/background_upload_service.dart';
+import 'common/themes.dart';
+import 'routes/router.dart';
+import 'routes/router.gr.dart';
+import 'screens/error/error_screen.dart';
+import 'screens/loading/loading_screen.dart';
+import 'providers/app_provider.dart';
+import 'providers/system_provider.dart';
+import 'providers/user_provider.dart';
+import 'providers/theme_provider.dart';
+import 'utilities/timeago_locale/timeago_locale.dart';
+import 'screens/main/main_screen.dart';
+import 'widgets/root_dock_overlay.dart';
+import 'widgets/push_banner.dart';
+import 'utilities/push/pending_notification.dart';
+import 'utilities/push/push_route.dart';
+
+Future<void> main() async {
+  HttpOverrides.global = MyHttpOverrides(); /* For Development Only */
+  WidgetsFlutterBinding.ensureInitialized();
+  await EasyLocalization.ensureInitialized();
+  /* the upload service is registered before the app can start one, so a job handed to it from a
+     composer always has a handler waiting */
+  if (Platform.isAndroid) {
+    await initBackgroundUploads();
+  }
+  for (final code in [
+    'ar',
+    'de',
+    'el',
+    'es',
+    'fr',
+    'it',
+    'nl',
+    'pt_BR',
+    'pt',
+    'ro',
+    'ru',
+    'tr'
+  ]) {
+    setLocaleMessagesForLocale(
+        code); /* register once so any screen can format */
+  }
+  final appRouter = AppRouter();
+  runApp(
+    ProviderScope(
+      child: EasyLocalization(
+        supportedLocales: const [
+          Locale('ar', 'SA'),
+          Locale('en', 'US'),
+          Locale('de', 'DE'),
+          Locale('el', 'GR'),
+          Locale('es', 'ES'),
+          Locale('fr', 'FR'),
+          Locale('it', 'IT'),
+          Locale('nl', 'NL'),
+          Locale('pt', 'BR'),
+          Locale('pt', 'PT'),
+          Locale('ro', 'RO'),
+          Locale('ru', 'RU'),
+          Locale('tr', 'TR'),
+        ],
+        path: 'assets/translations',
+        fallbackLocale: const Locale('en', 'US'),
+        /* before anyone picks a language: the detected country's own, when it is one of
+           the two the app really speaks; otherwise the app's usual start */
+        startLocale: startLocaleForDevice(),
+        child: MyApp(appRouter: appRouter),
+      ),
+    ),
+  );
+  await initOneSignal(appRouter);
+}
+
+/// One per app: the root navigator reports route changes to the root dock through it.
+/* dockRouteSignal lives in widgets/root_dock_overlay.dart: the shell dock listens to it too. */
+
+class MyApp extends ConsumerWidget {
+  final AppRouter appRouter;
+
+  const MyApp({super.key, required this.appRouter});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(appProvider).when(
+          loading: () => LoadingScreen(),
+          error: (error, _) => ErrorScreen(message: error.toString()),
+          data: (_) {
+            final $system = ref.watch(systemProvider);
+            final $user = ref.watch(userProvider);
+            return MaterialApp.router(
+              debugShowCheckedModeBanner: false,
+              title: $system['system_title'],
+              theme: appTheme(context: context),
+              darkTheme: appTheme(context: context, isDark: true),
+              themeMode: ref.watch(themeModeProvider).value ?? ThemeMode.light,
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              routerDelegate: appRouter.delegate(
+                navigatorObservers: () =>
+                    [dockRouteSignal, KeyboardDismissObserver()],
+                deepLinkBuilder: (_) => DeepLink(
+                  [
+                    $user.isNotEmpty
+                        ? goHome(ref, context: context, returnRoute: true)
+                        : const SplashRoute()
+                  ],
+                ),
+              ),
+              routeInformationParser: appRouter.defaultRouteParser(),
+              builder: (context, child) {
+                dockPopToMain = () => appRouter
+                    .popUntil((r) => r.settings.name == MainRoute.name);
+                final shell = RootDockOverlay(
+                  listenable:
+                      Listenable.merge([appRouter, dockRouteSignal.tick]),
+                  showOn: () => dockOverlayShows(
+                      appRouter.topRoute.name, dockRouteSignal),
+                  user: $user,
+                  activeIndex: () => const {
+                    'ConversationRoute',
+                    'ConversationInfoRoute'
+                  }.contains(appRouter.topRoute.name)
+                      ? 1
+                      : null,
+                  child: child ?? const SizedBox.shrink(),
+                );
+                /* A push that lands while the app is open shows the app's own
+                   banner, and tapping it opens what it is about. */
+                return PushBannerHost(
+                  onTap: (message) {
+                    final target = routeForPush(
+                        launchUrl: message.launchUrl, data: message.data);
+                    if (target.kind == PushTargetKind.notification) {
+                      /* the list opens it once it is on screen, with the same
+                         routing a tapped row uses */
+                      pendingPushNotification.value = message.data;
+                    }
+                    applyPushTarget(appRouter, target);
+                  },
+                  child: shell,
+                );
+              },
+            );
+          },
+        );
+  }
+}
