@@ -282,7 +282,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               onSelect: dockSelect,
               onAccountPress: () {
                 final uname = ($user['user_name'] ?? '').toString();
-                if (uname.isEmpty) return;
+                if (uname.isEmpty) {
+                  /* nothing to open a profile with: show the switcher rather than doing nothing */
+                  showAccountSwitcher(
+                    context,
+                    onAddAccount: () => context.router.push(const SignInRoute()),
+                    onSwitched: (_) => goHome(ref, context: context),
+                  );
+                  return;
+                }
                 Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => ProfileScreen(username: uname)));
               },
