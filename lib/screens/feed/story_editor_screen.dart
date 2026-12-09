@@ -14,6 +14,7 @@ import 'package:auto_route/auto_route.dart';
 
 // Import App Files
 import '../../utilities/functions.dart';
+import '../../utilities/story_audio.dart';
 
 /// One draggable overlay (text or emoji sticker) on the story canvas.
 class _Overlay {
@@ -37,7 +38,7 @@ class _StoryAudio {
   final String title;
   final String artist;
 
-  const _StoryAudio({required this.source, required this.title}) : artist = '';
+  const _StoryAudio({required this.source, required this.title, this.artist = ''});
 }
 
 /// Full-screen story editor. The photo (or gradient, for text stories) is
@@ -181,6 +182,56 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     }
   }
 
+  /// The track's own title and artist, the two fields the site stores beside the path.
+  /// A picked file arrives with its name as the title and no artist, so this is where a
+  /// story's track stops reading like a file name.
+  Future<void> _editAudio() async {
+    final current = _audio;
+    if (current == null) return;
+    final titleController = TextEditingController(text: current.title);
+    final artistController = TextEditingController(text: current.artist);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Track')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('story_audio_title'),
+              controller: titleController,
+              decoration: InputDecoration(labelText: tr('Title')),
+            ),
+            TextField(
+              key: const Key('story_audio_artist'),
+              controller: artistController,
+              decoration: InputDecoration(labelText: tr('Artist')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
+          TextButton(
+            key: const Key('story_audio_save'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(tr('Save')),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && mounted) {
+      setState(() {
+        _audio = _StoryAudio(
+          source: current.source,
+          title: titleController.text.trim(),
+          artist: artistController.text.trim(),
+        );
+      });
+    }
+    titleController.dispose();
+    artistController.dispose();
+  }
+
   /* ---------- capture + publish ---------- */
 
   Future<File> _capturePage(int page) async {
@@ -236,7 +287,11 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     try {
       Map<String, dynamic>? storyAudio;
       if (_audio != null) {
-        storyAudio = {'source': _audio!.source, 'title': _audio!.title, 'artist': _audio!.artist};
+        storyAudio = storyAudioPayload(
+          source: _audio!.source,
+          title: _audio!.title,
+          artist: _audio!.artist,
+        );
       }
       final caption = _captionController.text.trim();
 
@@ -309,31 +364,36 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
                 ),
                 const Spacer(),
                 if (_audio != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white12,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.music_note, color: Colors.white, size: 15),
-                        const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 160),
-                          child: Text(
-                            _audio!.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                  GestureDetector(
+                    key: const Key('story_audio_chip'),
+                    onTap: _editAudio,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white12,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.music_note, color: Colors.white, size: 15),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: Text(
+                              storyAudioLabel(_audio!.title, _audio!.artist),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 13),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () => setState(() => _audio = null),
-                          child: const Icon(Icons.close, color: Colors.white70, size: 15),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            key: const Key('story_audio_remove'),
+                            onTap: () => setState(() => _audio = null),
+                            child: const Icon(Icons.close, color: Colors.white70, size: 15),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 const Spacer(),
