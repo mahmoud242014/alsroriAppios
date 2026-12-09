@@ -43,7 +43,9 @@ class ConversationItem extends StatelessWidget {
               showModalBottomSheet(
                 context: context,
                 builder: (context) {
-                  return ReportContentModal(id: conversation['conversation_id'], handle: 'conversation');
+                  return ReportContentModal(
+                      id: conversation['conversation_id'],
+                      handle: 'conversation');
                 },
               );
             },
@@ -58,7 +60,8 @@ class ConversationItem extends StatelessWidget {
                       context: context,
                       builder: (context) => AlertDialog(
                         title: Text(tr('Leave Conversation')),
-                        content: Text(tr('Are you sure you want to leave this conversation?')),
+                        content: Text(tr(
+                            'Are you sure you want to leave this conversation?')),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(false),
@@ -66,7 +69,8 @@ class ConversationItem extends StatelessWidget {
                           ),
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(true),
-                            child: Text(tr('Leave'), style: TextStyle(color: Colors.red)),
+                            child: Text(tr('Leave'),
+                                style: TextStyle(color: Colors.red)),
                           ),
                         ],
                       ),
@@ -85,7 +89,8 @@ class ConversationItem extends StatelessWidget {
                       context: context,
                       builder: (context) => AlertDialog(
                         title: Text(tr('Delete Conversation')),
-                        content: Text(tr('Are you sure you want to delete this conversation?')),
+                        content: Text(tr(
+                            'Are you sure you want to delete this conversation?')),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(false),
@@ -93,7 +98,8 @@ class ConversationItem extends StatelessWidget {
                           ),
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(true),
-                            child: Text(tr("Delete"), style: TextStyle(color: Colors.red)),
+                            child: Text(tr("Delete"),
+                                style: TextStyle(color: Colors.red)),
                           ),
                         ],
                       ),
@@ -110,10 +116,13 @@ class ConversationItem extends StatelessWidget {
       ),
       child: InkWell(
         onTap: () {
-          context.router.push(ConversationRoute(conversationId: conversation['conversation_id']));
+          context.router.push(ConversationRoute(
+              conversationId: conversation['conversation_id']));
         },
         child: ListTile(
-          leading: (conversation['multiple_recipients'] == true && conversation['picture_left'] != null && conversation['picture_right'] != null)
+          leading: (conversation['multiple_recipients'] == true &&
+                  conversation['picture_left'] != null &&
+                  conversation['picture_right'] != null)
               ? ProfileAvatarsOverlapping(
                   leftImageUrl: conversation['picture_left'],
                   rightImageUrl: conversation['picture_right'],
@@ -129,7 +138,9 @@ class ConversationItem extends StatelessWidget {
                   conversation['name'],
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: (!isTrue(conversation['seen']))
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                   ),
                 ),
               ),
@@ -152,47 +163,61 @@ class ConversationItem extends StatelessWidget {
               ? Text(
                   tr('Sent a photo'),
                   style: TextStyle(
-                    fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: (!isTrue(conversation['seen']))
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                   ),
                 )
               : (conversation['last_message']['video'].isNotEmpty)
-              ? Text(
-                  tr('Sent a video'),
-                  style: TextStyle(
-                    fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
-                  ),
-                )
-              : (conversation['last_message']['voice_note'].isNotEmpty)
-              ? Text(
-                  tr('Sent a voice message'),
-                  style: TextStyle(
-                    fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
-                  ),
-                )
-              : (conversation['last_message']['post'] != null && conversation['last_message']['post'].isNotEmpty)
-              ? Text(
-                  tr('Sent a product'),
-                  style: TextStyle(
-                    fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
-                  ),
-                )
-              : Text(
-                  conversation['last_message']['message_orginal_decoded'] ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: (!isTrue(conversation['seen'])) ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
+                  ? Text(
+                      tr('Sent a video'),
+                      style: TextStyle(
+                        fontWeight: (!isTrue(conversation['seen']))
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    )
+                  : (conversation['last_message']['voice_note'].isNotEmpty)
+                      ? Text(
+                          tr('Sent a voice message'),
+                          style: TextStyle(
+                            fontWeight: (!isTrue(conversation['seen']))
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                        )
+                      : (conversation['last_message']['post'] != null &&
+                              conversation['last_message']['post'].isNotEmpty)
+                          ? Text(
+                              tr('Sent a product'),
+                              style: TextStyle(
+                                fontWeight: (!isTrue(conversation['seen']))
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            )
+                          : Text(
+                              conversation['last_message']
+                                      ['message_orginal_decoded'] ??
+                                  '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: (!isTrue(conversation['seen']))
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                            ),
           trailing: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                (conversation['time'] != null) ? timeago.format(convertedTime(conversation['time']), locale: languageCode) : '',
+                conversationRowTime(conversation, languageCode),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (conversation['unread_messages'] != null && conversation['unread_messages'] > 0)
+              if (conversation['unread_messages'] != null &&
+                  conversation['unread_messages'] > 0)
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -212,5 +237,21 @@ class ConversationItem extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The time printed on a chat row. The site sends the conversation's own time;
+/// when that is missing the last message's time is the same fact, so the row
+/// still carries a timestamp instead of an empty corner.
+String conversationRowTime(Map conversation, String locale) {
+  final last = conversation['last_message'];
+  final raw = conversation['time'] ?? (last is Map ? last['time'] : null);
+  if (raw == null) return '';
+  final text = raw.toString().trim();
+  if (text.isEmpty) return '';
+  try {
+    return timeago.format(convertedTime(raw), locale: locale);
+  } catch (_) {
+    return '';
   }
 }
