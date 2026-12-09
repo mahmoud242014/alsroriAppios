@@ -23,6 +23,7 @@ import '../../utilities/load_state.dart';
 import '../../utilities/timeago_locale/timeago_locale.dart';
 import '../../widgets/error.dart';
 import '../../widgets/family_badge.dart';
+import '../../widgets/message_ticks.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile_avatars_overlapping.dart';
@@ -77,6 +78,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ChatRefreshGate(action: () => chatHeartbeat(), clock: chatRefreshClock);
   final scrollController = ScrollController();
   Timer? heartbeatTimer;
+  Timer? receiptsTimer;
+  bool receiptsBusy = false;
   Map<String, dynamic> conversation = {};
 
   /// Who a transfer from this conversation would go to, or null when the app cannot
@@ -132,10 +135,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             }
             loadState = LoadState.loaded;
           });
+          markDelivered();
         } else {
           setState(() {
             loadState = LoadState.loaded;
           });
+          markDelivered();
         }
       } else {
         setState(() {
@@ -292,8 +297,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       await sendAPIRequest(
         'chat/actions/seen',
         method: 'POST',
+        /* the contract takes a list of conversation ids */
         body: {
-          'ids': conversation['conversation_id'],
+          'ids': [conversation['conversation_id']],
         },
       );
     } catch (e) {
@@ -445,6 +451,64 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     });
   }
 
+  /// Tells the site this phone has the thread, for a thread opened without a fetch (a push, or a
+  /// thread already in memory). The site's own rule is that fetching marks delivered; this covers
+  /// the case where nothing was fetched. Safe to repeat: the site keeps a per-recipient watermark.
+  Future<void> markDelivered() async {
+    final id = conversation['conversation_id'];
+    if (id == null) return;
+    try {
+      await sendAPIRequest('chat/actions/delivered',
+          method: 'POST', body: {'conversation_id': id});
+    } catch (_) {
+      /* a receipt the site did not take is not something to show the person */
+    }
+  }
+
+  // Receipts: the status of my own messages, and how many people have each one.
+  /* The app has no socket, so the site is asked while the thread is open. The site's own rule
+     decides the tick: read when every recipient has read, delivered when every recipient has it. */
+  void initReceipts() {
+    receiptsTimer?.cancel();
+    receiptsTimer = Timer.periodic(kChatReceiptsEvery, (_) => refreshReceipts());
+  }
+
+  Future<void> refreshReceipts() async {
+    if (receiptsBusy || !mounted) return;
+    final id = conversation['conversation_id'];
+    if (id == null) return;
+    receiptsBusy = true;
+    try {
+      final response = await chatScreenApi(
+        'chat/receipts',
+        queryParameters: {'conversation_id': id},
+      );
+      if (response['statusCode'] == 200 && mounted) applyReceipts(response);
+    } catch (_) {
+      /* a receipt that does not arrive is not something to show the person: the ticks stay where
+         they were and the next poll asks again */
+    } finally {
+      receiptsBusy = false;
+    }
+  }
+
+  /// Merges a receipts answer into the thread. Status only advances, so a late answer can never
+  /// take a blue tick back to grey.
+  void applyReceipts(Map<String, dynamic> response) {
+    final data = response['body'] is Map ? response['body']['data'] : null;
+    final rows = data is Map ? data['messages'] : null;
+    final messages = conversation['messages'];
+    if (rows is! Map || messages is! List) return;
+    var changed = false;
+    for (final m in messages) {
+      if (m is! Map) continue;
+      final row = rows['${m['message_id']}'];
+      if (row is! Map) continue;
+      if (applyReceiptRow(m, row)) changed = true;
+    }
+    if (changed) setState(() {});
+  }
+
   // Scroll Listener
   void onScroll() {
     if ((scrollController.position.maxScrollExtent -
@@ -462,6 +526,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     WidgetsBinding.instance.addObserver(this);
     getConversation();
     initHeartbeat();
+    initReceipts();
     scrollController.addListener(onScroll);
   }
 
@@ -476,6 +541,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     _refreshGate.dispose();
     super.dispose();
     heartbeatTimer?.cancel();
+    receiptsTimer?.cancel();
     scrollController.removeListener(onScroll);
     scrollController.dispose();
     VoiceNotesControllerManager.disposeAllControllers();
@@ -694,6 +760,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                               message: pending,
                               isCurrentUser: true,
                               isMultipleRecipients: false,
+                              recipientSeen: isRecipientsSeen,
                               onReact: (_) {},
                             );
                           }
@@ -717,6 +784,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                 message['user_id'] == $user['user_id'],
                             isMultipleRecipients:
                                 conversation['multiple_recipients'],
+                            recipientSeen: isRecipientsSeen,
                             onReact: reactMessage,
                             onCopy: copyMessage,
                             onDelete: deleteMessage,
