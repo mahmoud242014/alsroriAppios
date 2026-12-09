@@ -36,6 +36,15 @@ bool familyRequestsOpen(Map<String, dynamic> flags) => _flag(flags['enabled']);
 /// matching *_verified key. A missing key is 0.
 bool familyFlagOf(dynamic object) {
   if (object is! Map) return false;
+  // Every route names the author its own way, so the pairing is what matters: any `<prefix>_verified`
+  // on this object pairs with `<prefix>_family_verified`. That is what makes the mark follow the
+  // person on the feed, in comments and in chat without a new key name per screen.
+  for (final key in object.keys) {
+    final k = '$key';
+    if (!k.endsWith('_verified') || k.contains('family')) continue;
+    final prefix = k.substring(0, k.length - '_verified'.length);
+    if (_flag(object['${prefix}_family_verified'])) return true;
+  }
   for (final key in const [
     'user_family_verified',
     'author_family_verified',
@@ -49,6 +58,24 @@ bool familyFlagOf(dynamic object) {
     'family_badge',
   ]) {
     if (_flag(object[key])) return true;
+  }
+  // A post, a comment or a conversation can carry the person one level down.
+  for (final holder in const [
+    'user',
+    'author',
+    'publisher',
+    'post_author',
+    'owner',
+    'recipient',
+  ]) {
+    final v = object[holder];
+    if (v is Map && familyFlagOf(v)) return true;
+  }
+  final recipients = object['recipients'];
+  if (recipients is List) {
+    for (final r in recipients) {
+      if (r is Map && familyFlagOf(r)) return true;
+    }
   }
   return false;
 }
