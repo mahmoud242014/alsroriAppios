@@ -20,6 +20,7 @@ import '../../../widgets/voice_note.dart';
 import '../../../widgets/product_preview.dart';
 import '../../../widgets/image_preview.dart';
 import '../../../modals/who_reacts_modal.dart';
+import '../../../widgets/chat_reaction_face.dart' show chatReactionFace;
 
 class ChatMessage extends ConsumerWidget {
   final Map<String, dynamic> message;
@@ -378,15 +379,5 @@ class ChatMessage extends ConsumerWidget {
 /// The site's own reaction image for a type, or a neutral dot when the flag map
 /// has no entry for it. A message can still carry a type the map dropped, and
 /// that must never throw while the list is drawing.
-Widget reactionChipImage(dynamic enabled, String type) {
-  final entry = enabled is Map ? enabled[type] : null;
-  final url = (entry is Map ? entry['image_url'] : null)?.toString() ?? '';
-  if (url.isEmpty) {
-    return Container(
-        width: 14,
-        height: 14,
-        decoration: const BoxDecoration(
-            color: Color(0x33888888), shape: BoxShape.circle));
-  }
-  return CachedNetworkImage(imageUrl: url, width: 14, height: 14);
-}
+Widget reactionChipImage(dynamic enabled, String type) =>
+    chatReactionFace(enabled, type, 14);
