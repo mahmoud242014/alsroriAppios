@@ -23,6 +23,9 @@ import '../../../utilities/username_suggestion.dart';
 import '../../../utilities/username_check.dart';
 import 'dart:async';
 import '../../../widgets/country_picker.dart';
+import '../../../utilities/family_state.dart';
+import '../../../widgets/family_prompt.dart';
+import '../../../screens/settings/family_screen.dart';
 
 /// The signup call itself, replaceable in tests so the form can be driven without the network.
 Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) signUpRequest =
@@ -572,8 +575,30 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                         );
                         // update user provider data
                         ref.read(userProvider.notifier).set(response['body']['data']['user']);
+                        /* The family question, asked once and never in the way: a slow or failed
+                           answer still lands the person on the home screen. */
+                        try {
+                          final family = await const FamilyClient()
+                              .state()
+                              .timeout(const Duration(seconds: 4));
+                          if (family != null &&
+                              family.signupPromptDue &&
+                              context.mounted) {
+                            await showFamilyPrompt(
+                              context,
+                              onYes: () async {
+                                if (!context.mounted) return;
+                                await Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => const FamilyScreen()));
+                              },
+                              onNo: () async {
+                                await const FamilyClient().skip();
+                              },
+                            );
+                          }
+                        } catch (_) {}
                         // navigate to the home screen
-                        goHome(ref, context: context);
+                        if (context.mounted) goHome(ref, context: context);
                       } else {
                         final message = '${response['body']['message'] ?? ''}';
                         ScaffoldMessenger.of(context)
