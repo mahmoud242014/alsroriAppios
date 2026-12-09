@@ -116,12 +116,27 @@ const Map<String, String> _knownServerSentences = {
   'Please write your name': 'اكتب اسمك الكامل',
   'Please attach your ID document': 'أرفق صورة الهوية',
   'Please attach your ID': 'أرفق صورة الهوية',
+  'Family verification is not available right now': 'التحقق العائلي غير متاح حالياً',
+  'You cannot send a request right now': 'لا يمكنك إرسال طلب الآن',
+  'The file is too large, the limit is 8 MB': 'الملف كبير جداً، الحد الأقصى 8 ميجابايت',
+  'Please upload a photo (JPG, PNG, WEBP) or a PDF':
+      'ارفع صورة بصيغة JPG أو PNG أو WEBP أو ملف PDF',
+  'Could not store the file, please try again': 'تعذر حفظ الملف، حاول مرة أخرى',
 };
 
 String localizeServerSentence(String raw) {
   final text = raw.trim();
   if (text.isEmpty || appLanguageCode() != 'ar') return text;
-  return _knownServerSentences[text] ?? text;
+  final exact = _knownServerSentences[text];
+  if (exact != null) return exact;
+  // The site may end the same sentence with a period, or answer with it inside a longer line.
+  // Match on the words then, so a full stop does not put an English sentence back on an Arabic
+  // screen. An unrecognised refusal is still shown exactly as the site wrote it.
+  final bare = text.replaceAll(RegExp(r'[.!?؟]+$'), '').trim().toLowerCase();
+  for (final entry in _knownServerSentences.entries) {
+    if (entry.key.toLowerCase() == bare) return entry.value;
+  }
+  return text;
 }
 
 Future<String?> familyIdProblem(String path) async {

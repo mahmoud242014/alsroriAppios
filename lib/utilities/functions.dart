@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
@@ -180,6 +181,10 @@ Future<Map<String, dynamic>> sendAPIRequest(
   Map<String, dynamic>? body,
   Map<String, dynamic>? queryParameters,
   List<String>? files,
+  /// Bytes handed to the connection so far, and the request's total: the upload bar's source.
+  void Function(int sent, int total)? onSendProgress,
+  /// Completing this future stops the request where it is (package:http's abort).
+  Future<void>? abortTrigger,
 }) async {
   http.Response response;
   Map<String, String> initHeaders = getSecureHeaders();
@@ -227,7 +232,8 @@ Future<Map<String, dynamic>> sendAPIRequest(
       break;
 
     case 'UPLOAD':
-      var request = http.MultipartRequest('POST', uri);
+      var request = _ProgressMultipartRequest('POST', uri,
+          abortTrigger: abortTrigger, onProgress: onSendProgress);
       request.headers.addAll(initHeaders);
       if (headers != null) request.headers.addAll(headers);
       request.fields.addAll(body! as Map<String, String>);
@@ -261,6 +267,39 @@ Future<Map<String, dynamic>> sendAPIRequest(
     "statusCode": response.statusCode,
     "body": decoded,
   };
+}
+
+/// A multipart upload that reports the bytes it has handed to the connection, and that can be
+/// aborted while it is still sending. package:http aborts through [http.Abortable], which is why
+/// this mixes it in rather than building the body by hand.
+class _ProgressMultipartRequest extends http.MultipartRequest with http.Abortable {
+  _ProgressMultipartRequest(super.method, super.url,
+      {this.abortTrigger, this.onProgress});
+
+  @override
+  final Future<void>? abortTrigger;
+
+  final void Function(int sent, int total)? onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    final stream = super.finalize();
+    final report = onProgress;
+    if (report == null) return stream;
+    final total = contentLength;
+    var sent = 0;
+    return http.ByteStream(
+      stream.transform<List<int>>(
+        StreamTransformer<List<int>, List<int>>.fromHandlers(
+          handleData: (List<int> data, EventSink<List<int>> sink) {
+            sent += data.length;
+            report(sent, total);
+            sink.add(data);
+          },
+        ),
+      ),
+    );
+  }
 }
 
 /// The site adds a resized copy next to its own image fields as `<key>_thumb` (avatars 200 px,
