@@ -13,6 +13,7 @@ import '../../../providers/system_provider.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/timeago_locale/timeago_locale.dart';
 import '../../../widgets/profile_avatar.dart';
+import '../../../widgets/message_ticks.dart';
 import '../../../widgets/stickers.dart';
 import '../../../widgets/video_preview.dart';
 import '../../../widgets/voice_note.dart';
@@ -24,6 +25,10 @@ class ChatMessage extends ConsumerWidget {
   final Map<String, dynamic> message;
   final bool isCurrentUser;
   final bool isMultipleRecipients;
+
+  /// Whether the other person has seen this conversation, from the site's seen_name_list. It is
+  /// what lets my messages show the read ticks before the site sends a status on each message.
+  final bool recipientSeen;
   final Function onReact;
   final Function? onCopy;
   final Function? onDelete;
@@ -33,6 +38,7 @@ class ChatMessage extends ConsumerWidget {
     required this.message,
     required this.isCurrentUser,
     required this.isMultipleRecipients,
+    this.recipientSeen = false,
     required this.onReact,
     this.onCopy,
     this.onDelete,
@@ -330,14 +336,28 @@ class ChatMessage extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    // Timeago
-                    Text(
-                      timeago.format(convertedTime(message['time']),
-                          locale: languageCode),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey[600],
-                      ),
+                    // Timeago, with the message ticks beside it on my own messages
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          timeago.format(convertedTime(message['time']),
+                              locale: languageCode),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                        if (isCurrentUser) ...[
+                          const SizedBox(width: 3),
+                          MessageTicks(
+                            state: messageTickStateOf(message,
+                                mine: true, threadSeen: recipientSeen),
+                            counts: MessageReceiptCounts.of(message),
+                            size: 14,
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
