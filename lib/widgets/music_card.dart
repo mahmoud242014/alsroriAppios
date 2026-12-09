@@ -2,6 +2,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../utilities/functions.dart';
+
 /// The site's structured music object, the same shape on stories and on reels:
 ///
 ///   "music": {"id": 12, "title": "Track", "artist": "Artist",
@@ -11,18 +13,31 @@ import 'package:flutter/material.dart';
 /// a null value both mean "no music" and the caller keeps its own fallback line.
 Map? musicOf(dynamic item) {
   if (item is! Map) return null;
-  final m = item['music'];
-  if (m is! Map) return null;
-  final id = (m['id'] ?? '').toString().trim();
-  final title = (m['title'] ?? '').toString().trim();
-  final artist = (m['artist'] ?? '').toString().trim();
-  final audio = (m['audio_url'] ?? '').toString().trim();
-  final cover = (m['cover_url'] ?? '').toString().trim();
+  String text(Object? v) => (v ?? '').toString().trim();
+  String first(Object? a, Object? b) => text(a).isNotEmpty ? text(a) : text(b);
+
+  /* The site sends a reel's track as a `music` object with audio_url and cover_url, and a
+     story's as the four fields its own envelope carries: audio, audio_title, audio_artist
+     and audio_cover, with audio a path relative to the site's uploads. Both shapes are read
+     here and come out the same, so the card draws whichever one arrived. */
+  final music = item['music'];
+  final source = music is Map ? music : item;
+  final id = text(source['id']);
+  final title = first(source['title'], source['audio_title']);
+  final artist = first(source['artist'], source['audio_artist']);
+  final audio = absoluteUploadUrl(first(source['audio_url'], source['audio']));
+  final cover = absoluteUploadUrl(first(source['cover_url'], source['audio_cover']));
   /* defensive: an empty object is not a track, so it must not blank the fallback */
   if (id.isEmpty && title.isEmpty && artist.isEmpty && audio.isEmpty && cover.isEmpty) {
     return null;
   }
-  return m;
+  return <String, dynamic>{
+    'id': id,
+    'title': title,
+    'artist': artist,
+    'audio_url': audio,
+    'cover_url': cover,
+  };
 }
 
 String musicTitleOf(Map music) => (music['title'] ?? '').toString().trim();
