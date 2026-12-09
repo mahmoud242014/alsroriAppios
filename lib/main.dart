@@ -11,6 +11,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'utilities/dev/http_overrides.dart';
 import 'utilities/functions.dart';
 import 'utilities/country_detect.dart';
+import 'utilities/background_upload_service.dart';
 import 'common/themes.dart';
 import 'routes/router.dart';
 import 'routes/router.gr.dart';
@@ -30,6 +31,11 @@ Future<void> main() async {
   HttpOverrides.global = MyHttpOverrides(); /* For Development Only */
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
+  /* the upload service is registered before the app can start one, so a job handed to it from a
+     composer always has a handler waiting */
+  if (Platform.isAndroid) {
+    await initBackgroundUploads();
+  }
   for (final code in [
     'ar',
     'de',
