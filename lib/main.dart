@@ -25,6 +25,7 @@ import 'utilities/timeago_locale/timeago_locale.dart';
 import 'screens/main/main_screen.dart';
 import 'widgets/root_dock_overlay.dart';
 import 'widgets/push_banner.dart';
+import 'utilities/push/pending_notification.dart';
 import 'utilities/push/push_route.dart';
 
 Future<void> main() async {
@@ -141,11 +142,16 @@ class MyApp extends ConsumerWidget {
                 /* A push that lands while the app is open shows the app's own
                    banner, and tapping it opens what it is about. */
                 return PushBannerHost(
-                  onTap: (message) => applyPushTarget(
-                    appRouter,
-                    routeForPush(
-                        launchUrl: message.launchUrl, data: message.data),
-                  ),
+                  onTap: (message) {
+                    final target = routeForPush(
+                        launchUrl: message.launchUrl, data: message.data);
+                    if (target.kind == PushTargetKind.notification) {
+                      /* the list opens it once it is on screen, with the same
+                         routing a tapped row uses */
+                      pendingPushNotification.value = message.data;
+                    }
+                    applyPushTarget(appRouter, target);
+                  },
                   child: shell,
                 );
               },
