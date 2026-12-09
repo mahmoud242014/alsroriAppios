@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show Intl;
 import 'package:alsrori_app/utilities/family_state.dart';
 
 void main() {
@@ -69,5 +70,38 @@ void main() {
     expect(await familyIdProblem(big.path), isNotNull);
     expect(await familyIdProblem('${dir.path}/missing.png'), isNotNull);
     await dir.delete(recursive: true);
+  });
+
+  test('a PDF is accepted as proof, and every site refusal reads Arabic on an Arabic phone',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('family');
+    final pdf = File('${dir.path}/id.pdf')
+      ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46]);
+    expect(await familyIdProblem(pdf.path), isNull);
+    await dir.delete(recursive: true);
+
+    Intl.defaultLocale = 'ar';
+    addTearDown(() => Intl.defaultLocale = null);
+    /* the seven sentences the site's own route returns, in its order */
+    const site = [
+      'Family verification is not available right now',
+      'You cannot send a request right now',
+      'Please write your name',
+      'Please attach your ID document',
+      'The file is too large, the limit is 8 MB',
+      'Please upload a photo (JPG, PNG, WEBP) or a PDF',
+      'Could not store the file, please try again',
+    ];
+    for (final sentence in site) {
+      final out = localizeServerSentence(sentence);
+      expect(out, isNot(sentence), reason: 'still English: $sentence');
+      expect(RegExp(r'[\u0600-\u06FF]').hasMatch(out), isTrue, reason: out);
+    }
+    /* a full stop must not put the English sentence back on an Arabic screen */
+    expect(localizeServerSentence('Please write your name.'),
+        localizeServerSentence('Please write your name'));
+    /* a sentence the app does not know is shown as the site wrote it, never invented */
+    expect(localizeServerSentence('Something the app has never seen'),
+        'Something the app has never seen');
   });
 }
