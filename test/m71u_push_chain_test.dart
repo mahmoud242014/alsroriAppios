@@ -170,6 +170,47 @@ void main() {
         const PushTarget(PushTargetKind.notifications),
       );
     });
+
+    test('a push that names a post opens that post, not the list', () {
+      final target = routeForPush(data: const {
+        'action': 'react_post',
+        'node_type': 'post',
+        'url': 'https://alsrori.com/posts/123',
+      });
+      expect(target.kind, PushTargetKind.notification);
+      expect(target.payload['url'], 'https://alsrori.com/posts/123');
+    });
+
+    test('a push that names a profile opens the profile', () {
+      expect(
+        routeForPush(data: const {
+          'action': 'friend_accept',
+          'url': 'https://alsrori.com/mahmoud',
+        }).kind,
+        PushTargetKind.notification,
+      );
+    });
+
+    test('a push that names a story opens the story', () {
+      expect(
+        routeForPush(data: const {
+          'action': 'react_story',
+          'node_type': 'story',
+          'story_id': '55',
+        }).kind,
+        PushTargetKind.notification,
+      );
+    });
+
+    test('a chat push still wins over the notification rules', () {
+      expect(
+        routeForPush(data: const {
+          'conversation_id': '7',
+          'url': 'https://alsrori.com/posts/123',
+        }),
+        const PushTarget(PushTargetKind.conversation, '7'),
+      );
+    });
   });
 
   group('a notification that arrives while the app is open is seen', () {
