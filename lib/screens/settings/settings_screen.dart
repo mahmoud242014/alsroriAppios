@@ -30,8 +30,10 @@ import '../feed/money_gifts.dart' show moneyStatusProvider;
 import '../feed/support_screens.dart';
 import '../main/main_screen.dart';
 import 'sessions_screen.dart';
+import 'family_screen.dart';
 import 'verification_screen.dart';
 import 'invitations_screen.dart';
+import '../../widgets/family_badge.dart';
 
 /// Replaceable in tests: probes whether the site's invitation system is on (the route 404s
 /// while disabled). The invitations entry stays hidden unless the probe answers enabled.
@@ -315,6 +317,8 @@ class _BodyState extends ConsumerState<_Body> {
               ),
               row(Icons.devices_outlined, tr('Active sessions'), () => _push(const SessionsScreen()), key: 'row_sessions'),
               row(Icons.verified_outlined, tr('Get verified'), () => _push(const VerificationScreen()), key: 'row_verification'),
+              if (familyRequestsOpen(ref.watch(familyFlagsProvider)))
+                row(Icons.family_restroom, tr('Al-Sorori family verification'), () => _push(const FamilyScreen()), key: 'row_family'),
               if (_invitationsOn) row(Icons.mail_outline, tr('Invitations'), () => _push(const InvitationsScreen()), key: 'row_invitations'),
               row(Icons.delete_outline, tr('Delete Account'), () => context.router.push(const SettingsDeleteRoute()),
                   color: Colors.red.shade400),
