@@ -40,6 +40,13 @@ bool familyFlagOf(dynamic object) {
     'user_family_verified',
     'author_family_verified',
     'post_author_family_verified',
+    // The site has shipped the same flag under these names on some routes; a
+    // mark should not depend on which spelling a payload happens to use.
+    'family_verified',
+    'family_verified_flag',
+    'is_family_verified',
+    'user_family_badge',
+    'family_badge',
   ]) {
     if (_flag(object[key])) return true;
   }
@@ -60,15 +67,64 @@ class FamilyBadge extends StatelessWidget {
 
   static const String asset = 'assets/images/brand/family_badge_a.png';
 
+  /// What a tap on the mark says. Short, in the site's own register, and the
+  /// same words wherever the mark is drawn.
+  static String dialogTitle(BuildContext context) =>
+      Localizations.localeOf(context).languageCode == 'ar'
+          ? 'شارة عائلة السروري'
+          : 'Alsorori family badge';
+
+  static String dialogBody(BuildContext context) =>
+      Localizations.localeOf(context).languageCode == 'ar'
+          ? 'هذا الحساب موثّق بأنه من عائلة السروري.'
+          : 'This account is confirmed to be from the Al-Sorori family.';
+
+  static String dialogClose(BuildContext context) =>
+      Localizations.localeOf(context).languageCode == 'ar' ? 'حسناً' : 'OK';
+
+  /// The confirmation the mark stands for: tapping it explains what it means
+  /// rather than doing nothing.
+  static Future<void> explain(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('family_badge_dialog'),
+        title: Row(mainAxisSize: MainAxisSize.min, children: [
+          const FamilyBadge(size: 22),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(dialogTitle(dialogContext),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        content: Text(dialogBody(dialogContext)),
+        actions: [
+          TextButton(
+            key: const ValueKey('family_badge_dialog_close'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogClose(dialogContext)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: tr('Verified Al-Sorori family member'),
-      child: Image.asset(asset,
-          width: size,
-          height: size,
-          filterQuality: FilterQuality.high,
-          errorBuilder: (_, __, ___) => SizedBox(width: size, height: size)),
+      button: true,
+      child: GestureDetector(
+        key: ValueKey('family_badge_tap-$size'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => explain(context),
+        child: Image.asset(asset,
+            width: size,
+            height: size,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => SizedBox(width: size, height: size)),
+      ),
     );
   }
 }
