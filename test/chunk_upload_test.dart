@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:alsrori_app/utilities/chunk_upload.dart';
+import 'package:alsrori_app/utilities/functions.dart' show nonJsonAnswer;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -67,9 +69,101 @@ void main() {
     expect(dir.listSync().where((e) => e.path.contains('.part')).isEmpty, true);
   });
 
+  test('a dropped connection on one piece is retried and the file still completes', () async {
+    final f = await make(6000);
+    var n = 0;
+    final retried = <int>[];
+    final src = await uploadChunked(
+      file: f, type: 'reel', chunkSize: 2048, guidFn: () => 'g2', tempDir: dir,
+      retryDelay: Duration.zero,
+      onPieceRetry: (piece, attempt, error) => retried.add(piece),
+      send: (b, p) async {
+        n++;
+        if (n == 2) throw const SocketException('Connection reset by peer');
+        return {'statusCode': 200, 'body': {'data': 'videos/2026/11/z.mp4'}};
+      },
+    );
+    expect(src, 'videos/2026/11/z.mp4');
+    expect(retried, [1]); /* the second piece dropped, the first went through */
+    expect(n, 4); /* piece 0, piece 0 again, piece 1, piece 2 */
+    expect(dir.listSync().where((e) => e.path.contains('.part')).isEmpty, true);
+  });
+
+  test('a host error page is retried and reported in words, never as a bare failure', () async {
+    final f = await make(2048);
+    var n = 0;
+    Object? last;
+    await expectLater(
+      uploadChunked(
+        file: f, type: 'reel', chunkSize: 2048, tempDir: dir,
+        attempts: 2, retryDelay: Duration.zero,
+        onPieceRetry: (piece, attempt, error) => last = error,
+        send: (b, p) async {
+          n++;
+          return {
+            'statusCode': 500,
+            'body': {'status': 'error', 'message': 'HTTP 500 · text/html · <b>Fatal error</b>'},
+          };
+        },
+      ),
+      throwsA(contains('HTTP 500')),
+    );
+    expect(n, 2);
+    expect(describeUploadError(last), contains('text/html'));
+  });
+
+  test('a last piece that answers 200 without a source is sent again', () async {
+    final f = await make(2048);
+    var n = 0;
+    final src = await uploadChunked(
+      file: f, type: 'reel', chunkSize: 2048, tempDir: dir, retryDelay: Duration.zero,
+      send: (b, p) async {
+        n++;
+        return n == 1
+            ? {'statusCode': 200, 'body': {'status': 'success'}}
+            : {'statusCode': 200, 'body': {'data': 'videos/2026/11/w.mp4'}};
+      },
+    );
+    expect(src, 'videos/2026/11/w.mp4');
+    expect(n, 2);
+  });
+
+  test('a stalled piece times out and says so', () async {
+    final f = await make(2048);
+    await expectLater(
+      uploadChunked(
+        file: f, type: 'reel', chunkSize: 2048, tempDir: dir,
+        attempts: 1, pieceTimeout: const Duration(milliseconds: 30),
+        send: (b, p) => Future.delayed(const Duration(seconds: 5), () => {'statusCode': 200}),
+      ),
+      throwsA(contains('stopped answering')),
+    );
+  });
+
+  test('every reason a file can fail reads as words, not as a type name', () {
+    expect(describeUploadError(null), 'upload failed');
+    expect(describeUploadError(const SocketException('Connection reset by peer')),
+        contains('connection dropped'));
+    expect(describeUploadError(TimeoutException('x', const Duration(seconds: 150))),
+        contains('150s'));
+    expect(describeUploadError(Exception('boom')), contains('boom'));
+  });
+
+  test('a response that is not JSON becomes a readable reason instead of a throw', () {
+    final said = nonJsonAnswer(504, 'text/html; charset=utf-8', '<html><body>Gateway Time-out</body></html>');
+    expect(said, contains('504'));
+    expect(said, contains('text/html'));
+    expect(said, contains('Gateway Time-out'));
+    expect(nonJsonAnswer(200, '', ''), contains('empty reply'));
+  });
+
   test('final response without a source fails; empty file rejected', () async {
     final f = await make(100);
-    await expectLater(uploadChunked(file: f, type: 'video', tempDir: dir, send: (b, p) async => {'statusCode': 200, 'body': {}}), throwsA('upload failed'));
+    await expectLater(
+        uploadChunked(
+            file: f, type: 'video', tempDir: dir, retryDelay: Duration.zero,
+            send: (b, p) async => {'statusCode': 200, 'body': {}}),
+        throwsA('the site did not finish the file'));
     final e = File('${dir.path}/e.mp4')..writeAsBytesSync([]);
     await expectLater(uploadChunked(file: e, type: 'video', tempDir: dir, send: (b, p) async => {'statusCode': 200}), throwsA('empty file'));
   });
