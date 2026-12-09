@@ -22,6 +22,7 @@ import 'post_engagement.dart';
 import 'reaction_strip.dart' show ReactionStripController, reactionFace;
 import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
+import 'family_badge.dart';
 
 /// One newsfeed post: header, text, photos, counts, actions.
 
@@ -330,11 +331,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (isTrue(post['post_author_verified']))
-                  const Padding(
-                    padding: EdgeInsets.only(left: 4),
-                    child: Icon(Icons.verified,
-                        size: 15, color: Color(0xFF1877F2)),
+                if (isTrue(post['post_author_verified']) ||
+                    familyFlagOf(post))
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: VerifiedMarks(
+                        verified: isTrue(post['post_author_verified']),
+                        family: familyFlagOf(post),
+                        size: 15,
+                        color: const Color(0xFF1877F2)),
                   ),
               ],
             ),

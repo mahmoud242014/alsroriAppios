@@ -6,6 +6,7 @@ import '../screens/feed/post_detail_screen.dart';
 import '../utilities/functions.dart';
 import 'photo_grid.dart';
 import 'post_engagement.dart';
+import 'family_badge.dart';
 
 /// The embedded original post of a share (post_type == 'shared'). The site
 /// sends the whole original post in `origin` with absolute URLs; without this
@@ -65,11 +66,15 @@ class SharedPostOrigin extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (isTrue(origin['post_author_verified']))
-                            const Padding(
-                              padding: EdgeInsets.only(left: 4),
-                              child: Icon(Icons.verified,
-                                  size: 13, color: Color(0xFF1877F2)),
+                          if (isTrue(origin['post_author_verified']) ||
+                              familyFlagOf(origin))
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: VerifiedMarks(
+                                  verified: isTrue(origin['post_author_verified']),
+                                  family: familyFlagOf(origin),
+                                  size: 13,
+                                  color: const Color(0xFF1877F2)),
                             ),
                         ],
                       ),

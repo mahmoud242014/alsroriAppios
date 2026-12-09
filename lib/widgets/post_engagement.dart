@@ -10,6 +10,7 @@ import '../providers/feed_provider.dart';
 import '../utilities/functions.dart';
 import '../utilities/voice_recorder.dart';
 import 'reaction_art.dart';
+import 'family_badge.dart';
 
 /// Best playable URL of a reel/video object from the site: smaller renditions
 /// first (mobile data), original last.
@@ -775,10 +776,14 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                                   style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                       fontSize: 13))),
-                          if (isTrue(c['author_verified'])) ...[
+                          if (isTrue(c['author_verified']) ||
+                              familyFlagOf(c)) ...[
                             const SizedBox(width: 3),
-                            const Icon(Icons.verified,
-                                size: 13, color: Color(0xFF1877F2)),
+                            VerifiedMarks(
+                                verified: isTrue(c['author_verified']),
+                                family: familyFlagOf(c),
+                                size: 13,
+                                color: const Color(0xFF1877F2)),
                           ],
                         ]),
                         if (body.isNotEmpty) Text(body),
