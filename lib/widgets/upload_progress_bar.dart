@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -119,6 +120,8 @@ class UploadProgressBar extends StatelessWidget {
     if (!activity.visible) return const SizedBox.shrink();
     if (activity.failed) {
       final n = activity.failures.length;
+      /* the chevron points the way the language reads: right in English, left in Arabic */
+      final rtl = Directionality.of(context) == ui.TextDirection.rtl;
       return Material(
         color: scheme.errorContainer,
         child: InkWell(
@@ -142,7 +145,8 @@ class UploadProgressBar extends StatelessWidget {
                       color: scheme.onErrorContainer),
                 ),
               ),
-              Icon(Icons.chevron_right, size: 18, color: scheme.onErrorContainer),
+              Icon(rtl ? Icons.chevron_left : Icons.chevron_right,
+                  size: 18, color: scheme.onErrorContainer),
             ]),
           ),
         ),
