@@ -94,10 +94,13 @@ void main() {
       expect(find.byType(Image), findsWidgets);
     });
 
-    testWidgets('falls back to a dot when the map has no entry', (t) async {
-      await t.pumpWidget(host(Center(child: reactionChipImage({'like': {'image_url': 'x'}}, 'angry'))));
+    testWidgets('falls back to the app icon when the map has no entry', (t) async {
+      /* a chip for a type the settings map dropped draws the app's own face for
+         it: a neutral dot said nothing about which reaction it was */
+      await t.pumpWidget(host(Center(
+          child: reactionChipImage({'like': {'image_url': 'x'}}, 'angry'))));
       expect(t.takeException(), isNull);
-      expect(find.byType(Container), findsWidgets);
+      expect(find.byType(Icon), findsWidgets);
     });
 
     testWidgets('survives a map that is not a map at all', (t) async {
