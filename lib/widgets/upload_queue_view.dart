@@ -150,7 +150,9 @@ class _UploadRow extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   meta,
-                  maxLines: 2,
+                  /* a failure carries the reason now (status, content type, what came back), so
+                     the row has to be able to show more than two lines of it */
+                  maxLines: failed ? 4 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11.5,
