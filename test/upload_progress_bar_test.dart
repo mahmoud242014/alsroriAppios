@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter/rendering.dart';
@@ -21,6 +23,18 @@ class _Running extends UploadActivityNotifier {
         total: 3,
         finished: 1,
         note: 'Continuing in the background',
+      );
+}
+
+/// The same job, with the note the app passes in Arabic at hand-off.
+class _RunningAr extends UploadActivityNotifier {
+  @override
+  UploadActivityState build() => const UploadActivityState(
+        phase: UploadPhase.background,
+        fraction: 0.42,
+        total: 3,
+        finished: 1,
+        note: 'يستمر الرفع في الخلفية',
       );
 }
 
@@ -98,6 +112,15 @@ Widget _feedLike() => Scaffold(
       ]),
     );
 
+class _Disk extends AssetLoader {
+  const _Disk();
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async =>
+      Map<String, dynamic>.from(jsonDecode(await File(
+              '$path/${locale.languageCode}-${locale.countryCode}.json')
+          .readAsString()) as Map);
+}
+
 /// The app's own font, so the shot reads like the app and not like a test harness.
 Future<void> _loadFonts() async {
   final home = Platform.environment['HOME'] ?? '';
@@ -105,6 +128,10 @@ Future<void> _loadFonts() async {
     'Poppins': [
       'assets/fonts/Poppins/Poppins-Regular.ttf',
       'assets/fonts/Poppins/Poppins-Bold.ttf',
+    ],
+    'Tajawal': [
+      'assets/fonts/Tajawal/Tajawal-Regular.ttf',
+      'assets/fonts/Tajawal/Tajawal-Bold.ttf',
     ],
     'MaterialIcons': [
       '$home/alsrori/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
@@ -208,5 +235,87 @@ void main() {
     await pumpBar(t, shot, activity: UploadActivityNotifier.new);
     expect(find.byKey(const Key('upload_bar')), findsNothing);
     expect(find.byKey(const Key('upload_bar_failed')), findsNothing);
+  });
+
+  /// The app is Arabic first: the same two states, in Arabic, right to left, with the strings the
+  /// app's own ar-SA file carries.
+  Future<void> pumpArabic(WidgetTester t, GlobalKey shot,
+      {required UploadActivityNotifier Function() activity}) async {
+    final container = ProviderContainer(
+        overrides: [uploadActivityProvider.overrideWith(activity)]);
+    addTearDown(container.dispose);
+    final nav = GlobalKey<NavigatorState>();
+    await t.runAsync(() async {
+      await t.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: RepaintBoundary(
+          key: shot,
+          child: EasyLocalization(
+            supportedLocales: const [Locale('ar', 'SA'), Locale('en', 'US')],
+            path: 'assets/translations',
+            assetLoader: const _Disk(),
+            fallbackLocale: const Locale('en', 'US'),
+            startLocale: const Locale('ar', 'SA'),
+            child: Builder(
+              builder: (c) => MaterialApp(
+                debugShowCheckedModeBanner: false,
+                navigatorKey: nav,
+                locale: c.locale,
+                supportedLocales: c.supportedLocales,
+                localizationsDelegates: c.localizationDelegates,
+                theme: () {
+                  final base = appTheme(context: null);
+                  /* the app uses Tajawal for Arabic; Poppins has no Arabic glyphs */
+                  return base.copyWith(
+                      textTheme: base.textTheme.apply(fontFamily: 'Tajawal'));
+                }(),
+                builder: (_, child) => UploadProgressHost(
+                    navigatorKey: nav, child: child ?? const SizedBox.shrink()),
+                home: _feedLike(),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> shoot(WidgetTester t, GlobalKey shot, String path) async {
+    final boundary =
+        shot.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    await t.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 1);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final out = File(path);
+      await out.writeAsBytes(bytes!.buffer.asUint8List());
+      // ignore: avoid_print
+      print('WROTE $path ${await out.length()} bytes');
+    });
+  }
+
+  testWidgets('the bar in Arabic, right to left, with the app\'s own strings', (t) async {
+    t.view.physicalSize = const Size(780, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final shot = GlobalKey();
+    await pumpArabic(t, shot, activity: _RunningAr.new);
+    expect(find.text('يستمر الرفع في الخلفية'), findsOneWidget);
+    await shoot(t, shot, '/downloads/upload_bar_feed_ar.png');
+  });
+
+  testWidgets('the failed row in Arabic, right to left, with the chevron flipped', (t) async {
+    t.view.physicalSize = const Size(780, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final shot = GlobalKey();
+    await pumpArabic(t, shot, activity: _Failed.new);
+    expect(find.text('لم يتم رفع ملف. اضغط لمعرفة السبب.'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    await shoot(t, shot, '/downloads/upload_bar_failed_ar.png');
   });
 }
