@@ -24,6 +24,7 @@ import 'providers/theme_provider.dart';
 import 'utilities/timeago_locale/timeago_locale.dart';
 import 'screens/main/main_screen.dart';
 import 'widgets/root_dock_overlay.dart';
+import 'widgets/upload_progress_bar.dart';
 import 'widgets/push_banner.dart';
 import 'utilities/push/pending_notification.dart';
 import 'utilities/push/push_route.dart';
@@ -154,7 +155,10 @@ class MyApp extends ConsumerWidget {
                     }
                     applyPushTarget(appRouter, target);
                   },
-                  child: shell,
+                  /* the upload bar rides above every screen, so a post that is uploading stays
+                     visible while he browses the app */
+                  child: UploadProgressHost(
+                    navigatorKey: appRouter.navigatorKey, child: shell),
                 );
               },
             );
