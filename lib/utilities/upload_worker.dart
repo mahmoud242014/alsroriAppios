@@ -13,6 +13,11 @@ typedef JobSend = Future<Map<String, dynamic>> Function(
 /// Whether the site already holds these bytes, so nothing is sent again.
 typedef JobCheck = Future<UploadJobFile?> Function(UploadJobFile file);
 
+/// Sends one video straight to storage, whole, and answers the stored source. Null means "use the
+/// host path", which is what every failure on the direct route falls back to.
+typedef JobDirect = Future<String?> Function(
+    UploadJobFile file, void Function(int sent, int total)? onProgress);
+
 /// Runs a whole upload away from the screen: every file through the site's own upload route, then
 /// the publish call, exactly as the composer would have done in the app.
 ///
@@ -23,6 +28,7 @@ Future<UploadJobResult> runUploadJob(
   UploadJob job, {
   required JobSend send,
   JobCheck? check,
+  JobDirect? direct,
   void Function(int index, int sent, int total)? onProgress,
   void Function(String note)? onNote,
 }) async {
@@ -42,6 +48,19 @@ Future<UploadJobResult> runUploadJob(
       }
       uploaded++;
       continue;
+    }
+    if (!file.isPhoto && direct != null) {
+      /* one PUT to storage instead of the whole file through the host; silent when it fails */
+      try {
+        final src = await direct(file, (sent, total) => onProgress?.call(i, sent, total));
+        if (src != null && src.isNotEmpty) {
+          videoSource = src;
+          uploaded++;
+          continue;
+        }
+      } catch (_) {
+        onNote?.call('direct upload failed, sending through the host');
+      }
     }
     Map<String, dynamic> up;
     try {

@@ -1,0 +1,180 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import 'chunk_upload.dart' show UploadRejected, describeUploadError;
+import 'functions.dart' show sendAPIRequest;
+import 'upload_dedupe.dart' show sha256OfFile;
+
+/// The site's direct-to-storage route: ask for a signed URL, PUT the whole file straight to the
+/// bucket, then confirm. The site measured 20 MB at 66 s through the host against 2.7 s this way.
+///
+/// Nothing here is allowed to fail a post. Every step that goes wrong is logged and answered with
+/// null, and the caller sends the file through the host path exactly as it did before.
+
+/// One request to the site (mint or confirm). Injected so the flow can be tested without a network.
+typedef DirectCall = Future<Map<String, dynamic>> Function(String endpoint, Map<String, String> body);
+
+/// The whole-file PUT to the signed address. Injected for the same reason.
+typedef DirectPut = Future<void> Function(
+  String url,
+  File file,
+  String mime, {
+  void Function(int sent, int total)? onProgress,
+  Duration timeout,
+});
+
+/// Where the site's own endpoints live, so a test can answer them without a network.
+Future<Map<String, dynamic>> Function(String endpoint, Map<String, String> body) directCall =
+    (endpoint, body) => sendAPIRequest(endpoint, method: 'POST', body: body);
+
+/// A plain PUT of the file's own bytes. Both headers are part of what the site signed, so both go
+/// on every request: R2 answers 403 when either is missing, even with a valid URL.
+Future<void> putWholeFile(
+  String url,
+  File file,
+  String mime, {
+  void Function(int sent, int total)? onProgress,
+  Duration timeout = const Duration(minutes: 10),
+}) async {
+  final total = await file.length();
+  final client = http.Client();
+  try {
+    final request = http.StreamedRequest('PUT', Uri.parse(url));
+    request.headers['Content-Type'] = mime;
+    request.headers['Content-Disposition'] = 'inline';
+    request.contentLength = total;
+    var sent = 0;
+    final pumping = request.sink.addStream(file.openRead().map((chunk) {
+      sent += chunk.length;
+      onProgress?.call(sent, total);
+      return chunk;
+    })).then((_) => request.sink.close());
+    http.StreamedResponse response;
+    try {
+      response = await client.send(request).timeout(timeout);
+    } catch (_) {
+      /* the send never completed: close the pipe so nothing is left dangling */
+      unawaited(pumping.catchError((_) {}));
+      rethrow;
+    }
+    await pumping;
+    await response.stream.drain<void>();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw UploadRejected('the storage answered ${response.statusCode}');
+    }
+  } finally {
+    client.close();
+  }
+}
+
+/// The file's name as the site expects it: the extension is what it tests the type against.
+String directName(File file, String kind) {
+  final base = file.path.split(RegExp(r'[/\\]')).last;
+  final dot = base.lastIndexOf('.');
+  final ext = dot > 0 && dot < base.length - 1 ? base.substring(dot + 1).toLowerCase() : 'mp4';
+  return 'direct_${DateTime.now().millisecondsSinceEpoch}.$ext';
+}
+
+/// The stored source for [file], or null when the direct route is not usable right now.
+///
+/// [onNote] carries a one-line reason for the log; the person is never shown one, because the host
+/// path takes over silently.
+Future<String?> uploadDirect({
+  required File file,
+  required String kind,
+  String? name,
+  DirectCall? call,
+  DirectPut? put,
+  void Function(String note)? onNote,
+  void Function(int sent, int total)? onProgress,
+  Duration putTimeout = const Duration(minutes: 10),
+}) async {
+  final ask = call ?? directCall;
+  final send = put ?? putWholeFile;
+  try {
+    final size = await file.length();
+    if (size <= 0) return null;
+    final sha = await sha256OfFile(file);
+    final mint = await ask('data/upload/direct/mint', <String, String>{
+      'kind': kind,
+      'handle': 'publisher-$kind',
+      'name': name ?? directName(file, kind),
+      'size': '$size',
+      'sha256': sha,
+    });
+    if (mint['statusCode'] != 200) {
+      onNote?.call('mint refused: ${_said(mint)}');
+      return null;
+    }
+    final body = mint['body'];
+    final data = body is Map ? body['data'] : null;
+    if (data is! Map) {
+      onNote?.call('mint answered without a data block');
+      return null;
+    }
+    final url = (data['url'] ?? '').toString();
+    final key = (data['key'] ?? '').toString();
+    final mime = (data['mime'] ?? '').toString();
+    if (url.isEmpty || key.isEmpty || mime.isEmpty) {
+      onNote?.call('mint answered without url, key or mime');
+      return null;
+    }
+    final cap = int.tryParse('${data['max_size'] ?? 0}') ?? 0;
+    if (cap > 0 && size > cap) {
+      onNote?.call('file is $size bytes, over the $cap the site allows on this route');
+      return null;
+    }
+    await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
+    final confirm = await ask('data/upload/direct/confirm', <String, String>{
+      'key': key,
+      'size': '$size',
+      'sha256': sha,
+    });
+    if (confirm['statusCode'] != 200) {
+      onNote?.call('confirm refused: ${_said(confirm)}');
+      return null;
+    }
+    final stored = confirm['body'];
+    final out = stored is Map ? stored['data'] : null;
+    final src = out is Map ? (out['src'] ?? '').toString() : '';
+    if (src.isEmpty) {
+      onNote?.call('confirm answered without a source');
+      return null;
+    }
+    return src;
+  } catch (e) {
+    onNote?.call('direct upload failed: ${describeUploadError(e)}');
+    return null;
+  }
+}
+
+/// The site's own words, when its answer carries any.
+String _said(Map response) {
+  final body = response['body'];
+  if (body is Map) {
+    final m = body['message'];
+    if (m != null) {
+      final s = m.toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+  }
+  final code = response['statusCode'];
+  return code == null ? 'no answer' : 'HTTP $code';
+}
+
+/// Whether the reply's mime is one a PUT can carry. Kept here so a test can check the shape without
+/// reaching the network.
+String directMimeOf(Map data) => (data['mime'] ?? '').toString();
+
+/// The JSON body the site sends, as a map, for a caller holding the raw text.
+Map<String, dynamic>? parseDirectReply(String raw) {
+  try {
+    final d = jsonDecode(raw);
+    return d is Map<String, dynamic> ? d : null;
+  } catch (_) {
+    return null;
+  }
+}
