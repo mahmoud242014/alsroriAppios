@@ -60,7 +60,8 @@ class FamilyState {
     final s = (raw ?? '').toString().trim();
     if (s.isEmpty || s == '0' || s == 'null') return null;
     final hasZone = RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(s);
-    return DateTime.tryParse(hasZone ? s : '${s.replaceFirst(' ', 'T')}Z')?.toLocal();
+    return DateTime.tryParse(hasZone ? s : '${s.replaceFirst(' ', 'T')}Z')
+        ?.toLocal();
   }
 
   factory FamilyState.fromJson(Map raw) {
@@ -100,6 +101,29 @@ const List<String> kFamilyIdExtensions = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
 const int kFamilyIdMaxBytes = 8 * 1024 * 1024;
 
 /// Why this file cannot be sent, in the account's language, or null when it can.
+/// The language the app is running in, as the site's two-letter code. easy_localization keeps the
+/// current locale in intl's default, which is why this needs no BuildContext.
+String appLanguageCode() {
+  final raw = Intl.getCurrentLocale().replaceAll('_', '-');
+  final first = raw.split('-').first.toLowerCase();
+  return first.isEmpty ? 'en' : first;
+}
+
+/// Site sentences the app knows by heart, so an Arabic screen never shows an English refusal.
+/// Anything not listed is shown as the site wrote it, because inventing a translation for an
+/// unknown refusal would hide what the site actually said.
+const Map<String, String> _knownServerSentences = {
+  'Please write your name': 'اكتب اسمك الكامل',
+  'Please attach your ID document': 'أرفق صورة الهوية',
+  'Please attach your ID': 'أرفق صورة الهوية',
+};
+
+String localizeServerSentence(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty || appLanguageCode() != 'ar') return text;
+  return _knownServerSentences[text] ?? text;
+}
+
 Future<String?> familyIdProblem(String path) async {
   final name = path.split(RegExp(r'[/\\]')).last;
   final dot = name.lastIndexOf('.');
@@ -137,7 +161,7 @@ class FamilyClient {
 
   static String _message(Map body, bool ok) {
     final m = (body['message'] ?? '').toString().trim();
-    if (m.isNotEmpty) return m;
+    if (m.isNotEmpty) return localizeServerSentence(m);
     return ok
         ? tr('Request sent')
         : tr('The request did not go through. Try again');
@@ -163,12 +187,22 @@ class FamilyClient {
   }) async {
     try {
       final headers = getSecureHeaders();
-      headers['x-lang'] = await getSharedPref('x-lang') ?? '';
+      // The site answers in the language it is told; an empty header leaves it in English, which is
+      // how an Arabic screen ended up showing the site's English sentence. Fall back to the app's
+      // own locale when no language was stored.
+      final storedLang =
+          (await getSharedPref('x-lang') ?? '').toString().trim();
+      headers['x-lang'] =
+          storedLang.isNotEmpty ? storedLang : appLanguageCode();
       headers['x-auth-token'] = await getSharedPref('x-auth-token') ?? '';
       final req = http.MultipartRequest(
           'POST', Uri.parse('$apiBaseURL/feed/family/request'));
       req.headers.addAll(headers);
-      req.fields['full_name'] = fullName.trim();
+      final name = fullName.trim();
+      // The site has read this field as `name` on other routes and as `full_name` here. Sending
+      // both means a request with a typed name can never be refused for the field's name.
+      req.fields['full_name'] = name;
+      req.fields['name'] = name;
       if (message.trim().isNotEmpty) req.fields['message'] = message.trim();
       req.files.add(await http.MultipartFile.fromPath('id_document', filePath));
       final res = await http.Response.fromStream(await req.send());
@@ -176,13 +210,15 @@ class FamilyClient {
       final ok = res.statusCode == 200;
       return FamilyWriteResult(ok, _message(body, ok));
     } catch (_) {
-      return FamilyWriteResult(false, tr('The request did not go through. Try again'));
+      return FamilyWriteResult(
+          false, tr('The request did not go through. Try again'));
     }
   }
 
   Future<FamilyWriteResult> skip() async {
     try {
-      final r = await sendAPIRequest('feed/family/skip', method: 'POST', body: {});
+      final r =
+          await sendAPIRequest('feed/family/skip', method: 'POST', body: {});
       final body = r['body'];
       final ok = r['statusCode'] == 200;
       return FamilyWriteResult(ok, _message(body is Map ? body : const {}, ok));

@@ -10,17 +10,28 @@ import 'functions.dart';
 /// - a 400 means bad parameters and a 404 means the profile is missing or blocked.
 ///
 /// Replaceable in tests.
-Future<Map<String, dynamic>> Function(String path, {Map<String, String>? query}) profileAboutApi =
-    (path, {Map<String, String>? query}) => sendAPIRequest(path, queryParameters: query);
+Future<Map<String, dynamic>> Function(String path, {Map<String, String>? query})
+    profileAboutApi = (path, {Map<String, String>? query}) =>
+        sendAPIRequest(path, queryParameters: query);
 
 Duration profileAboutTimeout = const Duration(seconds: 20);
 
-int _i(dynamic v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
+int _i(dynamic v) =>
+    v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
 String _s(dynamic v) => v == null ? '' : '$v';
-bool _b(dynamic v) => v is bool ? v : (v is num ? v != 0 : '$v'.toLowerCase() == 'true' || '$v' == '1');
+bool _b(dynamic v) => v is bool
+    ? v
+    : (v is num ? v != 0 : '$v'.toLowerCase() == 'true' || '$v' == '1');
 
 class AboutVisibility {
-  final bool gender, birthday, relationship, work, education, location, website, social;
+  final bool gender,
+      birthday,
+      relationship,
+      work,
+      education,
+      location,
+      website,
+      social;
   const AboutVisibility({
     this.gender = false,
     this.birthday = false,
@@ -31,10 +42,21 @@ class AboutVisibility {
     this.website = false,
     this.social = false,
   });
-  bool get any => gender || birthday || relationship || work || education || location || website || social;
+  bool get any =>
+      gender ||
+      birthday ||
+      relationship ||
+      work ||
+      education ||
+      location ||
+      website ||
+      social;
 }
 
 class AboutFields {
+  /// The profile's own words about itself. Empty when the site sends none.
+  final String biography;
+
   /// The gender name exactly as the site sends it.
   final String gender;
   final String birthdayDate;
@@ -44,10 +66,12 @@ class AboutFields {
   final String educationMajor, educationSchool, educationClass;
   final String locationCity, locationHometown;
   final String website;
+
   /// Only the networks the site filled in; empty values are dropped.
   final Map<String, String> social;
 
   const AboutFields({
+    this.biography = '',
     this.gender = '',
     this.birthdayDate = '',
     this.birthdayAge = 0,
@@ -118,6 +142,7 @@ class ProfileAbout {
 class ProfileAboutResult {
   /// True when the site answered with the details.
   final bool loaded;
+
   /// 'missing' for a 404 (missing or blocked), 'bad' for a 400, 'unknown' for anything else.
   final String? error;
   final ProfileAbout? about;
@@ -129,8 +154,9 @@ ProfileAbout _parseAbout(Map raw) {
   final about = raw['about'] is Map ? raw['about'] as Map : const {};
   final counts = raw['counts'] is Map ? raw['counts'] as Map : const {};
 
-  Map<String, dynamic> sub(String key) =>
-      about[key] is Map ? Map<String, dynamic>.from(about[key] as Map) : const {};
+  Map<String, dynamic> sub(String key) => about[key] is Map
+      ? Map<String, dynamic>.from(about[key] as Map)
+      : const {};
 
   final gender = sub('gender');
   final birthday = sub('birthday');
@@ -179,6 +205,7 @@ ProfileAbout _parseAbout(Map raw) {
       social: _b(visible['social']),
     ),
     about: AboutFields(
+      biography: _s(raw['user_biography'] ?? raw['user_about']).trim(),
       gender: _s(gender['name']),
       birthdayDate: _s(birthday['date']),
       birthdayAge: _i(birthday['age']),
@@ -209,17 +236,23 @@ ProfileAbout _parseAbout(Map raw) {
 }
 
 class ProfileAboutClient {
-  Future<ProfileAboutResult> load({int userId = 0, String username = ''}) async {
+  Future<ProfileAboutResult> load(
+      {int userId = 0, String username = ''}) async {
     final query = userId > 0
         ? {'user_id': '$userId'}
         : (username.isNotEmpty ? {'username': username} : null);
     if (query == null) return const ProfileAboutResult(error: 'bad');
     try {
-      final r = await profileAboutApi('feed/profile/about', query: query).timeout(profileAboutTimeout);
+      final r = await profileAboutApi('feed/profile/about', query: query)
+          .timeout(profileAboutTimeout);
       final b = r['body'];
       final code = r['statusCode'];
-      if (code == 200 && b is Map && b['status'] == 'success' && b['data'] is Map) {
-        return ProfileAboutResult(loaded: true, about: _parseAbout(b['data'] as Map));
+      if (code == 200 &&
+          b is Map &&
+          b['status'] == 'success' &&
+          b['data'] is Map) {
+        return ProfileAboutResult(
+            loaded: true, about: _parseAbout(b['data'] as Map));
       }
       if (code == 404) return const ProfileAboutResult(error: 'missing');
       if (code == 400) return const ProfileAboutResult(error: 'bad');
