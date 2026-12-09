@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/family_badge.dart';
 import '../../widgets/post_card.dart' show PostCard;
 import '../../widgets/photo_gallery.dart';
 import '../../widgets/gallery_post_footer.dart';
@@ -265,7 +266,13 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         return ListTile(
           key: Key('ptab_user_${_s(r['user_id'])}'),
           leading: _thumb(_s(r['user_picture'])),
-          title: Text(name),
+          title: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(name, overflow: TextOverflow.ellipsis)),
+            if (isTrue(r['user_verified']) || familyFlagOf(r)) ...[
+              const SizedBox(width: 4),
+              VerifiedMarks(verified: isTrue(r['user_verified']), family: familyFlagOf(r), size: 15),
+            ],
+          ]),
           subtitle: Align(alignment: AlignmentDirectional.centerStart, child: Text('@${_s(r['user_name'])}', textDirection: ui.TextDirection.ltr)),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(username: _s(r['user_name'])))),
         );

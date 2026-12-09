@@ -12,6 +12,7 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../../providers/feed_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../widgets/family_badge.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
@@ -1193,8 +1194,18 @@ class _MentionSheetState extends State<_MentionSheet> {
                   key: ValueKey('mention-user-${u['user_id'] ?? i}'),
                   leading: CircleAvatar(backgroundImage: pic.startsWith('http') ? NetworkImage(pic) : null),
                   title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: u['user_verified'] != null && isTrue(u['user_verified'])
-                      ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.verified, size: 14, color: scheme.primary), const SizedBox(width: 4), Text(tr('Verified'))])
+                  subtitle: (isTrue(u['user_verified']) || familyFlagOf(u))
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          VerifiedMarks(
+                              verified: isTrue(u['user_verified']),
+                              family: familyFlagOf(u),
+                              size: 14,
+                              color: scheme.primary),
+                          if (isTrue(u['user_verified'])) ...[
+                            const SizedBox(width: 4),
+                            Text(tr('Verified')),
+                          ],
+                        ])
                       : null,
                   onTap: () => Navigator.of(context).pop(_tag(u)),
                 );

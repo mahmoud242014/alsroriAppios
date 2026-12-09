@@ -16,6 +16,7 @@ import 'story_viewers_sheet.dart';
 import '../../utilities/feed_slots.dart';
 import '../../providers/feed_provider.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/family_badge.dart';
 import '../../widgets/full_screen_ad.dart';
 import '../../widgets/reaction_strip.dart' show reactionFace;
 import '../../widgets/story_reply_box.dart';
@@ -642,6 +643,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                           ? null
                           : CachedNetworkImageProvider(widget.group['photo'], maxWidth: 192),
                       name: decodeHtmlEntities((widget.group['name'] ?? '').toString()),
+                      verified: isTrue(widget.group['user_verified']) || isTrue(item['user_verified']),
+                      family: familyFlagOf(widget.group) || familyFlagOf(item),
                       timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
                       music: musicOf(item),
                       musicTitle: audioTitle.isNotEmpty
