@@ -1,7 +1,8 @@
 import '../../routes/router.dart';
 import '../../routes/router.gr.dart';
+import '../notification_target.dart' show resolveNotificationTarget;
 
-enum PushTargetKind { conversation, notifications, none }
+enum PushTargetKind { conversation, notification, notifications, none }
 
 /// Where a tapped notification goes.
 class PushTarget {
@@ -10,16 +11,24 @@ class PushTarget {
   /// Conversation id, when [kind] is [PushTargetKind.conversation].
   final String id;
 
-  const PushTarget(this.kind, [this.id = '']);
+  /// The notification the tap was about, when [kind] is
+  /// [PushTargetKind.notification]. It is resolved with the same rules the
+  /// in-app list uses, so a push and a row lead to the same screen.
+  final Map<String, dynamic> payload;
+
+  const PushTarget(this.kind, [this.id = '', this.payload = const {}]);
 
   static const none = PushTarget(PushTargetKind.none);
 
   @override
   bool operator ==(Object other) =>
-      other is PushTarget && other.kind == kind && other.id == id;
+      other is PushTarget &&
+      other.kind == kind &&
+      other.id == id &&
+      other.payload.length == payload.length;
 
   @override
-  int get hashCode => Object.hash(kind, id);
+  int get hashCode => Object.hash(kind, id, payload.length);
 
   @override
   String toString() => 'PushTarget(${kind.name}${id.isEmpty ? '' : ':$id'})';
@@ -49,6 +58,12 @@ PushTarget routeForPush({
   if (conv.isNotEmpty && int.tryParse(conv) != null) {
     return PushTarget(PushTargetKind.conversation, conv);
   }
+  /* anything else the payload can place (a post, a profile, a story, a photo,
+     a space, a wallet page) opens that screen, not the list it happens to be
+     listed in: the same resolver the in-app list uses decides. */
+  if (resolveNotificationTarget(data).opens) {
+    return PushTarget(PushTargetKind.notification, '', data);
+  }
   return const PushTarget(PushTargetKind.notifications);
 }
 
@@ -61,7 +76,11 @@ Future<void> applyPushTarget(AppRouter router, PushTarget target) async {
         MainRoute(children: [ChatsRoute()]),
       ]);
       await router.push(ConversationRoute(conversationId: target.id));
+    case PushTargetKind.notification:
     case PushTargetKind.notifications:
+      /* a named notification lands on its list first: the list opens the parked
+         payload itself, so the screen it opens is pushed on top of the list and
+         Back returns to the list rather than to whatever was open before. */
       await router.root.replaceAll([
         MainRoute(children: [NotificationsRoute()]),
       ]);
