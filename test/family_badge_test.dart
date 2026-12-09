@@ -57,9 +57,47 @@ void main() {
   });
 
   testWidgets('a person with neither mark draws nothing at all', (t) async {
-    await t.pumpWidget(const MaterialApp(
-        home: Scaffold(body: VerifiedMarks())));
+    await t
+        .pumpWidget(const MaterialApp(home: Scaffold(body: VerifiedMarks())));
     expect(find.byType(FamilyBadge), findsNothing);
     expect(find.byIcon(Icons.verified), findsNothing);
+  });
+
+  test(
+      'the flag follows the person through every author key and one level down',
+      () {
+    // Feed post: the author's own prefix.
+    expect(familyFlagOf({'author_verified': '1', 'author_family_verified': 1}),
+        isTrue);
+    // A route that calls the author publisher.
+    expect(
+        familyFlagOf(
+            {'publisher_verified': '1', 'publisher_family_verified': '1'}),
+        isTrue);
+    // The person nested under a sub-object, the way a post or a comment ships.
+    expect(
+        familyFlagOf({
+          'author': {
+            'user_id': '25',
+            'user_verified': '1',
+            'user_family_verified': 1
+          }
+        }),
+        isTrue);
+    // A conversation whose recipient carries the flag.
+    expect(
+        familyFlagOf({
+          'recipients': [
+            {'user_id': '25', 'user_family_verified': 1}
+          ]
+        }),
+        isTrue);
+    // Integer 0, string "0" and a missing key all mean no mark.
+    expect(familyFlagOf({'user_verified': '1', 'user_family_verified': 0}),
+        isFalse);
+    expect(familyFlagOf({'user_verified': '1', 'user_family_verified': '0'}),
+        isFalse);
+    expect(familyFlagOf({'user_verified': '1'}), isFalse);
+    expect(familyFlagOf({'recipients': []}), isFalse);
   });
 }
