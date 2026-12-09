@@ -32,6 +32,8 @@ Future<void> main() async {
   HttpOverrides.global = MyHttpOverrides(); /* For Development Only */
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
+  /* the zone the site would read from a browser: asked once, and a failure changes nothing */
+  await initLocalTimeZone();
   /* the upload service is registered before the app can start one, so a job handed to it from a
      composer always has a handler waiting */
   if (Platform.isAndroid) {
