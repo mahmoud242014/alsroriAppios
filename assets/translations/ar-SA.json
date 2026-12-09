@@ -1125,5 +1125,9 @@
   "Send the request": "إرسال الطلب",
   "Enter your full name": "أدخل اسمك الكامل",
   "The site did not answer. Try again.": "لم يستجب الموقع. حاول مرة أخرى.",
-  "Try again": "حاول مرة أخرى"
+  "Try again": "حاول مرة أخرى",
+  "A file did not upload. Tap to see why.": "لم يتم رفع ملف. اضغط لمعرفة السبب.",
+  "Some files did not upload. Tap to see why.": "لم يتم رفع بعض الملفات. اضغط لمعرفة السبب.",
+  "Continuing in the background": "يستمر الرفع في الخلفية",
+  "Continuing when you come back": "يستمر عند عودتك"
 }

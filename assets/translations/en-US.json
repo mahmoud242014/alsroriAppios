@@ -1000,5 +1000,9 @@
   "Send the request": "Send the request",
   "Enter your full name": "Enter your full name",
   "The site did not answer. Try again.": "The site did not answer. Try again.",
-  "Try again": "Try again"
+  "Try again": "Try again",
+  "A file did not upload. Tap to see why.": "A file did not upload. Tap to see why.",
+  "Some files did not upload. Tap to see why.": "Some files did not upload. Tap to see why.",
+  "Continuing in the background": "Continuing in the background",
+  "Continuing when you come back": "Continuing when you come back"
 }
