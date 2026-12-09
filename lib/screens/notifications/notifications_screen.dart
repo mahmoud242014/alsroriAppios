@@ -15,6 +15,7 @@ import '../../utilities/functions.dart';
 import '../../utilities/story_from_notification.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/brand_logo.dart';
+import '../../widgets/family_badge.dart';
 import '../../widgets/site_page_view.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
@@ -456,6 +457,19 @@ class _NotificationRow extends StatelessWidget {
                             text: name,
                             style:
                                 const TextStyle(fontWeight: FontWeight.w800)),
+                        if (!system &&
+                            (isTrue(n['user_verified']) ||
+                                familyFlagOf(n)))
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(start: 4),
+                              child: VerifiedMarks(
+                                  verified: isTrue(n['user_verified']),
+                                  family: familyFlagOf(n),
+                                  size: 14),
+                            ),
+                          ),
                         TextSpan(text: ' $message'),
                       ]),
                       maxLines: 4,
