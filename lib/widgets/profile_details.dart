@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../utilities/functions.dart';
 import '../utilities/profile_about.dart';
+import 'family_badge.dart';
 import 'in_app_link.dart';
 
 /// The profile's details block: counts, the four detail rows, and the friends grid. Everything here
@@ -255,11 +256,19 @@ class ProfileDetails extends StatelessWidget {
                       child: f.picture.isEmpty ? const Icon(Icons.person_outline) : null,
                     ),
                     const SizedBox(height: 4),
-                    Text(f.fullName.isNotEmpty ? f.fullName : f.userName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12)),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(
+                        child: Text(f.fullName.isNotEmpty ? f.fullName : f.userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12)),
+                      ),
+                      if (f.verified || f.family) ...[
+                        const SizedBox(width: 3),
+                        VerifiedMarks(verified: f.verified, family: f.family, size: 12),
+                      ],
+                    ]),
                     if (f.mutualCount > 0)
                       Text('${f.mutualCount} ${tr('mutual')}',
                           style: TextStyle(

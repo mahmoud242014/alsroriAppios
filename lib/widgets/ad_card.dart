@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'ad_video.dart';
 import 'in_app_link.dart';
+import 'family_badge.dart';
 import '../utilities/ad_billing.dart';
 import 'package:auto_route/auto_route.dart';
 import '../routes/router.gr.dart';
@@ -214,10 +215,15 @@ class _AdCardState extends State<AdCard> {
                 child: Text((ad['advertiser_name'] ?? ad['title'] ?? '').toString(),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
-              if (_verified)
-                const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Icon(Icons.verified, key: Key('ad_advertiser_verified'), size: 16, color: Color(0xFF1877F2)),
+              if (_verified || familyFlagOf(widget.ad))
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: VerifiedMarks(
+                      key: const Key('ad_advertiser_verified'),
+                      verified: _verified,
+                      family: familyFlagOf(widget.ad),
+                      size: 16,
+                      color: const Color(0xFF1877F2)),
                 ),
             ]),
             subtitle: Row(children: [

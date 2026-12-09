@@ -3,6 +3,7 @@ import 'dart:math' show Random;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import 'family_badge.dart';
 import 'music_card.dart';
 
 import 'reaction_strip.dart' show reactionFace;
@@ -29,6 +30,11 @@ class StoryHeader extends StatelessWidget {
   final String musicTitle;
   final String musicArtist;
 
+  /// The author's marks, from the same payload the rest of the app reads: the family A
+  /// first, then the blue tick.
+  final bool verified;
+  final bool family;
+
   /// The site's structured music object, when the story carries one.
   final Map? music;
   final VoidCallback? onMusic;
@@ -46,6 +52,8 @@ class StoryHeader extends StatelessWidget {
     this.trailing,
     this.musicTitle = '',
     this.musicArtist = '',
+    this.verified = false,
+    this.family = false,
     this.music,
     this.onMusic,
     this.onMenu,
@@ -71,6 +79,14 @@ class StoryHeader extends StatelessWidget {
             child: Text.rich(
               TextSpan(children: [
                 TextSpan(text: name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (verified || family)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 4),
+                      child: VerifiedMarks(verified: verified, family: family, size: 14),
+                    ),
+                  ),
                 if (timeLabel.isNotEmpty)
                   TextSpan(text: '  $timeLabel', style: const TextStyle(color: Colors.white70, fontSize: 12)),
               ]),
