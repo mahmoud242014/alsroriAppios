@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:alsrori_app/screens/feed/reels_screen.dart';
+import 'package:alsrori_app/utilities/converting_posts.dart';
 
 class FakePlayer extends VideoPlayerPlatform {
   int next = 1;
@@ -154,6 +155,60 @@ void main() {
 
     expect(find.byKey(const ValueKey('reel-9')), findsOneWidget);
     expect(asked.where((a) => a.startsWith('feed/post ')).length, greaterThanOrEqualTo(2));
+    t.takeException();
+  });
+
+  testWidgets('a 404 on a post this device just published stays converting, then opens ready',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await ConvertingPosts.clear();
+    await ConvertingPosts.add('59');
+    var ready = false;
+    debugReelsApi = (endpoint, q) async {
+      if (endpoint == 'feed/posts') {
+        /* the site leaves a converting post out of every listing */
+        return {
+          'statusCode': 200,
+          'body': {'data': <dynamic>[], 'has_more': false}
+        };
+      }
+      if (endpoint == 'feed/post') {
+        return ready
+            ? {
+                'statusCode': 200,
+                'body': {'data': reelPost('59')}
+              }
+            /* the site's real answer for a post it is still converting: the same 404 as a deleted one */
+            : {
+                'statusCode': 404,
+                'body': {'status': 'error', 'message': 'This post is not available'}
+              };
+      }
+      return {
+        'statusCode': 200,
+        'body': {'data': {}}
+      };
+    };
+    addTearDown(() => debugReelsApi = null);
+
+    await t.pumpWidget(ProviderScope(
+        child: MaterialApp(home: ReelsScreen(startPostId: '59'))));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+
+    /* it is ours and still converting: the site's "not available" is never shown for it */
+    expect(find.textContaining('still processing'), findsOneWidget);
+    expect(find.textContaining('not available'), findsNothing);
+    expect(ConvertingPosts.contains('59'), isTrue);
+
+    ready = true;
+    await t.pump(const Duration(seconds: 5));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 400));
+
+    expect(find.byKey(const ValueKey('reel-59')), findsOneWidget);
+    /* once it is ready it is no longer something this device waits on */
+    expect(ConvertingPosts.contains('59'), isFalse);
     t.takeException();
   });
 }
