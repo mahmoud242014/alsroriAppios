@@ -135,9 +135,8 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
                       key: ValueKey(pending.id), post: pending.post),
               ]);
             final total = slots;
-            final slot = i <= total
-                ? feedPageSlotAt(pages, i - 1, showAds)
-                : null;
+            final slot =
+                i <= total ? feedPageSlotAt(pages, i - 1, showAds) : null;
             if (slot != null && slot.isAd)
               return AdCard(ad: ads[slot.index % ads.length]);
             if (i == total + 1) {
@@ -181,7 +180,10 @@ PreferredSizeWidget buildFeedAppBar(
       icon: const Icon(Icons.menu),
       onPressed: () => dockSelect(DockItem.account),
     ),
-    title: const BrandLogo(height: 30),
+    title: const Padding(
+      padding: EdgeInsetsDirectional.only(start: 2, end: 6),
+      child: BrandLogo(width: 118, height: 34),
+    ),
     centerTitle: false,
     actions: [
       _HeaderButton(
@@ -484,7 +486,9 @@ class PendingPostCard extends StatelessWidget {
 String storyAdKey(Map ad) => '${ad['campaign_id'] ?? ad['id'] ?? ''}';
 
 bool storyIsAdGroup(Map g) =>
-    g['is_ad'] == true || g['is_ads'] == true || '${g['id'] ?? ''}'.startsWith('ad_');
+    g['is_ad'] == true ||
+    g['is_ads'] == true ||
+    '${g['id'] ?? ''}'.startsWith('ad_');
 
 String _storyAdGroupKey(Map g) =>
     '${g['campaign_id'] ?? g['story_id'] ?? g['id'] ?? ''}';
