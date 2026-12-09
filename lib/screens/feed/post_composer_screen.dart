@@ -14,6 +14,7 @@ import '../../providers/feed_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../widgets/family_badge.dart';
 import '../../utilities/chunk_upload.dart';
+import '../../utilities/converting_posts.dart';
 import '../../utilities/direct_upload.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
@@ -700,6 +701,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
          until that clears. Say that instead of a plain success. */
       final processing = data is Map && isProcessingPost(Map<String, dynamic>.from(data));
       if (processing) {
+        /* remember the real post id: a converting post answers 404 like a deleted one, and this is
+           what lets the app tell "mine, still converting" from "gone" when it is opened */
+        await ConvertingPosts.add(data is Map ? data['post_id']?.toString() : null);
         /* the site hides a converting post everywhere, its author included, so leave a placeholder
            on this device that disappears on its own once the real post shows up */
         final user = ref.read(userProvider);

@@ -28,6 +28,7 @@ import '../main/main_screen.dart' show shellTabs;
 import '../../widgets/root_dock_overlay.dart' show RootDockOverlay;
 import '../../widgets/tab_navigator.dart'
     show HidesDock, homeFullScreen, homeNavigatorKey, mediaRouteOnScreen;
+import '../../utilities/converting_posts.dart';
 import '../../widgets/family_badge.dart';
 
 /// Facebook-style Reels: full-screen vertical pager, one video plays at a time
@@ -241,8 +242,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
             setState(() => _posts = [d, ..._posts]);
             i = 0;
           } else {
-            final said = reelPendingMessage(one);
-            if (reelStillProcessing(one) || said != null) {
+            /* the site answers a converting post with the same 404 as a deleted one; the id of a
+               post this device just published is what separates the two */
+            final mine = one['statusCode'] == 404 && ConvertingPosts.contains(start);
+            final said = one['statusCode'] == 404 ? null : reelPendingMessage(one);
+            if (reelStillProcessing(one) || said != null || mine) {
               /* the reel exists but the site will not hand it over yet: say so in the site's own
                  words, then ask again shortly instead of calling it missing */
               showSnack(
@@ -296,6 +300,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
       if (d is Map &&
           d['post_type'] == 'reel' &&
           pickVideoSource(postMedia(d)) != null) {
+        await ConvertingPosts.remove(id);
+        if (!mounted) return;
         setState(() => _posts = [d, ..._posts]);
         if (_pager.hasClients) _pager.jumpToPage(_current);
         return;
