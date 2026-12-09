@@ -1,4 +1,5 @@
 import 'functions.dart';
+import '../widgets/family_badge.dart';
 
 /// The profile's details: GET feed/profile/about, with user_id or username as the parameter. Read-only.
 ///
@@ -104,6 +105,7 @@ class ProfileFriend {
   final int userId;
   final String userName, fullName, picture;
   final bool verified;
+  final bool family;
   final int mutualCount;
   const ProfileFriend({
     required this.userId,
@@ -111,6 +113,7 @@ class ProfileFriend {
     this.fullName = '',
     this.picture = '',
     this.verified = false,
+    this.family = false,
     this.mutualCount = 0,
   });
 }
@@ -183,6 +186,7 @@ ProfileAbout _parseAbout(Map raw) {
         fullName: _s(f['user_fullname']),
         picture: _s(f['user_picture']),
         verified: _b(f['user_verified']),
+        family: familyFlagOf(f),
         mutualCount: _i(f['mutual_count']),
       ));
     }
