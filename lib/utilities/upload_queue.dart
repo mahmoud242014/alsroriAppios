@@ -140,11 +140,20 @@ class UploadQueue extends ChangeNotifier {
     notifyListeners();
     try {
       while (true) {
-        final batch = items
-            .where((i) => i.state == UploadState.queued)
-            .take(concurrency)
-            .toList();
-        if (batch.isEmpty) break;
+        final queued = items.where((i) => i.state == UploadState.queued).toList();
+        if (queued.isEmpty) break;
+        final List<UploadItem> batch;
+        final photos = queued.where((i) => i.isPhoto).toList();
+        if (photos.isNotEmpty) {
+          /* photos go side by side: several small files finish sooner together than in a line,
+             and every row still carries its own bar. The order of the finished sources follows
+             the order the person chose, not the order they happened to finish. */
+          batch = photos.take(concurrency).toList();
+        } else {
+          /* a video or a voice note goes alone: it is chunked by guid, and splitting the
+             connection across two of them would slow both down for nothing */
+          batch = [queued.first];
+        }
         await Future.wait(batch.map(_one));
       }
     } finally {
