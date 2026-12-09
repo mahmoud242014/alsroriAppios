@@ -19,6 +19,7 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
 import 'reaction_action.dart';
+import 'chat_reaction_state.dart' show applyChatReaction;
 import '../../utilities/load_state.dart';
 import '../../utilities/timeago_locale/timeago_locale.dart';
 import '../../widgets/error.dart';
@@ -377,57 +378,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         },
       );
       if (response['statusCode'] == 200) {
-        // check if the user add or remove or change reaction
-        if (message['i_react'] == true) {
-          if (message['i_reaction'] == reactionType) {
-            // remove reaction
-            /* decrease total reaction count */
-            message['reactions_total_count'] -= 1;
-            /* decrease reaction count */
-            String countKey = 'reaction_${reactionType}_count';
-            int reactionCount = int.parse(message[countKey]);
-            reactionCount--;
-            message[countKey] = reactionCount.toString();
-            message['reactions'][reactionType] = reactionCount.toString();
-            /* set reaction [removed reaction] */
-            message['i_reaction'] = null;
-            /* set user reaction [removed reaction] */
-            message['i_react'] = false;
-          } else {
-            // change reaction from message
-            /* decrease reaction count [old reaction] */
-            String oldCountKey = 'reaction_${message['i_reaction']}_count';
-            int oldReactionCount = int.parse(message[oldCountKey]);
-            oldReactionCount--;
-            message[oldCountKey] = oldReactionCount.toString();
-            message['reactions'][message['i_reaction']] =
-                oldReactionCount.toString();
-            /* increase reaction count [new reaction] */
-            String newCountKey = 'reaction_${reactionType}_count';
-            int newReactionCount = int.parse(message[newCountKey]);
-            newReactionCount++;
-            message[newCountKey] = newReactionCount.toString();
-            message['reactions'][reactionType] = newReactionCount.toString();
-            /* set reaction [new reaction] */
-            message['i_reaction'] = reactionType;
-          }
-        } else {
-          // add reaction to message
-          /* increase total reaction count */
-          message['reactions_total_count'] += 1;
-          /* increase reaction count */
-          String countKey = 'reaction_${reactionType}_count';
-          int reactionCount = int.parse(message[countKey]);
-          reactionCount++;
-          message[countKey] = reactionCount.toString();
-          message['reactions'][reactionType] = reactionCount.toString();
-          /* set reaction [added reaction] */
-          message['i_reaction'] = reactionType;
-          /* set user reaction [added reaction] */
-          message['i_react'] = true;
-        }
+        /* the counts and the person's own reaction, applied once. Every type is
+           read through the payload's own columns, so a type it never counted
+           updates cleanly instead of throwing in the middle of the write. */
         setState(() {
-          conversation['messages'][messageIndex] = message;
+          conversation['messages'][messageIndex] = applyChatReaction(
+              Map<String, dynamic>.from(message as Map), reactionType);
         });
       } else {
         ScaffoldMessenger.of(context)
