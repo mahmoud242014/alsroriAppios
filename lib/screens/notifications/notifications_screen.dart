@@ -26,6 +26,7 @@ import '../feed/post_detail_screen.dart';
 import '../feed/profile_screen.dart';
 import '../feed/space_screen.dart';
 import '../../widgets/photo_gallery.dart';
+import '../../utilities/push/pending_notification.dart';
 import '../../widgets/gallery_post_footer.dart'
     show ResolvedGalleryFooter;
 
@@ -712,6 +713,31 @@ class NotificationsRoot extends ConsumerStatefulWidget {
 
 class NotificationsRootState extends ConsumerState<NotificationsRoot> {
   final List<dynamic> _more = [];
+
+  /// A tap on a push parks its payload here; the list opens it as soon as it is
+  /// on screen, with exactly the routing a tapped row uses.
+  void _onPendingPush() {
+    final pending = pendingPushNotification.value;
+    if (pending == null || !mounted) return;
+    pendingPushNotification.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await openNotification(context, ref, pending);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    pendingPushNotification.addListener(_onPendingPush);
+    _onPendingPush();
+  }
+
+  @override
+  void dispose() {
+    pendingPushNotification.removeListener(_onPendingPush);
+    super.dispose();
+  }
   int _page = 1;
   String _filter = 'all';
   bool _deleting = false;
