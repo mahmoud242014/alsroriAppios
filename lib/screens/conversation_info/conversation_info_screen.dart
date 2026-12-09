@@ -9,26 +9,48 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // Import App Files
 import '../../providers/chats_provider.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/profile_about.dart';
 import '../../widgets/profile_avatars_overlapping.dart';
 import '../../widgets/family_badge.dart';
 import '../../widgets/snackbar.dart';
 import '../../modals/report_modal.dart';
 import '../settings/components/menu_tile.dart';
 
-
 /// Test seam: every conversation action on this screen (block, leave, delete, and the colour picker
 /// that follows). Real calls go through sendAPIRequest.
-Future<Map<String, dynamic>> Function(String endpoint, {String method, Map<String, dynamic>? body}) chatActionsApi =
-    (endpoint, {method = 'GET', body}) => sendAPIRequest(endpoint, method: method, body: body);
+Future<Map<String, dynamic>> Function(String endpoint,
+    {String method, Map<String, dynamic>? body}) chatActionsApi = (endpoint,
+        {method = 'GET', body}) =>
+    sendAPIRequest(endpoint, method: method, body: body);
 
 /// The conversation colours the site accepts on POST chat/actions/color. Anything else is a 400,
 /// so the picker only ever offers these.
 const List<String> conversationColors = [
-  '#008484', '#01a5a5', '#056bba', '#0ba05d', '#0e71ea',
-  '#2b87ce', '#51bcbc', '#5462a5', '#56c4c5', '#5e72e4',
-  '#609b41', '#70a0e0', '#8ec96c', '#a085e2', '#a1ce79',
-  '#aa2294', '#b582af', '#c9605e', '#ed9e6a', '#f2812b',
-  '#f33d4c', '#f9a722', '#f9c270', '#fc9cde', '#ff72d2',
+  '#008484',
+  '#01a5a5',
+  '#056bba',
+  '#0ba05d',
+  '#0e71ea',
+  '#2b87ce',
+  '#51bcbc',
+  '#5462a5',
+  '#56c4c5',
+  '#5e72e4',
+  '#609b41',
+  '#70a0e0',
+  '#8ec96c',
+  '#a085e2',
+  '#a1ce79',
+  '#aa2294',
+  '#b582af',
+  '#c9605e',
+  '#ed9e6a',
+  '#f2812b',
+  '#f33d4c',
+  '#f9a722',
+  '#f9c270',
+  '#fc9cde',
+  '#ff72d2',
 ];
 
 @RoutePage()
@@ -40,20 +62,74 @@ class ConversationInfoScreen extends ConsumerStatefulWidget {
   const ConversationInfoScreen({super.key, required this.conversation});
 
   @override
-  ConsumerState<ConversationInfoScreen> createState() => _ConversationInfoScreenState();
+  ConsumerState<ConversationInfoScreen> createState() =>
+      _ConversationInfoScreenState();
 }
 
-class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen> {
+class _ConversationInfoScreenState
+    extends ConsumerState<ConversationInfoScreen> {
   bool isBlocking = false;
   bool isDeleting = false;
   bool isLeaving = false;
   String? conversationColor;
+
+  /// The other person's public profile details, from the same route the profile page uses. It is
+  /// what gives this screen a handle and a bio; a group has none, and a failed load leaves the
+  /// screen exactly as it was rather than showing an error on a settings list.
+  ProfileAbout? about;
 
   @override
   void initState() {
     super.initState();
     final raw = widget.conversation['color'];
     if (raw is String && raw.isNotEmpty) conversationColor = raw.toLowerCase();
+    loadAbout();
+  }
+
+  Future<void> loadAbout() async {
+    if (isTrue(widget.conversation['multiple_recipients'])) return;
+    final id = int.tryParse('${widget.conversation['user_id'] ?? ''}') ?? 0;
+    if (id <= 0) return;
+    final r = await ProfileAboutClient().load(userId: id);
+    if (!mounted || !r.loaded || r.about == null) return;
+    setState(() => about = r.about);
+  }
+
+  /// The handle under the name: the profile's when it loaded, the conversation's otherwise.
+  String get handle {
+    final loaded = about?.userName ?? '';
+    if (loaded.trim().isNotEmpty) return loaded.trim();
+    final raw = widget.conversation['user_name'] ??
+        widget.conversation['username'] ??
+        '';
+    return raw.toString().trim();
+  }
+
+  /// The bio: the profile's, or whatever the conversation payload carries.
+  /// A bio the site may have stored with markup, as one plain paragraph.
+  static String plainBio(String raw) {
+    final noTags = raw
+        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), ' ')
+        .replaceAll(RegExp(r'<[^>]+>'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ');
+    return decodeHtmlEntities(noTags).trim();
+  }
+
+  String get biography {
+    final loaded = about?.about.biography ?? '';
+    if (loaded.trim().isNotEmpty) return plainBio(loaded);
+    final raw = widget.conversation['user_biography'] ??
+        widget.conversation['user_about'] ??
+        '';
+    return plainBio(raw.toString());
+  }
+
+  /// Posts, friends and followers in one line, only when the profile answered.
+  String get countsLine {
+    final c = about?.counts;
+    if (c == null) return '';
+    if (c.posts == 0 && c.friends == 0 && c.followers == 0) return '';
+    return '${c.posts} ${tr('Posts')} · ${c.friends} ${tr('Friends')} · ${c.followers} ${tr('Followers')}';
   }
 
   Future<void> blockUser() async {
@@ -63,8 +139,12 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
         title: Text(tr('Block User')),
         content: Text(tr('Are you sure you want to block this user?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Block'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Block'))),
         ],
       ),
     );
@@ -99,8 +179,12 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
         content: Text(tr(
             'This permanently deletes this conversation for you and the other person. It cannot be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -151,8 +235,12 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
         title: Text(tr('Leave Group')),
         content: Text(tr('Are you sure you want to leave this group?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Leave'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Leave'))),
         ],
       ),
     );
@@ -190,7 +278,8 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('Chat Colour'), style: Theme.of(ctx).textTheme.titleMedium),
+              Text(tr('Chat Colour'),
+                  style: Theme.of(ctx).textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(tr('Shared with everyone in this conversation')),
               const SizedBox(height: 12),
@@ -241,7 +330,9 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
     if (!mounted) return;
     if (response['statusCode'] == 200) {
       final data = response['body'] is Map ? response['body']['data'] : null;
-      final saved = (data is Map && data['color'] is String) ? data['color'] as String : color;
+      final saved = (data is Map && data['color'] is String)
+          ? data['color'] as String
+          : color;
       setState(() => conversationColor = saved.toLowerCase());
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
@@ -265,7 +356,8 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: conversationColor == null ? null : _parseColor(conversationColor!),
+        backgroundColor:
+            conversationColor == null ? null : _parseColor(conversationColor!),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -278,7 +370,9 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
               Center(
                 child: Column(
                   children: [
-                    if (isGroup && widget.conversation['picture_left'] != null && widget.conversation['picture_right'] != null)
+                    if (isGroup &&
+                        widget.conversation['picture_left'] != null &&
+                        widget.conversation['picture_right'] != null)
                       ProfileAvatarsOverlapping(
                         leftImageUrl: widget.conversation['picture_left'],
                         rightImageUrl: widget.conversation['picture_right'],
@@ -287,7 +381,8 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
                     else
                       CircleAvatar(
                         radius: 60,
-                        backgroundImage: NetworkImage(widget.conversation['picture'] ?? ''),
+                        backgroundImage:
+                            NetworkImage(widget.conversation['picture'] ?? ''),
                       ),
                     const SizedBox(height: 16),
                     Row(
@@ -313,6 +408,46 @@ class _ConversationInfoScreenState extends ConsumerState<ConversationInfoScreen>
                         ],
                       ],
                     ),
+                    if (!isGroup && handle.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          '@$handle',
+                          key: const ValueKey('chat_info_handle'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                      ),
+                    if (!isGroup && biography.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+                        child: Text(
+                          biography,
+                          key: const ValueKey('chat_info_bio'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 14, height: 1.4),
+                        ),
+                      ),
+                    if (!isGroup && countsLine.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          countsLine,
+                          key: const ValueKey('chat_info_counts'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
