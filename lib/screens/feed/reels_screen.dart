@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
+import '../../widgets/swipe_down_to_close.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:video_player/video_player.dart';
 import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
@@ -66,6 +67,8 @@ class ReelsScreen extends StatefulWidget {
 }
 
 class _ReelsScreenState extends State<ReelsScreen> {
+  /// True while the whole screen is being pulled down to close, so the pager stays still.
+  bool _pulling = false;
   final PageController _pager = PageController();
   List<dynamic> _posts = [];
   ProviderSubscription<List<Map>>? _adsSub;
@@ -283,7 +286,15 @@ class _ReelsScreenState extends State<ReelsScreen> {
         child: MediaQuery.removePadding(
           context: context,
           removeBottom: _dockReserve(context) > 0,
-          child: Stack(children: [
+          child: SwipeDownToClose(
+            key: const Key('reels_swipe_close'),
+            /* only the first reel pulls down to close: further in, the same drag belongs to the
+               pager that moves between reels */
+            enabled: () => _pager.hasClients && (_pager.page ?? 0) < 0.02,
+            onEngage: (pulling) {
+              if (pulling != _pulling) setState(() => _pulling = pulling);
+            },
+            child: Stack(children: [
             if (_loading)
               const Center(
                   child: CircularProgressIndicator(color: Colors.white))
@@ -311,6 +322,8 @@ class _ReelsScreenState extends State<ReelsScreen> {
                   child: PageView.builder(
                     controller: _pager,
                     scrollDirection: Axis.vertical,
+                    /* while the screen is being pulled down the pager must not also scroll */
+                    physics: _pulling ? const NeverScrollableScrollPhysics() : null,
                     /* build the next page early so its video is ready before the swipe */
                     allowImplicitScrolling: true,
                     itemCount: feedSlotCount(_posts.length, _ads.isNotEmpty,
@@ -375,6 +388,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
                 ),
               ),
           ]),
+          ),
         ),
       ),
     );

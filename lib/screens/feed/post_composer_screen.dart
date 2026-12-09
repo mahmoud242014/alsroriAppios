@@ -14,6 +14,7 @@ import '../../providers/feed_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../widgets/family_badge.dart';
 import '../../utilities/chunk_upload.dart';
+import '../../utilities/direct_upload.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
 import '../../utilities/background_upload_service.dart';
@@ -39,6 +40,11 @@ Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic> quer
 /// choose (feed/modules audience_choice); otherwise the site forces public.
 /// Test seam: returns the picked video instead of opening the gallery. Null in the app.
 Future<XFile?> Function(String kind)? composerVideoPicker;
+
+/// Test seam: performs the direct-to-storage upload. Null in the app, where the real mint/PUT/confirm
+/// runs; a test replaces it to keep the network out of the widget tree.
+Future<String?> Function(File file, String kind, void Function(int sent, int total) onProgress)?
+    composerDirectUploader;
 
 /// Test seam: performs the chunked video upload. Null in the app (the site's data/upload handler).
 Future<String> Function(File file, String kind)? composerVideoUploader;
@@ -456,6 +462,20 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     }
     final length = await file.length();
     if (length <= 0) return UploadResult.failed(tr('Video upload failed'));
+    /* the whole file straight to storage first: one PUT instead of eight trips through the host.
+       Every failure on this route is silent by design and the host path below takes over. */
+    final direct = composerDirectUploader != null
+        ? await composerDirectUploader!(file, item.kind, onProgress)
+        : await uploadDirect(
+            file: file,
+            kind: item.kind,
+            onProgress: onProgress,
+            onNote: (note) => logger.w('direct upload skipped: $note'),
+          );
+    if (direct != null && direct.isNotEmpty) {
+      final poster = await _uploadPoster(file);
+      return UploadResult.done(direct, thumb: poster ?? '');
+    }
     try {
       final src = await uploadChunked(
         file: file,
