@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../utilities/converting_posts.dart';
 
 // Import App Files
 import '../utilities/functions.dart';
@@ -149,8 +150,13 @@ final notificationsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) as
    otherwise keep the sheet on a spinner through its back-off retries) */
 final postCommentsProvider = FutureProvider.family<List<dynamic>, String>(retry: (_, __) => null, (ref, postId) async {
   final response = await sendAPIRequest('feed/comments', queryParameters: {'id': postId});
-  /* a failed read is an error the sheet shows with Retry, never "No comments yet" */
-  if (response['statusCode'] != 200) throw Exception('comments ${response['statusCode']}');
+  /* a post this device just published is hidden while the site converts it, and its comments read
+     is refused exactly like a missing post's. That is not an error, it is simply empty: the post is
+     not on the site yet. Anything else stays an error the sheet shows with Retry. */
+  if (response['statusCode'] != 200) {
+    if (ConvertingPosts.contains(postId)) return const <dynamic>[];
+    throw Exception('comments ${response['statusCode']}');
+  }
   return List<dynamic>.from(response['body']['data'] ?? []);
 });
 
