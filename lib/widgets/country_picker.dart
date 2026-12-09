@@ -2,13 +2,39 @@ import 'dart:ui' as ui show TextDirection;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../utilities/countries.dart';
 import '../utilities/language_flag.dart';
 
-/// The flag for a country: Egypt's own bundled vector so it never waits on the network,
-/// and the flag emoji the phone already carries for everywhere else.
+/// The site's flag images, the same 24x16 PNGs its own country picker draws.
+const String kSiteFlagBase = 'https://flagcdn.com/w40';
+
+/// The site's flag image for a country code.
+String siteFlagUrl(String code) => '$kSiteFlagBase/${code.trim().toLowerCase()}.png';
+
+/// How a country's flag image is drawn. The app always draws the site's image; a render
+/// test swaps in a fixed stand-in so its golden never depends on the network.
+Widget Function(String url, double width, double height) countryFlagImage = siteFlagImage;
+
+/// The site's flag image, drawn the way its own picker draws it.
+Widget siteFlagImage(String url, double width, double height) => CachedNetworkImage(
+      imageUrl: url,
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      fadeInDuration: Duration.zero,
+      placeholder: (_, __) => flagPlaceholder(width, height),
+      errorWidget: (_, __, ___) => flagPlaceholder(width, height),
+    );
+
+/// The flag for a country, drawn the way the site draws it: Egypt from the bundled
+/// vector so it never waits on the network, and every other country from the site's own
+/// flag image.
+///
+/// The phone's emoji font is deliberately not used: on a stock Android phone it carries
+/// no flag glyphs and draws two letters where a flag belongs.
 Widget countryFlag(String code, {double width = 24, double height = 16}) {
   final c = code.trim().toUpperCase();
   if (c == 'EG') {
@@ -20,29 +46,20 @@ Widget countryFlag(String code, {double width = 24, double height = 16}) {
       semanticsLabel: 'Egypt',
     );
   }
-  return SizedBox(
-    width: width,
-    height: height,
-    child: Center(
-      child: Text(
-        flagEmoji(c),
-        style: TextStyle(fontSize: height * 0.9, height: 1.0),
-        key: Key('country_flag_$c'),
-      ),
-    ),
-  );
+  final image = countryFlagImage(siteFlagUrl(c), width, height);
+  return KeyedSubtree(key: Key('country_flag_$c'), child: image);
 }
 
-/// The two regional-indicator letters that make a country's flag emoji.
-String flagEmoji(String code) {
-  final c = code.trim().toUpperCase();
-  if (c.length != 2) return '';
-  const base = 0x1F1E6; // regional indicator A
-  return String.fromCharCodes([
-    base + (c.codeUnitAt(0) - 0x41),
-    base + (c.codeUnitAt(1) - 0x41),
-  ]);
-}
+/// What a flag slot shows before its image arrives, and if it never does: an empty slot,
+/// never a substitute made of letters.
+Widget flagPlaceholder(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: const Color(0x1A000000),
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
 
 /// The dial code chip the signup screen shows next to the phone field: flag and code
 /// ready without touching anything, and a tap to change it.
