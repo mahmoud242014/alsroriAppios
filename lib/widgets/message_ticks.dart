@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 /// every other person has read it.
 enum MessageTickState { sent, delivered, read }
 
-/// The grey of the sent and delivered ticks, and the blue of a read message. Both read clearly on
-/// the light and the dark chat background, which is where these ticks sit beside the time.
+/// The grey of the sent and delivered ticks, and the blue of a read message. The blue is the web
+/// chat's own read colour, rgb(41, 163, 239), so the app and the site show the same tick.
 const Color kMessageTickGrey = Color(0xFF8696A0);
-const Color kMessageTickBlue = Color(0xFF34B7F1);
+const Color kMessageTickBlue = Color(0xFF29A3EF);
 
 /// How often the sender asks the site for the receipts of an open thread. The app has no socket,
 /// so the site is polled; the contract asks for every four to six seconds.
