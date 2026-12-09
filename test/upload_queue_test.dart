@@ -175,4 +175,47 @@ void main() {
     expect(cancelled, 'a');
     expect(retried, 'b');
   });
+
+  test('photos go side by side, and the sources still follow the order they were chosen',
+      () async {
+    var live = 0;
+    var peak = 0;
+    final queue = UploadQueue(
+      concurrency: 3,
+      run: (it, {required onProgress, required isCancelled}) async {
+        live++;
+        if (live > peak) peak = live;
+        onProgress(1, 10);
+        /* the last one to start finishes first, so order cannot come from finishing order */
+        await Future<void>.delayed(Duration(milliseconds: it.id == 'a' ? 30 : 5));
+        live--;
+        return UploadResult.done('src-${it.id}');
+      },
+    );
+    queue.add([item('a'), item('b'), item('c'), item('d')]);
+    await queue.start();
+    expect(peak, 3, reason: 'three photos at a time, never more');
+    expect(queue.sources, ['src-a', 'src-b', 'src-c', 'src-d']);
+    expect(queue.items.map((i) => i.state), everyElement(UploadState.done));
+  });
+
+  test('a video goes alone even when photos are queued behind it', () async {
+    var live = 0;
+    var videoOverlap = false;
+    final queue = UploadQueue(
+      concurrency: 3,
+      run: (it, {required onProgress, required isCancelled}) async {
+        live++;
+        if (!it.isPhoto && live > 1) videoOverlap = true;
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        live--;
+        return UploadResult.done('src-${it.id}');
+      },
+    );
+    final clip = item('clip', kind: 'video');
+    queue.add([item('a'), item('b'), clip, item('c')]);
+    await queue.start();
+    expect(videoOverlap, isFalse, reason: 'the chunked video must never share the connection');
+    expect(queue.sources.length, 4);
+  });
 }
