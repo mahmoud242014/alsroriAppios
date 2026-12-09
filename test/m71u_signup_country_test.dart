@@ -1,6 +1,7 @@
 import 'package:easy_localization/src/localization.dart';
 import 'package:easy_localization/src/translations.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +127,65 @@ void main() {
 
     await t.enterText(find.byKey(const Key('signup_phone')), '0512345678');
     expect(signupPhoneFields(countryByCode('SA')!, '0512345678')['phone'], '+966512345678');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  test('the zone table is the site table, zone for zone', () {
+    expect(kSiteZoneCountries.length, 60);
+    expect(kSiteZoneCountries['Africa/Cairo'], 'EG');
+    expect(kSiteZoneCountries['Asia/Riyadh'], 'SA');
+    expect(kSiteZoneCountries['Europe/Istanbul'], 'TR');
+    expect(kSiteZoneCountries['America/New_York'], 'US');
+    expect(kSiteZoneCountries['Pacific/Auckland'], 'NZ');
+    for (final code in kSiteZoneCountries.values.toSet()) {
+      expect(countryByCode(code), isNotNull,
+          reason: '$code comes out of the site\'s zone table, so the app must offer it');
+    }
+  });
+
+  test('the zone answers before the language, so Cairo on an English phone is Egypt', () {
+    addTearDown(() => debugSetLocalTimeZone(null));
+    debugSetLocalTimeZone('Africa/Cairo');
+    expect(detectPhoneCountry()?.code, 'EG');
+    expect(detectPhoneCountry()?.dial, '+20');
+    expect(startLocaleForDevice(), const Locale('en', 'US'),
+        reason: 'the app language follows the phone, the country follows the zone');
+  });
+
+  test('a zone the site never mapped leaves the phone region answering, then Egypt', () {
+    addTearDown(() => debugSetLocalTimeZone(null));
+    debugSetLocalTimeZone('Pacific/Tahiti');
+    expect(countryForTimeZone('Pacific/Tahiti'), isNull);
+    expect(detectPhoneCountry()?.code, 'US', reason: 'the test phone is en_US');
+    expect(countryForTimeZone(null), isNull);
+    expect(countryForTimeZone('  '), isNull);
+  });
+
+  testWidgets('every flag in the picker is an image, never the phone font', (t) async {
+    t.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(t.platformDispatcher.clearLocaleTestValue);
+    addTearDown(() => debugSetLocalTimeZone(null));
+    debugSetLocalTimeZone('Africa/Cairo');
+    await pumpSignUp(t);
+
+    expect(find.text('+20'), findsOneWidget, reason: 'the zone already answered for Egypt');
+    expect(find.byKey(const Key('country_flag_EG')), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('signup_country')));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.byKey(const Key('country_picker_list')), findsOneWidget);
+
+    final sa = t.widget<CachedNetworkImage>(find.descendant(
+      of: find.byKey(const Key('country_flag_SA')),
+      matching: find.byType(CachedNetworkImage),
+    ));
+    expect(sa.imageUrl, 'https://flagcdn.com/w40/sa.png',
+        reason: 'the same image the site\'s own picker draws');
+    final saEmoji = String.fromCharCodes([0x1F1F8, 0x1F1E6]);
+    expect(find.text(saEmoji), findsNothing, reason: 'no emoji flag anywhere in the list');
+    expect(find.byType(CachedNetworkImage), findsWidgets);
     await t.pumpWidget(const SizedBox());
   });
 }
