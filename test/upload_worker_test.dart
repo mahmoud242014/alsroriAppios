@@ -1,0 +1,105 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/utilities/upload_job.dart';
+import 'package:alsrori_app/utilities/upload_worker.dart';
+
+/// The background worker has to do exactly what the composer does, with nothing on screen to
+/// explain a mistake: every file through the site's own upload route, then the publish call.
+void main() {
+  const photoA = UploadJobFile(path: '/tmp/a.jpg', kind: 'photos', name: 'a.jpg');
+  const photoB = UploadJobFile(path: '/tmp/b.jpg', kind: 'photos', name: 'b.jpg');
+  const clip = UploadJobFile(path: '/tmp/c.mp4', kind: 'video', name: 'c.mp4');
+
+  UploadJob job(List<UploadJobFile> files) => UploadJob(
+        files: files,
+        publish: const {'message': 'hello', 'privacy': 'public'},
+        token: 'token',
+        lang: 'ar',
+      );
+
+  test('sends every file, then publishes with the sources in the chosen order', () async {
+    final calls = <String>[];
+    final publishBody = <String, String>{};
+    final result = await runUploadJob(
+      job([photoA, photoB, clip]),
+      send: (endpoint, {fields, filePath, onProgress}) async {
+        calls.add(endpoint);
+        if (endpoint == 'data/upload') {
+          onProgress?.call(10, 10);
+          return {'statusCode': 200, 'data': 'src-${fields!['name']}'};
+        }
+        publishBody.addAll(fields ?? const {});
+        return {'statusCode': 200};
+      },
+    );
+    expect(calls, ['data/upload', 'data/upload', 'data/upload', 'feed/post/publish']);
+    expect(publishBody['photos'], 'src-a.jpg,src-b.jpg');
+    expect(publishBody['video'], 'src-c.mp4');
+    expect(publishBody['message'], 'hello');
+    expect(result.ok, isTrue);
+    expect(result.published, isTrue);
+    expect(result.uploaded, 3);
+  });
+
+  test('a file the site already holds is never sent again', () async {
+    final sent = <String>[];
+    final result = await runUploadJob(
+      job([photoA, photoB]),
+      check: (f) async =>
+          f.path == photoA.path ? const UploadJobFile(path: 'held/a.jpg', kind: 'photos', name: 'a.jpg') : null,
+      send: (endpoint, {fields, filePath, onProgress}) async {
+        sent.add(endpoint == 'data/upload' ? fields!['name']! : endpoint);
+        return endpoint == 'data/upload'
+            ? {'statusCode': 200, 'data': 'src-${fields!['name']}'}
+            : {'statusCode': 200};
+      },
+    );
+    expect(sent, ['b.jpg', 'feed/post/publish']);
+    expect(result.ok, isTrue);
+    expect(result.uploaded, 2);
+  });
+
+  test('a refused upload stops before anything is published', () async {
+    var published = false;
+    final result = await runUploadJob(
+      job([photoA, photoB]),
+      send: (endpoint, {fields, filePath, onProgress}) async {
+        if (endpoint == 'feed/post/publish') {
+          published = true;
+          return {'statusCode': 200};
+        }
+        if (fields!['name'] == 'b.jpg') {
+          return {'statusCode': 400, 'message': 'The file is too large, the limit is 8 MB'};
+        }
+        return {'statusCode': 200, 'data': 'src-a.jpg'};
+      },
+    );
+    expect(published, isFalse);
+    expect(result.ok, isFalse);
+    expect(result.published, isFalse);
+    expect(result.message, 'The file is too large, the limit is 8 MB');
+    expect(result.uploaded, 1);
+  });
+
+  test('a refused publish is reported as not published, with the site sentence', () async {
+    final result = await runUploadJob(
+      job([photoA]),
+      send: (endpoint, {fields, filePath, onProgress}) async => endpoint == 'data/upload'
+          ? {'statusCode': 200, 'data': 'src-a.jpg'}
+          : {'statusCode': 403, 'message': 'audience_not_available'},
+    );
+    expect(result.ok, isFalse);
+    expect(result.published, isFalse);
+    expect(result.message, 'audience_not_available');
+  });
+
+  test('a job survives the trip through the file it is stored in', () {
+    final back = UploadJob.decode(job([photoA, clip]).encode())!;
+    expect(back.files.length, 2);
+    expect(back.files.first.kind, 'photos');
+    expect(back.files.last.path, '/tmp/c.mp4');
+    expect(back.publish['message'], 'hello');
+    expect(back.token, 'token');
+    expect(UploadJob.decode('not json'), isNull);
+  });
+}
