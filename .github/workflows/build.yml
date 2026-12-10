@@ -27,6 +27,24 @@ jobs:
       # named files rather than the whole directory; widen it once the older suite is green.
       - name: Widget tests (verification form, waiting page refresh)
         run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart
+      # The release keystore is written from repository secrets for the length of this job and
+      # removed at the end, so no key material is ever committed. Without it the build falls back to
+      # the runner's throwaway debug key, which is a different identity on every run.
+      - name: Materialise the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ALSORI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ALSORI_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALSORI_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/alsrori-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/alsrori-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > android/key.properties
+          echo "release keystore materialised for this build only"
       - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true
       # One universal APK as well, so there is a single file that installs on any phone
       # with one tap instead of a zip of three split APKs.
@@ -74,18 +92,25 @@ jobs:
           # One annotation as well, so the identity can be read without opening the log.
           UNI=build/app/outputs/flutter-apk/app-release.apk
           PKG=$("$BT/aapt2" dump badging "$UNI" | sed -n '1p' | cut -c1-150)
-          CERT=$("$BT/apksigner" verify --print-certs "$UNI" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          CERT=$("$BT/apksigner" verify --print-certs "$UNI" | grep -oE 'SHA-256 digest: [0-9a-f]{64}' | head -1 | sed 's/.*: //')
           echo "::notice title=Universal APK identity::$PKG | certSHA256=$CERT"
           # And the keystore the build itself ended up using.
-          if [ -f "$HOME/.android/debug.keystore" ]; then
-            echo "debug keystore after the build: $(stat -c '%y, %s bytes' "$HOME/.android/debug.keystore")" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "no debug keystore in ~/.android after the build" | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          {
+            echo
+            echo "### signing key on this runner"
+            echo
+            find "$HOME" -maxdepth 4 \( -name '*.keystore' -o -name '*.jks' \) 2>/dev/null | while read -r k; do
+              echo "- $k ($(stat -c '%y, %s bytes' "$k"))"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         with:
           name: alsrori-android-apks
           path: build/app/outputs/flutter-apk/*-release.apk
+      - name: Remove the keystore and its properties
+        if: always()
+        run: |
+          rm -f android/key.properties "$RUNNER_TEMP/alsrori-release.jks"
 
   ios:
     runs-on: macos-15
