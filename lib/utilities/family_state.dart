@@ -230,6 +230,27 @@ class FamilyClient {
     }
   }
 
+  /// Records a "yes" the moment the question is answered, before the person fills the form.
+  ///
+  /// The site keeps the answer per account and stops asking once it holds one; a "no" was always
+  /// sent, a "yes" was not, which is why the question came back for anyone who did not finish the
+  /// ID form. The site's family handler answers `do=yes`; the app's other family routes are
+  /// `feed/family/<action>`, so the yes goes there first and, if that route is not on this build
+  /// of the site, the same answer is sent as an explicit `do` on the route the app already uses.
+  /// Recording a yes twice is harmless, and a failure here never blocks the form.
+  Future<FamilyWriteResult> answerYes() async {
+    final r = await sendAPIRequest('feed/family/yes', method: 'POST', body: {});
+    var code = r['statusCode'];
+    var body = r['body'];
+    if (code == 404 || code == 405) {
+      final again = await sendAPIRequest('feed/family/skip', method: 'POST', body: {'do': 'yes'});
+      code = again['statusCode'];
+      body = again['body'];
+    }
+    final ok = code == 200;
+    return FamilyWriteResult(ok, _message(body is Map ? body : const {}, ok));
+  }
+
   Future<FamilyWriteResult> skip() async {
     try {
       final r =
