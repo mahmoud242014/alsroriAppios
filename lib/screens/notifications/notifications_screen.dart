@@ -27,6 +27,7 @@ import '../feed/points_screen.dart';
 import '../feed/post_detail_screen.dart';
 import '../feed/profile_screen.dart';
 import '../feed/space_screen.dart';
+import '../feed/support_screens.dart';
 import '../../widgets/photo_gallery.dart';
 import '../../utilities/push/pending_notification.dart';
 import '../../widgets/gallery_post_footer.dart'
@@ -676,6 +677,17 @@ Future<void> openNotification(
       return;
     case NotifTarget.adsCampaigns:
       _push(context, (_) => const MyCampaignsScreen());
+      return;
+    case NotifTarget.support:
+      _push(context, (_) => const SupportScreen());
+      return;
+    case NotifTarget.ticket:
+      final ticketId = int.tryParse(t.id) ?? 0;
+      if (ticketId <= 0) {
+        say("This notification can't be opened in the app yet");
+        return;
+      }
+      _push(context, (_) => TicketScreen(ticketId: ticketId));
       return;
     case NotifTarget.sitePage:
       if (!await openSitePage(context, t.id, title: tr('On the site'))) {
