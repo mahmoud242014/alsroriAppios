@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 
 import 'package:alsrori_app/widgets/music_card.dart';
+import 'package:alsrori_app/widgets/music_track.dart';
 import 'package:alsrori_app/widgets/story_chrome.dart';
 
 /// The site sends the same music object on stories and on reels, and the key is
@@ -106,36 +107,33 @@ void main() {
   });
 
   group('the story header', () {
-    testWidgets('shows the card when the story carries music', (t) async {
+    testWidgets('draws the chip, not the card, when the story carries music', (t) async {
       await t.pumpWidget(host(StoryHeader(
         avatarUrl: '',
         name: 'Mahmoud Ali',
         timeLabel: '3d',
-        music: track() as Map,
-        musicTitle: 'Old Title',
-        musicArtist: 'Old Artist',
+        musicTrack: MusicTrack.read(track()),
       )));
-      expect(find.byKey(const Key('story_music')), findsOneWidget);
-      expect(find.byKey(const ValueKey('music_card')), findsOneWidget);
-      expect(find.text('Track • Artist'), findsOneWidget);
-      expect(find.textContaining('Old Title'), findsNothing);
+      expect(find.byKey(const Key('story_music_chip')), findsOneWidget);
+      expect(find.byKey(const ValueKey('music_card')), findsNothing);
+      expect(find.byKey(const ValueKey('music_track_card')), findsNothing);
+      expect(find.text('Track'), findsOneWidget);
     });
 
-    testWidgets('keeps its old line when the story has no music', (t) async {
-      await t.pumpWidget(host(const StoryHeader(
+    testWidgets('says Original audio when the story has a file with no name', (t) async {
+      await t.pumpWidget(host(StoryHeader(
         avatarUrl: '',
         name: 'Mahmoud Ali',
         timeLabel: '3d',
-        musicTitle: 'Original audio',
+        musicTrack: MusicTrack.read({'audio': 'sounds/x.mp3'}),
       )));
-      expect(find.byKey(const Key('story_music')), findsOneWidget);
-      expect(find.byKey(const ValueKey('music_card')), findsNothing);
+      expect(find.byKey(const Key('story_music_chip')), findsOneWidget);
       expect(find.text('Original audio'), findsOneWidget);
     });
 
-    testWidgets('draws no music line at all when there is neither', (t) async {
+    testWidgets('draws no music at all when there is none', (t) async {
       await t.pumpWidget(host(const StoryHeader(avatarUrl: '', name: 'Mahmoud Ali', timeLabel: '3d')));
-      expect(find.byKey(const Key('story_music')), findsNothing);
+      expect(find.byKey(const Key('story_music_chip')), findsNothing);
       expect(find.byKey(const ValueKey('music_card')), findsNothing);
     });
   });

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:alsrori_app/widgets/music_track.dart';
 import 'package:alsrori_app/widgets/story_chrome.dart';
 
 /// The viewer chrome the user asked for: a header with the time and the music line, a mute control,
@@ -32,15 +33,14 @@ void main() {
     _load(const Locale('en', 'US'), 'en-US.json');
   });
 
-  testWidgets('the header carries the name, the time, the music line and the controls', (t) async {
+  testWidgets('the header carries the name, the time, the music chip and the controls', (t) async {
     await mockNetworkImagesFor(() async {
       var menu = 0, close = 0, music = 0, muted = false;
       await t.pumpWidget(_app(StoryHeader(
         avatarUrl: 'https://example.com/a.jpg',
         name: 'Hamis Elaskry',
         timeLabel: '10h',
-        musicTitle: 'Lost Frequencies',
-        musicArtist: 'The Temper Trap',
+        musicTrack: MusicTrack.read({'audio': 'sounds/x.mp3', 'audio_title': 'Lost Frequencies', 'audio_artist': 'The Temper Trap'}),
         onMenu: () => menu++,
         onClose: () => close++,
         onMusic: () => music++,
@@ -51,22 +51,22 @@ void main() {
       expect(find.byKey(const Key('story_header')), findsOneWidget);
       expect(find.textContaining('Hamis Elaskry'), findsOneWidget);
       expect(find.textContaining('10h'), findsOneWidget);
-      expect(find.byKey(const Key('story_music')), findsOneWidget);
-      expect(find.textContaining('Lost Frequencies'), findsOneWidget);
+      expect(find.byKey(const Key('story_music_chip')), findsOneWidget);
+      expect(find.text('Lost Frequencies'), findsOneWidget);
       await t.tap(find.byKey(const Key('story_menu')));
       await t.tap(find.byKey(const Key('story_close')));
-      await t.tap(find.byKey(const Key('story_music')));
+      await t.tap(find.byKey(const Key('story_music_chip')));
       await t.tap(find.byKey(const Key('story_mute')));
       expect([menu, close, music], [1, 1, 1]);
       expect(muted, isTrue);
     });
   });
 
-  testWidgets('a story without music shows no music line', (t) async {
+  testWidgets('a story without music shows no music chip', (t) async {
     await mockNetworkImagesFor(() async {
       await t.pumpWidget(_app(const StoryHeader(avatarUrl: '', name: 'X', timeLabel: '2h', onClose: null)));
       await t.pump();
-      expect(find.byKey(const Key('story_music')), findsNothing);
+      expect(find.byKey(const Key('story_music_chip')), findsNothing);
     });
   });
 
