@@ -587,6 +587,9 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                             await showFamilyPrompt(
                               context,
                               onYes: () async {
+                                /* the yes is saved before the form opens, so a person who
+                                   leaves the form half done is not asked again */
+                                await const FamilyClient().answerYes();
                                 if (!context.mounted) return;
                                 await Navigator.of(context).push(MaterialPageRoute(
                                     builder: (_) => const FamilyScreen()));
