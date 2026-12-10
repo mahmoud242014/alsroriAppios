@@ -170,7 +170,7 @@ class MusicTrack {
       license: _s(source['license']).isNotEmpty ? _s(source['license']) : _s(source['music_license']),
       licenseUrl: _s(source['license_url']).isNotEmpty ? _s(source['license_url']) : _s(source['music_license_url']),
       creditUrl: _s(source['credit_url']).isNotEmpty ? _s(source['credit_url']) : _s(source['music_credit_url']),
-      audioUrl: audio,
+      audioUrl: audio.isEmpty ? '' : absoluteUploadUrl(audio),
       coverUrl: cover.isEmpty ? '' : absoluteUploadUrl(cover),
       pills: pills,
     );

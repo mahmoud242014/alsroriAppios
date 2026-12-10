@@ -4,7 +4,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import 'family_badge.dart';
-import 'music_card.dart';
+import 'music_track.dart';
+import 'story_music.dart';
 
 import 'reaction_strip.dart' show reactionFace;
 
@@ -27,16 +28,16 @@ class StoryHeader extends StatelessWidget {
   final Widget? trailing;
   final String name;
   final String timeLabel; // "10h"
-  final String musicTitle;
-  final String musicArtist;
 
   /// The author's marks, from the same payload the rest of the app reads: the family A
   /// first, then the blue tick.
   final bool verified;
   final bool family;
 
-  /// The site's structured music object, when the story carries one.
-  final Map? music;
+  /// The story's track, when it carries one. It is drawn as a small chip under the author's
+  /// name, and tapping it opens the song view; the sound itself is the viewer's business.
+  final MusicTrack? musicTrack;
+  final bool musicPlaying;
   final VoidCallback? onMusic;
   final VoidCallback? onMenu;
   final VoidCallback? onClose;
@@ -50,11 +51,10 @@ class StoryHeader extends StatelessWidget {
     required this.timeLabel,
     this.avatarProvider,
     this.trailing,
-    this.musicTitle = '',
-    this.musicArtist = '',
     this.verified = false,
     this.family = false,
-    this.music,
+    this.musicTrack,
+    this.musicPlaying = false,
     this.onMusic,
     this.onMenu,
     this.onClose,
@@ -64,7 +64,6 @@ class StoryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final musicLine = [musicTitle, musicArtist].where((s) => s.isNotEmpty).join(', ');
     return Column(
       key: const Key('story_header'),
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,28 +118,12 @@ class StoryHeader extends StatelessWidget {
             onPressed: onClose,
           ),
         ]),
-        if (music != null)
+        if (musicTrack != null)
           Padding(
-            padding: const EdgeInsets.only(left: 44, top: 2, right: 8),
-            child: MusicCard(key: const Key('story_music'), music: music!),
-          )
-        else if (musicLine.isNotEmpty)
-          InkWell(
-            key: const Key('story_music'),
-            onTap: onMusic,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 44, top: 2, right: 8),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.graphic_eq, size: 13, color: Colors.white),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(musicLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 12)),
-                ),
-                const Icon(Icons.keyboard_arrow_down, size: 16, color: Colors.white70),
-              ]),
+            padding: const EdgeInsetsDirectional.only(start: 44, top: 4, end: 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StoryMusicChip(track: musicTrack!, playing: musicPlaying, onTap: onMusic),
             ),
           ),
       ],
