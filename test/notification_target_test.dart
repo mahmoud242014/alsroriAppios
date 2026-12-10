@@ -84,8 +84,16 @@ void main() {
     expect([s1.kind, s1.id], [NotifTarget.sitePage, 'market/sales']);
     s1 = r({'action': 'market_order', 'url': 'https://x.test/market/orders'});
     expect([s1.kind, s1.id], [NotifTarget.sitePage, 'market/orders']);
+    /* support has native screens, so its notifications no longer open the site page */
     s1 = r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets/4'});
-    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'support/tickets/4']);
+    expect([s1.kind, s1.id], [NotifTarget.ticket, '4']);
+    s1 = r({'action': 'support_ticket_added', 'url': 'https://x.test/support'});
+    expect(s1.kind, NotifTarget.support);
+    s1 = r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets'});
+    expect(s1.kind, NotifTarget.support);
+    s1 = r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets/abc'});
+    expect(s1.kind, NotifTarget.support);
+    expect(r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets/7'}).id, '7');
     s1 = r({'action': 'ads_campaign_added', 'url': 'https://x.test/admincp/ads/users_ads'});
     expect([s1.kind, s1.id], [NotifTarget.sitePage, 'admincp/ads/users_ads']);
     /* the app has a native thread screen, so an unparseable thread id stays closed */
