@@ -46,70 +46,59 @@ void main() {
     MusicTrackCard.debugOpen = null;
   });
 
-  test('the audio object the site stores is playable, with no pills', () {
+  test('the audio object the site stores is playable', () {
     final t = MusicTrack.read(_audio)!;
     expect(t.kind, 'audio');
     expect(t.playable, isTrue);
     expect(t.isLink, isFalse);
     expect(t.artist, 'benpm', reason: 'an audio row carries its creator in artist');
     expect(t.durationLabel, '0:10');
-    expect(t.pills, isEmpty);
     expect(t.license, 'by');
     expect(t.attachProvider, 'openverse');
     expect(t.attachRef, '2c51e4eb-dbe7-468c-ba6c-d1c85a1b71ae');
   });
 
-  test('the link object keeps its two pills, decodes its name, and never plays', () {
-    final t = MusicTrack.read(_link)!;
-    expect(t.isLink, isTrue);
-    expect(t.playable, isFalse);
-    expect(t.pills.map((p) => p.label).toList(), ['Spotify', 'YouTube']);
-    expect(t.artist, 'Klara & Jag', reason: 'entities are decoded until they stop changing');
-    expect(t.coverUrl, 'https://coverartarchive.org/release/deceb8ad-6b63-40c3-8e7e-6762e05030c5/front-250');
-    expect(t.durationLabel, '3:04');
-    expect(t.attachProvider, 'musicbrainz');
+  test('the old link object is not a track at all any more', () {
+    /* He settled it at 13:29: Spotify is gone for good, so a row with no audio is not drawn */
+    expect(MusicTrack.read(_link), isNull);
+    expect(MusicTrack.read(Map<String, dynamic>.from(_link)..['kind'] = 'audio'), isNull,
+        reason: 'calling it audio does not give it any audio');
   });
 
-  test('a story item is read from music_pills, never from music_links', () {
-    final t = MusicTrack.ofItem({
-      'music_kind': 'link',
-      'music_pills': 'Spotify|https://open.spotify.com/search/x;;YouTube|https://www.youtube.com/results?search_query=x',
-      'music_links': '[object Object],[object Object]',
-      'music_credit_url': 'https://musicbrainz.org/recording/x',
-      'audio': '',
-      'audio_title': 'Tame Impala',
-      'audio_artist': 'Klara',
-      'audio_cover': '',
-    })!;
-    expect(t.kind, 'link');
-    expect(t.pills.length, 2);
-    expect(t.pills.first.url, 'https://open.spotify.com/search/x');
-    expect(t.title, 'Tame Impala');
-    expect(t.audioUrl, isEmpty);
+  test('a story item that carries only pills and no audio is not a track', () {
+    expect(
+        MusicTrack.ofItem({
+          'music_kind': 'link',
+          'music_pills': 'Spotify|https://open.spotify.com/search/x;;YouTube|https://www.youtube.com/results?search_query=x',
+          'music_links': '[object Object],[object Object]',
+          'music_credit_url': 'https://musicbrainz.org/recording/x',
+          'audio': '',
+          'audio_title': 'Tame Impala',
+          'audio_artist': 'Klara',
+          'audio_cover': '',
+        }),
+        isNull);
   });
 
-  test('a search row is read by its own names', () {
+  test('a search row is read by its own names, and stored names are decoded', () {
     final a = MusicTrack.read({
-      'kind': 'audio', 'id': 'ov1', 'title': 'Loop', 'creator': 'Someone', 'duration': '41',
-      'license': 'cc0', 'license_url': 'https://x', 'source': 'openverse',
+      'kind': 'audio', 'id': 'ov1', 'title': 'Klara &amp;amp;amp; Jag', 'creator': 'Someone',
+      'duration': '41', 'license': 'cc0', 'license_url': 'https://x', 'source': 'openverse',
       'audio_url': 'https://example.com/a.mp3', 'thumbnail': 'https://example.com/t.jpg',
     })!;
     expect(a.artist, 'Someone');
+    expect(a.title, 'Klara & Jag', reason: 'entities are decoded until they stop changing');
     expect(a.coverUrl, 'https://example.com/t.jpg');
-    final l = MusicTrack.read({
-      'kind': 'link', 'id': 'mb1', 'title': 'Song', 'artist': 'Artist',
-      'links': [{'name': 'Spotify', 'url': 'https://open.spotify.com/search/z'}],
-    })!;
-    expect(l.pills.single.label, 'Spotify');
   });
 
   test('an empty or trackless object reads as nothing at all', () {
     expect(MusicTrack.read(null), isNull);
     expect(MusicTrack.read(const {}), isNull);
     expect(MusicTrack.read(const {'kind': 'audio', 'audio_url': ''}), isNull);
+    expect(MusicTrack.read(const {'kind': 'link', 'title': 'Song', 'artist': 'Artist'}), isNull);
   });
 
-  testWidgets('an audio card plays only on a tap, and the pill opens its url', (t) async {
+  testWidgets('an audio card plays only on a tap, and the credit opens its url', (t) async {
     final played = <String>[];
     final opened = <String>[];
     MusicTrackCard.debugPlay = (u) async => played.add(u);
@@ -138,25 +127,13 @@ void main() {
         reason: 'the credit line opens the creator, not the licence');
   });
 
-  testWidgets('a link card shows two pills, no player, and opens the tapped url', (t) async {
-    final opened = <String>[];
-    final played = <String>[];
-    MusicTrackCard.debugPlay = (u) async => played.add(u);
-    MusicTrackCard.debugOpen = (_, u) async {
-      opened.add(u);
-      return true;
-    };
-    final track = MusicTrack.read(Map<String, dynamic>.from(_link)..['cover_url'] = '')!;
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: MusicTrackCard(track: track))));
+  testWidgets('the card draws no provider chip and no open-in-new mark', (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(body: MusicTrackCard(track: MusicTrack.read(_audio)!))));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('music_track_play')), findsNothing,
-        reason: 'a commercial track has nothing to play here');
-    expect(find.byKey(const ValueKey('music_pill_Spotify')), findsOneWidget);
-    expect(find.byKey(const ValueKey('music_pill_YouTube')), findsOneWidget);
-
-    await t.tap(find.byKey(const ValueKey('music_pill_Spotify')));
-    await t.pumpAndSettle();
-    expect(opened.single, 'https://open.spotify.com/search/Klara%20%26%20Jag%20Tame%20Impala');
-    expect(played, isEmpty);
+    expect(find.byType(ActionChip), findsNothing);
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
+    expect(find.byKey(const ValueKey('music_track_play')), findsOneWidget,
+        reason: 'the one control on the card is the one that plays it');
   });
 }

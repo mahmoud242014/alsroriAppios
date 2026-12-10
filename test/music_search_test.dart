@@ -33,40 +33,37 @@ void main() {
     expect(p.attachProvider, 'openverse');
   });
 
-  test('a link row keeps its pills and is not playable', () {
-    final p = MusicTrack.read({
-      'kind': 'link',
-      'id': 'mb-9',
-      'title': 'Some Famous Song',
-      'artist': 'Some Famous Artist',
-      'cover': 'https://example.com/c.jpg',
-      'links': [
-        {'name': 'Spotify', 'url': 'https://open.spotify.com/search/x'},
-        {'name': 'YouTube', 'url': 'https://youtube.com/results?search_query=x'},
-      ],
-    })!;
-    expect(p.isLink, isTrue);
-    expect(p.playable, isFalse);
-    expect(p.artist, 'Some Famous Artist');
-    expect(p.pills.map((l) => l.label).toList(), ['Spotify', 'YouTube']);
-    expect(p.attachProvider, 'musicbrainz');
+  test('a link row is not a track any more, so the sheet never offers one', () {
+    expect(
+        MusicTrack.read({
+          'kind': 'link',
+          'id': 'mb-9',
+          'title': 'Some Famous Song',
+          'artist': 'Some Famous Artist',
+          'cover': 'https://example.com/c.jpg',
+          'links': [
+            {'name': 'Spotify', 'url': 'https://open.spotify.com/search/x'},
+          ],
+        }),
+        isNull,
+        reason: 'no audio, so there is nothing to play and nothing to point at');
   });
 
-  test('links that arrive as JSON text are decoded, not stringified', () {
-    final p = MusicTrack.read({
-      'kind': 'link',
-      'id': 'mb-10',
-      'title': 'T',
-      'artist': 'A',
-      'links': '[{"name":"Spotify","url":"https://open.spotify.com/search/y"}]',
-    })!;
-    expect(p.pills.length, 1);
-    expect(p.pills.first.url, 'https://open.spotify.com/search/y');
+  test('links that arrive as JSON text do not make a track either', () {
+    expect(
+        MusicTrack.read({
+          'kind': 'link',
+          'id': 'mb-10',
+          'title': 'T',
+          'artist': 'A',
+          'links': '[{"name":"Spotify","url":"https://open.spotify.com/search/y"}]',
+        }),
+        isNull);
   });
 
-  test('a search result that can neither play nor point anywhere is dropped', () {
-    /* read() keeps a name it can draw; the search list is where a useless row goes away */
-    expect(MusicTrack.read({'kind': 'audio', 'id': 'x', 'title': 'T', 'creator': 'A'}), isNotNull);
+  test('a search result with nothing to play is dropped', () {
+    /* read() itself refuses a row without audio now, so the list only keeps what it is given */
+    expect(MusicTrack.read({'kind': 'audio', 'id': 'x', 'title': 'T', 'creator': 'A'}), isNull);
     expect(MusicTrack.read({'id': 'z'}), isNull);
     final kept = MusicTrack.listFrom({
       'data': {
@@ -80,7 +77,7 @@ void main() {
     expect(kept.map((t) => t.id).toList(), ['ok']);
   });
 
-  testWidgets('the sheet waits for the last keystroke, lists both kinds, returns the pick', (t) async {
+  testWidgets('the sheet waits for the last keystroke, lists what plays, returns the pick', (t) async {
     final queries = <String>[];
     musicApi = (endpoint, {method = 'GET', body, query}) async {
       expect(endpoint, 'feed/music/search');
@@ -124,15 +121,17 @@ void main() {
     await t.pumpAndSettle();
     expect(queries, ['lofi'], reason: 'one call, for the last word only');
     expect(find.byKey(const Key('music_row_a1')), findsOneWidget);
-    expect(find.byKey(const Key('music_row_l1')), findsOneWidget);
+    expect(find.byKey(const Key('music_row_l1')), findsNothing,
+        reason: 'the link row has no audio, so it is not a result');
     expect(find.text('Track Two • Artist'), findsNothing);
-    expect(find.textContaining('Artist'), findsWidgets);
+    expect(find.byIcon(Icons.open_in_new), findsNothing,
+        reason: 'nothing in the sheet points at a provider');
 
-    await t.tap(find.byKey(const Key('music_row_l1')));
+    await t.tap(find.byKey(const Key('music_row_a1')));
     await t.pumpAndSettle();
     expect(picked, isNotNull);
-    expect(picked!.isLink, isTrue);
-    expect(picked!.pills.single.label, 'Spotify');
+    expect(picked!.id, 'a1');
+    expect(picked!.playable, isTrue);
   });
 
   testWidgets('an empty answer says so in Arabic, and one word is one search', (t) async {

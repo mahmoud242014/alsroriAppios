@@ -170,19 +170,19 @@ void main() {
     });
   });
 
-  testWidgets('a track with audio opens the song view, and its pills open in the app', (t) async {
+  testWidgets('a track with audio opens the song view, and nothing in it points at a provider', (t) async {
     await quietly(() async {
       await open(t, [
         {
           'type': 'photo',
           'src': 'https://example.com/p.jpg',
           'media_id': 6,
-          'music_kind': 'link',
           'audio': 'sounds/tame.mp3',
           'audio_title': 'Tame Impala',
           'audio_artist': 'Klara & Jag',
           'music_pills': 'Spotify|https://open.spotify.com/track/x;;YouTube|https://youtu.be/y',
           'music_license': 'by',
+          'music_credit_url': 'https://freesound.org/people/x/sounds/1',
         },
       ]);
       expect(find.text('Tame Impala'), findsOneWidget);
@@ -192,11 +192,13 @@ void main() {
       expect(find.byKey(const Key('story_song_sheet')), findsOneWidget);
       expect(find.byKey(const Key('story_song_title')), findsOneWidget);
       expect(find.text('Klara & Jag'), findsOneWidget);
-      expect(find.byKey(const Key('story_song_pill_Spotify')), findsOneWidget);
-      expect(find.byKey(const Key('story_song_pill_YouTube')), findsOneWidget);
-      await t.tap(find.byKey(const Key('story_song_pill_Spotify')));
+      expect(find.byType(ActionChip), findsNothing, reason: 'no provider pills anywhere');
+      expect(find.byIcon(Icons.open_in_new), findsNothing);
+      expect(find.byKey(const Key('story_song_play')), findsOneWidget);
+      await t.tap(find.byKey(const Key('story_song_credit')));
       await t.pump();
-      expect(opened, ['https://open.spotify.com/track/x']);
+      expect(opened, ['https://freesound.org/people/x/sounds/1'],
+          reason: 'the licence line is the only thing that opens a page');
       await t.tap(find.byKey(const Key('story_song_close')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
@@ -272,7 +274,7 @@ void main() {
     });
   });
 
-  testWidgets('a link-only track opens the provider instead of a play control', (t) async {
+  testWidgets('a slide that carries only provider links draws no chip and opens nothing', (t) async {
     await quietly(() async {
       await open(t, [
         {
@@ -284,14 +286,11 @@ void main() {
           'music_pills': 'Spotify|https://open.spotify.com/track/x;;YouTube|https://youtu.be/y',
         },
       ]);
-      /* the mark says it points somewhere rather than that it plays */
-      final mark = t.widget<Icon>(find.byKey(const Key('story_music_mark')));
-      expect(mark.icon, Icons.open_in_new);
-      await t.tap(find.byKey(const Key('story_music_chip')));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 300));
-      expect(opened, ['https://open.spotify.com/track/x'], reason: 'the provider itself, not the song view');
-      expect(find.byKey(const Key('story_song_sheet')), findsNothing);
+      /* no audio, so the slide has no track: no chip, no sticker, nothing playing */
+      expect(find.byKey(const Key('story_music_chip')), findsNothing);
+      expect(find.byKey(const Key('story_music_sticker')), findsNothing);
+      expect(played, isEmpty);
+      expect(opened, isEmpty);
       await close(t);
     });
   });
