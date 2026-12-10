@@ -5,6 +5,7 @@ import '../screens/feed/profile_screen.dart';
 import '../screens/main/main_screen.dart';
 import 'account_switcher.dart';
 import 'tab_navigator.dart' show kMediaRoute, mediaRouteOnScreen;
+import '../utilities/dock_metrics.dart' show kDockBarHeight;
 
 /// Shows the floating bottom bar over screens that live above the shell
 /// (chat conversation, story viewer) and reserves its height, so message
@@ -19,7 +20,7 @@ class RootDockOverlay extends StatefulWidget {
   final Widget child;
   const RootDockOverlay({super.key, required this.listenable, required this.showOn, required this.user, required this.child, this.activeIndex});
 
-  static const double barHeight = 78; // 64 bar + 14 gap
+  static const double barHeight = kDockBarHeight; // 64 bar + 14 gap
 
   @override
   State<RootDockOverlay> createState() => _RootDockOverlayState();

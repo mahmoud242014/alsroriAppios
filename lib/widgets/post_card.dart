@@ -16,6 +16,7 @@ import '../screens/feed/videos_screen.dart' show WatchScreen;
 import '../utilities/functions.dart';
 import '../utilities/post_pattern.dart';
 import 'feed_video_preview.dart';
+import '../utilities/dock_metrics.dart' show kDockBarHeight;
 import 'photo_grid.dart';
 import '../screens/feed/review_sheet.dart';
 import 'post_engagement.dart';
@@ -614,7 +615,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                   style: TextButton.styleFrom(
                       foregroundColor: Colors.grey.shade600),
                   icon: const Icon(Icons.rate_review_outlined, size: 20),
-                  label: Text(tr('Review')),
+                  /* the site's own word for this action, not the wallet/tips "Review" */
+                  label: Text(tr('Rate')),
                 ),
               ),
               Expanded(
@@ -972,7 +974,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                         : null),
               );
             }),
-            action(Icons.rate_review_outlined, tr('Review'),
+            action(Icons.rate_review_outlined, tr('Rate'),
                 () => _openReview(context)),
             action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}',
                 () => _showComments(ctx, ref)),
@@ -1138,13 +1140,30 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   /// The review sheet asks the site first: it shows the form only when the site says
   /// can_review and the viewer is not the author, and shows the site's own sentence otherwise.
+  /// The sheet sits above the floating dock, not on top of it: the dock's own height is kept
+  /// as a transparent gap, the same height every tab reserves for it, and the gap closes while
+  /// the keyboard is up because the dock hides then.
   Future<void> _openReview(BuildContext context) async {
     final id = '${post['post_id'] ?? ''}';
     if (id.isEmpty) return;
+    final theme = Theme.of(context);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => ReviewSheet(nodeId: id, nodeTitle: '${post['text_plain'] ?? ''}'),
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final keyboard = MediaQuery.viewInsetsOf(sheetContext).bottom > 0;
+        return Padding(
+          padding: EdgeInsets.only(bottom: keyboard ? 0 : kDockBarHeight),
+          child: Material(
+            key: const Key('review_sheet_surface'),
+            color: theme.bottomSheetTheme.backgroundColor ?? theme.cardColor,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: ReviewSheet(nodeId: id, nodeTitle: '${post['text_plain'] ?? ''}'),
+          ),
+        );
+      },
     );
   }
 
