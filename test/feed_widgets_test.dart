@@ -91,7 +91,7 @@ void main() {
       expect(find.text('test caption'), findsOneWidget);
       await expectLater(find.byType(StoryViewerScreen), matchesGoldenFile('goldens/story_viewer.png'));
 
-      /* tap right side -> next item shows the music badge */
+      /* tap right side -> the next item of the story shows */
       await tester.tapAt(const Offset(350, 400));
       await tester.pump();
       expect(find.text('Track - Artist'), findsOneWidget);

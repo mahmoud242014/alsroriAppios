@@ -9,12 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:alsrori_app/widgets/music_track.dart';
 import 'package:alsrori_app/widgets/story_chrome.dart';
 
-/// The viewer chrome the user asked for: a header with the time and the music line, a mute control,
-/// a bottom bar with the reply pill and the quick reactions, a rising reaction burst, and the reply
-/// sheet with its 3x2 emoji grid and privacy line.
+/// The viewer chrome the user asked for: a header with the time, a mute control, a bottom bar with
+/// the reply pill and the quick reactions, a rising reaction burst, and the reply sheet with its
+/// 3x2 emoji grid and privacy line.
 
 /// Loads a translation file into the localization singleton the widgets read, so the test sees the
 /// real strings instead of raw keys.
@@ -33,17 +32,15 @@ void main() {
     _load(const Locale('en', 'US'), 'en-US.json');
   });
 
-  testWidgets('the header carries the name, the time, the music chip and the controls', (t) async {
+  testWidgets('the header carries the name, the time and the controls, and no music chip', (t) async {
     await mockNetworkImagesFor(() async {
-      var menu = 0, close = 0, music = 0, muted = false;
+      var menu = 0, close = 0, muted = false;
       await t.pumpWidget(_app(StoryHeader(
         avatarUrl: 'https://example.com/a.jpg',
         name: 'Hamis Elaskry',
         timeLabel: '10h',
-        musicTrack: MusicTrack.read({'audio': 'sounds/x.mp3', 'audio_title': 'Lost Frequencies', 'audio_artist': 'The Temper Trap'}),
         onMenu: () => menu++,
         onClose: () => close++,
-        onMusic: () => music++,
         muted: false,
         onToggleMute: () => muted = !muted,
       )));
@@ -51,22 +48,21 @@ void main() {
       expect(find.byKey(const Key('story_header')), findsOneWidget);
       expect(find.textContaining('Hamis Elaskry'), findsOneWidget);
       expect(find.textContaining('10h'), findsOneWidget);
-      expect(find.byKey(const Key('story_music_chip')), findsOneWidget);
-      expect(find.text('Lost Frequencies'), findsOneWidget);
+      expect(find.byKey(const Key('story_music_chip')), findsNothing);
       await t.tap(find.byKey(const Key('story_menu')));
       await t.tap(find.byKey(const Key('story_close')));
-      await t.tap(find.byKey(const Key('story_music_chip')));
       await t.tap(find.byKey(const Key('story_mute')));
-      expect([menu, close, music], [1, 1, 1]);
+      expect([menu, close], [1, 1]);
       expect(muted, isTrue);
     });
   });
 
-  testWidgets('a story without music shows no music chip', (t) async {
+  testWidgets('a story header draws nothing where the music chip used to sit', (t) async {
     await mockNetworkImagesFor(() async {
       await t.pumpWidget(_app(const StoryHeader(avatarUrl: '', name: 'X', timeLabel: '2h', onClose: null)));
       await t.pump();
       expect(find.byKey(const Key('story_music_chip')), findsNothing);
+      expect(find.byKey(const Key('story_music_sticker')), findsNothing);
     });
   });
 
