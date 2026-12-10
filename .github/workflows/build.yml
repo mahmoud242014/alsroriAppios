@@ -31,6 +31,20 @@ jobs:
       # One universal APK as well, so there is a single file that installs on any phone
       # with one tap instead of a zip of three split APKs.
       - run: flutter build apk --release --dart-define=ADS_LIVE=true
+      # Does this runner already carry a debug keystore, or does the build create one? An image-baked
+      # keystore is the same on every run; one created during the build is a new key every time.
+      - name: Note the debug keystore before the build
+        run: |
+          set -euo pipefail
+          {
+            echo "### debug keystore before the build"
+            echo
+            if [ -f "$HOME/.android/debug.keystore" ]; then
+              echo "- present: $(stat -c '%y, %s bytes' "$HOME/.android/debug.keystore")"
+            else
+              echo "- absent"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       # The APK has to carry the Firebase config the push registration needs. A build that skipped
       # the google-services plugin installs fine but registers with an empty sender, which OneSignal
       # reports as an invalid Google project number. This prints the answer into the run log, so the
@@ -43,12 +57,31 @@ jobs:
         run: |
           set -euo pipefail
           BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
-          for f in build/app/outputs/flutter-apk/*-release.apk; do
-            echo "=== $f"
-            "$BT/aapt2" dump badging "$f" | sed -n '1p'
-            "$BT/apksigner" verify --print-certs "$f" | sed -n '1,6p'
-            sha256sum "$f"
-          done
+          {
+            echo "### APK identity and signing certificate"
+            echo
+            for f in build/app/outputs/flutter-apk/*-release.apk; do
+              echo "**$(basename "$f")**"
+              echo
+              echo '```'
+              "$BT/aapt2" dump badging "$f" | sed -n '1p'
+              "$BT/apksigner" verify --print-certs "$f" | sed -n '1,8p'
+              sha256sum "$f"
+              echo '```'
+              echo
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          # One annotation as well, so the identity can be read without opening the log.
+          UNI=build/app/outputs/flutter-apk/app-release.apk
+          PKG=$("$BT/aapt2" dump badging "$UNI" | sed -n '1p' | cut -c1-150)
+          CERT=$("$BT/apksigner" verify --print-certs "$UNI" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          echo "::notice title=Universal APK identity::$PKG | certSHA256=$CERT"
+          # And the keystore the build itself ended up using.
+          if [ -f "$HOME/.android/debug.keystore" ]; then
+            echo "debug keystore after the build: $(stat -c '%y, %s bytes' "$HOME/.android/debug.keystore")" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "no debug keystore in ~/.android after the build" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v6
         with:
           name: alsrori-android-apks
