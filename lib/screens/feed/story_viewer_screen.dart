@@ -445,6 +445,13 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     _music.start((_musicAllowed && t != null && t.playable) ? t.audioUrl : '');
   }
 
+  /// A tap on the track: the song view when it has audio, the provider when it is only a link.
+  void _tapMusic() {
+    final t = _track;
+    if (t == null) return;
+    openStoryMusic(context, t, onSongView: _openSongSheet);
+  }
+
   Future<void> _openSongSheet() async {
     final t = _track;
     if (t == null) return;
@@ -650,6 +657,32 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               ),
             ),
 
+          /* the track where the site stored it, as fractions of the frame */
+          if (_track != null && _track!.hasPosition)
+            Positioned.fill(
+              child: LayoutBuilder(builder: (context, box) {
+                const w = 170.0, h = 38.0;
+                final left = (_track!.posX! * box.maxWidth - w / 2)
+                    .clamp(4.0, (box.maxWidth - w - 4) < 4 ? 4.0 : box.maxWidth - w - 4);
+                final top = (_track!.posY! * box.maxHeight - h / 2)
+                    .clamp(4.0, (box.maxHeight - h - 4) < 4 ? 4.0 : box.maxHeight - h - 4);
+                return Stack(children: [
+                  Positioned(
+                    left: left,
+                    top: top,
+                    width: w,
+                    height: h,
+                    child: StoryMusicChip(
+                      track: _track!,
+                      sticker: true,
+                      playing: _music.playing.value,
+                      onTap: _tapMusic,
+                    ),
+                  ),
+                ]);
+              }),
+            ),
+
           /* progress bars at the very top, then the author, the time and the music line */
           Positioned(
             top: 0,
@@ -704,9 +737,12 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       verified: isTrue(widget.group['user_verified']) || isTrue(item['user_verified']),
                       family: familyFlagOf(widget.group) || familyFlagOf(item),
                       timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
-                      musicTrack: _track,
+                      /* the site's own sticker position wins: a story published from the site
+                         carries where the author dropped the track, and the header chip would
+                         ignore it. Without a stored position the chip is still the place. */
+                      musicTrack: (_track != null && !_track!.hasPosition) ? _track : null,
                       musicPlaying: _music.playing.value,
-                      onMusic: _track == null ? null : _openSongSheet,
+                      onMusic: (_track == null || _track!.hasPosition) ? null : () => _tapMusic(),
                       muted: _muted,
                       onToggleMute: (item['type'] == 'video' || (_track?.playable ?? false)) ? _toggleMute : null,
                       onClose: () => Navigator.of(context).maybePop(),
