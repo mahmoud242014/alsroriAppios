@@ -1,8 +1,12 @@
-name: Build Alsrori native app (unsigned test builds)
+name: Build Alsrori native app
 
-# Manual run only. Nothing here signs for a store or publishes anything.
+# Manual run only. The Android build signs with the project release key held in repository
+# secrets, and publishes the universal APK as a release asset. The iOS build stays unsigned.
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   android:
@@ -107,6 +111,23 @@ jobs:
         with:
           name: alsrori-android-apks
           path: build/app/outputs/flutter-apk/*-release.apk
+      # Publishes the one file a phone can install with a single tap. The asset keeps the same name
+      # every time, so the /releases/latest/download/ link stays good across versions.
+      - name: Publish the universal APK as a release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          TAG="v2.2.0"
+          TITLE="Alsrori 2.2.0"
+          NOTES="Android app for alsrori.com. Version 2.2.0, build 3000. One APK that installs on any Android phone."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "$TITLE" --notes "$NOTES" --latest
+          fi
+          echo "published: $(gh release view "$TAG" --json url -q .url)"
       - name: Remove the keystore and its properties
         if: always()
         run: |
