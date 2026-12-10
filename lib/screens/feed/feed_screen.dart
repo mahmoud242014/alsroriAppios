@@ -264,7 +264,9 @@ void _publishSnack(BuildContext context, String result) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(result == 'pending'
+      content: Text(result == 'ok_no_music'
+          ? tr('Post published, but the track could not be added')
+          : result == 'pending'
           ? tr('Your post is waiting for approval')
           : result == 'processing'
               ? tr(

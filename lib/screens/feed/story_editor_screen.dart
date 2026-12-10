@@ -15,6 +15,8 @@ import 'package:auto_route/auto_route.dart';
 // Import App Files
 import '../../utilities/functions.dart';
 import '../../utilities/story_audio.dart';
+import '../../widgets/music_search.dart';
+import '../../widgets/music_track.dart';
 
 /// One draggable overlay (text or emoji sticker) on the story canvas.
 class _Overlay {
@@ -85,6 +87,9 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
   int _gradientIndex = 0;
   _StoryAudio? _audio;
   bool _busy = false;
+  /* The provider track he picked for this story. It reaches the story through the site's
+     pending step, not through story_audio, which is only for an uploaded file. */
+  MusicTrack? _track;
 
   int get _pageCount => widget.textMode ? 1 : widget.photos.length;
 
@@ -277,6 +282,16 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     return null;
   }
 
+  Future<void> _pickTrack() async {
+    final t = await showModalBottomSheet<MusicTrack>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const MusicSearchSheet(),
+    );
+    if (t == null || !mounted) return;
+    setState(() => _track = t);
+  }
+
   Future<void> _share() async {
     if (_busy) return;
     if (widget.textMode && _textStoryController.text.trim().isEmpty) {
@@ -322,6 +337,20 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
         };
       }
 
+      /* A picked track reaches the story through the site's pending step: it is stored against
+         this account first, and the publish call reads it. If that step fails the story is not
+         shared at all, rather than going out silently without the song he chose. */
+      if (_track != null) {
+        final pending = await sendAPIRequest('feed/music/pending',
+            method: 'POST',
+            body: {'provider': _track!.attachProvider, 'ref': _track!.attachRef});
+        final ok = pending['statusCode'] == 200 && pending['body'] is Map && pending['body']['status'] == 'success';
+        if (!ok) {
+          _toast(tr('Could not add the track, so the story was not shared'));
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+      }
       final response = await sendAPIRequest('feed/story/publish', method: 'POST', body: body);
       if (response['statusCode'] == 200) {
         _toast(tr('Story shared'));
@@ -396,6 +425,45 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
                       ),
                     ),
                   ),
+                if (_track != null)
+                  GestureDetector(
+                    key: const Key('story_track_chip'),
+                    onTap: _busy ? null : _pickTrack,
+                    child: Container(
+                      margin: const EdgeInsetsDirectional.only(start: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white12,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_track!.isLink ? Icons.album_outlined : Icons.music_note,
+                              color: Colors.white, size: 15),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 140),
+                            child: Text(_track!.label,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 13)),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            key: const Key('story_track_remove'),
+                            onTap: () => setState(() => _track = null),
+                            child: const Icon(Icons.close, color: Colors.white70, size: 15),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  key: const Key('story_music_pick'),
+                  tooltip: tr('Music'),
+                  icon: const Icon(Icons.library_music, color: Colors.white),
+                  onPressed: _busy ? null : _pickTrack,
+                ),
                 const Spacer(),
                 const SizedBox(width: 40),
               ],

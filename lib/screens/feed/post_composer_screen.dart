@@ -12,6 +12,8 @@ import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../../providers/feed_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../widgets/music_search.dart';
+import '../../widgets/music_track.dart';
 import '../../widgets/family_badge.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/converting_posts.dart';
@@ -86,6 +88,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
   final List<File> _photos = [];
   bool _busy = false;
   String? _error;
+  /* The track he picked for this post, and the one idempotency key for its attach. */
+  MusicTrack? _track;
+  String? _trackEventId;
   String _privacy = 'public';
   File? _video;
   String _videoKind = 'video'; /* video | reel */
@@ -643,6 +648,41 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     });
   }
 
+  Future<void> _pickMusic() async {
+    final p = await showModalBottomSheet<MusicTrack>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const MusicSearchSheet(),
+    );
+    if (p == null || !mounted) return;
+    setState(() {
+      _track = p;
+      _trackEventId = musicEventId();
+    });
+  }
+
+  /// The picked track as a chip, with the × that removes it again.
+  Widget _trackChip() {
+    final t = _track;
+    if (t == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InputChip(
+        key: const ValueKey('composer_music_chip'),
+        avatar: Icon(t.isLink ? Icons.album_outlined : Icons.music_note, size: 18),
+        label: Text(t.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onDeleted: _busy
+            ? null
+            : () => setState(() {
+                  _track = null;
+                  _trackEventId = null;
+                }),
+        deleteIcon: const Icon(Icons.close, size: 16),
+        deleteButtonTooltipMessage: tr('Remove the track'),
+      ),
+    );
+  }
+
   Future<void> _publish() async {
     if (!_canPost) return;
     if (_schedAt != null && !_schedAt!.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
@@ -721,10 +761,40 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
           'post_author_picture': (user['user_picture'] ?? '').toString(),
         });
       }
+      /* The picked track rides on the post as a second call. If that call fails the post is
+         already out, so the result says so instead of reporting a clean success. The event id
+         is reused on the retry, so the site cannot attach the same track twice. */
+      final postId = data is Map ? (data['post_id'] ?? '').toString() : '';
+      var trackLost = false;
+      if (_track != null && postId.isNotEmpty) {
+        final event = _trackEventId ??= musicEventId();
+        Future<bool> send() async {
+          try {
+            return musicAttachOk(await attachMusic(
+                postId: postId,
+                provider: _track!.attachProvider,
+                ref: _track!.attachRef,
+                eventId: event));
+          } catch (_) {
+            return false;
+          }
+        }
+
+        trackLost = !await send();
+        if (trackLost) trackLost = !await send();
+      }
       ref.invalidate(feedProvider);
       if (!mounted) return;
       if (processing) _refreshSoon(ProviderScope.containerOf(context, listen: false));
-      Navigator.of(context).pop(pending ? 'pending' : processing ? 'processing' : scheduled ? 'scheduled' : 'ok');
+      Navigator.of(context).pop(trackLost
+          ? 'ok_no_music'
+          : pending
+              ? 'pending'
+              : processing
+                  ? 'processing'
+                  : scheduled
+                      ? 'scheduled'
+                      : 'ok');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -910,6 +980,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                           ),
                       ]),
                     ),
+                  _trackChip(),
                   Container(
                     key: const ValueKey('composer-text-box'),
                     decoration: _pattern == null
@@ -1095,6 +1166,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                   if (_canReel)
                     _opt(const ValueKey('pick-reel'), Icons.movie_creation_outlined, const Color(0xFFF7B928), tr('Reel'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel')),
                   _opt(const ValueKey('pick-mention'), Icons.alternate_email, const Color(0xFF1877F2), tr('Tag friends'), _busy ? null : _pickMention),
+                  _opt(const ValueKey('pick-music'), Icons.music_note, const Color(0xFF8B5CF6), tr('Music'), _busy ? null : _pickMusic, selected: _track != null),
                 ],
               ),
               ),
