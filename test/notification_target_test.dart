@@ -78,8 +78,11 @@ void main() {
     /* no native screen: the notification opens the site's own read-only page for its path */
     var s1 = r({'action': 'market_withdrawal_approved', 'url': 'https://x.test/settings/market'});
     expect([s1.kind, s1.id], [NotifTarget.sitePage, 'settings/market']);
+    /* verification has a native screen too */
     s1 = r({'action': 'verification_request_approved', 'url': 'https://x.test/settings/verification'});
-    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'settings/verification']);
+    expect(s1.kind, NotifTarget.verification);
+    s1 = r({'action': 'verification_request_declined', 'url': 'https://x.test/settings/verification'});
+    expect(s1.kind, NotifTarget.verification);
     s1 = r({'action': 'market_order', 'url': 'https://x.test/market/sales?query=9'});
     expect([s1.kind, s1.id], [NotifTarget.sitePage, 'market/sales']);
     s1 = r({'action': 'market_order', 'url': 'https://x.test/market/orders'});
