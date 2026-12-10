@@ -153,6 +153,73 @@ void main() {
     });
   }
 
+  testWidgets('the A on the reel player, at the site\'s 16 px', (t) async {
+    t.view.physicalSize = const Size(824, 400);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final shot = GlobalKey();
+    await t.runAsync(() async {
+      await t.pumpWidget(RepaintBoundary(
+        key: shot,
+        child: Directionality(
+          textDirection: ui.TextDirection.rtl,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: () {
+              final base = appTheme(isDark: true, context: null);
+              return base.copyWith(
+                  textTheme: base.textTheme.apply(fontFamily: 'Tajawal'));
+            }(),
+            home: Scaffold(
+              backgroundColor: Colors.black,
+              body: Align(
+                alignment: Alignment.bottomRight,
+                child: Container(
+                  decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Colors.black87, Colors.transparent])),
+                  padding: const EdgeInsets.fromLTRB(12, 20, 12, 14),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const CircleAvatar(
+                        radius: 16, backgroundColor: Color(0xFF3A3A3A)),
+                    const SizedBox(width: 8),
+                    const Flexible(
+                      child: AuthorLine(
+                        name: 'محمود علي',
+                        verified: true,
+                        family: true,
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15),
+                        badgeSize: 16,
+                        tickSize: 15,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Text('قبل 3 ساعات',
+                        style:
+                            TextStyle(color: Colors.white70, fontSize: 12)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await precacheImage(const AssetImage(FamilyBadge.asset), shot.currentContext!);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    final badgeRect = t.getRect(find.byType(FamilyBadge));
+    expect(badgeRect.width, closeTo(16, 0.5));
+    await shoot(t, shot, '/downloads/reel_player_badge.png');
+  });
+
   for (final dark in [false, true]) {
     testWidgets('the A badge in the feed header, ${dark ? 'dark' : 'light'}',
         (t) async {
@@ -166,8 +233,8 @@ void main() {
       expect(find.byType(FamilyBadge), findsOneWidget);
       expect(find.byIcon(Icons.verified), findsOneWidget);
 
-      /* The A must sit on the name's line, not below it, and must not push the name away
-         from the avatar. */
+      /* The site's order, in Arabic: the A first (rightmost), then the name, then the check.
+         All three sit on the same line. */
       final nameRect = t.getRect(find.text('محمود علي'));
       final badgeRect = t.getRect(find.byType(FamilyBadge));
       final tickRect = t.getRect(find.byIcon(Icons.verified));
@@ -175,13 +242,13 @@ void main() {
       print('GEOM name=$nameRect badge=$badgeRect tick=$tickRect');
       expect((badgeRect.center.dy - nameRect.center.dy).abs(), lessThan(4));
       expect((tickRect.center.dy - nameRect.center.dy).abs(), lessThan(4));
-      /* Arabic is right to left: the name's left edge is the row's far side, so the marks
-         sit to the LEFT of the name. */
-      expect(badgeRect.right, lessThanOrEqualTo(nameRect.left + 1));
-      /* and the gap between them is on the side the language starts from: in Arabic that is
-         the badge's right edge, not its left one. */
-      expect(nameRect.left - badgeRect.right, greaterThanOrEqualTo(3));
-      expect(badgeRect.right, greaterThan(tickRect.right - 1));
+      expect(badgeRect.left, greaterThanOrEqualTo(nameRect.right - 1),
+          reason: 'the A comes before the name');
+      expect(tickRect.right, lessThanOrEqualTo(nameRect.left + 1),
+          reason: 'the check comes after the name');
+      /* the gap sits on the side the language starts from, so it never touches the name */
+      expect(badgeRect.left - nameRect.right, greaterThanOrEqualTo(3));
+      expect(badgeRect.width, closeTo(18, 0.5), reason: 'the site draws the A at 18 px');
 
       await shoot(t, shot,
           '/downloads/feed_header_badge_${dark ? 'dark' : 'light'}.png');

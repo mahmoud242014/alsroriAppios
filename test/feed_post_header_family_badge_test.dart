@@ -64,7 +64,7 @@ void main() {
 
   tearDown(() => familyBadgesAllowed.value = true);
 
-  testWidgets('feed post header draws the A beside the blue tick',
+  testWidgets('feed post header draws the A, the name, then the blue tick',
       (tester) async {
     await _pump(tester, _post());
 
@@ -82,13 +82,16 @@ void main() {
     expect(badge, findsOneWidget, reason: 'the A must sit next to the name');
     expect(tick, findsOneWidget, reason: 'the blue tick must still be there');
 
-    // The A comes first, and both sit on the name's line, not below it.
+    // The site's order: the A, then the name, then the check, all on the name's line.
     final nameRect = tester.getRect(find.text('Baleegh Alsrori'));
     final badgeRect = tester.getRect(badge);
     final tickRect = tester.getRect(tick);
-    expect(badgeRect.left, greaterThanOrEqualTo(nameRect.right - 1));
-    expect(badgeRect.left, lessThan(tickRect.left));
+    expect(badgeRect.right, lessThanOrEqualTo(nameRect.left + 1),
+        reason: 'the A sits before the name');
+    expect(tickRect.left, greaterThanOrEqualTo(nameRect.right - 1),
+        reason: 'the check sits after the name');
     expect((badgeRect.center.dy - nameRect.center.dy).abs(), lessThan(4));
+    expect((tickRect.center.dy - nameRect.center.dy).abs(), lessThan(4));
   });
 
   testWidgets('a payload without the family flag draws the tick alone',
