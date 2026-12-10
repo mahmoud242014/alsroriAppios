@@ -50,6 +50,14 @@ class MusicTrack {
   final String coverUrl;
   final List<MusicPill> pills;
 
+  /// Where the site stored the sticker on the frame, as fractions of the frame's width and
+  /// height. Null when the slide has no stored position, which is the older stories and every
+  /// post: those keep the header chip.
+  final double? posX;
+  final double? posY;
+
+  bool get hasPosition => posX != null && posY != null;
+
   const MusicTrack({
     required this.kind,
     this.id = '',
@@ -64,6 +72,8 @@ class MusicTrack {
     this.audioUrl = '',
     this.coverUrl = '',
     this.pills = const [],
+    this.posX,
+    this.posY,
   });
 
   bool get isLink => kind == 'link';
@@ -118,6 +128,39 @@ class MusicTrack {
     return out;
   }
 
+  /// "music_pos" reaches the app as {x, y} in fractions of the frame. A stored row can also
+  /// hand it back as JSON text or as a two-number list, so all three are read; anything that is
+  /// not two numbers between 0 and 1 is no position at all, and the caller keeps its chip.
+  static (double, double)? parsePos(Object? raw) {
+    dynamic v = raw;
+    if (v is String) {
+      final text = v.trim();
+      if (text.isEmpty) return null;
+      try {
+        v = jsonDecode(text);
+      } catch (_) {
+        return null;
+      }
+    }
+    double? x, y;
+    if (v is Map) {
+      x = _num(v['x']);
+      y = _num(v['y']);
+    } else if (v is List && v.length >= 2) {
+      x = _num(v[0]);
+      y = _num(v[1]);
+    }
+    if (x == null || y == null) return null;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+    return (x, y);
+  }
+
+  static double? _num(Object? v) {
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v.trim());
+    return null;
+  }
+
   static List<MusicPill> _pillList(Object? raw) {
     if (raw is List) {
       final out = <MusicPill>[];
@@ -151,6 +194,7 @@ class MusicTrack {
     if (source is! Map) return null;
     final audio = _s(source['audio_url']).isNotEmpty ? _s(source['audio_url']) : _s(source['audio']);
     final pills = _pillList(source['links']).isNotEmpty ? _pillList(source['links']) : parsePills(source['music_pills']);
+    final pos = parsePos(source['music_pos']) ?? parsePos(source['music_position']);
     var kind = _s(source['kind']).toLowerCase();
     if (kind.isEmpty) kind = _s(source['music_kind']).toLowerCase();
     if (kind != 'audio' && kind != 'link') kind = audio.isNotEmpty ? 'audio' : 'link';
@@ -173,6 +217,8 @@ class MusicTrack {
       audioUrl: audio.isEmpty ? '' : absoluteUploadUrl(audio),
       coverUrl: cover.isEmpty ? '' : absoluteUploadUrl(cover),
       pills: pills,
+      posX: pos?.$1,
+      posY: pos?.$2,
     );
     if (t.title.isEmpty && t.audioUrl.isEmpty && t.pills.isEmpty) return null;
     return t;

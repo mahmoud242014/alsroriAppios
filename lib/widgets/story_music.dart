@@ -27,7 +27,11 @@ class StoryMusicChip extends StatelessWidget {
   final bool playing;
   final VoidCallback? onTap;
 
-  const StoryMusicChip({super.key, required this.track, this.playing = false, this.onTap});
+  /// The sticker the site draws where the author dropped the track on the frame, rather than
+  /// the small chip beside the name: same content, bigger, and it is the site's own object.
+  final bool sticker;
+
+  const StoryMusicChip({super.key, required this.track, this.playing = false, this.onTap, this.sticker = false});
 
   /// The site can store a story's audio with no title at all; the old line said "Original
   /// audio" for that, and the chip keeps saying it rather than showing a blank pill.
@@ -37,50 +41,61 @@ class StoryMusicChip extends StatelessWidget {
     return tr('Original audio');
   }
 
+  /// A licensed track plays, so it shows the play mark. A commercial one has nothing to play
+  /// here at all: it points at the provider, and its mark says so instead of pretending.
+  IconData get mark {
+    if (track.playable) return playing ? Icons.graphic_eq : Icons.play_arrow;
+    return track.pills.isEmpty ? Icons.music_note : Icons.open_in_new;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cover = sticker ? 26.0 : 18.0;
     return GestureDetector(
-      key: const Key('story_music_chip'),
+      key: Key(sticker ? 'story_music_sticker' : 'story_music_chip'),
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 168),
-        padding: const EdgeInsetsDirectional.only(start: 3, end: 8, top: 3, bottom: 3),
+        constraints: BoxConstraints(maxWidth: sticker ? 190 : 168),
+        padding: EdgeInsetsDirectional.only(
+            start: sticker ? 4 : 3, end: sticker ? 10 : 8, top: sticker ? 4 : 3, bottom: sticker ? 4 : 3),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.38),
-          borderRadius: BorderRadius.circular(14),
+          color: Colors.black.withValues(alpha: sticker ? 0.45 : 0.38),
+          borderRadius: BorderRadius.circular(sticker ? 18 : 14),
+          border: sticker ? Border.all(color: Colors.white24) : null,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (track.coverUrl.isEmpty)
             Container(
-              width: 18,
-              height: 18,
+              width: cover,
+              height: cover,
               decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
-              child: const Icon(Icons.music_note, size: 12, color: Colors.white),
+              child: Icon(Icons.music_note, size: cover * 0.66, color: Colors.white),
             )
           else
             ClipRRect(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(cover / 2),
               child: CachedNetworkImage(
                 key: const Key('story_music_cover'),
                 imageUrl: track.coverUrl,
-                width: 18,
-                height: 18,
+                width: cover,
+                height: cover,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => const Icon(Icons.music_note, size: 12, color: Colors.white),
+                errorWidget: (_, __, ___) => Icon(Icons.music_note, size: cover * 0.66, color: Colors.white),
               ),
             ),
-          const SizedBox(width: 5),
+          SizedBox(width: sticker ? 7 : 5),
           Flexible(
             child: Text(
               label,
               key: const Key('story_music_title'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                  color: Colors.white, fontSize: sticker ? 13 : 11.5, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 4),
-          Icon(playing ? Icons.graphic_eq : Icons.play_arrow, size: 13, color: Colors.white70),
+          SizedBox(width: sticker ? 6 : 4),
+          Icon(mark, key: const Key('story_music_mark'), size: sticker ? 15 : 13, color: Colors.white70),
         ]),
       ),
     );
@@ -108,14 +123,7 @@ class StorySongSheet extends StatefulWidget {
 }
 
 class _StorySongSheetState extends State<StorySongSheet> {
-  Future<void> _open(String url) async {
-    if (url.isEmpty) return;
-    if (StorySongSheet.debugOpen != null) {
-      await StorySongSheet.debugOpen!(context, url);
-      return;
-    }
-    await openInApp(context, url);
-  }
+  Future<void> _open(String url) => openStoryProvider(context, url);
 
   @override
   Widget build(BuildContext context) {
@@ -257,6 +265,27 @@ Future<void> showStorySongSheet(
     elevation: 0,
     builder: (_) => StorySongSheet(track: track, playing: playing, onTogglePlay: onTogglePlay),
   );
+}
+
+/// What a tap on the chip or the sticker does. A track that carries audio opens the song view,
+/// where the play control and the licence line live. A commercial track with no audio at all has
+/// nothing to play, so it opens the provider, the way the site's own link does, instead of showing
+/// a play control that could never play.
+Future<void> openStoryMusic(BuildContext context, MusicTrack track, {required VoidCallback onSongView}) async {
+  if (track.playable || track.pills.isEmpty) {
+    onSongView();
+    return;
+  }
+  await openStoryProvider(context, track.pills.first.url);
+}
+
+Future<void> openStoryProvider(BuildContext context, String url) async {
+  if (url.isEmpty) return;
+  if (StorySongSheet.debugOpen != null) {
+    await StorySongSheet.debugOpen!(context, url);
+    return;
+  }
+  await openInApp(context, url);
 }
 
 /// The story viewer's player. One track at a time, looped while its slide is the one
