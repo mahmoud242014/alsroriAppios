@@ -357,21 +357,14 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
                 },
           leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '',
               maxWidth: 192)),
-          title: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-                child: Text((post['post_author_name'] ?? '').toString(),
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600))),
-            if (isTrue(post['post_author_verified']) ||
-                familyFlagOf(post)) ...[
-              const SizedBox(width: 4),
-              VerifiedMarks(
-                  verified: isTrue(post['post_author_verified']),
-                  family: familyFlagOf(post),
-                  size: 14,
-                  color: const Color(0xFF1877F2)),
-            ],
-          ]),
+          title: AuthorLine(
+            name: (post['post_author_name'] ?? '').toString(),
+            verified: isTrue(post['post_author_verified']),
+            family: familyFlagOf(post),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+            badgeSize: 16,
+            tickSize: 14,
+          ),
           subtitle: Text('${post['views'] ?? 0} ${tr('views')}'),
         ),
         if ((post['text_plain'] ?? '').toString().isNotEmpty)

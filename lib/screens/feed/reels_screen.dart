@@ -1080,20 +1080,19 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                         post['post_author_picture']?.toString() ?? '',
                         maxWidth: 192)),
                 const SizedBox(width: 8),
-                Text(author,
+                Flexible(
+                  child: AuthorLine(
+                    name: author,
+                    verified: isTrue(post['post_author_verified']),
+                    family: familyFlagOf(post),
                     style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
-                        fontSize: 15)),
-                if (isTrue(post['post_author_verified']) ||
-                    familyFlagOf(post)) ...[
-                  const SizedBox(width: 4),
-                  VerifiedMarks(
-                      verified: isTrue(post['post_author_verified']),
-                      family: familyFlagOf(post),
-                      size: 15,
-                      color: const Color(0xFF1877F2)),
-                ],
+                        fontSize: 15),
+                    badgeSize: 16,
+                    tickSize: 15,
+                  ),
+                ),
                 if (ago.isNotEmpty) ...[
                   const SizedBox(width: 6),
                   Text(ago,
