@@ -34,7 +34,7 @@ ThemeData appTheme({bool isDark = false, BuildContext? context}) {
       surfaceContainerHighest: isDark ? xSurfaceHighDark : null,
     ),
     cardColor: isDark ? xSurfaceDark : null,
-    fontFamily: context?.locale == const Locale('ar', 'SA') ? "Tajawal" : "Poppins",
+    fontFamily: context?.locale.languageCode == 'ar' ? "Tajawal" : "Poppins",
     scaffoldBackgroundColor: isDark ? xBackgroundColorDark : xBackgroundColor,
     textTheme: textTheme(isDark: isDark, context: context),
     appBarTheme: appBarTheme(isDark: isDark, context: context),
@@ -55,7 +55,7 @@ AppBarTheme appBarTheme({bool isDark = false, BuildContext? context}) {
     backgroundColor: isDark ? xBackgroundColorDark : xBackgroundColor,
     elevation: 0,
     titleTextStyle: TextStyle(
-      fontFamily: context?.locale == const Locale('ar', 'SA') ? "Tajawal" : "Quicksand",
+      fontFamily: context?.locale.languageCode == 'ar' ? "Tajawal" : "Poppins",
       fontSize: 24,
       color: isDark ? xTextColorDark : xTextColor,
       fontWeight: FontWeight.bold,
@@ -130,7 +130,7 @@ TextButtonThemeData textButtonTheme({bool isDark = false, BuildContext? context}
     style: TextButton.styleFrom(
       foregroundColor: xTextLinkColor,
       textStyle: TextStyle(
-        fontFamily: context?.locale == const Locale('ar', 'SA') ? "Tajawal" : "Quicksand",
+        fontFamily: context?.locale.languageCode == 'ar' ? "Tajawal" : "Poppins",
         fontSize: 16,
         fontWeight: FontWeight.bold,
       ),
@@ -150,7 +150,7 @@ ElevatedButtonThemeData elevatedButtonTheme({bool isDark = false, BuildContext? 
       ),
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 40),
       textStyle: TextStyle(
-        fontFamily: context?.locale == const Locale('ar', 'SA') ? "Tajawal" : "Quicksand",
+        fontFamily: context?.locale.languageCode == 'ar' ? "Tajawal" : "Poppins",
         fontSize: 14,
         fontWeight: FontWeight.bold,
       ),
@@ -158,6 +158,10 @@ ElevatedButtonThemeData elevatedButtonTheme({bool isDark = false, BuildContext? 
   );
 }
 
+/// Arabic first: Tajawal carries the Arabic glyphs and Poppins carries the Latin ones. The test is
+/// the language code, not an exact ar-SA match, so a device set to ar-EG or plain ar still gets
+/// Arabic glyphs instead of empty boxes. Both families are bundled; anything else silently falls
+/// back to a font the app does not ship.
 // outlined button theme
 OutlinedButtonThemeData outlinedButtonTheme({bool isDark = false, BuildContext? context}) {
   return OutlinedButtonThemeData(
@@ -171,7 +175,7 @@ OutlinedButtonThemeData outlinedButtonTheme({bool isDark = false, BuildContext? 
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 40),
       textStyle: TextStyle(
         color: (isDark) ? xTextColorDark : xTextColor,
-        fontFamily: context?.locale == const Locale('ar', 'SA') ? "Tajawal" : "Quicksand",
+        fontFamily: context?.locale.languageCode == 'ar' ? "Tajawal" : "Poppins",
         fontSize: 14,
         fontWeight: FontWeight.bold,
       ),
