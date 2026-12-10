@@ -20,14 +20,20 @@ String _eid() {
 String _s(dynamic v) => v == null ? '' : '$v';
 
 /// Reads a response: data map on success, otherwise the site's message (4xx) or null (unknown).
-({Map? data, String? error, bool unknown}) _read(Map<String, dynamic> r) {
+/// `ok` is the site's own success verdict, and it does not depend on the shape of `data`: a write
+/// that answers 200 with `data: null` did happen, and calling that unknown would tell the user
+/// a ticket they just opened was not created.
+({Map? data, String? error, bool unknown, bool ok}) _read(Map<String, dynamic> r) {
   final b = r['body'];
   final c = r['statusCode'];
-  if (c == 200 && b is Map && b['status'] == 'success' && b['data'] is Map) return (data: b['data'] as Map, error: null, unknown: false);
-  if (c is int && c >= 400 && c < 500 && b is Map && b['message'] != null) {
-    return (data: null, error: serverMessage('${b['message']}'), unknown: false);
+  if (c == 200 && b is Map && b['status'] == 'success') {
+    final d = b['data'];
+    return (data: d is Map ? d : null, error: null, unknown: false, ok: true);
   }
-  return (data: null, error: null, unknown: true);
+  if (c is int && c >= 400 && c < 500 && b is Map && b['message'] != null) {
+    return (data: null, error: serverMessage('${b['message']}'), unknown: false, ok: false);
+  }
+  return (data: null, error: null, unknown: true, ok: false);
 }
 
 /// The site's own message, but only when it is Arabic. The API answers an unsupported route with
@@ -192,7 +198,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
     var done = false;
     try {
       final r = _read(await supportApi('feed/support/ticket', method: 'POST', body: {'subject': sub, 'text': txt, 'event_id': _eventId}).timeout(supportTimeout));
-      if (r.data != null) {
+      if (r.ok) {
         done = true;
       } else if (r.error != null) {
         msg = r.error;
@@ -294,7 +300,7 @@ class _TicketScreenState extends State<TicketScreen> {
     var done = false;
     try {
       final r = _read(await supportApi('feed/support/reply', method: 'POST', body: {'ticket_id': widget.ticketId, 'text': txt, 'event_id': _eventId}).timeout(supportTimeout));
-      if (r.data != null) {
+      if (r.ok) {
         done = true;
       } else if (r.error != null) {
         msg = r.error;

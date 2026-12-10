@@ -161,7 +161,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-            widget.nodeTitle.isEmpty ? tr('Review this post') : '${tr('Review')} · ${widget.nodeTitle}',
+            widget.nodeTitle.isEmpty ? tr('Review this post') : '${tr('Rate')} · ${widget.nodeTitle}',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
