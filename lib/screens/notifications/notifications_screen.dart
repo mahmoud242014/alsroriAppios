@@ -28,6 +28,7 @@ import '../feed/post_detail_screen.dart';
 import '../feed/profile_screen.dart';
 import '../feed/space_screen.dart';
 import '../feed/support_screens.dart';
+import '../settings/verification_screen.dart';
 import '../../widgets/photo_gallery.dart';
 import '../../utilities/push/pending_notification.dart';
 import '../../widgets/gallery_post_footer.dart'
@@ -677,6 +678,9 @@ Future<void> openNotification(
       return;
     case NotifTarget.adsCampaigns:
       _push(context, (_) => const MyCampaignsScreen());
+      return;
+    case NotifTarget.verification:
+      _push(context, (_) => const VerificationScreen());
       return;
     case NotifTarget.support:
       _push(context, (_) => const SupportScreen());
