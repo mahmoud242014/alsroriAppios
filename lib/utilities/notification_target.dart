@@ -19,6 +19,9 @@ enum NotifTarget {
   /// support notification lands there instead of on the site's read-only page.
   support,
   ticket,
+  /// The verification request screen: the app draws it natively, so an approval or a refusal
+  /// lands there instead of on the site's own settings page.
+  verification,
   /// A page on the site itself (market orders, attendees, admin panel): the app shows
   /// the site's own read-only page instead of guessing the payload. [NotificationTarget.id]
   /// carries the site path.
@@ -129,7 +132,8 @@ NotificationTarget resolveNotificationTarget(Map n) {
     case 'settings':
       if (seg.length >= 2 && seg[1] == 'points') return const NotificationTarget(NotifTarget.points);
       if (seg.length >= 2 && seg[1] == 'affiliates') return const NotificationTarget(NotifTarget.affiliates);
-      /* any other settings page (market dashboard, verification ...) exists only on the site */
+      if (seg.length >= 2 && seg[1] == 'verification') return const NotificationTarget(NotifTarget.verification);
+      /* any other settings page (market dashboard ...) exists only on the site */
       return _sitePath(seg);
     case 'support':
       /* the site's support notification points at /support/tickets/<id>; the list itself is
