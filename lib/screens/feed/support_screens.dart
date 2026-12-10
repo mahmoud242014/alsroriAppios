@@ -24,8 +24,21 @@ String _s(dynamic v) => v == null ? '' : '$v';
   final b = r['body'];
   final c = r['statusCode'];
   if (c == 200 && b is Map && b['status'] == 'success' && b['data'] is Map) return (data: b['data'] as Map, error: null, unknown: false);
-  if (c is int && c >= 400 && c < 500 && b is Map && b['message'] != null) return (data: null, error: '${b['message']}', unknown: false);
+  if (c is int && c >= 400 && c < 500 && b is Map && b['message'] != null) {
+    return (data: null, error: serverMessage('${b['message']}'), unknown: false);
+  }
   return (data: null, error: null, unknown: true);
+}
+
+/// The site's own message, but only when it is Arabic. The API answers an unsupported route with
+/// an English sentence ("Please use the website for the support center"), and an English sentence
+/// in an Arabic screen reads as a bug. Anything without Arabic letters becomes our own line, which
+/// says what is actually happening instead of pointing the user somewhere else.
+final _arabic = RegExp(r'[\u0600-\u06FF]');
+String serverMessage(String? message) {
+  final m = (message ?? '').trim();
+  if (m.isEmpty || !_arabic.hasMatch(m)) return tr('Support is not reachable right now.');
+  return m;
 }
 
 const kTicketStatuses = ['opened', 'in_progress', 'pending', 'solved', 'closed'];
