@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:alsrori_app/utilities/feed_video_focus.dart';
 import 'package:alsrori_app/utilities/functions.dart' show videoUri;
 
 /// Facebook-style inline feed video: a muted, looping autoplay preview while the
@@ -37,7 +38,6 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
   VideoPlayerController? _c;
   bool _ready = false;
   bool _failed = false;
-  bool _visible = false;
   int _attempts = 0;
   String? _posterFile;
   static final Map<String, String?> _posterCache = {};
@@ -47,6 +47,18 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
   void initState() {
     super.initState();
     /* no poster work here: extracting a frame downloads the video, so it waits for the card to show */
+    FeedVideoFocus.instance.focused.addListener(_onFocusChanged);
+  }
+
+  /// Only the card nearest the middle of the screen plays; this one starts when it takes its turn
+  /// and pauses the moment another card does, instead of playing on behind it.
+  void _onFocusChanged() {
+    if (!mounted) return;
+    if (FeedVideoFocus.instance.focused.value == this) {
+      _start();
+    } else {
+      _c?.pause();
+    }
   }
 
   Future<void> _loadPoster() async {
@@ -96,13 +108,13 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
       await c.setVolume(0); /* feed previews are muted by design */
       if (!mounted || _c != c) return;
       setState(() => _ready = true);
-      if (_visible) await c.play();
+      if (FeedVideoFocus.instance.focused.value == this) await c.play();
     } catch (_) {
       if (!mounted || _c != c) return;
       if (_attempts < 2) {
         c.dispose().catchError((_) {}); /* never await: a stuck teardown must not block the retry */
         _c = null;
-        if (_visible) _start();
+        if (FeedVideoFocus.instance.focused.value == this) _start();
       } else {
         c.dispose().catchError((_) {});
         _c = null;
@@ -120,20 +132,34 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
     if (_ready && mounted) setState(() => _ready = false);
   }
 
+  /// How far this card's middle is from the middle of the screen, so the card the user is actually
+  /// looking at wins when two are partly on screen.
+  double _centerDistance() {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return double.infinity;
+    final centerY = box.localToGlobal(Offset(0, box.size.height / 2)).dy;
+    final screen = MediaQuery.maybeOf(context)?.size.height ?? 0;
+    if (screen <= 0) return centerY.abs();
+    return (centerY - screen / 2).abs();
+  }
+
   void _onVisibility(VisibilityInfo info) {
     if (info.visibleFraction > 0) _loadPoster();
-    final v = info.visibleFraction >= 0.6;
-    if (info.visibleFraction <= 0.2) {
-      _visible = false;
-      _stop(); /* fully off screen: free the player, the feed can hold many videos */
-    } else if (v != _visible) {
-      _visible = v;
-      if (v) _start();
+    if (info.visibleFraction <= FeedVideoFocus.goneBelow) {
+      /* fully off screen: free the player, the feed can hold many videos */
+      FeedVideoFocus.instance.forget(this);
+      _stop();
+      return;
     }
+    /* the card never plays on its own: the focus decides, and answers through _onFocusChanged */
+    FeedVideoFocus.instance.report(this,
+        fraction: info.visibleFraction, centerDistance: _centerDistance());
   }
 
   @override
   void dispose() {
+    FeedVideoFocus.instance.focused.removeListener(_onFocusChanged);
+    FeedVideoFocus.instance.forget(this);
     final c = _c;
     _c = null;
     c?.dispose().catchError((_) {});
