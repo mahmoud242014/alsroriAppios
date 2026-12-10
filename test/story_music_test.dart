@@ -170,7 +170,7 @@ void main() {
     });
   });
 
-  testWidgets('the chip opens the song view, and its pills open in the app', (t) async {
+  testWidgets('a track with audio opens the song view, and its pills open in the app', (t) async {
     await quietly(() async {
       await open(t, [
         {
@@ -178,6 +178,7 @@ void main() {
           'src': 'https://example.com/p.jpg',
           'media_id': 6,
           'music_kind': 'link',
+          'audio': 'sounds/tame.mp3',
           'audio_title': 'Tame Impala',
           'audio_artist': 'Klara & Jag',
           'music_pills': 'Spotify|https://open.spotify.com/track/x;;YouTube|https://youtu.be/y',
@@ -193,7 +194,6 @@ void main() {
       expect(find.text('Klara & Jag'), findsOneWidget);
       expect(find.byKey(const Key('story_song_pill_Spotify')), findsOneWidget);
       expect(find.byKey(const Key('story_song_pill_YouTube')), findsOneWidget);
-      expect(played, isEmpty, reason: 'a commercial track has nothing to play here');
       await t.tap(find.byKey(const Key('story_song_pill_Spotify')));
       await t.pump();
       expect(opened, ['https://open.spotify.com/track/x']);
@@ -233,6 +233,77 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       await close(t);
     });
+  });
+
+  testWidgets('a stored position draws the sticker there instead of the header chip', (t) async {
+    await quietly(() async {
+      t.view.physicalSize = const Size(400, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await open(t, [
+        {
+          'type': 'photo',
+          'src': 'https://example.com/p.jpg',
+          'media_id': 6,
+          'audio': 'sounds/a.mp3',
+          'audio_title': 'Nights',
+          'music_pos': {'x': 0.25, 'y': 0.5},
+        },
+      ]);
+      expect(find.byKey(const Key('story_music_sticker')), findsOneWidget);
+      expect(find.byKey(const Key('story_music_chip')), findsNothing,
+          reason: 'the site stored a position, so the chip is not drawn as well');
+      final at = t.getTopLeft(find.byKey(const Key('story_music_sticker')));
+      expect(at.dx, closeTo(0.25 * 400 - 85, 1.5), reason: 'the sticker is centred on the stored x');
+      expect(at.dy, closeTo(0.5 * 800 - 19, 1.5), reason: 'and on the stored y');
+      expect(played, hasLength(1), reason: 'it still plays on its own');
+      await close(t);
+    });
+  });
+
+  testWidgets('a story with no stored position keeps the header chip', (t) async {
+    await quietly(() async {
+      await open(t, [
+        {'type': 'photo', 'src': 'https://example.com/p.jpg', 'media_id': 6, 'audio': 'sounds/a.mp3', 'audio_title': 'Nights'},
+      ]);
+      expect(find.byKey(const Key('story_music_chip')), findsOneWidget);
+      expect(find.byKey(const Key('story_music_sticker')), findsNothing);
+      await close(t);
+    });
+  });
+
+  testWidgets('a link-only track opens the provider instead of a play control', (t) async {
+    await quietly(() async {
+      await open(t, [
+        {
+          'type': 'photo',
+          'src': 'https://example.com/p.jpg',
+          'media_id': 6,
+          'music_kind': 'link',
+          'audio_title': 'Tame Impala',
+          'music_pills': 'Spotify|https://open.spotify.com/track/x;;YouTube|https://youtu.be/y',
+        },
+      ]);
+      /* the mark says it points somewhere rather than that it plays */
+      final mark = t.widget<Icon>(find.byKey(const Key('story_music_mark')));
+      expect(mark.icon, Icons.open_in_new);
+      await t.tap(find.byKey(const Key('story_music_chip')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(opened, ['https://open.spotify.com/track/x'], reason: 'the provider itself, not the song view');
+      expect(find.byKey(const Key('story_song_sheet')), findsNothing);
+      await close(t);
+    });
+  });
+
+  test('music_pos is read as a map, as JSON text or as a pair, and never guessed', () {
+    expect(MusicTrack.parsePos({'x': 0.25, 'y': 0.5}), (0.25, 0.5));
+    expect(MusicTrack.parsePos('{"x":"0.1","y":"0.9"}'), (0.1, 0.9));
+    expect(MusicTrack.parsePos([0.3, 0.7]), (0.3, 0.7));
+    expect(MusicTrack.parsePos(null), isNull);
+    expect(MusicTrack.parsePos({'x': 1.4, 'y': 0.5}), isNull, reason: 'outside the frame is no position');
+    expect(MusicTrack.parsePos('not json'), isNull);
+    expect(MusicTrack.ofItem({'audio': 'a.mp3', 'music_pos': {'x': 0.2, 'y': 0.8}})!.posX, 0.2);
   });
 
   test('a story path becomes a playable url, and a full url is left alone', () {
