@@ -48,6 +48,15 @@ String serverMessage(String? message) {
 }
 
 const kTicketStatuses = ['opened', 'in_progress', 'pending', 'solved', 'closed'];
+/// Whether a reply is the author's own. The site sends `mine` as a boolean and `author` as
+/// "me" or "Support Agent"; either one is enough, so a row that carries only `author` is still
+/// drawn on the right side instead of looking like the agent's.
+bool replyIsMine(Map r) {
+  final m = r['mine'];
+  if (m == true || m == 1 || m == 'true') return true;
+  return _s(r['author']).toLowerCase() == 'me';
+}
+
 String ticketStatusLabel(String s) => tr(const {
       'opened': 'Open',
       'in_progress': 'In progress',
@@ -342,21 +351,31 @@ class _TicketScreenState extends State<TicketScreen> {
               : Column(children: [
                   Expanded(
                     child: ListView(padding: const EdgeInsets.all(16), children: [
-                      Text(ticketStatusLabel(_s(t['status'])), key: const Key('ticket_status'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Row(children: [
+                        Text(ticketStatusLabel(_s(t['status'])), key: const Key('ticket_status'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        /* the thread ticket counts its replies under replies_count, not replies */
+                        if (t['replies_count'] != null)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 10),
+                            child: Text('${_s(t['replies_count'])} ${tr('replies')}',
+                                key: const Key('ticket_replies_count'),
+                                style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                          ),
+                      ]),
                       const SizedBox(height: 8),
                       Text(_s(t['text'])),
                       const Divider(height: 28),
                       for (final r in _replies)
                         Align(
                           key: Key('reply_${r['reply_id']}'),
-                          alignment: r['mine'] == true ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                          alignment: replyIsMine(r) ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
                           child: Container(
                             margin: const EdgeInsets.symmetric(vertical: 4),
                             padding: const EdgeInsets.all(10),
                             constraints: const BoxConstraints(maxWidth: 300),
-                            decoration: BoxDecoration(color: r['mine'] == true ? Colors.blue.shade50 : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
+                            decoration: BoxDecoration(color: replyIsMine(r) ? Colors.blue.shade50 : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(r['mine'] == true ? tr('You') : tr('Support Agent'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.black54)),
+                              Text(replyIsMine(r) ? tr('You') : tr('Support Agent'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.black54)),
                               Text(_s(r['text']), style: const TextStyle(color: Colors.black87)),
                             ]),
                           ),
