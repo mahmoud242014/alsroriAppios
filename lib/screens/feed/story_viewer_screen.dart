@@ -21,9 +21,6 @@ import '../../widgets/full_screen_ad.dart';
 import '../../widgets/reaction_strip.dart' show reactionFace;
 import '../../widgets/story_reply_box.dart';
 import '../../widgets/story_chrome.dart' show StoryHeader, StoryBottomBar, FloatingReactions, storyTimeLabel;
-import '../../widgets/music_card.dart';
-import '../../widgets/music_track.dart';
-import '../../widgets/story_music.dart';
 import 'feed_screen.dart' show reactionVisuals, storyAdsToSplice, storyGroupsUnique;
 
 /// POST feed/story/react {media_id, story_id?, reaction}. Replaceable in tests.
@@ -60,9 +57,7 @@ Future<Map<String, dynamic>> Function(int mediaId) storyDeleteApi =
 /// - tap right/left edges moves to next/previous item of the same author;
 /// - photos auto-advance after 5 seconds; progress bars on top show position;
 /// - moving past the last item of an author advances to the next author,
-///   going back from the first item returns to the previous author;
-/// - music payload of an item shows as a bottom badge (audio playback lands
-///   with the write-side milestone; read contract already carries it).
+///   going back from the first item returns to the previous author.
 @RoutePage()
 /* ---- ad stories ---------------------------------------------------------------------------
    The site's /feed/stories returns sponsored groups beside real ones. A group is an ad when it
@@ -245,9 +240,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   Timer? _timer;
   VideoPlayerController? _vc;
-  /* the story's own track: one player for the whole viewer, so the header chip, the song
-     view and the sound under the slide are one thing and can never run twice */
-  final StoryMusicAudio _music = StoryMusicAudio();
   bool _videoReady = false;
   bool _videoEnded = false;
   double _videoProgress = 0;
@@ -313,37 +305,27 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     super.initState();
     if (_isAd) return;
     _startTimer();
-    /* the chip's equaliser and the song view's control follow the one player */
-    _music.playing.addListener(_onMusicState);
     storyReplyEnabled().then((on) {
       if (mounted && on != _replyEnabled) setState(() => _replyEnabled = on);
     });
   }
 
-  void _onMusicState() {
-    if (mounted) setState(() {});
-  }
-
-  /* Mute is real for every story that has sound: a video's own audio, and now the track a
-     photo story carries, which starts on its own. It silences whichever one is playing. */
+  /* Mute is real for a story that carries a video's own sound. */
   void _toggleMute() {
     setState(() => _muted = !_muted);
     _vc?.setVolume(_muted ? 0 : 1);
-    _music.setMuted(_muted);
   }
 
   void _openReply() {
     if (!_replyEnabled) return;
     _timer?.cancel();
     _vc?.pause();
-    _music.pause();
     setState(() => _replyOpen = true);
   }
 
   void _closeReply() {
     if (!_replyOpen) return;
     setState(() => _replyOpen = false);
-    _music.resume();
     if (_vc != null) {
       _vc?.play();
     } else {
@@ -354,11 +336,9 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   @override
   void dispose() {
     _timer?.cancel();
-    _music.playing.removeListener(_onMusicState);
     final c = _vc;
     _vc = null;
     c?.dispose().catchError((_) {});
-    _music.dispose();
     super.dispose();
   }
 
@@ -428,50 +408,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     } else {
       _stopVideo();
     }
-    _syncMusic();
-  }
-
-  /// The track of the slide that is showing, if it carries one.
-  MusicTrack? get _track => MusicTrack.ofItem(_items.isNotEmpty ? _items[_index] : null);
-
-  /* A video slide brings its own sound, so the story's track never plays over it. */
-  bool get _musicAllowed => !_isAd && _items.isNotEmpty && _items[_index]['type'] != 'video';
-
-  /// Points the player at the showing slide. Called on every slide change, so the track of a
-  /// slide the viewer has left stops and the next slide's starts from its beginning.
-  void _syncMusic() {
-    if (_isAd) return;
-    final t = _track;
-    _music.start((_musicAllowed && t != null && t.playable) ? t.audioUrl : '');
-  }
-
-  /// A tap on the track: the song view, where the play control and the licence line live.
-  void _tapMusic() {
-    final t = _track;
-    if (t == null) return;
-    openStoryMusic(context, t, onSongView: _openSongSheet);
-  }
-
-  Future<void> _openSongSheet() async {
-    final t = _track;
-    if (t == null) return;
-    /* the slide stays put while the song view is open: the track keeps playing, and the
-       control in the sheet drives this same player */
-    _timer?.cancel();
-    await showStorySongSheet(
-      context,
-      track: t,
-      playing: _music.playing,
-      onTogglePlay: () {
-        if (_music.playing.value) {
-          _music.pause();
-        } else {
-          _music.resume();
-        }
-      },
-    );
-    if (!mounted) return;
-    _startTimer();
   }
 
   void _next() {
@@ -487,7 +423,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     /* an ad has no delete route: never send its id to feed/story/delete */
     if (_isAd || mediaId <= 0) return;
     _timer?.cancel();
-    _music.pause();
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -501,7 +436,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     );
     if (yes != true || !mounted) {
       if (mounted) {
-        _music.resume();
         _startTimer();
       }
       return;
@@ -595,13 +529,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               if (velocity < -300) {
                 _timer?.cancel();
                 _vc?.pause();
-                _music.pause();
                 showStoryViewersSheet(context, mediaId, onCount: (n) {
                   if (mounted && n != _viewersCount[mediaId]) {
                     setState(() => _viewersCount[mediaId] = n);
                   }
                 }).then((_) {
-                  _music.resume();
                   if (_vc != null) {
                     _vc?.play();
                   } else {
@@ -616,10 +548,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       onLongPressStart: (_) {
         _timer?.cancel();
         _vc?.pause();
-        _music.pause();
       },
       onLongPressEnd: (_) {
-        _music.resume();
         if (_vc != null) {
           _vc?.play();
         } else {
@@ -655,32 +585,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                 placeholder: (_, __) => const Center(child: CircularProgressIndicator()),
                 errorWidget: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white54, size: 64),
               ),
-            ),
-
-          /* the track where the site stored it, as fractions of the frame */
-          if (_track != null && _track!.hasPosition)
-            Positioned.fill(
-              child: LayoutBuilder(builder: (context, box) {
-                const w = 170.0, h = 38.0;
-                final left = (_track!.posX! * box.maxWidth - w / 2)
-                    .clamp(4.0, (box.maxWidth - w - 4) < 4 ? 4.0 : box.maxWidth - w - 4);
-                final top = (_track!.posY! * box.maxHeight - h / 2)
-                    .clamp(4.0, (box.maxHeight - h - 4) < 4 ? 4.0 : box.maxHeight - h - 4);
-                return Stack(children: [
-                  Positioned(
-                    left: left,
-                    top: top,
-                    width: w,
-                    height: h,
-                    child: StoryMusicChip(
-                      track: _track!,
-                      sticker: true,
-                      playing: _music.playing.value,
-                      onTap: _tapMusic,
-                    ),
-                  ),
-                ]);
-              }),
             ),
 
           /* progress bars at the very top, then the author, the time and the music line */
@@ -737,14 +641,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       verified: isTrue(widget.group['user_verified']) || isTrue(item['user_verified']),
                       family: familyFlagOf(widget.group) || familyFlagOf(item),
                       timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
-                      /* the site's own sticker position wins: a story published from the site
-                         carries where the author dropped the track, and the header chip would
-                         ignore it. Without a stored position the chip is still the place. */
-                      musicTrack: (_track != null && !_track!.hasPosition) ? _track : null,
-                      musicPlaying: _music.playing.value,
-                      onMusic: (_track == null || _track!.hasPosition) ? null : () => _tapMusic(),
                       muted: _muted,
-                      onToggleMute: (item['type'] == 'video' || (_track?.playable ?? false)) ? _toggleMute : null,
+                      onToggleMute: item['type'] == 'video' ? _toggleMute : null,
                       onClose: () => Navigator.of(context).maybePop(),
                       trailing: isMe && mediaId > 0
                           ? IconButton(
@@ -771,13 +669,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                 child: GestureDetector(
                   onTap: () {
                     _timer?.cancel();
-                    _music.pause();
                     showStoryViewersSheet(context, mediaId, onCount: (n) {
                       if (mounted && n != _viewersCount[mediaId]) {
                         setState(() => _viewersCount[mediaId] = n);
                       }
                     }).then((_) {
-                      _music.resume();
                       _startTimer();
                     });
                   },

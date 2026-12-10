@@ -14,9 +14,6 @@ import 'package:auto_route/auto_route.dart';
 
 // Import App Files
 import '../../utilities/functions.dart';
-import '../../utilities/story_audio.dart';
-import '../../widgets/music_search.dart';
-import '../../widgets/music_track.dart';
 
 /// One draggable overlay (text or emoji sticker) on the story canvas.
 class _Overlay {
@@ -34,33 +31,22 @@ class _Overlay {
   }) : color = Colors.white;
 }
 
-/// Attached music for the story, already uploaded to the server.
-class _StoryAudio {
-  final String source;
-  final String title;
-  final String artist;
-
-  const _StoryAudio({required this.source, required this.title, this.artist = ''});
-}
-
 /// Full-screen story editor. The photo (or gradient, for text stories) is
-/// the canvas; text, emoji stickers and an audio track are real, working
-/// tools. The Share flow captures exactly this canvas, uploads it through
+/// the canvas; text and emoji stickers are real, working tools. The Share flow captures exactly this canvas, uploads it through
 /// the site's own upload pipeline and publishes via /feed/story/publish,
 /// so the preview is the published frame, pixel for pixel.
 ///
 /// Audience is labeled accurately: the platform currently shows stories to
 /// all logged-in members; there is no per-story privacy selector.
 @RoutePage()
-/// Test seam: the two writes a story makes once its frame is ready, the track's pending
-/// step and the publish itself. Replaceable so a test can watch the order without a platform.
+/// Test seam: the write a story makes once its frame is ready, the publish itself.
+/// Replaceable so a test can watch it without a platform.
 Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? body) storyEditorPost =
     (endpoint, body) => sendAPIRequest(endpoint, method: 'POST', body: body);
 
 /// What a story's share came to.
 class StoryShareOutcome {
-  /// 'ok' published, 'no_track' the track's pending step was refused so nothing was published,
-  /// 'failed' the site refused the publish itself.
+  /// 'ok' published, 'failed' the site refused the publish itself.
   final String status;
   final String message;
   const StoryShareOutcome(this.status, [this.message = '']);
@@ -68,16 +54,8 @@ class StoryShareOutcome {
   bool get ok => status == 'ok';
 }
 
-/// The two writes a story makes, in order: the picked track's pending step, which is the only
-/// thing that carries the track, and then the publish. If the pending step is refused the story
-/// is not published at all, rather than going out silently without the song he chose.
-Future<StoryShareOutcome> publishStory({required Map<String, dynamic> body, MusicTrack? track}) async {
-  if (track != null) {
-    final pending = await storyEditorPost(
-        'feed/music/pending', {'provider': track.attachProvider, 'ref': track.attachRef});
-    final ok = pending['statusCode'] == 200 && pending['body'] is Map && pending['body']['status'] == 'success';
-    if (!ok) return const StoryShareOutcome('no_track');
-  }
+/// Publishes the frame the editor captured.
+Future<StoryShareOutcome> publishStory({required Map<String, dynamic> body}) async {
   final response = await storyEditorPost('feed/story/publish', body);
   if (response['statusCode'] == 200) return const StoryShareOutcome('ok');
   return StoryShareOutcome('failed', response['body']?['message']?.toString() ?? '');
@@ -116,11 +94,7 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
   final Map<int, List<_Overlay>> _overlays = {};
   int _currentPage = 0;
   int _gradientIndex = 0;
-  _StoryAudio? _audio;
   bool _busy = false;
-  /* The provider track he picked for this story. It reaches the story through the site's
-     pending step, not through story_audio, which is only for an uploaded file. */
-  MusicTrack? _track;
 
   int get _pageCount => widget.textMode ? 1 : widget.photos.length;
 
@@ -183,91 +157,6 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     );
   }
 
-  Future<void> _attachAudio() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.audio);
-    if (result == null || result.files.single.path == null) return;
-    final file = result.files.single;
-    setState(() => _busy = true);
-    try {
-      final response = await sendAPIRequest(
-        'data/upload',
-        method: 'UPLOAD',
-        body: <String, String>{
-          'type': 'audio',
-          'handle': 'story',
-          'multiple': 'false',
-          'name': file.name,
-          'guid': getGUID(),
-        },
-        files: [file.path!],
-      );
-      if (response['statusCode'] == 200 && response['body']?['data'] != null) {
-        setState(() {
-          _audio = _StoryAudio(
-            source: response['body']['data'].toString(),
-            title: file.name.replaceAll(RegExp(r'\.[A-Za-z0-9]+$'), ''),
-          );
-        });
-      } else {
-        _toast(response['body']?['message']?.toString() ?? tr('Audio upload failed'));
-      }
-    } catch (e) {
-      _toast(tr('Audio upload failed'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// The track's own title and artist, the two fields the site stores beside the path.
-  /// A picked file arrives with its name as the title and no artist, so this is where a
-  /// story's track stops reading like a file name.
-  Future<void> _editAudio() async {
-    final current = _audio;
-    if (current == null) return;
-    final titleController = TextEditingController(text: current.title);
-    final artistController = TextEditingController(text: current.artist);
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Track')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('story_audio_title'),
-              controller: titleController,
-              decoration: InputDecoration(labelText: tr('Title')),
-            ),
-            TextField(
-              key: const Key('story_audio_artist'),
-              controller: artistController,
-              decoration: InputDecoration(labelText: tr('Artist')),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr('Cancel'))),
-          TextButton(
-            key: const Key('story_audio_save'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(tr('Save')),
-          ),
-        ],
-      ),
-    );
-    if (saved == true && mounted) {
-      setState(() {
-        _audio = _StoryAudio(
-          source: current.source,
-          title: titleController.text.trim(),
-          artist: artistController.text.trim(),
-        );
-      });
-    }
-    titleController.dispose();
-    artistController.dispose();
-  }
-
   /* ---------- capture + publish ---------- */
 
   Future<File> _capturePage(int page) async {
@@ -313,16 +202,6 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     return null;
   }
 
-  Future<void> _pickTrack() async {
-    final t = await showModalBottomSheet<MusicTrack>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const MusicSearchSheet(),
-    );
-    if (t == null || !mounted) return;
-    setState(() => _track = t);
-  }
-
   Future<void> _share() async {
     if (_busy) return;
     if (widget.textMode && _textStoryController.text.trim().isEmpty) {
@@ -331,14 +210,6 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     }
     setState(() => _busy = true);
     try {
-      Map<String, dynamic>? storyAudio;
-      if (_audio != null) {
-        storyAudio = storyAudioPayload(
-          source: _audio!.source,
-          title: _audio!.title,
-          artist: _audio!.artist,
-        );
-      }
       final caption = _captionController.text.trim();
 
       Map<String, dynamic> body;
@@ -348,7 +219,6 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
         body = {
           'message': caption.isNotEmpty ? caption : _textStoryController.text.trim(),
           'text_story': jsonEncode({'image_base64': 'data:image/png;base64,${base64Encode(bytes)}'}),
-          if (storyAudio != null) 'story_audio': jsonEncode(storyAudio),
         };
       } else {
         final sources = <Map<String, String>>[];
@@ -364,16 +234,10 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
         body = {
           'message': caption,
           'photos': jsonEncode(sources),
-          if (storyAudio != null) 'story_audio': jsonEncode(storyAudio),
         };
       }
 
-      final outcome = await publishStory(body: body, track: _track);
-      if (outcome.status == 'no_track') {
-        _toast(tr('Could not add the track, so the story was not shared'));
-        if (mounted) setState(() => _busy = false);
-        return;
-      }
+      final outcome = await publishStory(body: body);
       if (outcome.ok) {
         _toast(tr('Story shared'));
         if (mounted) {
@@ -406,7 +270,7 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            /* top bar: back, music chip, menu */
+            /* top bar: back, menu */
             Row(
               children: [
                 IconButton(
@@ -414,77 +278,6 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 const Spacer(),
-                if (_audio != null)
-                  GestureDetector(
-                    key: const Key('story_audio_chip'),
-                    onTap: _editAudio,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white12,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.music_note, color: Colors.white, size: 15),
-                          const SizedBox(width: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 160),
-                            child: Text(
-                              storyAudioLabel(_audio!.title, _audio!.artist),
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontSize: 13),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            key: const Key('story_audio_remove'),
-                            onTap: () => setState(() => _audio = null),
-                            child: const Icon(Icons.close, color: Colors.white70, size: 15),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (_track != null)
-                  GestureDetector(
-                    key: const Key('story_track_chip'),
-                    onTap: _busy ? null : _pickTrack,
-                    child: Container(
-                      margin: const EdgeInsetsDirectional.only(start: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white12,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.music_note, color: Colors.white, size: 15),
-                          const SizedBox(width: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 140),
-                            child: Text(_track!.label,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 13)),
-                          ),
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            key: const Key('story_track_remove'),
-                            onTap: () => setState(() => _track = null),
-                            child: const Icon(Icons.close, color: Colors.white70, size: 15),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                IconButton(
-                  key: const Key('story_music_pick'),
-                  tooltip: tr('Music'),
-                  icon: const Icon(Icons.library_music, color: Colors.white),
-                  onPressed: _busy ? null : _pickTrack,
-                ),
                 const Spacer(),
                 const SizedBox(width: 40),
               ],
@@ -523,7 +316,6 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
               children: [
                 _ToolButton(icon: Icons.text_fields, label: tr('Text'), onTap: _addText),
                 _ToolButton(icon: Icons.emoji_emotions_outlined, label: tr('Stickers'), onTap: _addSticker),
-                _ToolButton(icon: Icons.library_music_outlined, label: tr('Audio'), onTap: _attachAudio),
               ],
             ),
             const SizedBox(height: 6),

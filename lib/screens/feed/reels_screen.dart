@@ -10,8 +10,6 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 import '../../utilities/functions.dart';
 import '../../modals/report_modal.dart';
-import '../../widgets/music_card.dart';
-import '../../widgets/reel_music_sheet.dart';
 import '../../utilities/feed_slots.dart';
 import '../../providers/feed_provider.dart';
 import '../../widgets/full_screen_ad.dart';
@@ -544,9 +542,6 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   bool _busy = false;
   bool _burst = false;
   bool _saved = false;
-  /* the track this session set through the sheet, so the card updates at once */
-  bool _musicSet = false;
-  Map? _musicOverride;
   bool _captionOpen = false;
   bool get _on => widget.active && widget.visible;
 
@@ -846,18 +841,6 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
       context: context,
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (isTrue(post['manage_post']))
-            ListTile(
-              key: const ValueKey('reel-menu-music'),
-              leading: const Icon(Icons.music_note_outlined),
-              title: Text((_musicSet ? _musicOverride : musicOf(post)) == null
-                  ? tr('Add music')
-                  : tr('Change music')),
-              onTap: () {
-                Navigator.pop(c);
-                _openMusicSheet();
-              },
-            ),
           ListTile(
             key: const ValueKey('reel-menu-save'),
             leading: Icon(_saved ? Icons.bookmark : Icons.bookmark_border),
@@ -936,25 +919,6 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openMusicSheet() async {
-    final current = _musicSet ? _musicOverride : musicOf(widget.post);
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => ReelMusicSheet(
-        post: widget.post,
-        current: current,
-        onSaved: (music) {
-          if (!mounted) return;
-          setState(() {
-            _musicSet = true;
-            _musicOverride = music;
-          });
-        },
-      ),
-    );
-  }
-
   void _close() {
     final nav = Navigator.of(context);
     if (nav.canPop()) nav.pop();
@@ -968,7 +932,6 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     final thumb = (postMedia(post)?['thumbnail'] ?? '').toString();
     final text = (post['text_plain'] ?? '').toString();
     final author = (post['post_author_name'] ?? '').toString();
-    final music = _musicSet ? _musicOverride : musicOf(post);
     final username = post['user_name']?.toString();
     String ago = '';
     try {
@@ -1152,27 +1115,21 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                         style: const TextStyle(
                             color: Colors.white70, fontSize: 12)),
                   ),
-                /* the site's own track when the payload carries one, otherwise
-                   the line it prints: "<author> • Original Audio" */
+                /* the line the site prints under a reel: "<author> • Original Audio" */
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: music != null
-                      ? MusicCard(
-                          music: music,
-                          textKey: const ValueKey('reel_music'))
-                      : Row(children: [
-                          const Icon(Icons.music_note,
-                              size: 14, color: Colors.white),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text('$author • ${tr('Original Audio')}',
-                                key: const ValueKey('reel_music'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    color: Colors.white, fontSize: 12)),
-                          ),
-                        ]),
+                  child: Row(children: [
+                    const Icon(Icons.music_note, size: 14, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text('$author • ${tr('Original Audio')}',
+                          key: const ValueKey('reel_music'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 12)),
+                    ),
+                  ]),
                 ),
               ]),
         ),
