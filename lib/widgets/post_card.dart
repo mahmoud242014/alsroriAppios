@@ -334,7 +334,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                 if (isTrue(post['post_author_verified']) ||
                     familyFlagOf(post))
                   Padding(
-                    padding: const EdgeInsets.only(left: 4),
+                    padding: const EdgeInsetsDirectional.only(start: 4),
                     child: VerifiedMarks(
                         verified: isTrue(post['post_author_verified']),
                         family: familyFlagOf(post),

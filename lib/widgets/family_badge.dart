@@ -146,9 +146,12 @@ class FamilyBadge extends StatelessWidget {
         key: ValueKey('family_badge_tap-$size'),
         behavior: HitTestBehavior.opaque,
         onTap: () => explain(context),
+        /* The asset is a tall narrow glyph (125x176 inside its 192 square), so it is fitted
+           rather than stretched: a square box would squash the A into an unreadable sliver. */
         child: Image.asset(asset,
             width: size,
             height: size,
+            fit: BoxFit.contain,
             filterQuality: FilterQuality.high,
             errorBuilder: (_, __, ___) => SizedBox(width: size, height: size)),
       ),
@@ -162,13 +165,18 @@ class FamilyBadge extends StatelessWidget {
 class VerifiedMarks extends StatelessWidget {
   final bool verified;
   final bool family;
+
+  /// The blue tick's size. The A is drawn a little larger, because it is a narrow glyph that
+  /// reads as a smudge at tick size.
   final double size;
+  final double? badgeSize;
   final Color color;
   const VerifiedMarks({
     super.key,
     this.verified = false,
     this.family = false,
     this.size = 15,
+    this.badgeSize,
     this.color = const Color(0xFF2078F4),
   });
 
@@ -181,7 +189,7 @@ class VerifiedMarks extends StatelessWidget {
         final mark = family && allowed;
         if (!verified && !mark) return const SizedBox.shrink();
         return Row(mainAxisSize: MainAxisSize.min, children: [
-          if (mark) FamilyBadge(size: size),
+          if (mark) FamilyBadge(size: badgeSize ?? size + 4),
           if (mark && verified) const SizedBox(width: 3),
           if (verified) Icon(Icons.verified, size: size, color: color),
         ]);

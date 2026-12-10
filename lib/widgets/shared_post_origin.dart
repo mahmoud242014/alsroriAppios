@@ -69,7 +69,7 @@ class SharedPostOrigin extends StatelessWidget {
                           if (isTrue(origin['post_author_verified']) ||
                               familyFlagOf(origin))
                             Padding(
-                              padding: const EdgeInsets.only(left: 4),
+                              padding: const EdgeInsetsDirectional.only(start: 4),
                               child: VerifiedMarks(
                                   verified: isTrue(origin['post_author_verified']),
                                   family: familyFlagOf(origin),
