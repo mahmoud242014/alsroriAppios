@@ -445,7 +445,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     _music.start((_musicAllowed && t != null && t.playable) ? t.audioUrl : '');
   }
 
-  /// A tap on the track: the song view when it has audio, the provider when it is only a link.
+  /// A tap on the track: the song view, where the play control and the licence line live.
   void _tapMusic() {
     final t = _track;
     if (t == null) return;

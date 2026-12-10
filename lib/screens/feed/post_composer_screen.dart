@@ -669,7 +669,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       padding: const EdgeInsets.only(bottom: 8),
       child: InputChip(
         key: const ValueKey('composer_music_chip'),
-        avatar: Icon(t.isLink ? Icons.album_outlined : Icons.music_note, size: 18),
+        avatar: const Icon(Icons.music_note, size: 18),
         label: Text(t.label, maxLines: 1, overflow: TextOverflow.ellipsis),
         onDeleted: _busy
             ? null

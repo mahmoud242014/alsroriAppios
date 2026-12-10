@@ -461,8 +461,7 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_track!.isLink ? Icons.album_outlined : Icons.music_note,
-                              color: Colors.white, size: 15),
+                          const Icon(Icons.music_note, color: Colors.white, size: 15),
                           const SizedBox(width: 6),
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 140),
