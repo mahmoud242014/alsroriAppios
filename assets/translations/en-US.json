@@ -535,6 +535,7 @@
   "Post View": "Post View",
   "Post hidden": "Post hidden",
   "Post pinned": "Post pinned",
+  "Post published, but the track could not be added": "Post published, but the track could not be added",
   "Post published": "Post published",
   "Repost": "Repost",
   "About": "About",
@@ -1006,5 +1007,13 @@
   "Some files did not upload. Tap to see why.": "Some files did not upload. Tap to see why.",
   "Continuing in the background": "Continuing in the background",
   "Continuing when you come back": "Continuing when you come back",
-  "Support is not reachable right now.": "Support is not reachable right now."
+  "Support is not reachable right now.": "Support is not reachable right now.",
+  "Music": "Music",
+  "Remove the track": "Remove the track",
+  "Search for a song": "Search for a song",
+  "Searching...": "Searching...",
+  "No results, try another word": "No results, try another word",
+  "Could not search music right now.": "Could not search music right now.",
+  "Licence": "Licence",
+  "Could not add the track, so the story was not shared": "Could not add the track, so the story was not shared"
 }

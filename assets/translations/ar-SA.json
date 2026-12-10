@@ -609,6 +609,7 @@
   "Post a job": "نشر وظيفة",
   "Post hidden": "تم إخفاء المنشور",
   "Post pinned": "تم تثبيت المنشور",
+  "Post published, but the track could not be added": "تم نشر البوست، لكن الأغنية مش اتضافت",
   "Post published": "تم نشر المنشور",
   "Repost": "إعادة نشر",
   "About": "نبذة",
@@ -1131,5 +1132,13 @@
   "Some files did not upload. Tap to see why.": "لم يتم رفع بعض الملفات. اضغط لمعرفة السبب.",
   "Continuing in the background": "يستمر الرفع في الخلفية",
   "Continuing when you come back": "يستمر عند عودتك",
-  "Support is not reachable right now.": "مركز الدعم غير متاح دلوقتي. جرّب تاني بعد شوية."
+  "Support is not reachable right now.": "مركز الدعم غير متاح دلوقتي. جرّب تاني بعد شوية.",
+  "Music": "موسيقى",
+  "Remove the track": "إزالة الأغنية",
+  "Search for a song": "ابحث عن أغنية",
+  "Searching...": "بيدور...",
+  "No results, try another word": "مفيش نتايج، جرب كلمة تانية",
+  "Could not search music right now.": "تعذر البحث في الأغاني دلوقتي.",
+  "Licence": "الترخيص",
+  "Could not add the track, so the story was not shared": "تعذر إضافة الأغنية، فالستوري ما اتنشرتش"
 }
