@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:alsrori_app/utilities/feed_video_focus.dart';
 import 'package:alsrori_app/widgets/feed_video_preview.dart';
 
 /// Records what the app asks the player to do. Simulated: no real decoding or network.
@@ -69,6 +70,8 @@ void main() {
   setUpAll(() {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
   });
+
+  setUp(() => FeedVideoFocus.instance.reset());
 
   Future<void> settle(WidgetTester t) async {
     for (var i = 0; i < 30; i++) {
@@ -217,4 +220,57 @@ void main() {
     expect(posterCalls, 1, reason: 'each extra visibility tick must not start another download');
   });
 
+
+  testWidgets('only the card nearest the middle plays when two are on screen', (t) async {
+    t.view.physicalSize = const Size(824, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final fake = _FakePlayer();
+    VideoPlayerPlatform.instance = fake;
+    final ctrl = ScrollController();
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(controller: ctrl, children: const [
+          SizedBox(height: 600, child: FeedVideoPreview(videoUrl: 'http://x.test/first.mp4')),
+          SizedBox(height: 600, child: FeedVideoPreview(videoUrl: 'http://x.test/second.mp4')),
+        ]),
+      ),
+    ));
+    await settle(t);
+    final first = fake.urls.entries.firstWhere((e) => e.value.endsWith('first.mp4')).key;
+    expect(fake.playing[first], isTrue, reason: 'the card in view plays');
+
+    /* scroll so the second card fills the screen while the first still has a slice on it */
+    ctrl.jumpTo(350);
+    await settle(t);
+    final second = fake.urls.entries.firstWhere((e) => e.value.endsWith('second.mp4')).key;
+    expect(fake.playing[second], isTrue, reason: 'the card now in the middle plays');
+    expect(fake.playing[first], isFalse,
+        reason: 'the card scrolled past must stop instead of playing on behind it');
+    expect(fake.disposed, isNot(contains(first)),
+        reason: 'a paused card keeps its player so scrolling back is instant');
+
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a card the user has not reached never starts', (t) async {
+    t.view.physicalSize = const Size(824, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final fake = _FakePlayer();
+    VideoPlayerPlatform.instance = fake;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(cacheExtent: 2000, children: const [
+          SizedBox(height: 600),
+          /* its top 244 px are on screen at the bottom edge: the user has not got here yet */
+          SizedBox(height: 600, child: FeedVideoPreview(videoUrl: 'http://x.test/below.mp4')),
+        ]),
+      ),
+    ));
+    await settle(t);
+    expect(fake.urls.values.where((u) => u.endsWith('below.mp4')), isEmpty,
+        reason: 'a card at the bottom edge must not start before the user scrolls to it');
+    await t.pumpWidget(const SizedBox());
+  });
 }
