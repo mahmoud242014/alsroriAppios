@@ -4,14 +4,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import 'family_badge.dart';
-import 'music_track.dart';
-import 'story_music.dart';
 
 import 'reaction_strip.dart' show reactionFace;
 
-/// The viewer's chrome, in the shape the reference screens use: a header with the author, the time
-/// and the music line, a round mute control, and a bottom bar with the reply pill and the quick
-/// reactions. Kept apart from the viewer screen so each piece can be tested on its own.
+/// The viewer's chrome, in the shape the reference screens use: a header with the author and the
+/// time, a round mute control, and a bottom bar with the reply pill and the quick reactions. Kept apart from the viewer screen so each piece can be tested on its own.
 
 /// Quick reactions offered in the bottom bar, in the reference order. The site's own reaction
 /// vocabulary is what gets sent; these are the four that fit before the row scrolls.
@@ -34,11 +31,6 @@ class StoryHeader extends StatelessWidget {
   final bool verified;
   final bool family;
 
-  /// The story's track, when it carries one. It is drawn as a small chip under the author's
-  /// name, and tapping it opens the song view; the sound itself is the viewer's business.
-  final MusicTrack? musicTrack;
-  final bool musicPlaying;
-  final VoidCallback? onMusic;
   final VoidCallback? onMenu;
   final VoidCallback? onClose;
   final bool muted;
@@ -53,9 +45,6 @@ class StoryHeader extends StatelessWidget {
     this.trailing,
     this.verified = false,
     this.family = false,
-    this.musicTrack,
-    this.musicPlaying = false,
-    this.onMusic,
     this.onMenu,
     this.onClose,
     this.muted = false,
@@ -118,14 +107,6 @@ class StoryHeader extends StatelessWidget {
             onPressed: onClose,
           ),
         ]),
-        if (musicTrack != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 44, top: 4, end: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: StoryMusicChip(track: musicTrack!, playing: musicPlaying, onTap: onMusic),
-            ),
-          ),
       ],
     );
   }
