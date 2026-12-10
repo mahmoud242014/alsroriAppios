@@ -52,6 +52,37 @@ class _StoryAudio {
 /// Audience is labeled accurately: the platform currently shows stories to
 /// all logged-in members; there is no per-story privacy selector.
 @RoutePage()
+/// Test seam: the two writes a story makes once its frame is ready, the track's pending
+/// step and the publish itself. Replaceable so a test can watch the order without a platform.
+Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? body) storyEditorPost =
+    (endpoint, body) => sendAPIRequest(endpoint, method: 'POST', body: body);
+
+/// What a story's share came to.
+class StoryShareOutcome {
+  /// 'ok' published, 'no_track' the track's pending step was refused so nothing was published,
+  /// 'failed' the site refused the publish itself.
+  final String status;
+  final String message;
+  const StoryShareOutcome(this.status, [this.message = '']);
+
+  bool get ok => status == 'ok';
+}
+
+/// The two writes a story makes, in order: the picked track's pending step, which is the only
+/// thing that carries the track, and then the publish. If the pending step is refused the story
+/// is not published at all, rather than going out silently without the song he chose.
+Future<StoryShareOutcome> publishStory({required Map<String, dynamic> body, MusicTrack? track}) async {
+  if (track != null) {
+    final pending = await storyEditorPost(
+        'feed/music/pending', {'provider': track.attachProvider, 'ref': track.attachRef});
+    final ok = pending['statusCode'] == 200 && pending['body'] is Map && pending['body']['status'] == 'success';
+    if (!ok) return const StoryShareOutcome('no_track');
+  }
+  final response = await storyEditorPost('feed/story/publish', body);
+  if (response['statusCode'] == 200) return const StoryShareOutcome('ok');
+  return StoryShareOutcome('failed', response['body']?['message']?.toString() ?? '');
+}
+
 class StoryEditorScreen extends StatefulWidget {
   static const routeName = '/story-editor';
 
@@ -337,28 +368,19 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
         };
       }
 
-      /* A picked track reaches the story through the site's pending step: it is stored against
-         this account first, and the publish call reads it. If that step fails the story is not
-         shared at all, rather than going out silently without the song he chose. */
-      if (_track != null) {
-        final pending = await sendAPIRequest('feed/music/pending',
-            method: 'POST',
-            body: {'provider': _track!.attachProvider, 'ref': _track!.attachRef});
-        final ok = pending['statusCode'] == 200 && pending['body'] is Map && pending['body']['status'] == 'success';
-        if (!ok) {
-          _toast(tr('Could not add the track, so the story was not shared'));
-          if (mounted) setState(() => _busy = false);
-          return;
-        }
+      final outcome = await publishStory(body: body, track: _track);
+      if (outcome.status == 'no_track') {
+        _toast(tr('Could not add the track, so the story was not shared'));
+        if (mounted) setState(() => _busy = false);
+        return;
       }
-      final response = await sendAPIRequest('feed/story/publish', method: 'POST', body: body);
-      if (response['statusCode'] == 200) {
+      if (outcome.ok) {
         _toast(tr('Story shared'));
         if (mounted) {
           Navigator.of(context).pop(true);
         }
       } else {
-        _toast(response['body']?['message']?.toString() ?? tr('Could not share the story'));
+        _toast(outcome.message.isNotEmpty ? outcome.message : tr('Could not share the story'));
       }
     } catch (e) {
       _toast(tr('Something went wrong'));

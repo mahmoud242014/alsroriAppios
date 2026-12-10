@@ -22,6 +22,8 @@ import '../../widgets/reaction_strip.dart' show reactionFace;
 import '../../widgets/story_reply_box.dart';
 import '../../widgets/story_chrome.dart' show StoryHeader, StoryBottomBar, FloatingReactions, storyTimeLabel;
 import '../../widgets/music_card.dart';
+import '../../widgets/music_track.dart';
+import '../../widgets/story_music.dart';
 import 'feed_screen.dart' show reactionVisuals, storyAdsToSplice, storyGroupsUnique;
 
 /// POST feed/story/react {media_id, story_id?, reaction}. Replaceable in tests.
@@ -243,6 +245,9 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
 
   Timer? _timer;
   VideoPlayerController? _vc;
+  /* the story's own track: one player for the whole viewer, so the header chip, the song
+     view and the sound under the slide are one thing and can never run twice */
+  final StoryMusicAudio _music = StoryMusicAudio();
   bool _videoReady = false;
   bool _videoEnded = false;
   double _videoProgress = 0;
@@ -308,28 +313,37 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     super.initState();
     if (_isAd) return;
     _startTimer();
+    /* the chip's equaliser and the song view's control follow the one player */
+    _music.playing.addListener(_onMusicState);
     storyReplyEnabled().then((on) {
       if (mounted && on != _replyEnabled) setState(() => _replyEnabled = on);
     });
   }
 
-  /* Mute is real for video items (the only stories with sound in the app today): it silences the
-     player. Photo stories have no audio, so the control is not shown for them. */
+  void _onMusicState() {
+    if (mounted) setState(() {});
+  }
+
+  /* Mute is real for every story that has sound: a video's own audio, and now the track a
+     photo story carries, which starts on its own. It silences whichever one is playing. */
   void _toggleMute() {
     setState(() => _muted = !_muted);
     _vc?.setVolume(_muted ? 0 : 1);
+    _music.setMuted(_muted);
   }
 
   void _openReply() {
     if (!_replyEnabled) return;
     _timer?.cancel();
     _vc?.pause();
+    _music.pause();
     setState(() => _replyOpen = true);
   }
 
   void _closeReply() {
     if (!_replyOpen) return;
     setState(() => _replyOpen = false);
+    _music.resume();
     if (_vc != null) {
       _vc?.play();
     } else {
@@ -340,9 +354,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   @override
   void dispose() {
     _timer?.cancel();
+    _music.playing.removeListener(_onMusicState);
     final c = _vc;
     _vc = null;
     c?.dispose().catchError((_) {});
+    _music.dispose();
     super.dispose();
   }
 
@@ -412,6 +428,43 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     } else {
       _stopVideo();
     }
+    _syncMusic();
+  }
+
+  /// The track of the slide that is showing, if it carries one.
+  MusicTrack? get _track => MusicTrack.ofItem(_items.isNotEmpty ? _items[_index] : null);
+
+  /* A video slide brings its own sound, so the story's track never plays over it. */
+  bool get _musicAllowed => !_isAd && _items.isNotEmpty && _items[_index]['type'] != 'video';
+
+  /// Points the player at the showing slide. Called on every slide change, so the track of a
+  /// slide the viewer has left stops and the next slide's starts from its beginning.
+  void _syncMusic() {
+    if (_isAd) return;
+    final t = _track;
+    _music.start((_musicAllowed && t != null && t.playable) ? t.audioUrl : '');
+  }
+
+  Future<void> _openSongSheet() async {
+    final t = _track;
+    if (t == null) return;
+    /* the slide stays put while the song view is open: the track keeps playing, and the
+       control in the sheet drives this same player */
+    _timer?.cancel();
+    await showStorySongSheet(
+      context,
+      track: t,
+      playing: _music.playing,
+      onTogglePlay: () {
+        if (_music.playing.value) {
+          _music.pause();
+        } else {
+          _music.resume();
+        }
+      },
+    );
+    if (!mounted) return;
+    _startTimer();
   }
 
   void _next() {
@@ -427,6 +480,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     /* an ad has no delete route: never send its id to feed/story/delete */
     if (_isAd || mediaId <= 0) return;
     _timer?.cancel();
+    _music.pause();
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -439,7 +493,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       ),
     );
     if (yes != true || !mounted) {
-      if (mounted) _startTimer();
+      if (mounted) {
+        _music.resume();
+        _startTimer();
+      }
       return;
     }
     /* Grounded contract (feed_ctrl_now.php feedStoryDelete): success is HTTP 200, status "success" and
@@ -507,9 +564,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
     final item = _items[_index];
     /* the site's caption is HTML text: decode it, or an entity reaches the screen as characters */
     final caption = decodeHtmlEntities(item['linkText']?.toString() ?? '');
-    final audioTitle = decodeHtmlEntities(item['audio_title']?.toString() ?? '');
-    final audioArtist = decodeHtmlEntities(item['audio_artist']?.toString() ?? '');
-    final hasAudio = (item['audio']?.toString() ?? '').isNotEmpty;
 
     final isMe = widget.group['is_me'] == true;
     final mediaId = item['media_id'] is int ? item['media_id'] as int : int.tryParse('${item['media_id']}') ?? 0;
@@ -534,11 +588,13 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               if (velocity < -300) {
                 _timer?.cancel();
                 _vc?.pause();
+                _music.pause();
                 showStoryViewersSheet(context, mediaId, onCount: (n) {
                   if (mounted && n != _viewersCount[mediaId]) {
                     setState(() => _viewersCount[mediaId] = n);
                   }
                 }).then((_) {
+                  _music.resume();
                   if (_vc != null) {
                     _vc?.play();
                   } else {
@@ -553,8 +609,10 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
       onLongPressStart: (_) {
         _timer?.cancel();
         _vc?.pause();
+        _music.pause();
       },
       onLongPressEnd: (_) {
+        _music.resume();
         if (_vc != null) {
           _vc?.play();
         } else {
@@ -646,13 +704,11 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                       verified: isTrue(widget.group['user_verified']) || isTrue(item['user_verified']),
                       family: familyFlagOf(widget.group) || familyFlagOf(item),
                       timeLabel: storyTimeLabel(item['time'] ?? widget.group['time']),
-                      music: musicOf(item),
-                      musicTitle: audioTitle.isNotEmpty
-                          ? audioTitle
-                          : (hasAudio ? tr('Original audio') : ''),
-                      musicArtist: audioArtist,
+                      musicTrack: _track,
+                      musicPlaying: _music.playing.value,
+                      onMusic: _track == null ? null : _openSongSheet,
                       muted: _muted,
-                      onToggleMute: item['type'] == 'video' ? _toggleMute : null,
+                      onToggleMute: (item['type'] == 'video' || (_track?.playable ?? false)) ? _toggleMute : null,
                       onClose: () => Navigator.of(context).maybePop(),
                       trailing: isMe && mediaId > 0
                           ? IconButton(
@@ -679,11 +735,15 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                 child: GestureDetector(
                   onTap: () {
                     _timer?.cancel();
+                    _music.pause();
                     showStoryViewersSheet(context, mediaId, onCount: (n) {
                       if (mounted && n != _viewersCount[mediaId]) {
                         setState(() => _viewersCount[mediaId] = n);
                       }
-                    }).then((_) => _startTimer());
+                    }).then((_) {
+                      _music.resume();
+                      _startTimer();
+                    });
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -707,8 +767,8 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
               ),
             ),
 
-          /* caption + music badge */
-          if (caption.isNotEmpty || hasAudio)
+          /* caption */
+          if (caption.isNotEmpty)
             Positioned(
               left: 0,
               right: 0,
@@ -727,26 +787,6 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (hasAudio)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.music_note, color: Colors.white, size: 16),
-                              const SizedBox(width: 6),
-                              Text(
-                                [audioTitle, audioArtist].where((s) => s.isNotEmpty).join(' - '),
-                                style: const TextStyle(color: Colors.white, fontSize: 12),
-                              ),
-                            ],
-                          ),
-                        ),
                       if (caption.isNotEmpty)
                         Text(caption, style: const TextStyle(color: Colors.white, fontSize: 15)),
                     ],
