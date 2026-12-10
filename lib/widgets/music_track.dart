@@ -9,33 +9,27 @@ import '../utilities/functions.dart';
 import 'in_app_link.dart';
 
 /// A track the site attached to a post, a reel or a story, and the same type a search row
-/// becomes before it is picked. Three payload shapes reach the app and they do not agree on
-/// a single field name, so everything is read tolerantly here, once:
+/// becomes before it is picked. The payload shapes reach the app with different field names,
+/// so everything is read tolerantly here, once:
 ///
-///   search row (GET feed/music/search), audio:
+///   search row (GET feed/music/search):
 ///     {kind:"audio", id, title, creator, duration, license, license_url, source,
 ///      audio_url, thumbnail, credit_url}
-///   search row, link:
-///     {kind:"link", id, title, artist, cover, links:[{name, url}]}
 ///   stored on a post/reel (the site's own music object):
-///     {id, provider, kind, links:[{label, url}], ref, title, artist, duration, license,
-///      license_url, credit_url, audio_url, cover_url}   <- artist holds the creator on audio
+///     {id, provider, kind, ref, title, artist, duration, license, license_url,
+///      credit_url, audio_url, cover_url}   <- artist holds the creator on audio
 ///   story feed item:
-///     {music_kind, music_pills:"label|url;;label|url", music_license, music_license_url,
-///      music_credit_url, audio, audio_title, audio_artist, audio_cover}
+///     {music_kind, music_license, music_license_url, music_credit_url, audio,
+///      audio_title, audio_artist, audio_cover}
 ///
-/// Two rules that matter: the pills come from music_pills on a story, because music_links
-/// there arrives stringified as "[object Object]"; and stored names can still carry HTML
-/// entities, sometimes escaped more than once, so they are decoded until they stop changing.
-class MusicPill {
-  final String label;
-  final String url;
-  const MusicPill({required this.label, required this.url});
-}
+/// A track is only a track when it carries audio. He settled it on 13:29 that the provider
+/// links are gone for good, so a row with no audio is not read at all rather than drawn as a
+/// link. Stored names can still carry HTML entities, sometimes escaped more than once, so
+/// they are decoded until they stop changing.
 
 class MusicTrack {
-  /// 'audio' for a licensed track the site hosts, 'link' for a commercial one we may only
-  /// point at. Never inferred from an empty field alone when the server said which it is.
+  /// 'audio' for a licensed track the site hosts. The site used to say 'link' for a
+  /// commercial one, which carried no audio, so it never becomes a track here.
   final String kind;
   final String id;
   final String ref;
@@ -48,7 +42,6 @@ class MusicTrack {
   final String creditUrl;
   final String audioUrl;
   final String coverUrl;
-  final List<MusicPill> pills;
 
   /// Where the site stored the sticker on the frame, as fractions of the frame's width and
   /// height. Null when the slide has no stored position, which is the older stories and every
@@ -71,7 +64,6 @@ class MusicTrack {
     this.creditUrl = '',
     this.audioUrl = '',
     this.coverUrl = '',
-    this.pills = const [],
     this.posX,
     this.posY,
   });
@@ -91,10 +83,7 @@ class MusicTrack {
   }
 
   /// What the attach call stores as the provider for this track.
-  String get attachProvider {
-    if (provider.isNotEmpty) return provider;
-    return isLink ? 'musicbrainz' : 'openverse';
-  }
+  String get attachProvider => provider.isNotEmpty ? provider : 'openverse';
 
   /// The provider's own id, which is what the attach call takes as `ref`.
   String get attachRef => ref.isNotEmpty ? ref : id;
@@ -111,21 +100,6 @@ class MusicTrack {
       s = next;
     }
     return s;
-  }
-
-  /// "label|url;;label|url", the form a story item carries.
-  static List<MusicPill> parsePills(Object? raw) {
-    final s = _s(raw);
-    if (s.isEmpty) return const [];
-    final out = <MusicPill>[];
-    for (final part in s.split(';;')) {
-      final i = part.indexOf('|');
-      if (i <= 0) continue;
-      final label = part.substring(0, i).trim(), url = part.substring(i + 1).trim();
-      if (url.isEmpty) continue;
-      out.add(MusicPill(label: label.isEmpty ? url : label, url: url));
-    }
-    return out;
   }
 
   /// "music_pos" reaches the app as {x, y} in fractions of the frame. A stored row can also
@@ -161,39 +135,11 @@ class MusicTrack {
     return null;
   }
 
-  static List<MusicPill> _pillList(Object? raw) {
-    if (raw is List) {
-      final out = <MusicPill>[];
-      for (final l in raw) {
-        if (l is! Map) continue;
-        final url = _s(l['url']);
-        if (url.isEmpty) continue;
-        final name = _s(l['name']).isNotEmpty ? _s(l['name']) : _s(l['label']);
-        out.add(MusicPill(label: name.isEmpty ? url : name, url: url));
-      }
-      return out;
-    }
-    if (raw is String) {
-      final text = raw.trim();
-      /* a stored row can come back as JSON text; decode it once and read the objects, and never
-         run it through anything that would turn them into "[object Object]" */
-      if (text.startsWith('[')) {
-        try {
-          final decoded = jsonDecode(text);
-          if (decoded is List) return _pillList(decoded);
-        } catch (_) {/* fall through to the plain form */}
-      }
-      return parsePills(text);
-    }
-    return const [];
-  }
-
   /// Reads a search row or a stored music object. Null when there is nothing to draw, so a
   /// caller falls back to its own line instead of drawing an empty card.
   static MusicTrack? read(dynamic source) {
     if (source is! Map) return null;
     final audio = _s(source['audio_url']).isNotEmpty ? _s(source['audio_url']) : _s(source['audio']);
-    final pills = _pillList(source['links']).isNotEmpty ? _pillList(source['links']) : parsePills(source['music_pills']);
     final pos = parsePos(source['music_pos']) ?? parsePos(source['music_position']);
     var kind = _s(source['kind']).toLowerCase();
     if (kind.isEmpty) kind = _s(source['music_kind']).toLowerCase();
@@ -216,24 +162,23 @@ class MusicTrack {
       creditUrl: _s(source['credit_url']).isNotEmpty ? _s(source['credit_url']) : _s(source['music_credit_url']),
       audioUrl: audio.isEmpty ? '' : absoluteUploadUrl(audio),
       coverUrl: cover.isEmpty ? '' : absoluteUploadUrl(cover),
-      pills: pills,
       posX: pos?.$1,
       posY: pos?.$2,
     );
-    if (t.title.isEmpty && t.audioUrl.isEmpty && t.pills.isEmpty) return null;
+    /* no audio, no track: a row that only ever pointed at a provider is not drawn */
+    if (t.audioUrl.isEmpty) return null;
     return t;
   }
 
-  /// Reads the search answer: one list with both kinds in it, rows that carry nothing usable
-  /// dropped rather than drawn.
+  /// Reads the search answer: rows that carry nothing to play are dropped rather than drawn.
   static List<MusicTrack> listFrom(Map<String, dynamic> body) {
     final data = body['data'];
     final rows = data is Map ? data['results'] : null;
     final out = <MusicTrack>[];
     for (final r in (rows is List ? rows : const [])) {
       final t = read(r);
-      /* a result he cannot play and cannot follow is not a result */
-      if (t != null && (t.playable || t.pills.isNotEmpty)) out.add(t);
+      /* a result he cannot play is not a result */
+      if (t != null) out.add(t);
     }
     return out;
   }
@@ -248,9 +193,9 @@ class MusicTrack {
   }
 }
 
-/// The card itself: cover, title and artist, then either a play control (licensed audio,
-/// which only ever starts on a tap) or the provider pills (a commercial track, which opens
-/// in the in-app viewer), with the credit and licence line under them.
+/// The card itself: cover, title and artist, a play control that only ever starts on a tap,
+/// and the credit and licence line under them. There is nothing to point at any more: a track
+/// the site sent without audio never reaches this card.
 class MusicTrackCard extends StatefulWidget {
   final MusicTrack track;
 
@@ -379,20 +324,6 @@ class _MusicTrackCardState extends State<MusicTrackCard> {
             ),
           ],
         ]),
-        if (t.pills.isNotEmpty && !widget.compact)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Wrap(spacing: 6, runSpacing: 4, children: [
-              for (final p in t.pills)
-                ActionChip(
-                  key: ValueKey('music_pill_${p.label}'),
-                  visualDensity: VisualDensity.compact,
-                  avatar: const Icon(Icons.play_arrow, size: 14),
-                  label: Text(p.label, style: const TextStyle(fontSize: 11)),
-                  onPressed: () => _open(p.url),
-                ),
-            ]),
-          ),
         if (!widget.compact && (credit.isNotEmpty || t.creditUrl.isNotEmpty || t.licenseUrl.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(top: 4),

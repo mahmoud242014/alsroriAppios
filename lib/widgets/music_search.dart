@@ -182,14 +182,13 @@ class _MusicSearchSheetState extends State<MusicSearchSheet> {
     final sub = <String>[
       if (p.artist.isNotEmpty) p.artist,
       if (p.durationLabel.isNotEmpty) p.durationLabel,
-      if (p.isLink) p.pills.map((l) => l.label).join(' · '),
-      if (!p.isLink && p.license.isNotEmpty) p.license,
+      if (p.license.isNotEmpty) p.license,
     ].where((s) => s.isNotEmpty).join(' · ');
     return ListTile(
       key: Key('music_row_${p.id.isEmpty ? p.title : p.id}'),
       contentPadding: EdgeInsets.zero,
       leading: p.coverUrl.isEmpty
-          ? Icon(p.isLink ? Icons.album_outlined : Icons.music_note)
+          ? const Icon(Icons.music_note)
           : ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: CachedNetworkImage(
@@ -197,12 +196,12 @@ class _MusicSearchSheetState extends State<MusicSearchSheet> {
                 width: 40,
                 height: 40,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => Icon(p.isLink ? Icons.album_outlined : Icons.music_note),
+                errorWidget: (_, __, ___) => const Icon(Icons.music_note),
               ),
             ),
       title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: sub.isEmpty ? null : Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Icon(p.playable ? Icons.play_circle_outline : Icons.open_in_new, size: 20),
+      trailing: const Icon(Icons.play_circle_outline, size: 20),
       onTap: () => Navigator.of(context).pop(p),
     );
   }

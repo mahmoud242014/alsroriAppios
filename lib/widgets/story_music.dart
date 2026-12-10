@@ -13,12 +13,14 @@ import 'music_track.dart';
 ///
 /// Three pieces, one player:
 ///  * [StoryMusicChip] the header chip: cover and title, nothing else.
-///  * [showStorySongSheet] the song view: cover, title, artist, then either the provider
-///    pills (a commercial track we may only point at) or one play control. That control
-///    drives the same player the story is already using, so the sheet and the story can
-///    never play the same track twice.
+///  * [showStorySongSheet] the song view: cover, title, artist and one play control. That
+///    control drives the same player the story is already using, so the sheet and the story
+///    can never play the same track twice.
 ///  * [StoryMusicAudio] the player: one track, looped, owned by the viewer. A new slide
 ///    replaces the track; the same slide leaves it alone, so a pause the viewer made holds.
+///
+/// Nothing here points anywhere: he settled it on 13:29 that a track is something that plays,
+/// so the chip and the song view draw no provider links at all.
 
 /// The chip in the story header: the track's cover (a note when the site sent no cover) and
 /// its title, small enough to sit under the author's name.
@@ -41,12 +43,8 @@ class StoryMusicChip extends StatelessWidget {
     return tr('Original audio');
   }
 
-  /// A licensed track plays, so it shows the play mark. A commercial one has nothing to play
-  /// here at all: it points at the provider, and its mark says so instead of pretending.
-  IconData get mark {
-    if (track.playable) return playing ? Icons.graphic_eq : Icons.play_arrow;
-    return track.pills.isEmpty ? Icons.music_note : Icons.open_in_new;
-  }
+  /// The mark says what a tap does: the track is playing, or it starts when tapped.
+  IconData get mark => playing ? Icons.graphic_eq : Icons.play_arrow;
 
   @override
   Widget build(BuildContext context) {
@@ -102,9 +100,8 @@ class StoryMusicChip extends StatelessWidget {
   }
 }
 
-/// The song view behind the chip: what the track is, who made it, and the way to it. A
-/// licensed track has nothing to open, so it gets the play control; a commercial one gets
-/// its provider pills.
+/// The song view behind the chip: what the track is, who made it, and the control that plays
+/// it. The licence line is the only thing here that opens a page, and it opens the credit.
 class StorySongSheet extends StatefulWidget {
   final MusicTrack track;
 
@@ -199,32 +196,18 @@ class _StorySongSheetState extends State<StorySongSheet> {
                 ),
             ]),
           ),
-          if (t.playable)
-            ValueListenableBuilder<bool>(
-              valueListenable: widget.playing,
-              builder: (_, on, __) => IconButton(
-                key: const Key('story_song_play'),
-                tooltip: on ? tr('Pause') : tr('Play'),
-                iconSize: 38,
-                color: Colors.white,
-                icon: Icon(on ? Icons.pause_circle_filled : Icons.play_circle_fill),
-                onPressed: widget.onTogglePlay,
-              ),
+          ValueListenableBuilder<bool>(
+            valueListenable: widget.playing,
+            builder: (_, on, __) => IconButton(
+              key: const Key('story_song_play'),
+              tooltip: on ? tr('Pause') : tr('Play'),
+              iconSize: 38,
+              color: Colors.white,
+              icon: Icon(on ? Icons.pause_circle_filled : Icons.play_circle_fill),
+              onPressed: widget.onTogglePlay,
             ),
-        ]),
-        if (t.pills.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Wrap(spacing: 8, runSpacing: 6, children: [
-              for (final p in t.pills)
-                ActionChip(
-                  key: Key('story_song_pill_${p.label}'),
-                  avatar: const Icon(Icons.open_in_new, size: 14),
-                  label: Text(p.label, style: const TextStyle(fontSize: 12)),
-                  onPressed: () => _open(p.url),
-                ),
-            ]),
           ),
+        ]),
         if (t.license.isNotEmpty || t.creditUrl.isNotEmpty || t.licenseUrl.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -267,18 +250,14 @@ Future<void> showStorySongSheet(
   );
 }
 
-/// What a tap on the chip or the sticker does. A track that carries audio opens the song view,
-/// where the play control and the licence line live. A commercial track with no audio at all has
-/// nothing to play, so it opens the provider, the way the site's own link does, instead of showing
-/// a play control that could never play.
+/// What a tap on the chip or the sticker does: the song view, where the play control and the
+/// licence line live. Every track that reaches the viewer carries audio, so there is nothing
+/// else a tap could do.
 Future<void> openStoryMusic(BuildContext context, MusicTrack track, {required VoidCallback onSongView}) async {
-  if (track.playable || track.pills.isEmpty) {
-    onSongView();
-    return;
-  }
-  await openStoryProvider(context, track.pills.first.url);
+  onSongView();
 }
 
+/// The licence and credit line is the one place in the song view that opens a page.
 Future<void> openStoryProvider(BuildContext context, String url) async {
   if (url.isEmpty) return;
   if (StorySongSheet.debugOpen != null) {

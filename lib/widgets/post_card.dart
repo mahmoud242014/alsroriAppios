@@ -528,8 +528,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     ),
             ),
           /* The track the site attached to this post, drawn under the media the way the site
-             draws it: a licensed track plays here, on a tap and never by itself, while a
-             commercial one shows the provider pills that open the song. */
+             draws it: it plays here, on a tap and never by itself. */
           if (MusicTrack.ofItem(post) != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
