@@ -28,12 +28,27 @@ jobs:
       - name: Widget tests (verification form, waiting page refresh)
         run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart
       - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true
+      # One universal APK as well, so there is a single file that installs on any phone
+      # with one tap instead of a zip of three split APKs.
+      - run: flutter build apk --release --dart-define=ADS_LIVE=true
       # The APK has to carry the Firebase config the push registration needs. A build that skipped
       # the google-services plugin installs fine but registers with an empty sender, which OneSignal
       # reports as an invalid Google project number. This prints the answer into the run log, so the
       # artifact itself is the proof and nobody has to download it.
       - name: Verify the Firebase config is inside the built APK
         run: python3 tool/check_apk_firebase.py
+      # Read the identity and the signing certificate straight out of the built files and print
+      # them into the log, so the answer comes from the artifact and not from the config.
+      - name: Read the app id, version and signing certificate out of the built APKs
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          for f in build/app/outputs/flutter-apk/*-release.apk; do
+            echo "=== $f"
+            "$BT/aapt2" dump badging "$f" | sed -n '1p'
+            "$BT/apksigner" verify --print-certs "$f" | sed -n '1,6p'
+            sha256sum "$f"
+          done
       - uses: actions/upload-artifact@v6
         with:
           name: alsrori-android-apks
