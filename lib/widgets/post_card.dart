@@ -322,26 +322,14 @@ class _PostCardState extends ConsumerState<PostCard> {
                   maxWidth:
                       192), /* decode at avatar size, not at the photo's full size */
             ),
-            title: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    post['post_author_name']?.toString() ?? '',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (isTrue(post['post_author_verified']) ||
-                    familyFlagOf(post))
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 4),
-                    child: VerifiedMarks(
-                        verified: isTrue(post['post_author_verified']),
-                        family: familyFlagOf(post),
-                        size: 15,
-                        color: const Color(0xFF1877F2)),
-                  ),
-              ],
+            /* the site's order: the A badge, then the name, then the blue check */
+            title: AuthorLine(
+              name: post['post_author_name']?.toString() ?? '',
+              verified: isTrue(post['post_author_verified']),
+              family: familyFlagOf(post),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              badgeSize: 18,
+              tickSize: 15,
             ),
             trailing: PopupMenuButton<String>(
               key: const Key('post_menu'),

@@ -159,6 +159,61 @@ class FamilyBadge extends StatelessWidget {
   }
 }
 
+/// The author line as the site draws it: the A badge first, then the name, then the blue check
+/// beside it. One widget so the order and the sizes cannot drift between the feed header, the reel
+/// player and the other post headers.
+class AuthorLine extends StatelessWidget {
+  final String name;
+  final bool verified;
+  final bool family;
+  final TextStyle? style;
+
+  /// The site draws the A at 18 px in the feed header and 16 px on the reel player.
+  final double badgeSize;
+  final double tickSize;
+  final Color color;
+  final int maxLines;
+
+  const AuthorLine({
+    super.key,
+    required this.name,
+    this.verified = false,
+    this.family = false,
+    this.style,
+    this.badgeSize = 18,
+    this.tickSize = 15,
+    this.color = const Color(0xFF1877F2),
+    this.maxLines = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: familyBadgesAllowed,
+      builder: (context, allowed, _) {
+        final mark = family && allowed;
+        return Row(mainAxisSize: MainAxisSize.min, children: [
+          if (mark) ...[
+            FamilyBadge(size: badgeSize),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(name,
+                maxLines: maxLines,
+                overflow: TextOverflow.ellipsis,
+                style: style),
+          ),
+          if (verified)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4),
+              child: Icon(Icons.verified, size: tickSize, color: color),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
 /// The marks that follow a name: the family badge first, then the blue tick, never merged into one
 /// glyph. One widget so the order cannot drift between screens, and so the twelve places that draw
 /// a tick today take a one-line change when their payload starts carrying the flag.

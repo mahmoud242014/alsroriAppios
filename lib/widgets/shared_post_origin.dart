@@ -56,27 +56,14 @@ class SharedPostOrigin extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              origin['post_author_name']?.toString() ?? '',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13.5),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (isTrue(origin['post_author_verified']) ||
-                              familyFlagOf(origin))
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 4),
-                              child: VerifiedMarks(
-                                  verified: isTrue(origin['post_author_verified']),
-                                  family: familyFlagOf(origin),
-                                  size: 13,
-                                  color: const Color(0xFF1877F2)),
-                            ),
-                        ],
+                      AuthorLine(
+                        name: origin['post_author_name']?.toString() ?? '',
+                        verified: isTrue(origin['post_author_verified']),
+                        family: familyFlagOf(origin),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 13.5),
+                        badgeSize: 16,
+                        tickSize: 13,
                       ),
                       if (time != null)
                         Text(
