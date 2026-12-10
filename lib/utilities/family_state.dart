@@ -234,11 +234,34 @@ class FamilyClient {
   ///
   /// The site keeps the answer per account and stops asking once it holds one; a "no" was always
   /// sent, a "yes" was not, which is why the question came back for anyone who did not finish the
-  /// ID form. The site's family handler answers `do=yes`; the app's other family routes are
-  /// `feed/family/<action>`, so the yes goes there first and, if that route is not on this build
-  /// of the site, the same answer is sent as an explicit `do` on the route the app already uses.
-  /// Recording a yes twice is harmless, and a failure here never blocks the form.
+  /// ID form.
+  ///
+  /// The route the site confirmed: POST /includes/ajax/users/family.php, form body `do=yes`, the
+  /// member's own session and `X-Requested-With: XMLHttpRequest`, answering {"callback":""}. The
+  /// app's session reaches the site's web layer as the `x-auth-token` cookie, the same way the
+  /// in-app site pages sign in, so that is the cookie this call carries. A login modal or a 302
+  /// means the cookie was not accepted; then the API's own family route is tried, so a build
+  /// against a site that moved the answer keeps working. Recording a yes twice is harmless, and a
+  /// failure here never blocks the form.
   Future<FamilyWriteResult> answerYes() async {
+    final token = ((await getSharedPref('x-auth-token')) ?? '').toString();
+    if (token.isNotEmpty) {
+      try {
+        final res = await http.post(
+          Uri.parse('$apiURL/includes/ajax/users/family.php'),
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Cookie': 'x-auth-token=$token',
+          },
+          body: {'do': 'yes'},
+        ).timeout(const Duration(seconds: 15), onTimeout: () => http.Response('', 0));
+        final body = _decoded(res.body);
+        final callback = (body['callback'] ?? '').toString();
+        if (res.statusCode == 200 && !callback.contains('modal')) {
+          return FamilyWriteResult(true, _message(body, true));
+        }
+      } catch (_) {/* fall through to the API route */}
+    }
     final r = await sendAPIRequest('feed/family/yes', method: 'POST', body: {});
     var code = r['statusCode'];
     var body = r['body'];
