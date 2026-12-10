@@ -23,6 +23,7 @@ import 'post_engagement.dart';
 import 'reaction_strip.dart' show ReactionStripController, reactionFace;
 import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
+import 'music_track.dart';
 import 'family_badge.dart';
 
 /// One newsfeed post: header, text, photos, counts, actions.
@@ -525,6 +526,17 @@ class _PostCardState extends ConsumerState<PostCard> {
                                 color: Colors.white70, size: 56)),
                       ]),
                     ),
+            ),
+          /* The track the site attached to this post, drawn under the media the way the site
+             draws it: a licensed track plays here, on a tap and never by itself, while a
+             commercial one shows the provider pills that open the song. */
+          if (MusicTrack.ofItem(post) != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              child: MusicTrackCard(
+                key: const Key('post_music'),
+                track: MusicTrack.ofItem(post)!,
+              ),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../utilities/functions.dart';
+import 'music_track.dart';
 
 /// The site's structured music object, the same shape on stories and on reels:
 ///
@@ -37,6 +38,17 @@ Map? musicOf(dynamic item) {
     'artist': artist,
     'audio_url': audio,
     'cover_url': cover,
+    /* The provider fields the site stores beside the track: the kind decides whether the card
+       plays or points, links are the pills of a commercial track, and the licence and credit
+       are the line under the title. Passed through untouched so nothing is invented here. */
+    'kind': text(source['kind']).isNotEmpty ? text(source['kind']) : text(source['music_kind']),
+    'provider': text(source['provider']),
+    'ref': text(source['ref']),
+    'duration': source['duration'],
+    'license': first(source['license'], source['music_license']),
+    'license_url': first(source['license_url'], source['music_license_url']),
+    'credit_url': first(source['credit_url'], source['music_credit_url']),
+    'links': source['links'] ?? source['music_pills'],
   };
 }
 
@@ -115,6 +127,12 @@ class _MusicCardState extends State<MusicCard> {
     final label = musicLabel(widget.music);
     final cover = musicCoverUrlOf(widget.music);
     final playable = musicAudioUrlOf(widget.music).isNotEmpty;
+    /* A commercial track has nothing to play here: it is drawn as the card with its provider
+       pills, while a licensed one keeps the compact line it has always had. */
+    final track = MusicTrack.read(widget.music);
+    if (track != null && track.isLink && track.pills.isNotEmpty) {
+      return MusicTrackCard(track: track, onDark: true);
+    }
     return InkWell(
       key: const ValueKey('music_card'),
       onTap: playable ? _toggle : null,
