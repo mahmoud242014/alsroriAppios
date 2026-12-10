@@ -28,6 +28,12 @@ jobs:
       - name: Widget tests (verification form, waiting page refresh)
         run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart
       - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true
+      # The APK has to carry the Firebase config the push registration needs. A build that skipped
+      # the google-services plugin installs fine but registers with an empty sender, which OneSignal
+      # reports as an invalid Google project number. This prints the answer into the run log, so the
+      # artifact itself is the proof and nobody has to download it.
+      - name: Verify the Firebase config is inside the built APK
+        run: python3 tool/check_apk_firebase.py
       - uses: actions/upload-artifact@v6
         with:
           name: alsrori-android-apks
