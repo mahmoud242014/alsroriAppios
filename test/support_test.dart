@@ -116,4 +116,32 @@ void main() {
     expect(posted, 1);
     expect(result, true);
   });
+
+  testWidgets('a ticket the site creates with data null still counts as created', (t) async {
+    /* The site answers a write with status success and may put nothing in data. Reading that as
+       an unknown outcome would tell him the ticket he just opened was not created. */
+    var posted = 0;
+    supportApi = (endpoint, {method = 'GET', body, query}) async {
+      posted++;
+      return {
+        'statusCode': 200,
+        'body': {'status': 'success', 'data': null}
+      };
+    };
+    bool? result;
+    await t.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (c) => TextButton(
+                onPressed: () async => result = await Navigator.of(c).push<bool>(
+                    MaterialPageRoute(builder: (_) => const NewTicketScreen())),
+                child: const Text('go')))));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('ticket_subject')), 'abc');
+    await t.enterText(find.byKey(const Key('ticket_text')), 'long enough text');
+    await t.tap(find.byKey(const Key('ticket_send')));
+    await t.pumpAndSettle();
+    expect(posted, 1);
+    expect(result, true);
+  });
 }
