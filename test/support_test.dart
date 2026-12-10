@@ -32,7 +32,8 @@ void main() {
       if (endpoint == 'feed/support/reply') {
         replyIds.add('${body!['event_id']}|${body['text']}');
         if (mode == 'unknown') return {'statusCode': 500, 'body': {}};
-        if (mode == '400') return {'statusCode': 400, 'body': {'status': 'error', 'message': 'Ticket is closed'}};
+        if (mode == '400') return {'statusCode': 400, 'body': {'status': 'error', 'message': 'التذكرة مغلقة'}};
+        if (mode == 'english') return {'statusCode': 404, 'body': {'status': 'error', 'message': 'Please use the website for the support center'}};
         return ok({'ticket_id': 4, 'reply_id': 10});
       }
       return {'statusCode': 404, 'body': {}};
@@ -69,12 +70,29 @@ void main() {
     mode = '400';
     await t.tap(find.byKey(const Key('reply_send')));
     await t.pumpAndSettle();
-    expect(find.text('Ticket is closed'), findsOneWidget);
+    expect(find.text('التذكرة مغلقة'), findsOneWidget,
+        reason: 'an Arabic message from the site is shown as it is');
     mode = 'ok';
     await t.tap(find.byKey(const Key('reply_send')));
     await t.pumpAndSettle();
     expect(replyIds.length, 4);
     expect(replyIds[3].split('|')[0] == replyIds[2].split('|')[0], isFalse);
+  });
+
+  testWidgets('an English server message never reaches an Arabic screen', (t) async {
+    supportApi = (endpoint, {method = 'GET', body, query}) async => {
+          'statusCode': 404,
+          'body': {
+            'status': 'error',
+            'message': 'Please use the website for the support center'
+          }
+        };
+    await t.pumpWidget(const MaterialApp(home: SupportScreen()));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Please use the website'), findsNothing);
+    expect(find.byKey(const Key('support_error')), findsOneWidget);
+    expect(find.byKey(const Key('support_retry')), findsOneWidget,
+        reason: 'the retry stays, and now it can only repeat a message that is readable');
   });
 
   testWidgets('new ticket: validation, success pops true', (t) async {
