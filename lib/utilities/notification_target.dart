@@ -15,7 +15,11 @@ enum NotifTarget {
   points,
   affiliates,
   adsCampaigns,
-  /// A page on the site itself (market orders, attendees, admin panel, tickets): the app shows
+  /// The support center list, and one ticket thread. The app has native screens for both, so a
+  /// support notification lands there instead of on the site's read-only page.
+  support,
+  ticket,
+  /// A page on the site itself (market orders, attendees, admin panel): the app shows
   /// the site's own read-only page instead of guessing the payload. [NotificationTarget.id]
   /// carries the site path.
   sitePage,
@@ -127,6 +131,12 @@ NotificationTarget resolveNotificationTarget(Map n) {
       if (seg.length >= 2 && seg[1] == 'affiliates') return const NotificationTarget(NotifTarget.affiliates);
       /* any other settings page (market dashboard, verification ...) exists only on the site */
       return _sitePath(seg);
+    case 'support':
+      /* the site's support notification points at /support/tickets/<id>; the list itself is
+         /support. Both have native screens now, so neither goes to the site page. */
+      final tid = seg.length >= 3 && seg[1] == 'tickets' && _numeric(seg[2]) ? seg[2] : '';
+      if (tid.isNotEmpty) return NotificationTarget(NotifTarget.ticket, tid);
+      return const NotificationTarget(NotifTarget.support);
     case 'ads':
       return seg.length == 1 ? const NotificationTarget(NotifTarget.adsCampaigns) : _sitePath(seg);
     case 'events':
