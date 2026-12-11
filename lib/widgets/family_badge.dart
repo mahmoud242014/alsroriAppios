@@ -217,6 +217,27 @@ class AuthorLine extends StatelessWidget {
 /// The marks that follow a name: the family badge first, then the blue tick, never merged into one
 /// glyph. One widget so the order cannot drift between screens, and so the twelve places that draw
 /// a tick today take a one-line change when their payload starts carrying the flag.
+/// What a tap on the badge says, in plain words. One place decides it, so the profile, the
+/// header and any other surface explain the same mark the same way.
+({String title, String body}) badgeExplainer({required bool verified, required bool family}) {
+  if (verified && family) {
+    return (
+      title: 'Verified account',
+      body: 'Al-Sorori has confirmed this is the real account of the person it names, and that they are a member of the Al-Sorori family.'
+    );
+  }
+  if (verified) {
+    return (
+      title: 'Verified account',
+      body: 'Al-Sorori has confirmed this is the real account of the person it names.'
+    );
+  }
+  return (
+    title: 'Al-Sorori family',
+    body: 'This account belongs to a member of the Al-Sorori family whose identity the site has checked.'
+  );
+}
+
 class VerifiedMarks extends StatelessWidget {
   final bool verified;
   final bool family;

@@ -349,3 +349,173 @@ class _NotificationsSettingsScreenState extends State<NotificationsSettingsScree
     );
   }
 }
+
+/// The whole settings screen, editable: the account rows for reference, then the privacy selects,
+/// the privacy switches (which carry the newsletter) and the notification switches, each section
+/// posting to the same endpoint its dedicated screen uses, so the app and the site can never
+/// disagree about what was saved.
+///
+/// The account rows are shown without controls because the site has no route to change them yet.
+/// What they are not is a hand-off: nothing on this screen sends the person to the website.
+class AccountSettingsScreen extends StatefulWidget {
+  const AccountSettingsScreen({super.key});
+
+  @override
+  State<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
+}
+
+class _AccountSettingsScreenState extends State<AccountSettingsScreen> with _SettingsSave {
+  _LoadState _state = _LoadState.loading;
+  Map<String, dynamic> _account = const {};
+  Map<String, String> _sel = {};
+  Map<String, bool> _tog = {};
+  Map<String, bool> _val = {};
+  final Set<String> _dirtyPriv = {};
+  final Set<String> _dirtyNotif = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await debugSettingsReader();
+      if (!mounted) return;
+      if (d == null) return setState(() => _state = _LoadState.failed);
+      if (d['_unavailable'] != null) return setState(() => _state = _LoadState.refused);
+      final p = d['privacy'];
+      final t = d['privacy_toggles'];
+      final n = d['notifications'];
+      if (p is! Map || t is! Map || n is! Map) return setState(() => _state = _LoadState.failed);
+      setState(() {
+        _account = Map<String, dynamic>.from((d['account'] as Map?) ?? const {});
+        _sel = {for (final k in kPrivacySelectKeys) k: (p[k] ?? 'public').toString()};
+        _tog = {for (final k in kPrivacyToggleKeys) k: t[k] == true || t[k] == 1 || t[k] == '1'};
+        _val = {for (final k in kNotificationKeys) k: n[k] == true || n[k] == 1 || n[k] == '1'};
+        _state = _LoadState.ready;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _state = _LoadState.failed);
+    }
+  }
+
+  Future<void> _save() async {
+    final priv = <String, dynamic>{
+      for (final k in _dirtyPriv)
+        if (_sel.containsKey(k)) k: _sel[k] else if (_tog.containsKey(k)) k: _tog[k],
+    };
+    if (priv.isNotEmpty) {
+      await save(
+        endpoint: 'feed/settings/privacy',
+        retry: _save,
+        dirtyBody: priv,
+        apply: (data) {
+          setState(() {
+            for (final k in kPrivacySelectKeys) {
+              if (data[k] != null) _sel[k] = data[k].toString();
+            }
+            for (final k in kPrivacyToggleKeys) {
+              if (data[k] != null) _tog[k] = data[k] == true || data[k] == 1 || data[k] == '1';
+            }
+            _dirtyPriv.clear();
+          });
+        },
+      );
+    }
+    /* the notifications only go once the privacy answer came back clean: a save that was refused
+       or left unconfirmed keeps its edits, and stacking a second write on top would be a second
+       guess at the same screen */
+    if (_dirtyPriv.isEmpty && _dirtyNotif.isNotEmpty) {
+      final notif = <String, dynamic>{for (final k in _dirtyNotif) k: _val[k]};
+      await save(
+        endpoint: 'feed/settings/notifications',
+        retry: _save,
+        dirtyBody: notif,
+        apply: (data) {
+          setState(() {
+            for (final k in kNotificationKeys) {
+              if (data[k] != null) _val[k] = data[k] == true || data[k] == 1 || data[k] == '1';
+            }
+            _dirtyNotif.clear();
+          });
+        },
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = '${_account['user_firstname'] ?? ''} ${_account['user_lastname'] ?? ''}'.trim();
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('My settings'))),
+      body: switch (_state) {
+        _LoadState.loading => const Center(child: CircularProgressIndicator()),
+        _LoadState.refused => Center(
+            child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('Not available for this account')))),
+        _LoadState.failed => Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(tr('Could not load')),
+              TextButton(
+                  key: const Key('settings_load_retry'),
+                  onPressed: () {
+                    setState(() => _state = _LoadState.loading);
+                    _load();
+                  },
+                  child: Text(tr('Retry'))),
+            ])),
+        _LoadState.ready => ListView(padding: const EdgeInsets.only(bottom: 96), children: [
+            if (name.isNotEmpty)
+              ListTile(dense: true, title: Text(tr('Name')), trailing: Text(name)),
+            if (_account['user_name'] != null)
+              ListTile(dense: true, title: Text(tr('Username')), trailing: Text(_account['user_name'].toString())),
+            const Divider(),
+            for (final k in kPrivacySelectKeys)
+              ListTile(
+                key: Key('msel_$k'),
+                title: Text(tr(_privacyLabels[k]!)),
+                trailing: DropdownButton<String>(
+                  key: Key('msel_dd_$k'),
+                  value: _sel[k],
+                  underline: const SizedBox(),
+                  items: [
+                    for (final v in ['public', 'friends', 'me'])
+                      DropdownMenuItem(value: v, child: Text(privacyValueLabel(v)))
+                  ],
+                  onChanged: saving ? null : (v) => setState(() { _sel[k] = v!; _dirtyPriv.add(k); }),
+                ),
+              ),
+            const Divider(),
+            for (final k in kPrivacyToggleKeys)
+              SwitchListTile(
+                key: Key('mtog_$k'),
+                title: Text(tr(_privacyToggleLabels[k]!)),
+                value: _tog[k] ?? false,
+                onChanged: saving ? null : (v) => setState(() { _tog[k] = v; _dirtyPriv.add(k); }),
+              ),
+            const Divider(),
+            for (final k in kNotificationKeys)
+              SwitchListTile(
+                key: Key('mnot_$k'),
+                title: Text(tr(_notifLabels[k]!)),
+                value: _val[k] ?? false,
+                onChanged: saving ? null : (v) => setState(() { _val[k] = v; _dirtyNotif.add(k); }),
+              ),
+          ]),
+      },
+      bottomNavigationBar: _state == _LoadState.ready
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: FilledButton(
+                  key: const Key('my_settings_save'),
+                  onPressed: saving || (_dirtyPriv.isEmpty && _dirtyNotif.isEmpty) ? null : _save,
+                  child: Text(saving ? tr('Saving') : tr('Save')),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}

@@ -468,9 +468,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: Text(tr('Follow')),
       ));
     }
+    /* Compact buttons, so the actions take two or three rows instead of one per line. At the
+       default padding each label claimed a whole row on a narrow phone and pushed the header, the
+       stats and the tabs off the screen. */
+    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
+      child: Theme(
+        data: theme.copyWith(
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: const Size(0, 38),
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: const Size(0, 38),
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ),
+        child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
+      ),
     );
   }
 
@@ -651,11 +675,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       if (isTrue(p['user_verified']) || familyFlagOf(p))
                         Padding(
                           padding: const EdgeInsets.only(left: 6),
-                          child: VerifiedMarks(
-                              verified: isTrue(p['user_verified']),
-                              family: familyFlagOf(p),
-                              size: 20,
-                              color: const Color(0xFF1877F2)),
+                          child: GestureDetector(
+                            key: const ValueKey('profile_badge_tap'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              /* tapping the mark says what it means, instead of leaving him
+                                 to guess what the tick or the A stands for */
+                              final said = badgeExplainer(
+                                  verified: isTrue(p['user_verified']),
+                                  family: familyFlagOf(p));
+                              showDialog<void>(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  key: const ValueKey('profile_badge_dialog'),
+                                  title: Text(tr(said.title)),
+                                  content: Text(tr(said.body)),
+                                  actions: [
+                                    TextButton(
+                                        key: const ValueKey('profile_badge_ok'),
+                                        onPressed: () => Navigator.pop(c),
+                                        child: Text(tr('OK'))),
+                                  ],
+                                ),
+                              );
+                            },
+                            child: VerifiedMarks(
+                                verified: isTrue(p['user_verified']),
+                                family: familyFlagOf(p),
+                                size: 20,
+                                color: const Color(0xFF1877F2)),
+                          ),
                         ),
                       if (_about != null)
                         IconButton(

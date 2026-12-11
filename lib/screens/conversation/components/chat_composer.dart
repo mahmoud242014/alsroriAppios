@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:easy_localization/easy_localization.dart';
 
+import '../../../common/config.dart' as config;
 import '../../../common/themes.dart';
 import '../../../providers/system_provider.dart';
 import '../../../utilities/functions.dart';
@@ -25,6 +27,13 @@ Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
     chatConversationCreate =
     (body) => sendAPIRequest('chat/conversation', method: 'POST', body: body);
+
+/// Debug logging for a chat send. It follows the app's debug flag, and a test can switch it on
+/// to read the line. The line carries what actually goes on the wire: the exact URL, the text's
+/// own length, and the byte length of the body, so a short row on the site can be compared with
+/// what the phone really sent instead of guessed at.
+bool chatSendDebugLog = config.debugEnabled;
+void Function(String line) chatSendDebugSink = (line) => debugPrint(line);
 
 /// How long one send may take before its outcome is treated as unknown.
 Duration chatSendTimeout = const Duration(seconds: 25);
@@ -151,6 +160,26 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
 
   /* After an unknown outcome the same text may already be delivered: sending again can show it twice. */
   /* a rejection body may be missing, a list or HTML-free text: never throw while reporting it */
+  /// First tap on the mic: ask for the mic once, then start. The recorder reports a refusal
+  /// itself, so a tap never ends silently.
+  Future<void> _startRecording() async {
+    await VoiceRecorder().startRecording(
+      context: context,
+      setRecordingState: (v) => setState(() => isRecording = v),
+    );
+  }
+
+  /// Stop and send: the upload happens in the recorder, and the note goes out like any message.
+  Future<void> _finishRecording() async {
+    final response = await VoiceRecorder().stopRecording(
+      context: context,
+      setRecordingState: (v) => setState(() => isRecording = v),
+    );
+    if (response == null) return;
+    setState(() => voiceNoteUrl = response);
+    await sendMessage();
+  }
+
   String _serverMessage(dynamic body) {
     final m = body is Map ? body['message'] : null;
     return m is String && m.trim().isNotEmpty ? m : tr('There is something that went wrong!');
@@ -225,6 +254,13 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       _sending = true;
       _unsure = false;
     });
+    if (chatSendDebugLog) {
+      final wire = jsonEncode(body);
+      chatSendDebugSink(
+          'chat send ➜ ${config.apiBaseURL}/${isNew ? 'chat/conversation' : 'chat/message'}'
+          ' · text ${sentText.runes.length} runes'
+          ' · body ${utf8.encode(wire).length} bytes');
+    }
     Map<String, dynamic> response;
     try {
       response = await (isNew ? chatConversationCreate(body) : chatSendRequest(body)).timeout(chatSendTimeout);
@@ -233,6 +269,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       _giveTextBack(sentText);
       await _outcomeUnknown();
       return;
+    }
+    if (chatSendDebugLog) {
+      chatSendDebugSink('chat send answer ➜ ${response['statusCode']} · ${jsonEncode(response['body'])}');
     }
     if (!mounted) return;
     final code = response['statusCode'];
@@ -568,55 +607,49 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                           ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
                     ),
                   ),
-                /* Voice Note Button */
+                /* One record control, where a chat app puts it: the mic stands in the
+                   send button's place while the box is empty, and during a recording that
+                   same spot becomes cancel, the running timer and send. Nothing else in the
+                   composer records, so two record controls can never be on screen at once. */
                 if (isTrue($system['voice_notes_chat_enabled']) &&
-                    !isTyping &&
-                    imageUrl.isEmpty &&
-                    videoUrl.isEmpty)
-                  Row(
-                    children: [
-                      if (isRecording) ...[
-                        const TimerWidget(),
-                      ],
-                      IconButton(
-                        onPressed: () async {
-                          if (!isRecording) {
-                            await VoiceRecorder().startRecording(
-                              context: context,
-                              setRecordingState: (isRecording) {
-                                setState(() {
-                                  isRecording = isRecording;
-                                });
-                              },
-                            );
-                          } else {
-                            final response =
-                                await VoiceRecorder().stopRecording(
-                              context: context,
-                              setRecordingState: (isRecording) {
-                                setState(() {
-                                  isRecording = isRecording;
-                                });
-                              },
-                            );
-                            if (response != null) {
-                              setState(() {
-                                voiceNoteUrl = response;
-                              });
-                              await sendMessage();
-                            }
-                          }
-                        },
-                        icon: SvgPicture.asset(
-                          "assets/images/icons/chat/mic.svg",
-                          colorFilter: ColorFilter.mode(
-                            isRecording ? Colors.red : xPrimaryColor,
-                            BlendMode.srcIn,
-                          ),
-                        ),
+                    (isRecording ||
+                        (!isTyping &&
+                            imageUrl.isEmpty &&
+                            videoUrl.isEmpty))) ...[
+                  if (isRecording) ...[
+                    IconButton(
+                      key: const Key('chat_record_cancel'),
+                      tooltip: tr('Cancel'),
+                      onPressed: () => VoiceRecorder().cancelRecording(
+                        context: context,
+                        setRecordingState: (v) =>
+                            setState(() => isRecording = v),
                       ),
-                    ],
-                  ),
+                      icon: const Icon(Icons.close, color: Colors.red),
+                    ),
+                    const TimerWidget(),
+                    IconButton(
+                      key: const Key('chat_record_send'),
+                      tooltip: tr('Send'),
+                      onPressed: _finishRecording,
+                      icon: SvgPicture.asset(
+                        "assets/images/icons/chat/send.svg",
+                        colorFilter:
+                            ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
+                      ),
+                    ),
+                  ] else
+                    IconButton(
+                      key: const Key('chat_record'),
+                      tooltip: tr('Record a voice note'),
+                      onPressed: _startRecording,
+                      icon: SvgPicture.asset(
+                        "assets/images/icons/chat/mic.svg",
+                        colorFilter:
+                            ColorFilter.mode(xPrimaryColor, BlendMode.srcIn),
+                      ),
+                    ),
+                ],
               ],
             ),
           ],

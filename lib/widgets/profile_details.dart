@@ -11,6 +11,21 @@ import 'in_app_link.dart';
 /// comes from the site's about route. A section the viewer may not see says "Private" instead of
 /// disappearing; a section that is visible but empty is left out; nothing is invented, so gender
 /// reads as the site's own name, and work and education show no dates because the route has none.
+/// The parts of a row with duplicates dropped, in the order the site gave them.
+///
+/// The about route can return the same string in more than one field, which is how a single job
+/// title arrived three times as "Education". A repeated part is the same fact, so it is shown once.
+String _joinUnique(Iterable<String> parts) {
+  final seen = <String>{};
+  final kept = <String>[];
+  for (final p in parts) {
+    final v = p.trim();
+    if (v.isEmpty || !seen.add(v)) continue;
+    kept.add(v);
+  }
+  return kept.join(' · ');
+}
+
 class ProfileDetails extends StatelessWidget {
   final ProfileAbout about;
   final VoidCallback? onSeeAllFriends;
@@ -60,7 +75,7 @@ class ProfileDetails extends StatelessWidget {
     }
 
     if (v.education && (a.educationMajor.isNotEmpty || a.educationSchool.isNotEmpty || a.educationClass.isNotEmpty)) {
-      final value = [a.educationMajor, a.educationSchool, a.educationClass].where((s) => s.isNotEmpty).join(' · ');
+      final value = _joinUnique([a.educationMajor, a.educationSchool, a.educationClass]);
       rows.add(_row(context, Icons.school_outlined, tr('Education'), value, 'education'));
     } else if (!v.education) {
       rows.add(_row(context, Icons.school_outlined, tr('Education'), tr('Private'), 'education', private: true));

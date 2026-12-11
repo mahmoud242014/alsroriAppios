@@ -121,7 +121,7 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                       itemCount: viewers.length,
                       itemBuilder: (context, index) {
                         final viewer = viewers[index];
-                        final reaction = storyViewerReaction(viewer);
+                        final reactions = storyViewerReactions(viewer);
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundImage: CachedNetworkImageProvider(viewer['user_picture']?.toString() ?? '',
@@ -149,16 +149,19 @@ class _StoryViewersSheetState extends State<_StoryViewersSheet> {
                               ],
                               /* the reaction sits beside the name, where he looked for it, and
                                  only when the row actually carries one */
-                              if (reaction.isNotEmpty) ...[
+                              if (reactions.isNotEmpty) ...[
                                 const SizedBox(width: 6),
-                                Semantics(
-                                  label: reaction.key.isNotEmpty ? reaction.key : reaction.emoji,
-                                  child: reactionFace(reaction.key, 18,
-                                      key: const Key('viewer_reaction'),
-                                      fallback: Text(
-                                          reaction.emoji.isNotEmpty ? reaction.emoji : reaction.key,
-                                          style: const TextStyle(color: Colors.white, fontSize: 15))),
-                                ),
+                                /* every reaction the row carries, beside the name: a person can
+                                   leave more than one, and reactions_list is where they arrive */
+                                for (var ri = 0; ri < reactions.length && ri < 3; ri++)
+                                  Semantics(
+                                    label: reactions[ri].key.isNotEmpty ? reactions[ri].key : reactions[ri].emoji,
+                                    child: reactionFace(reactions[ri].key, 18,
+                                        key: ri == 0 ? const Key('viewer_reaction') : null,
+                                        fallback: Text(
+                                            reactions[ri].emoji.isNotEmpty ? reactions[ri].emoji : reactions[ri].key,
+                                            style: const TextStyle(color: Colors.white, fontSize: 15))),
+                                  ),
                               ],
                             ],
                           ),

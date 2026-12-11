@@ -465,18 +465,28 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     final length = await file.length();
     if (length <= 0) return UploadResult.failed(tr('Video upload failed'));
     /* the whole file straight to storage first: one PUT instead of eight trips through the host.
-       Every failure on this route is silent by design and the host path below takes over. */
+       A failure on this route still falls through to the host path, but the reason is kept: it is
+       the only thing that can explain a slow send or a failed one to the person watching. */
+    String? directNote;
     final direct = composerDirectUploader != null
         ? await composerDirectUploader!(file, item.kind, onProgress)
         : await uploadDirect(
             file: file,
             kind: item.kind,
             onProgress: onProgress,
-            onNote: (note) => logger.w('direct upload skipped: $note'),
+            onNote: (note) {
+              directNote = note;
+              logger.w('direct upload skipped: $note');
+            },
           );
     if (direct != null && direct.isNotEmpty) {
       final poster = await _uploadPoster(file);
       return UploadResult.done(direct, thumb: poster ?? '');
+    }
+    if (directNote != null && mounted) {
+      /* the fast route is out and this file is going the long way: say so while it runs, so a
+         slow upload looks slow rather than broken */
+      setState(() => _uploadNote = tr('Sending through the slower route'));
     }
     try {
       final src = await uploadChunked(
@@ -491,14 +501,21 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     } on UploadCancelled {
       return const UploadResult.cancelled();
     } on String catch (m) {
-      return UploadResult.failed(m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m);
+      return UploadResult.failed(_saidWithRoute(
+          m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m, directNote));
     } catch (e) {
       /* anything that is not the site answering in words: the row says what actually happened */
       final said = describeUploadError(e);
       logger.w('video upload failed: $said');
-      return UploadResult.failed(said);
+      return UploadResult.failed(_saidWithRoute(said, directNote));
     }
   }
+
+  /// What the person sees when a file fails: what happened, and why the fast route was skipped.
+  /// Both halves matter, because "the upload failed" on its own says nothing about which of the two
+  /// routes was running or what the site said when it turned the first one down.
+  String _saidWithRoute(String said, String? note) =>
+      note == null || note.trim().isEmpty ? said : '$said - fast route skipped: ${note.trim()}';
 
   /// One queue item per chosen file. Whatever already finished stays finished, so a retry of one
   /// failed file never re-sends the ones that landed, and a file the person removed drops out.

@@ -300,7 +300,7 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
                 controller: _captionController,
                 style: const TextStyle(color: Colors.white, fontSize: 14),
                 decoration: InputDecoration(
-                  hintText: 'Add a caption…',
+                  hintText: tr('Add a caption…'),
                   hintStyle: const TextStyle(color: Colors.white38),
                   filled: true,
                   fillColor: Colors.white10,
@@ -406,8 +406,12 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
               /* overlays: draggable text and emoji stickers */
               for (final overlay in overlays)
                 Positioned(
-                  left: overlay.position.dx * constraints.maxWidth - 80,
-                  top: overlay.position.dy * constraints.maxHeight - 24,
+                  /* clamped so a sticker or a caption can never be drawn half off the story:
+                     the old arithmetic put anything near the left edge at a negative x */
+                  left: (overlay.position.dx * constraints.maxWidth - 80)
+                      .clamp(0.0, (constraints.maxWidth - 160).clamp(0.0, double.infinity)),
+                  top: (overlay.position.dy * constraints.maxHeight - 24)
+                      .clamp(0.0, (constraints.maxHeight - 48).clamp(0.0, double.infinity)),
                   child: GestureDetector(
                     onPanUpdate: (details) {
                       setState(() {

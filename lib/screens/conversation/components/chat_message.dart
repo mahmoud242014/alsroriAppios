@@ -47,6 +47,9 @@ class ChatMessage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    /* one reader for the message body: the site fills message_decoded, text or neither, and a
+       preview field must never stand in for the message itself */
+    final chatBody = chatMessageText(Map<String, dynamic>.from(message));
     final $system = ref.read(systemProvider);
     final languageCode = Localizations.localeOf(context).languageCode;
     setLocaleMessagesForLocale(languageCode);
@@ -111,7 +114,7 @@ class ChatMessage extends ConsumerWidget {
                               : CrossAxisAlignment.start,
                           children: [
                             // Text Message
-                            if (message['message_decoded'].isNotEmpty)
+                            if (chatBody.isNotEmpty)
                               Container(
                                 // constraints: (message['reactions_total_count'] > 0) ? BoxConstraints(minWidth: 140) : null,
                                 padding: EdgeInsets.symmetric(
@@ -127,7 +130,7 @@ class ChatMessage extends ConsumerWidget {
                                 ),
                                 child: stickerAwareChatMessage(
                                     context,
-                                    message['message_decoded'],
+                                    chatBody,
                                     isCurrentUser,
                                     17),
                               ),
@@ -135,7 +138,7 @@ class ChatMessage extends ConsumerWidget {
                             if (message['image'].isNotEmpty)
                               Container(
                                 margin: EdgeInsets.only(
-                                    top: (message['message_decoded'].isNotEmpty)
+                                    top: (chatBody.isNotEmpty)
                                         ? 5
                                         : 0),
                                 child: GestureDetector(
@@ -178,7 +181,7 @@ class ChatMessage extends ConsumerWidget {
                             if (message['video'].isNotEmpty)
                               Container(
                                 margin: EdgeInsets.only(
-                                    top: (message['message_decoded'].isNotEmpty)
+                                    top: (chatBody.isNotEmpty)
                                         ? 5
                                         : 0),
                                 child: VideoPreview(
@@ -190,7 +193,7 @@ class ChatMessage extends ConsumerWidget {
                             if (message['voice_note'].isNotEmpty)
                               Container(
                                 margin: EdgeInsets.only(
-                                    top: (message['message_decoded'].isNotEmpty)
+                                    top: (chatBody.isNotEmpty)
                                         ? 5
                                         : 0),
                                 child: VoiceNote(
@@ -265,7 +268,7 @@ class ChatMessage extends ConsumerWidget {
                                 message['post'].isNotEmpty)
                               Container(
                                 margin: EdgeInsets.only(
-                                    top: (message['message_decoded'].isNotEmpty)
+                                    top: (chatBody.isNotEmpty)
                                         ? 5
                                         : 0),
                                 child: ProductPreview(

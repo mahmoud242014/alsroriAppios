@@ -166,6 +166,43 @@ void main() {
     expect(writes[0][0], 'feed/settings/notifications');
     expect(writes[0][1], {'email_post_likes': true});
   });
+
+  testWidgets('my settings: a newsletter change saves and survives a reopen', (t) async {
+    var state = settingsFixture();
+    debugSettingsReader = () async => state;
+    debugSettingsWriter = (e, b) async {
+      writes.add([e, b]);
+      state = <String, dynamic>{
+        'privacy': state['privacy'],
+        'privacy_toggles': {...(state['privacy_toggles'] as Map), ...b},
+        'notifications': state['notifications'],
+      };
+      return {'statusCode': 200, 'body': {'status': 'success', 'data': b}};
+    };
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: AccountSettingsScreen()));
+    await t.pumpAndSettle();
+    final toggle = find.byKey(const Key('mtog_user_newsletter_enabled'));
+    await t.scrollUntilVisible(toggle, 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(toggle);
+    await t.pumpAndSettle();
+    final saveBtn = find.byKey(const Key('my_settings_save'));
+    await t.tap(saveBtn);
+    await t.pumpAndSettle();
+    expect(writes.length, 1);
+    expect(writes.first[0], 'feed/settings/privacy');
+    expect((writes.first[1] as Map)['user_newsletter_enabled'], true);
+    /* closing and reopening the screen shows the saved value, not the one it opened with */
+    await t.pumpWidget(const MaterialApp(home: SizedBox()));
+    await t.pumpAndSettle();
+    await t.pumpWidget(const MaterialApp(home: AccountSettingsScreen()));
+    await t.pumpAndSettle();
+    final again = find.byKey(const Key('mtog_user_newsletter_enabled'));
+    await t.scrollUntilVisible(again, 300, scrollable: find.byType(Scrollable).first);
+    expect(t.widget<SwitchListTile>(again).value, true);
+  });
 }
 
 final _origReader = debugSettingsReader;

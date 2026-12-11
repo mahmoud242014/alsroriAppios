@@ -174,8 +174,10 @@ Locale? startLocaleForCountry(AppCountry? country) {
   return null;
 }
 
-/// The language the app should start in on this phone, before anyone picks one.
+/// The language the app starts in, before anyone picks one: Arabic, the same as the site.
 ///
-/// This stays on the phone's own region rather than the zone: it is about the language
-/// he reads, and an English phone in Cairo should not be handed an Arabic app.
-Locale? startLocaleForDevice() => startLocaleForCountry(deviceRegionCountry());
+/// The phone's language and region no longer decide this. The site he runs is Arabic, the people
+/// reading it are Arabic, and an app that opened in English on an Arabic phone read as broken.
+/// A language the person picks in the app's own settings still wins, because this only supplies
+/// the value used when no choice has been made yet.
+Locale? startLocaleForDevice() => const Locale('ar', 'SA');

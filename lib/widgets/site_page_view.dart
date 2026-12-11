@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,8 @@ class SitePageScreen extends StatefulWidget {
 class _SitePageScreenState extends State<SitePageScreen> {
   WebViewController? _c;
   int _progress = 0;
+  String? _problem;
+  Timer? _watchdog;
 
   @override
   void initState() {
@@ -86,14 +89,38 @@ class _SitePageScreenState extends State<SitePageScreen> {
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setNavigationDelegate(NavigationDelegate(
-          onProgress: (p) => mounted ? setState(() => _progress = p) : null,
+          onProgress: (p) {
+            if (!mounted) return;
+            setState(() => _progress = p);
+            if (p >= 100) _watchdog?.cancel();
+          },
+          onWebResourceError: (e) {
+            /* the page never arrived: say so instead of leaving the bar moving forever */
+            if (!mounted || e.isForMainFrame != true) return;
+            setState(() => _problem = e.description.isEmpty
+                ? tr('The site did not answer.')
+                : '${tr('The site did not answer.')} (${e.description})');
+          },
           onNavigationRequest: (r) => isSiteTarget(r.url) ? NavigationDecision.navigate : NavigationDecision.prevent,
         ));
       await c.loadRequest(Uri.parse(widget.url), headers: token.isEmpty ? const {} : {'x-auth-token': token});
       if (mounted) setState(() => _c = c);
+      /* A page that never reaches 100 is the failure he actually sees: the site's own splash sits
+         there and the bar creeps forever. After this long, stop pretending and offer a retry. */
+      _watchdog?.cancel();
+      _watchdog = Timer(const Duration(seconds: 25), () {
+        if (!mounted || _progress >= 100) return;
+        setState(() => _problem = tr('The site did not finish loading this page.'));
+      });
     } catch (_) {
       if (mounted) setState(() => _c = null);
     }
+  }
+
+  @override
+  void dispose() {
+    _watchdog?.cancel();
+    super.dispose();
   }
 
   @override
@@ -113,11 +140,33 @@ class _SitePageScreenState extends State<SitePageScreen> {
                 child: LinearProgressIndicator(value: _progress / 100))
             : null,
       ),
-      body: _c == null
+      body: _problem != null
           ? Center(
-              key: const ValueKey('site-page-unavailable'),
-              child: Text(tr('This page cannot be shown here.')))
-          : WebViewWidget(controller: _c!),
+              key: const ValueKey('site-page-problem'),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_problem!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const ValueKey('site-page-retry'),
+                    onPressed: () {
+                      setState(() {
+                        _problem = null;
+                        _progress = 0;
+                        _c = null;
+                      });
+                      _open();
+                    },
+                    child: Text(tr('Try again')),
+                  ),
+                ]),
+              ))
+          : _c == null
+              ? Center(
+                  key: const ValueKey('site-page-unavailable'),
+                  child: Text(tr('This page cannot be shown here.')))
+              : WebViewWidget(controller: _c!),
     );
   }
 }

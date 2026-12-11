@@ -82,7 +82,15 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
       if (r['statusCode'] != 200) throw Exception('status');
       final data = List<dynamic>.from(r['body']?['data'] ?? []);
       tab.rows.addAll(data.whereType<Map>().map((e) => Map.from(e)));
-      tab.more = r['body']?['has_more'] == true && data.isNotEmpty;
+      /* The site pages this list ten at a time and offset is the page index it multiplies by ten,
+         so the next request asks for the next page, never for the number of rows already held.
+         has_more is honoured when the server sends it, and when it does not a full page means
+         there may be more: the old code stopped at the first page whenever has_more was absent,
+         which left everyone past the tenth reaction invisible while the count still included them. */
+      final hasMore = r['body']?['has_more'];
+      /* A page that brings nobody new is the end of the list, whatever the flags say: without
+         that guard a server that keeps answering the same page is asked for ever. */
+      tab.more = data.isNotEmpty && (hasMore == null ? data.length >= 10 : hasMore == true);
       tab.offset += 1;
     } catch (_) {
       if (gen == tab.gen) tab.error = true;

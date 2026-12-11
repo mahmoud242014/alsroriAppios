@@ -16,11 +16,17 @@ import 'family_badge.dart';
 /// first (mobile data), original last.
 String? pickVideoSource(dynamic media) {
   if (media is! Map) return null;
+  /* The site nests these under the post's reel (or video) map and offers every rendition it
+     made: a post with only a 1080p or a 4K master used to come back with nothing playable,
+     which the player can only draw as a black frame. source is last, never required. */
   for (final k in [
     'source_720p',
     'source_480p',
     'source_360p',
     'source_240p',
+    'source_1080p',
+    'source_1440p',
+    'source_2160p',
     'source'
   ]) {
     final v = media[k]?.toString() ?? '';
@@ -38,7 +44,8 @@ List<String> pickVideoSources(dynamic media) {
      (a story item's src, a post's video url). A payload that only carries one of those used to
      come back empty, which the player can only read as "nothing to play". */
   for (final k in [
-    'source_720p', 'source_480p', 'source_360p', 'source_240p', 'source',
+    'source_720p', 'source_480p', 'source_360p', 'source_240p',
+    'source_1080p', 'source_1440p', 'source_2160p', 'source',
     'video_url', 'video', 'url', 'file', 'path', 'src'
   ]) {
     final u = videoUri(media[k]?.toString());

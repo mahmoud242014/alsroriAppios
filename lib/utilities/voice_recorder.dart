@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -26,30 +28,40 @@ class VoiceRecorder {
     required Function(bool isRecording) setRecordingState,
   }) async {
     if (_isRecording) return;
-    if (await requestMicPermission()) {
-      if (await _recorder.hasPermission()) {
-        try {
-          final directory = await getTemporaryDirectory();
-          _fileName = '${DateTime.now().millisecondsSinceEpoch}.m4a';
-          _recordPath = '${directory.path}/$_fileName';
-          _isRecording = true;
-          setRecordingState(true);
-          await _recorder.start(const RecordConfig(), path: _recordPath!);
-        } catch (e) {
-          _isRecording = false;
-          setRecordingState(false);
-          ScaffoldMessenger.of(context)
-            ..removeCurrentSnackBar()
-            ..showSnackBar(
-              snackBarError(tr('Failed to start recording')),
-            );
-        }
-      }
-    } else {
+
+    /* Two separate checks guard the mic: the app's own permission plugin and the recorder's.
+       The old code asked the app first and then the recorder, and when the second answer was
+       no it fell out of the function with no recording and no message at all, which is exactly
+       "the recording does nothing after I allow it". Ask the recorder first (it raises the
+       system dialog itself), fall back to the app's request, and never leave the tap silent. */
+    var allowed = await _recorder.hasPermission();
+    if (!allowed) {
+      final requested = await requestMicPermission();
+      if (requested) allowed = await _recorder.hasPermission();
+    }
+    if (!allowed) {
       ScaffoldMessenger.of(context)
         ..removeCurrentSnackBar()
         ..showSnackBar(
           snackBarError(tr('Microphone permission not granted')),
+        );
+      return;
+    }
+
+    try {
+      final directory = await getTemporaryDirectory();
+      _fileName = '${DateTime.now().millisecondsSinceEpoch}.m4a';
+      _recordPath = '${directory.path}/$_fileName';
+      await _recorder.start(const RecordConfig(), path: _recordPath!);
+      _isRecording = true;
+      setRecordingState(true);
+    } catch (e) {
+      _isRecording = false;
+      setRecordingState(false);
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(
+          snackBarError(tr('Failed to start recording')),
         );
     }
   }
@@ -94,6 +106,30 @@ class VoiceRecorder {
         );
     }
     return null;
+  }
+
+  /// Stops a recording and throws it away: nothing is uploaded and nothing is sent.
+  Future<void> cancelRecording({
+    required BuildContext context,
+    required Function(bool isRecording) setRecordingState,
+  }) async {
+    if (!_isRecording) return;
+    try {
+      await _recorder.stop();
+    } catch (_) {
+      /* the recorder may already have stopped itself; the file is discarded either way */
+    }
+    final path = _recordPath;
+    _isRecording = false;
+    _recordPath = null;
+    _fileName = null;
+    setRecordingState(false);
+    if (path != null) {
+      try {
+        final f = File(path);
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
   }
 
   Future<void> dispose() async {

@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
+import '../feed/market_orders_screens.dart';
+
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -16,11 +18,11 @@ import '../../utilities/functions.dart';
 import '../../utilities/push/push_registration.dart';
 import '../../utilities/push/push_service.dart';
 import '../../widgets/account_switcher.dart';
-import '../../widgets/site_page_view.dart' show openSitePage;
 import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
 import '../feed/account_overview_screens.dart';
 import 'settings_edit_screens.dart';
+import 'account_security_screen.dart';
 import '../feed/friends_screen.dart';
 import '../feed/videos_screen.dart';
 import '../feed/directory_screen.dart';
@@ -295,7 +297,8 @@ class _BodyState extends ConsumerState<_Body> {
               ], key: 'group_sections'),
             if (_sections.isNotEmpty) const SizedBox(height: 10),
             group(Icons.settings_outlined, tr('Settings & privacy'), [
-              row(Icons.tune_outlined, tr('My settings'), () => _push(const MySettingsScreen())),
+              row(Icons.tune_outlined, tr('My settings'), () => _push(const AccountSettingsScreen())),
+              row(Icons.manage_accounts_outlined, tr('Account and security'), () => _push(const AccountSecurityScreen()), key: 'row_account_security'),
               row(Icons.lock_outline, tr('Privacy'), () => _push(const PrivacySettingsScreen()), key: 'row_privacy'),
               row(Icons.notifications_outlined, tr('Notifications'), () => _push(const NotificationsSettingsScreen()), key: 'row_notifications'),
               const _NotificationPermissionRow(),
@@ -328,9 +331,9 @@ class _BodyState extends ConsumerState<_Body> {
               row(Icons.campaign_outlined, tr('My ad campaigns'), () => _push(const MyCampaignsScreen())),
               row(Icons.account_balance_wallet_outlined, tr('Wallet & points'), () => _push(const WalletScreen())),
               // the marketplace has no JSON route yet, so its own site page is shown read-only
-              row(Icons.receipt_long_outlined, tr('My orders'), () => openSitePage(context, 'market/orders', title: tr('My orders')),
+              row(Icons.receipt_long_outlined, tr('My orders'), () => _push(const MyOrdersScreen()),
                   key: 'row_market_orders'),
-              row(Icons.storefront_outlined, tr('My sales'), () => openSitePage(context, 'market/sales', title: tr('My sales')),
+              row(Icons.storefront_outlined, tr('My sales'), () => _push(const MySalesScreen()),
                   key: 'row_market_sales'),
             ], key: 'group_ads'),
             if (ref.watch(moneyStatusProvider).value?.supportCenter ?? false) ...[

@@ -55,3 +55,41 @@ StoryViewerReaction storyViewerReaction(dynamic row) {
   if (key.isEmpty && emoji.isEmpty) return StoryViewerReaction.none;
   return StoryViewerReaction(key, emoji);
 }
+
+/// Every reaction a viewer row carries, in the order the site lists them.
+///
+/// A row can hold more than one: `reactions_list` is the site's own array, and `reactions_count`
+/// says how many it holds. Older rows only carry the single `reaction_key` / `reaction_emoji`
+/// pair, and those still work. An empty or unreadable list falls back to the single pair rather
+/// than hiding a reaction the row does carry.
+List<StoryViewerReaction> storyViewerReactions(dynamic row) {
+  if (row is! Map) return const [];
+  final out = <StoryViewerReaction>[];
+  final list = row['reactions_list'];
+  if (list is List) {
+    for (final item in list) {
+      if (item is Map) {
+        final key = decodeHtmlEntities((item['key'] ?? item['name'] ?? item['reaction_key'] ?? '').toString()).trim();
+        final emoji = decodeHtmlEntities((item['emoji'] ?? item['reaction_emoji'] ?? '').toString()).trim();
+        if (key.isNotEmpty || emoji.isNotEmpty) out.add(StoryViewerReaction(key, emoji));
+      } else {
+        final named = decodeHtmlEntities('$item').trim();
+        if (named.isNotEmpty) out.add(StoryViewerReaction(named, ''));
+      }
+    }
+  }
+  if (out.isEmpty) {
+    final one = storyViewerReaction(row);
+    if (one.isNotEmpty) out.add(one);
+  }
+  return out;
+}
+
+/// How many reactions the site says the row holds, when it says. Null when it does not.
+int? storyViewerReactionCount(dynamic row) {
+  if (row is! Map) return null;
+  final v = row['reactions_count'];
+  if (v is int) return v;
+  final parsed = int.tryParse((v ?? '').toString().trim());
+  return parsed;
+}

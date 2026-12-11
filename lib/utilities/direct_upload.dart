@@ -27,8 +27,18 @@ typedef DirectPut = Future<void> Function(
 });
 
 /// Where the site's own endpoints live, so a test can answer them without a network.
+///
+/// Form-encoded, not JSON: the site's JSON parser skips every URL containing "data/upload", so a
+/// JSON body arrives as an empty $_POST and mint answers 400 "The file type is not valid or not
+/// supported". X-Requested-With is what makes the route answer JSON at all instead of an HTML page.
 Future<Map<String, dynamic>> Function(String endpoint, Map<String, String> body) directCall =
-    (endpoint, body) => sendAPIRequest(endpoint, method: 'POST', body: body);
+    (endpoint, body) => sendAPIRequest(
+          endpoint,
+          method: 'POST',
+          body: body,
+          form: true,
+          headers: const {'X-Requested-With': 'XMLHttpRequest'},
+        );
 
 /// A plain PUT of the file's own bytes. Both headers are part of what the site signed, so both go
 /// on every request: R2 answers 403 when either is missing, even with a valid URL.

@@ -6,6 +6,7 @@ import 'ad_campaign_screens.dart' show setWalletCaps;
 import 'money_gifts.dart' show MoneyStatus, moneyStatusProvider;
 import 'wallet_actions.dart';
 import 'wallet_overview.dart';
+import 'wallet_summary_screen.dart' show WalletSummary, WalletLine;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
@@ -477,6 +478,23 @@ final walletProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) as
   return d;
 });
 
+/// The wallet's own numbers (balances, points value, withdraw limits) from GET wallet/summary.
+final walletSummaryProvider = FutureProvider.autoDispose<WalletSummary>((ref) async {
+  final r = await sendAPIRequest('wallet/summary');
+  if (r['statusCode'] != 200) throw 'error';
+  return WalletSummary.from(r);
+});
+
+/// The wallet's requests, newest first, from GET wallet/payments. It carries each request's
+/// type, which the old history rows did not.
+final walletPaymentsProvider = FutureProvider.autoDispose.family<List<Map>, String>((ref, type) async {
+  final r = await sendAPIRequest('wallet/payments', queryParameters: {'type': type});
+  if (r['statusCode'] != 200) throw 'error';
+  final body = r['body'] is Map ? Map<String, dynamic>.from(r['body'] as Map) : <String, dynamic>{};
+  final data = body['data'];
+  return data is List ? data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map>[];
+});
+
 /// Known wallet/points entry kinds get a label; anything else is shown as the site sends it.
 String _walletKind(String k) {
   const known = {'tip': 'Tip', 'recharge': 'Recharge', 'post': 'Post', 'comment': 'Comment', 'reaction': 'Reaction', 'withdraw': 'Withdraw', 'transfer': 'Transfer', 'user': 'Transfer', 'package': 'Package', 'chat': 'Chat payment', 'call': 'Call payment'};
@@ -503,12 +521,43 @@ class WalletTab extends ConsumerWidget {
         ]),
         data: (d) {
           final tx = (d['transactions'] as List?) ?? const [];
+          final summary = ref.watch(walletSummaryProvider);
+          final payRows = ref.watch(walletPaymentsProvider('wallet')).value ?? const <Map>[];
                     return ListView(padding: const EdgeInsets.all(16), children: [
             if (isTrue(d['wallet_enabled'])) ...[
+              /* balances and the points value come from wallet/summary; if that read fails the
+                 site's own balance line still stands, so the screen never shows a blank wallet */
               Card(
-                child: ListTile(
-                  title: Text(tr('Wallet balance')),
-                  trailing: Text(_s(d['balance_formatted']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final line in (summary.value?.balances ?? const <WalletLine>[]))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          Flexible(child: Text(tr(line.label))),
+                          Text(line.value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800), textDirection: ui.TextDirection.ltr),
+                        ]),
+                      ),
+                    if ((summary.value?.balances ?? const []).isEmpty)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('Wallet balance')),
+                        trailing: Text(_s(d['balance_formatted']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                      ),
+                    if ((summary.value?.points ?? '').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          Flexible(child: Text(tr('Points'))),
+                          Text(
+                              '${summary.value!.points}'
+                              '${(summary.value!.pointsValue).isEmpty ? '' : ' · ${tr('Worth')} ${summary.value!.pointsValue} ${summary.value!.currency}'}',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              textDirection: ui.TextDirection.ltr),
+                        ]),
+                      ),
+                  ]),
                 ),
               ),
               const SizedBox(height: 8),
@@ -516,6 +565,25 @@ class WalletTab extends ConsumerWidget {
               const SizedBox(height: 8),
               WalletActions(data: d, onChanged: () => ref.invalidate(walletProvider), transfersAppEnabled: money.transfers),
               const SizedBox(height: 8),
+              /* the new list carries each request's type, so it replaces the old rows; the old
+                 rows are kept only as the fallback when the payments read brings nothing */
+              for (final p in payRows)
+                ListTile(
+                  key: ValueKey('wallet_payment_${_s(p['id'] ?? p['payment_id'])}'),
+                  title: Text(_walletKind(_s(p['type'] ?? p['payment_type'])),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (_s(p['status']).isNotEmpty) Text(_s(p['status']), style: const TextStyle(fontSize: 13)),
+                    Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(walletLocalTime(_s(p['date'] ?? p['insert_time'])),
+                            style: const TextStyle(fontSize: 13), textDirection: ui.TextDirection.ltr)),
+                  ]),
+                  trailing: Text(
+                      _s(p['amount_formatted']).isEmpty ? _s(p['amount']) : _s(p['amount_formatted']),
+                      textDirection: ui.TextDirection.ltr),
+                ),
+              if (payRows.isEmpty)
               for (final t in tx.cast<Map>())
                 ListTile(
                   title: Text(_s(t['node_type']).isEmpty ? _s(t['package_name']) : _walletKind(_s(t['node_type'])), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),

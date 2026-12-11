@@ -928,7 +928,13 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final post = widget.post;
     final c = _c;
-    final ready = c != null && c.value.isInitialized;
+    /* a controller can report initialised before it has a frame size; a zero-sized video is
+       drawn as nothing at all, which is the black box he sees on the first moment of a reel.
+       Until there is a real size the poster (or the placeholder) stands in for it. */
+    final ready = c != null &&
+        c.value.isInitialized &&
+        c.value.size.width > 0 &&
+        c.value.size.height > 0;
     final thumb = (postMedia(post)?['thumbnail'] ?? '').toString();
     final text = (post['text_plain'] ?? '').toString();
     final author = (post['post_author_name'] ?? '').toString();
@@ -1134,11 +1140,24 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               ]),
         ),
       ),
-      /* action rail */
+      /* action rail. Landscape leaves only a few hundred pixels of height, and the fixed
+         bottom offset used to push this column up past the top edge: the buttons floated into
+         the middle of the screen and the top ones were clipped. When the height is tight the
+         rail is anchored between the top row and the progress bar and scaled down to the room
+         that is left, so it sits where it belongs and no button is ever lost. */
       Positioned(
-        right: 10,
-        bottom: 40 + MediaQuery.paddingOf(context).bottom,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        right: _compactRail(context) ? 6 : 10,
+        /* the author row owns the top of the frame: in landscape the rail starts below it
+           (its height plus the safe area) so the two never sit on top of each other */
+        top: _compactRail(context)
+            ? MediaQuery.paddingOf(context).top + 76
+            : null,
+        bottom: _compactRail(context)
+            ? MediaQuery.paddingOf(context).bottom + 12
+            : 40 + MediaQuery.paddingOf(context).bottom,
+        child: _RailFit(
+            compact: _compactRail(context),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
           _rail(_reacted ? Icons.thumb_up : Icons.thumb_up_outlined, '$_count',
               _toggleLike,
               color: _reacted ? const Color(0xFF1877F2) : Colors.white,
@@ -1171,7 +1190,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
           _rail(widget.muted ? Icons.volume_off : Icons.volume_up, '',
               widget.onToggleMute,
               key: const ValueKey('reel-mute')),
-        ]),
+        ])),
       ),
       if (ready)
         Positioned(
@@ -1206,4 +1225,23 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         ),
     ]);
   }
+}
+
+/// True when the screen is too short for the reel's action rail to sit at a fixed bottom offset.
+bool _compactRail(BuildContext context) => MediaQuery.sizeOf(context).height < 560;
+
+/// Scales a reel overlay down to the space it has instead of letting it overflow the frame.
+class _RailFit extends StatelessWidget {
+  const _RailFit({required this.compact, required this.child});
+  final bool compact;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => compact
+      ? FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: child,
+        )
+      : child;
 }

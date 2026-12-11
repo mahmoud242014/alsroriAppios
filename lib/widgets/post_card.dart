@@ -612,29 +612,44 @@ class _PostCardState extends ConsumerState<PostCard> {
                 child: TextButton.icon(
                   key: const Key('post_review_button'),
                   onPressed: () => _openReview(context),
+                  /* four actions share one row on a narrow phone: no side padding to speak of,
+                     and a label that stays on one line instead of wrapping a letter at a time */
                   style: TextButton.styleFrom(
-                      foregroundColor: Colors.grey.shade600),
+                      foregroundColor: Colors.grey.shade600,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: const Icon(Icons.rate_review_outlined, size: 20),
                   /* the site's own word for this action, not the wallet/tips "Review" */
-                  label: Text(tr('Rate')),
+                  label: Text(tr('Rate'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
                 ),
               ),
               Expanded(
                 child: TextButton.icon(
                   onPressed: () => _showComments(context, ref),
+                  /* four actions share one row on a narrow phone: no side padding to speak of,
+                     and a label that stays on one line instead of wrapping a letter at a time */
                   style: TextButton.styleFrom(
-                      foregroundColor: Colors.grey.shade600),
+                      foregroundColor: Colors.grey.shade600,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: const Icon(Icons.mode_comment_outlined, size: 20),
-                  label: Text(tr('Comment')),
+                  label: Text(tr('Comment'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
                 ),
               ),
               Expanded(
                 child: TextButton.icon(
                   onPressed: _shareBusy ? null : () => _sharePost(context, ref),
+                  /* four actions share one row on a narrow phone: no side padding to speak of,
+                     and a label that stays on one line instead of wrapping a letter at a time */
                   style: TextButton.styleFrom(
-                      foregroundColor: Colors.grey.shade600),
+                      foregroundColor: Colors.grey.shade600,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: const Icon(Icons.share_outlined, size: 20),
-                  label: Text(tr('Share')),
+                  label: Text(tr('Share'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
                 ),
               ),
             ],

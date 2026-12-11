@@ -38,9 +38,47 @@ import 'push/push_service.dart';
 
 // decodeHtmlEntities
 final HtmlUnescape _htmlUnescape = HtmlUnescape();
+
+/// The site stores text HTML-escaped, and some of it has been escaped twice on the way (a bio that
+/// reads "I&amp;#039;m" is "I&#039;m" escaped once more). One pass leaves the second layer visible, so
+/// this decodes until the text stops changing, with a hard stop so a string that cannot settle
+/// never loops. Decoding only ever produces text: the result is never parsed as markup here, and
+/// every caller shows it in a plain Text.
 String decodeHtmlEntities(String? text) {
   if (text == null || text.isEmpty) return text ?? '';
-  return _htmlUnescape.convert(text).toString();
+  var out = text;
+  for (var i = 0; i < 3; i++) {
+    final next = _htmlUnescape.convert(out).toString();
+    if (next == out) break;
+    out = next;
+  }
+  return out;
+}
+
+/// The text of one chat message, from whichever field the site actually filled.
+///
+/// Some answers carry `message_decoded`, others only `text`, and a preview field can hold a
+/// shortened copy of the body. Reading every candidate and keeping the longest one means a
+/// shortened preview can never stand in for the message, and a field that is missing or is not a
+/// string can never render as a single letter. Entities are decoded here so a message shows the
+/// same way it does everywhere else in the app.
+String chatMessageText(Map message) {
+  var best = '';
+  for (final key in const ['message_decoded', 'text', 'message']) {
+    final v = message[key];
+    String s;
+    if (v is String) {
+      s = v;
+    } else if (v is List) {
+      s = v.whereType<String>().join();
+    } else {
+      continue;
+    }
+    if (s.isEmpty) continue;
+    final decoded = decodeHtmlEntities(s);
+    if (decoded.length > best.length) best = decoded;
+  }
+  return best;
 }
 
 // Logger
@@ -179,6 +217,9 @@ Future<Map<String, dynamic>> sendAPIRequest(
   bool isAuth = true,
   Map<String, String>? headers,
   Map<String, dynamic>? body,
+  /// Send the body as application/x-www-form-urlencoded instead of JSON. The site's upload routes
+  /// read $_POST and ignore a JSON body outright, so anything posting to them needs this.
+  bool form = false,
   Map<String, dynamic>? queryParameters,
   List<String>? files,
   /// Bytes handed to the connection so far, and the request's total: the upload bar's source.
@@ -207,9 +248,10 @@ Future<Map<String, dynamic>> sendAPIRequest(
         uri,
         headers: {
           ...initHeaders,
+          if (form) 'Content-Type': 'application/x-www-form-urlencoded',
           ...?headers,
         },
-        body: jsonEncode(body),
+        body: form ? (body ?? const <String, String>{}) : jsonEncode(body),
       );
       break;
 
