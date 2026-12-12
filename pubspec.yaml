@@ -74,6 +74,7 @@ dependencies:
   crop_your_image: ^2.0.1
   flutter_background_service: ^5.1.0
   flutter_image_compress: ^2.5.1
+  agora_rtc_engine: ^6.6.4
 
 dependency_overrides:
   intl: ^0.20.2
