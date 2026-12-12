@@ -468,9 +468,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: Text(tr('Follow')),
       ));
     }
-    /* Compact buttons, so the actions take two or three rows instead of one per line. At the
-       default padding each label claimed a whole row on a narrow phone and pushed the header, the
-       stats and the tabs off the screen. */
+    /* One row that scrolls sideways. They used to wrap, and with six or seven of them that was
+       two or three rows of buttons pushing the name, the details and the tabs down the screen. */
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -493,7 +492,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
         ),
-        child: Wrap(spacing: 8, runSpacing: 8, children: buttons),
+        child: SingleChildScrollView(
+          key: const ValueKey('profile-actions-row'),
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (var i = 0; i < buttons.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              buttons[i],
+            ],
+          ]),
+        ),
       ),
     );
   }
@@ -668,6 +676,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       Flexible(
                         child: Text(
                           (p['user_fullname'] ?? '').toString(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               fontSize: 22, fontWeight: FontWeight.bold),
                         ),
@@ -735,6 +745,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
                   ),
                 ),
+                /* the username gets its own line under the name: crammed beside it, a long name and
+                   a long handle read as one run of text */
+                if ('${p['user_name'] ?? ''}'.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 16, top: 2),
+                    child: Text(
+                      '@${p['user_name']}',
+                      key: const ValueKey('profile_username'),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
                 if (bio.isNotEmpty)
                   Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
