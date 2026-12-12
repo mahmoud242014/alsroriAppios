@@ -10,6 +10,8 @@ import '../utilities/ad_billing.dart';
 import '../utilities/reel_midroll.dart';
 import 'ad_card.dart' show openAdTarget, adCta;
 import 'ad_video.dart';
+import 'post_engagement.dart'
+    show apiReactOutcome, postStateReader, ReactOutcome, readReactionTruth, sharePostFlow, showCommentsSheet;
 
 /// Facebook-style in-stream ad for one reel page (M46). Driven by the reel's
 /// own controller value: a 3s "ad in N" pill leads up to the trigger, then the
@@ -62,7 +64,17 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
   Timer? _bannerTimer;
   late final int _trigger;
 
+  /* A reel ad promoted from a real post carries that post's own likes, comments and share, so the
+     rail shows the post's real numbers. A plain campaign creative carries none of that, and the
+     rail is not drawn at all rather than showing invented zeros. */
+  int _likes = 0;
+  int _comments = 0;
+  bool _iLike = false;
+  bool _reactBusy = false;
+
   String get _campaignId => (widget.ad['campaign_id'] ?? '').toString();
+
+  int get _postId => (widget.ad['post_id'] as num?)?.toInt() ?? 0;
 
   @override
   void initState() {
@@ -97,6 +109,7 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
     setState(() => _phase = MidrollPhase.ad);
     widget.onAdStarted?.call();
     widget.onReelPause();
+    _loadEngagement();
     if (!_impressionSent && widget.placement != null && _campaignId.isNotEmpty) {
       _impressionSent = true;
       billAdImpression(campaignId: _campaignId, placement: widget.placement!, eventId: newAdEventId());
@@ -121,6 +134,122 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
   }
 
   bool get _skippable => _adElapsed >= widget.config.skipAfterEffective;
+
+  /// The promoted post's own numbers, read when the ad phase starts. A campaign with no post
+  /// behind it reads nothing and draws nothing.
+  Future<void> _loadEngagement() async {
+    final id = _postId;
+    if (id <= 0) return;
+    Map<String, dynamic>? p;
+    try {
+      p = await postStateReader('$id');
+    } catch (_) {
+      p = null;
+    }
+    if (!mounted || p == null) return;
+    setState(() {
+      _likes = int.tryParse('${p!['reactions_total_count'] ?? 0}') ?? 0;
+      _comments = int.tryParse('${p['comments'] ?? 0}') ?? 0;
+      _iLike = p['i_react'] == true;
+    });
+  }
+
+  Future<void> _toggleLike() async {
+    final id = _postId;
+    if (id <= 0 || _reactBusy) return;
+    final was = _iLike;
+    setState(() {
+      _reactBusy = true;
+      _iLike = !was;
+      _likes = _likes + (was ? -1 : 1);
+      if (_likes < 0) _likes = 0;
+    });
+    final outcome = await apiReactOutcome('$id', remove: was);
+    if (!mounted) return;
+    /* an unknown outcome means the server may or may not hold it: read the truth instead of guessing */
+    if (outcome == ReactOutcome.unknown) {
+      final truth = await readReactionTruth('$id');
+      if (!mounted) return;
+      if (truth != null) {
+        setState(() {
+          _iLike = truth.reacted;
+          _likes = truth.count;
+        });
+      }
+    }
+    if (mounted) setState(() => _reactBusy = false);
+  }
+
+  Future<void> _openComments() async {
+    final id = _postId;
+    if (id <= 0) return;
+    /* the sheet is modal and does not return a future, so the count is refreshed from the sheet's own
+       posted callback rather than from a timer */
+    showCommentsSheet(context, '$id', totalComments: _comments, onPosted: _loadEngagement);
+  }
+
+  Future<void> _share() async {
+    final id = _postId;
+    if (id <= 0) return;
+    await sharePostFlow(context, '$id');
+  }
+
+  Widget _engAction({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    int? count,
+    Color color = Colors.white,
+  }) =>
+      GestureDetector(
+        key: key,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: color, size: 30, semanticLabel: label),
+          if (count != null) ...[
+            const SizedBox(height: 2),
+            Text('$count',
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+          ],
+        ]),
+      );
+
+  /// The end-side rail, only for an ad that is a promoted post.
+  Widget _engagementRail() => SafeArea(
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12, bottom: 56),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _engAction(
+                key: const Key('midroll_like'),
+                icon: _iLike ? Icons.favorite : Icons.favorite_border,
+                color: _iLike ? const Color(0xFFFF3B30) : Colors.white,
+                label: _iLike ? tr('Unlike') : tr('Like'),
+                count: _likes,
+                onTap: _toggleLike,
+              ),
+              const SizedBox(height: 16),
+              _engAction(
+                key: const Key('midroll_comment'),
+                icon: Icons.mode_comment_outlined,
+                label: tr('Comment'),
+                count: _comments,
+                onTap: _openComments,
+              ),
+              const SizedBox(height: 16),
+              _engAction(
+                key: const Key('midroll_share'),
+                icon: Icons.share_outlined,
+                label: tr('Share'),
+                onTap: _share,
+              ),
+            ]),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -173,6 +302,7 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
             ),
           ),
         ),
+        if (_postId > 0) _engagementRail(),
         SafeArea(
           child: Align(
             alignment: Alignment.bottomCenter,
