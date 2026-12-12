@@ -128,4 +128,44 @@ void main() {
     await t.pump();
     await t.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('a back navigation from a live call ends it instead of leaving it running', (t) async {
+    final posts = <String>[];
+    callPost = (path, body) async {
+      posts.add(path);
+      return {'statusCode': 200, 'body': {'status': 'success'}};
+    };
+    const ticket = CallTicket(
+      callId: '9',
+      isVideo: false,
+      room: 'call_9',
+      token: 'tok',
+      appId: 'app1',
+      uid: '',
+      callerId: '7',
+      callerName: 'Sam',
+      callerPicture: '',
+      toUserId: '42',
+      createdTime: '',
+    );
+    await t.pumpWidget(const MaterialApp(
+      home: CallFlowScreen(
+        peerName: 'Sam',
+        peerAvatar: '',
+        video: false,
+        selfUid: '42',
+        ticket: ticket,
+      ),
+    ));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    /* the system back gesture, not the end button */
+    await t.binding.handlePopRoute();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(posts, contains('chat/calls/end'));
+    /* let the closing delay run out so no timer is left behind */
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(milliseconds: 100));
+  });
 }

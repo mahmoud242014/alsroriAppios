@@ -72,6 +72,13 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
 
   @override
   void dispose() {
+    /* Leaving the screen any other way than the end button - a system back, a route replacement -
+       still has to end the call: otherwise the engine and the heartbeat keep running until the
+       site times the row out. */
+    if (_stage != CallStage.ended) {
+      final s = _session;
+      if (s != null) unawaited(s.hangUp());
+    }
     _poll?.cancel();
     _remoteWatch?.removeListener(_onRemoteChanged);
     _remoteWatch = null;
@@ -196,6 +203,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
         /* declining locally still has to close the screen */
       }
     }
+    /* mark the call closed and let that land in a frame before popping: the pop must not
+       read as abandoning a live call */
+    if (mounted) setState(() => _stage = CallStage.ended);
+    await WidgetsBinding.instance.endOfFrame;
     if (mounted) Navigator.of(context).maybePop();
   }
 
@@ -235,7 +246,15 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       );
     }
     final engine = _session?.engine;
-    return CallScreen(
+    return PopScope(
+      /* a back gesture ends the call the same way the red button does, instead of leaving it
+         running behind the chat screen */
+      canPop: _stage == CallStage.ended,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _hangUp();
+      },
+      child: CallScreen(
       peerName: widget.peerName,
       peerAvatar: widget.peerAvatar,
       kind: _video ? CallKind.video : CallKind.audio,
@@ -254,6 +273,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       initialCameraOn: _video,
       remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),
       localBuilder: engine == null ? null : () => engine.localView() ?? const SizedBox.shrink(),
+      ),
     );
   }
 }
