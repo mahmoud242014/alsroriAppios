@@ -44,10 +44,12 @@ Future<CallEngine> Function() createCallEngine = () async => AgoraCallEngine();
 class AgoraCallEngine implements CallEngine {
   RtcEngine? _engine;
   int _remoteUid = 0;
+  /* the uid this side actually joined as: when the site's uid is not a number we join as 0 and the
+     SDK picks one, and the remote view has to be told the uid the SDK chose, not the one we asked for */
+  int _localUid = 0;
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   bool _video = false;
   String _channel = '';
-  String _uid = '';
 
   @override
   ValueListenable<bool> get remotePresent => _remote;
@@ -65,12 +67,28 @@ class AgoraCallEngine implements CallEngine {
     }
     _video = video;
     _channel = channel;
-    _uid = uid;
     final engine = createAgoraRtcEngine();
     _engine = engine;
     await engine.initialize(RtcEngineContext(appId: appId));
+    /* A join that the server refuses arrives here, not as an exception from joinChannel, so the
+       result has to be waited for: otherwise a call that never carried a byte looks connected. */
+    final joined = Completer<void>();
+    ErrorCodeType? firstError;
     engine.registerEventHandler(RtcEngineEventHandler(
+      onJoinChannelSuccess: (RtcConnection connection, int elapsed) {
+        _localUid = connection.localUid ?? _localUid;
+        debugPrint('call: joined room=$channel uid=$_localUid in ${elapsed}ms');
+        if (!joined.isCompleted) joined.complete();
+      },
+      onError: (ErrorCodeType err, String msg) {
+        debugPrint('call: agora error $err ($msg) room=$channel');
+        if (!joined.isCompleted) {
+          firstError = err;
+          joined.complete();
+        }
+      },
       onUserJoined: (RtcConnection connection, int uid, int elapsed) {
+        debugPrint('call: remote uid=$uid joined room=$channel');
         _remoteUid = uid;
         _remote.value = true;
       },
@@ -86,6 +104,11 @@ class AgoraCallEngine implements CallEngine {
       await engine.enableVideo();
       await engine.startPreview();
     }
+    /* One line per device: the room, the uid this side joined as, and a short token prefix. A call
+       that joins but never carries media is otherwise indistinguishable from a working one. */
+    final shortToken = token.length <= 12 ? token : token.substring(0, 12);
+    _localUid = int.tryParse(uid) ?? 0;
+    debugPrint('call: joining room=$channel uid=$_localUid video=$video token=$shortToken...');
     await engine.joinChannel(
       token: token,
       channelId: channel,
@@ -99,6 +122,13 @@ class AgoraCallEngine implements CallEngine {
         autoSubscribeVideo: video,
       ),
     );
+    await joined.future.timeout(
+      const Duration(seconds: 12),
+      onTimeout: () => throw StateError('the call did not join within 12 seconds'),
+    );
+    if (firstError != null) {
+      throw StateError('agora refused the join: $firstError');
+    }
   }
 
   @override
@@ -132,7 +162,7 @@ class AgoraCallEngine implements CallEngine {
       controller: VideoViewController.remote(
         rtcEngine: _engine!,
         canvas: VideoCanvas(uid: _remoteUid),
-        connection: RtcConnection(channelId: _channel, localUid: int.tryParse(_uid) ?? 0),
+        connection: RtcConnection(channelId: _channel, localUid: _localUid),
         useAndroidSurfaceView: true,
       ),
     );
@@ -172,11 +202,13 @@ class CallSession {
   CallEngine? _engine;
   Timer? _beat;
   bool _muted = false;
-  bool _speaker = true;
+  /* a video call comes up on the speaker, a voice call on the earpiece: the route the screen shows
+     is the route the engine gets, and both start from the same value */
+  bool _speaker;
   bool _cameraOn = true;
   bool _ended = false;
 
-  CallSession({required this.ticket, required this.selfUid});
+  CallSession({required this.ticket, required this.selfUid}) : _speaker = ticket.isVideo;
 
   CallEngine? get engine => _engine;
   bool get muted => _muted;
@@ -196,6 +228,9 @@ class CallSession {
       uid: selfUid,
       video: ticket.isVideo,
     );
+    /* set the audio route at join rather than only when he taps the button, so a video call is not
+       silently on the earpiece while the screen says the speaker is on */
+    await e.setSpeaker(_speaker);
     /* the site ends abandoned rows itself; this keeps a live call from looking abandoned */
     _beat = Timer.periodic(const Duration(seconds: 20), (_) => _heartbeat());
   }

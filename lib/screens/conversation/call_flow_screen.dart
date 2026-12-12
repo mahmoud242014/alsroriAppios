@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/call_api.dart';
@@ -48,6 +49,9 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   CallSession? _session;
   CallTicket? _ticket;
   Timer? _poll;
+  /// The peer arriving is the one event nothing else reports: without this the screen keeps the
+  /// placeholder it drew before the other side was in the room, for the whole call.
+  ValueListenable<bool>? _remoteWatch;
   String? _error;
   bool _video = false;
 
@@ -69,7 +73,19 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   @override
   void dispose() {
     _poll?.cancel();
+    _remoteWatch?.removeListener(_onRemoteChanged);
+    _remoteWatch = null;
     super.dispose();
+  }
+
+  void _watchRemote(CallEngine? engine) {
+    _remoteWatch?.removeListener(_onRemoteChanged);
+    _remoteWatch = engine?.remotePresent;
+    _remoteWatch?.addListener(_onRemoteChanged);
+  }
+
+  void _onRemoteChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _create() async {
@@ -113,8 +129,15 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     _session = s;
     try {
       await s.join();
+      /* the engine exists from here on: listen for the peer, and redraw once in case they were
+         already in the room before the listener went on */
+      _watchRemote(s.engine);
       if (mounted) setState(() => _stage = CallStage.outgoing);
     } catch (_) {
+      /* the engine may have half-joined before it failed: stop it rather than leave it running
+         behind an error screen */
+      _watchRemote(null);
+      await s.hangUp(notifySite: false);
       if (mounted) setState(() => _error = tr('Could not connect the call'));
     }
   }
@@ -227,6 +250,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
         _session?.setCameraOn(on);
       },
       onFlipCamera: () => _session?.flipCamera(),
+      initialSpeaker: _session?.speaker ?? _video,
+      initialCameraOn: _video,
       remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),
       localBuilder: engine == null ? null : () => engine.localView() ?? const SizedBox.shrink(),
     );

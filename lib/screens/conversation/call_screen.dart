@@ -39,6 +39,11 @@ class CallScreen extends StatefulWidget {
   /// The local preview, drawn as a small draggable corner picture inside the call surface.
   final Widget Function()? localBuilder;
 
+  /// The state the engine actually starts in, so the buttons tell the truth from the first frame:
+  /// a video call comes up with the speaker and the camera on, a voice call with neither.
+  final bool initialSpeaker;
+  final bool initialCameraOn;
+
   const CallScreen({
     super.key,
     required this.peerName,
@@ -55,6 +60,8 @@ class CallScreen extends StatefulWidget {
     this.onMinimise,
     this.remoteBuilder,
     this.localBuilder,
+    this.initialSpeaker = false,
+    this.initialCameraOn = false,
   });
 
   @override
@@ -75,6 +82,9 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void initState() {
     super.initState();
+    /* start from the route and the camera the engine was actually given, not from a guess */
+    _speaker = widget.initialSpeaker;
+    _cameraOn = widget.initialCameraOn;
     if (_stage == CallStage.connected) _startTimer();
   }
 

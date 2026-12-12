@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/conversation/call_flow_screen.dart';
 import 'package:alsrori_app/utilities/call_api.dart';
+import 'package:alsrori_app/utilities/call_engine.dart';
 
 /// What happens when a call cannot start: the site's own refusal is shown to the person who tapped,
 /// in the site's words, instead of a spinner that never connects.
 void main() {
   tearDown(() {
     callPost = (path, body) async => {'statusCode': 404};
+    callGet = (path, query) async => {'statusCode': 404};
+    createCallEngine = () async => AgoraCallEngine();
   });
 
   testWidgets('caller_busy is shown as the site worded it', (t) async {
@@ -75,5 +78,54 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('call_error')), findsOneWidget);
+  });
+
+  testWidgets('the peer arriving draws the remote view with no other event to trigger it', (t) async {
+    /* The bug this covers: the screen rebuilt when the site said answered and never again, so the
+       peer's video stayed a placeholder for the whole call. */
+    final fake = FakeCallEngine();
+    createCallEngine = () async => fake;
+    callPost = (path, body) async => {
+          'statusCode': 200,
+          'body': {
+            'status': 'success',
+            'data': {
+              'call': {
+                'call_id': '9',
+                'type': 'video',
+                'room': 'call_9',
+                'token': 'tok',
+                'app_id': 'app1',
+                'uid': '7',
+              }
+            }
+          },
+        };
+    callGet = (path, query) async => {
+          'statusCode': 200,
+          'body': {
+            'status': 'success',
+            'data': {'state': 'answered'},
+          },
+        };
+
+    await t.pumpWidget(const MaterialApp(
+      home: CallFlowScreen(peerName: 'Sam', peerAvatar: '', video: true, selfUid: '7', peerUserId: '42'),
+    ));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 3)); /* the status poll marks the call connected */
+    await t.pump();
+
+    expect(find.byKey(const Key('call_remote')), findsOneWidget);
+    expect(find.byKey(const Key('fake-remote')), findsNothing);
+
+    fake.arrive(); /* the peer joins the room: nothing else tells the screen */
+    await t.pump();
+    expect(find.byKey(const Key('fake-remote')), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('call_end')));
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
   });
 }
