@@ -207,11 +207,27 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     return ok == true;
   }
 
+  /* The last body this composer posted, and when: a repeated submit of the same text inside a
+     second and a half is the same message arriving twice, not a new one. */
+  String _lastSent = '';
+  DateTime? _lastSentAt;
+
   Future<void> sendMessage() async {
     if (_sending) return;
     if (_unsure && !await _confirmResend()) return;
     if (!mounted || _sending) return;
     final sentText = textMessageController.text;
+    final hasMedia = imageUrl.isNotEmpty || videoUrl.isNotEmpty || voiceNoteUrl.isNotEmpty;
+    /* an empty box with nothing attached is not a message, in any conversation */
+    if (sentText.trim().isEmpty && !hasMedia) return;
+    if (sentText.trim().isNotEmpty) {
+      final last = _lastSentAt;
+      if (last != null &&
+          sentText == _lastSent &&
+          DateTime.now().difference(last) < const Duration(milliseconds: 1500)) {
+        return;
+      }
+    }
     final isNew = (widget.conversation == null || widget.conversation!.isEmpty) &&
         (widget.user != null || (widget.selectedContacts?.isNotEmpty ?? false));
     /* the site refuses an empty first message: no text, photo, video or voice note, no request */
@@ -249,6 +265,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       'user_fullname': '',
       'pending': true,
     });
+    _lastSent = sentText;
+    _lastSentAt = DateTime.now();
     if (textMessageController.text == sentText) textMessageController.clear();
     setState(() {
       _sending = true;
@@ -569,8 +587,15 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                       /* The phone keyboard's own send key sends the message, exactly
                          like the arrow does. One composer, one behaviour, whichever
                          way he sends it. */
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => sendMessage(),
+                      /* The keyboard's own send key is gone on purpose. With an Arabic keyboard
+                         that key fires while the word is still composing, and every one of those
+                         commits posted a fragment of a word as its own message. The arrow beside
+                         the box is now the only way text goes out, so nothing is sent that he did
+                         not finish typing. */
+                      textInputAction: TextInputAction.newline,
+                      keyboardType: TextInputType.multiline,
+                      minLines: 1,
+                      maxLines: 4,
                       decoration: InputDecoration(
                         border: InputBorder.none,
                         errorBorder: InputBorder.none,
