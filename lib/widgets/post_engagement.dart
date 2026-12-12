@@ -10,6 +10,7 @@ import '../providers/feed_provider.dart';
 import '../utilities/functions.dart';
 import '../utilities/voice_recorder.dart';
 import 'reaction_art.dart';
+import 'reaction_strip.dart';
 import 'family_badge.dart';
 
 /// Best playable URL of a reel/video object from the site: smaller renditions
@@ -841,7 +842,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   ),
               ]),
               if (!id.startsWith('local-'))
-                _CommentActions(
+                CommentActions(
                   key: ValueKey('ca-$id'),
                 comment: c,
                 onReply: () => setState(() {
@@ -1147,66 +1148,131 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
 }
 
 /// Like / Reply row under a comment, with an optimistic like.
-class _CommentActions extends StatefulWidget {
+/// One comment's action row: the reaction control, Reply, and the reaction summary.
+/// Public so a comment can be hosted outside the list (tests do exactly that).
+class CommentActions extends StatefulWidget {
   final Map comment;
   final VoidCallback onReply;
-  const _CommentActions(
+  const CommentActions(
       {super.key, required this.comment, required this.onReply});
 
   @override
-  State<_CommentActions> createState() => _CommentActionsState();
+  State<CommentActions> createState() => _CommentActionsState();
 }
 
-class _CommentActionsState extends State<_CommentActions> {
-  late bool _liked = isTrue(widget.comment['i_react']);
+class _CommentActionsState extends State<CommentActions> {
+  late String? _reaction =
+      isTrue(widget.comment['i_react']) ? (widget.comment['i_reaction']?.toString() ?? 'like') : null;
   late int _count =
       int.tryParse('${widget.comment['reactions_total_count'] ?? 0}') ?? 0;
   bool _busy = false;
+  final ReactionStripController _strip = ReactionStripController();
 
-  Future<void> _toggle() async {
+  @override
+  void dispose() {
+    _strip.dismiss();
+    super.dispose();
+  }
+
+  /* The site's own set, in its order. Every one of them can be picked on a comment: a comment is
+     not limited to a like just because it is a comment. */
+  static const _types = ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+
+  (IconData, String, Color) _look(String? reaction) {
+    switch (reaction) {
+      case 'love':
+        return (Icons.favorite, tr('Love'), const Color(0xFFF3425F));
+      case 'haha':
+        return (Icons.emoji_emotions, tr('Haha'), const Color(0xFFF7B125));
+      case 'yay':
+        return (Icons.sentiment_very_satisfied, tr('Yay'), const Color(0xFFF7B125));
+      case 'wow':
+        return (Icons.sentiment_very_satisfied_outlined, tr('Wow'), const Color(0xFFF7B125));
+      case 'sad':
+        return (Icons.sentiment_dissatisfied, tr('Sad'), const Color(0xFFF7B125));
+      case 'angry':
+        return (Icons.sentiment_very_dissatisfied, tr('Angry'), const Color(0xFFE9710F));
+      case 'like':
+        return (Icons.thumb_up, tr('Like'), const Color(0xFF1877F2));
+      default:
+        return (Icons.thumb_up_outlined, tr('Like'), Colors.grey);
+    }
+  }
+
+  void _openPicker() {
     if (_busy) return;
-    final snapL = _liked, snapC = _count;
+    final box = context.findRenderObject() as RenderBox?;
+    final anchor = box == null
+        ? const Rect.fromLTWH(24, 400, 48, 28)
+        : Rect.fromPoints(
+            box.localToGlobal(Offset.zero),
+            box.localToGlobal(Offset(box.size.width, box.size.height)));
+    _strip.show(
+      context,
+      anchor: anchor,
+      types: _types,
+      selected: _reaction,
+      look: (t) {
+        final v = _look(t);
+        return (icon: v.$1, color: v.$3, label: v.$2);
+      },
+      onPick: (t) => _send(t == _reaction ? null : t),
+    );
+  }
+
+  /// Null means the reaction comes off. Anything else is the type he picked, sent as itself.
+  Future<void> _send(String? type) async {
+    if (_busy) return;
+    final snapR = _reaction, snapC = _count;
     setState(() {
       _busy = true;
-      _liked = !snapL;
-      _count = snapL ? (snapC > 0 ? snapC - 1 : 0) : snapC + 1;
+      if (type == null) {
+        _reaction = null;
+        _count = snapC > 0 ? snapC - 1 : 0;
+      } else {
+        _reaction = type;
+        if (snapR == null) _count = snapC + 1;
+      }
     });
     var ok = false;
     try {
-      final r =
-          await sendAPIRequest('feed/comment/react', method: 'POST', body: {
+      final r = await reactSender('feed/comment/react', {
         'id': widget.comment['comment_id'].toString(),
-        'reaction': 'like',
-        if (snapL) 'remove': '1'
+        if (type != null) 'reaction': type,
+        if (type == null) 'remove': '1',
       });
-      ok = r['statusCode'] == 200;
+      final b = r['body'];
+      ok = r['statusCode'] == 200 && (b is! Map || b['status'] == 'success');
     } catch (_) {}
     if (!mounted) return;
     setState(() {
       _busy = false;
       if (!ok) {
-        _liked = snapL;
+        _reaction = snapR;
         _count = snapC;
       }
     });
-    if (!ok)
-      showSnack(context, tr('Could not save your reaction'), retry: _toggle);
+    if (!ok) showSnack(context, tr('Could not save your reaction'), retry: () => _send(type));
   }
 
   @override
   Widget build(BuildContext context) {
+    final look = _look(_reaction);
+    final label = _reaction == null ? tr('Like') : look.$2;
     return Row(children: [
-      TextButton(
+      TextButton.icon(
         key: ValueKey('cl-${widget.comment['comment_id']}'),
-        onPressed: _toggle,
+        onPressed: _busy ? null : _openPicker,
+        icon: Icon(look.$1, size: 15, color: look.$3),
         style: TextButton.styleFrom(
             minimumSize: const Size(0, 28),
             padding: const EdgeInsets.symmetric(horizontal: 8)),
-        child: Text(_count > 0 ? '${tr('Like')} · $_count' : tr('Like'),
+        label: Text(_count > 0 ? '$label · $_count' : label,
+            key: ValueKey('cll-${widget.comment['comment_id']}'),
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: _liked ? const Color(0xFF1877F2) : Colors.grey)),
+                color: _reaction == null ? Colors.grey : look.$3)),
       ),
       TextButton(
         key: ValueKey('cr-${widget.comment['comment_id']}'),
