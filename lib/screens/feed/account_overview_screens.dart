@@ -24,50 +24,6 @@ Future<Map?> loadSettings() => _get('feed/settings');
 Future<Map?> Function()? debugCampaignsLoader;
 Future<Map?> loadCampaigns() => debugCampaignsLoader != null ? debugCampaignsLoader!() : _get('feed/ads/campaigns');
 
-class _ReadOnlyNote extends StatelessWidget {
-  const _ReadOnlyNote();
-  @override
-  Widget build(BuildContext context) => Container(
-        key: const ValueKey('read-only-note'),
-        margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(children: [
-          const Icon(Icons.visibility_outlined, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(tr('View only. Changes are made on the website.'))),
-        ]),
-      );
-}
-
-class _Section extends StatelessWidget {
-  final String title;
-  final List<Widget> rows;
-  const _Section(this.title, this.rows);
-  @override
-  Widget build(BuildContext context) {
-    if (rows.isEmpty) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-          child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        ),
-        ...rows,
-        const SizedBox(height: 6),
-      ]),
-    );
-  }
-}
-
 Widget _row(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(children: [
@@ -76,51 +32,6 @@ Widget _row(String label, String value) => Padding(
         Flexible(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
       ]),
     );
-
-String _yesNo(dynamic v) => (v == true || v == 1 || v == '1') ? tr('On') : tr('Off');
-
-String _privacy(dynamic v) {
-  switch (v?.toString()) {
-    case 'public':
-      return tr('Everyone');
-    case 'friends':
-      return tr('Friends');
-    case 'me':
-      return tr('Only me');
-    default:
-      return v?.toString() ?? '';
-  }
-}
-
-const _privacyLabels = <String, String>{
-  'user_privacy_chat': 'Who can message me',
-  'user_privacy_wall': 'Who can post on my timeline',
-  'user_privacy_friends': 'Who can see my friends',
-  'user_privacy_followers': 'Who can see my followers',
-  'user_privacy_photos': 'Who can see my photos',
-  'user_privacy_pages': 'Who can see my pages',
-  'user_privacy_groups': 'Who can see my groups',
-  'user_privacy_events': 'Who can see my events',
-  'user_privacy_location': 'Who can see my location',
-  'user_privacy_birthdate': 'Who can see my birthdate',
-};
-
-const _toggleLabels = <String, String>{
-  'user_chat_enabled': 'Chat',
-  'user_incognito_enabled': 'Incognito mode',
-  'user_newsletter_enabled': 'Newsletter',
-  'user_suggestions_hidden': 'Hide suggestions',
-};
-
-const _notifLabels = <String, String>{
-  'email_post_likes': 'Email me about likes',
-  'email_post_comments': 'Email me about comments',
-  'email_post_shares': 'Email me about shares',
-  'email_mentions': 'Email me about mentions',
-  'email_friend_requests': 'Email me about friend requests',
-  'notifications_sound': 'Notification sound',
-  'chat_sound': 'Chat sound',
-};
 
 class _LoadBody extends StatelessWidget {
   final MapLoader loader;
@@ -145,51 +56,6 @@ class _LoadBody extends StatelessWidget {
 
 /// Read-only view of the account settings the site API exposes
 /// (GET feed/settings). No editing: the API has no settings update route.
-class MySettingsScreen extends StatelessWidget {
-  final MapLoader? loader;
-  const MySettingsScreen({super.key, this.loader});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('My settings'))),
-      body: _LoadBody(
-        loader: loader ?? loadSettings,
-        builder: (d) {
-          final account = (d['account'] as Map?) ?? {};
-          final privacy = (d['privacy'] as Map?) ?? {};
-          final toggles = (d['privacy_toggles'] as Map?) ?? {};
-          final notifs = (d['notifications'] as Map?) ?? {};
-          final sec = (d['security'] as Map?) ?? {};
-          final name = '${account['user_firstname'] ?? ''} ${account['user_lastname'] ?? ''}'.trim();
-          return ListView(padding: const EdgeInsets.only(bottom: 16), children: [
-            const _ReadOnlyNote(),
-            _Section(tr('Account'), [
-              if (name.isNotEmpty) _row(tr('Name'), name),
-              if (account['user_name'] != null) _row(tr('Username'), account['user_name'].toString()),
-              if (account.containsKey('user_email_verified')) _row(tr('Email verified'), _yesNo(account['user_email_verified'])),
-              if (account.containsKey('user_phone_verified')) _row(tr('Phone verified'), _yesNo(account['user_phone_verified'])),
-            ]),
-            _Section(tr('Privacy'), [
-              for (final e in _privacyLabels.entries)
-                if (privacy.containsKey(e.key)) _row(tr(e.value), _privacy(privacy[e.key])),
-              for (final e in _toggleLabels.entries)
-                if (toggles.containsKey(e.key)) _row(tr(e.value), _yesNo(toggles[e.key])),
-            ]),
-            _Section(tr('Notifications'), [
-              for (final e in _notifLabels.entries)
-                if (notifs.containsKey(e.key)) _row(tr(e.value), _yesNo(notifs[e.key])),
-            ]),
-            _Section(tr('Security'), [
-              if (sec.containsKey('two_factor_enabled')) _row(tr('Two-factor authentication'), _yesNo(sec['two_factor_enabled'])),
-            ]),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
 String _campaignStatus(Map c) {
   switch (c['status']?.toString()) {
     case 'active':

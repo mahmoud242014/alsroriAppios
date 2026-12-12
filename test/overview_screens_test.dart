@@ -41,7 +41,7 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(tj))).load();
   });
 
-  testWidgets('read-only settings and campaigns, Arabic 320 px, light and dark', (t) async {
+  testWidgets('ad campaigns, Arabic 320 px, dark', (t) async {
     t.view.physicalSize = const Size(960, 2000);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -68,15 +68,6 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
     }
-
-    await t.pumpWidget(app(MySettingsScreen(loader: () async => settings), false));
-    await pumpAll();
-    expect(find.byKey(const ValueKey('read-only-note')), findsOneWidget);
-    expect(find.text('سارة علي'), findsOneWidget);
-    expect(find.text('الأصدقاء'), findsOneWidget); // privacy chat = friends
-    expect(find.byType(Switch), findsNothing); // nothing editable-looking
-    expect(find.byType(Checkbox), findsNothing);
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/my_settings_ar_320_light.png'));
 
     await t.pumpWidget(app(MyCampaignsScreen(loader: () async => campaigns), true));
     await pumpAll();
