@@ -15,6 +15,10 @@ import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'push/push_registration.dart';
+import 'chunk_upload.dart' show uploadChunked, describeUploadError;
+import 'image_compress.dart'
+    show shouldTryImageCompression, imageTargetFor, compressForUpload, pickUploadFile;
+import 'direct_upload.dart' show uploadDirect;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:logger/logger.dart';
@@ -728,6 +732,34 @@ Future<String?> uploadImage({
 }) async {
   try {
     setUploadingState(true);
+    /* shrink before it leaves the phone, and only when that actually wins: the compressed file is
+       uploaded only if it is smaller than the original, so an already-tight photo is untouched */
+    final original = File(file.path);
+    var uploadPath = file.path;
+    var uploadName = file.name;
+    try {
+      final size = await original.length();
+      if (shouldTryImageCompression(bytes: size, path: file.path)) {
+        final target = imageTargetFor(handle);
+        final candidate = await compressForUpload(original, target);
+        if (candidate != null) {
+          final candidateSize = await candidate.length();
+          final chosen = pickUploadFile(
+            original: original,
+            originalBytes: size,
+            candidate: candidate,
+            candidateBytes: candidateSize,
+          );
+          if (!identical(chosen, original)) {
+            uploadPath = chosen.path;
+            uploadName = file.name.replaceAll(RegExp(r'\.[^.]+$'), '');
+            uploadName = '$uploadName.${chosen.path.split('.').last}';
+          }
+        }
+      }
+    } catch (_) {
+      /* compression is an optimisation: if anything about it fails, the original goes up */
+    }
     final response = await sendAPIRequest(
       'data/upload',
       method: 'UPLOAD',
@@ -735,10 +767,10 @@ Future<String?> uploadImage({
         'type': 'photos',
         'handle': handle!,
         'multiple': multiple!.toString(),
-        'name': file.name,
+        'name': uploadName,
         'guid': getGUID(),
       },
-      files: [file.path],
+      files: [uploadPath],
     );
     if (response['statusCode'] == 200) {
       setUploadingState(false);
@@ -822,7 +854,26 @@ Future<Map<String, dynamic>?> showVideoUploadOptions({
   return null;
 }
 
+/// Which route's answer a video upload keeps: the presigned direct route when it produced a
+/// stored source, the chunked route otherwise. Extracted so the choice itself is tested, since the
+/// two routes need a network and a signed mint to run for real.
+Future<String?> uploadVideoSource({
+  required File file,
+  required Future<String?> Function() direct,
+  required Future<String> Function() chunked,
+}) async {
+  final fast = await direct();
+  if (fast != null && fast.isNotEmpty) return fast;
+  return chunked();
+}
+
 // uploadVideo
+/// Uploads a video the way the composer does: the presigned direct route first, then the chunked
+/// route in 2 MB pieces when the site refuses the fast one.
+///
+/// The old body sent the whole file in one multipart request with no timeout, so a 15 MB video on
+/// a mobile network either hit the site's post limit or hung with no way out. Both routes below
+/// carry their own timeouts, and the chunked one retries a piece instead of losing the file.
 Future<String?> uploadVideo({
   required BuildContext context,
   required XFile file,
@@ -832,36 +883,28 @@ Future<String?> uploadVideo({
 }) async {
   try {
     setUploadingState(true);
-    final response = await sendAPIRequest(
-      'data/upload',
-      method: 'UPLOAD',
-      body: <String, String>{
-        'type': 'video',
-        'handle': handle!,
-        'multiple': multiple!.toString(),
-        'name': file.name,
-        'guid': getGUID(),
-      },
-      files: [file.path],
+    final f = File(file.path);
+    final src = await uploadVideoSource(
+      file: f,
+      direct: () => uploadDirect(file: f, kind: 'video', name: file.name),
+      chunked: () => uploadChunked(
+        file: f,
+        type: 'video',
+        send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+      ),
     );
-    if (response['statusCode'] == 200) {
-      setUploadingState(false);
-      return response['body']['data'];
-    } else {
-      setUploadingState(false);
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(
-          snackBarError(response['body']['message']),
-        );
-    }
+    setUploadingState(false);
+    return src;
+  } on String catch (m) {
+    setUploadingState(false);
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(snackBarError(m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m));
   } catch (e) {
     setUploadingState(false);
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()
-      ..showSnackBar(
-        snackBarError(tr('There is something that went wrong!')),
-      );
+      ..showSnackBar(snackBarError(describeUploadError(e)));
   }
   return null;
 }

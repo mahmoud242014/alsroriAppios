@@ -1,0 +1,481 @@
+import 'dart:async';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../utilities/live_api.dart';
+
+/// The live room, as a screen: the video surface on top, then three tabs underneath so nothing
+/// ever sits on top of the picture.
+///
+/// The video itself is injected through [videoBuilder]. Until the RTC SDK is in, that builder
+/// draws the cover and a live badge; when the SDK lands the same screen passes a real surface and
+/// nothing else about the layout changes.
+class LiveRoomScreen extends StatefulWidget {
+  final String postId;
+
+  /// Where the video goes. Given the room and whether the room has ended.
+  final Widget Function(LiveRoom room, bool ended)? videoBuilder;
+
+  /// How often the room is re-read while it is on show.
+  final Duration poll;
+
+  /// The incoming stream's own width divided by its height. Null until the media surface reports
+  /// one, in which case a portrait frame stands in, because a phone camera is portrait far more often
+  /// than not and a wrong landscape guess is exactly the slice-of-forehead defect. A fixed 16:9 frame is what turned a portrait camera
+  /// into a thin slice of forehead with a black band under it on the site, so the surface is shaped
+  /// to the stream and letterboxed inside its box instead.
+  final double? streamAspect;
+
+  const LiveRoomScreen({
+    super.key,
+    required this.postId,
+    this.videoBuilder,
+    this.poll = const Duration(seconds: 3),
+    this.streamAspect,
+  });
+
+  @override
+  State<LiveRoomScreen> createState() => _LiveRoomScreenState();
+}
+
+class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProviderStateMixin {
+  LiveRoomState? _state;
+  final List<LiveComment> _comments = [];
+  final List<Map> _viewers = [];
+  final List<LiveGift> _catalog = [];
+  String _lastCommentId = '';
+  String _tab = 'chat';
+  bool _ended = false;
+  bool _loading = true;
+  String? _error;
+  Timer? _timer;
+  final _text = TextEditingController();
+  late final AnimationController _heart;
+
+  @override
+  void initState() {
+    super.initState();
+    _heart = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    _load();
+    _timer = Timer.periodic(widget.poll, (_) {
+      if (mounted && !_ended) _load(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _heart.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() => _loading = _state == null);
+    try {
+      final s = await LiveApi.room(widget.postId, lastCommentId: _lastCommentId);
+      if (!mounted) return;
+      setState(() {
+        _state = s;
+        _ended = s.ended;
+        if (s.catalog.isNotEmpty) {
+          _catalog
+            ..clear()
+            ..addAll(s.catalog);
+        }
+        /* comments arrive newest-last from the site; keep the ones already shown and add the new */
+        for (final c in s.comments) {
+          if (c.id.isEmpty || _comments.any((e) => e.id == c.id)) continue;
+          _comments.add(c);
+          _lastCommentId = c.id;
+        }
+        _error = null;
+        _loading = false;
+      });
+      if (_ended) _timer?.cancel();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_state == null) _error = tr('Could not load. Try again later.');
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _loadViewers() async {
+    try {
+      final v = await LiveApi.viewers(widget.postId);
+      if (mounted) {
+        setState(() {
+          _viewers
+            ..clear()
+            ..addAll(v);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _like() async {
+    _heart.forward(from: 0);
+    setState(() {
+      final s = _state;
+      if (s != null) {
+        _state = LiveRoomState(
+          room: s.room,
+          viewers: s.viewers,
+          likes: s.likes + 1,
+          ended: s.ended,
+          comments: s.comments,
+          gifts: s.gifts,
+          catalog: s.catalog,
+          wallet: s.wallet,
+        );
+      }
+    });
+    try {
+      final n = await LiveApi.like(widget.postId, count: 1);
+      if (mounted && n > 0) {
+        final s = _state;
+        if (s != null) {
+          setState(() => _state = LiveRoomState(
+                room: s.room,
+                viewers: s.viewers,
+                likes: n,
+                ended: s.ended,
+                comments: s.comments,
+                gifts: s.gifts,
+                catalog: s.catalog,
+                wallet: s.wallet,
+              ));
+        }
+      }
+    } catch (_) {
+      /* the heart already moved; the next poll carries the site's own count */
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    if (text.isEmpty) return;
+    _text.clear();
+    try {
+      final id = await LiveApi.comment(widget.postId, text);
+      if (!mounted) return;
+      setState(() {
+        _comments.add(LiveComment(id: id, userId: '', name: '', picture: '', text: text, time: ''));
+        if (id.isNotEmpty) _lastCommentId = id;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr('The comment was not sent. Try again.'))));
+    }
+  }
+
+  Future<void> _openGifts() async {
+    final s = _state;
+    var catalog = _catalog;
+    var wallet = s?.wallet ?? const <String, dynamic>{};
+    if (catalog.isEmpty) {
+      try {
+        final (g, w, _) = await LiveApi.gifts();
+        catalog = g;
+        wallet = w;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<LiveGift>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text(tr('Gifts'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                Text('${tr('Balance')}: ${wallet['balance'] ?? wallet['wallet_balance'] ?? '-'}'),
+              ]),
+            ),
+            for (final g in catalog)
+              ListTile(
+                key: ValueKey('live_gift_${g.id}'),
+                leading: g.image.isEmpty
+                    ? const Icon(Icons.card_giftcard)
+                    : Image.network(g.image, width: 32, height: 32, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard)),
+                title: Text(g.name),
+                trailing: Text('${g.price}'),
+                onTap: () => Navigator.of(c).pop(g),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    try {
+      final r = await LiveApi.sendGift(widget.postId, picked.id);
+      if (!mounted) return;
+      final balance = r['balance'];
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(balance == null ? tr('Gift sent.') : '${tr('Gift sent.')} ${tr('Balance')}: $balance')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr('The gift was not sent.'))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _state;
+    final theme = Theme.of(context);
+    if (_loading) {
+      return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null && s == null) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: Center(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(_error!, style: const TextStyle(color: Colors.white)),
+            const SizedBox(height: 12),
+            FilledButton.tonal(key: const ValueKey('live_room_retry'), onPressed: _load, child: Text(tr('Retry'))),
+          ]),
+        ),
+      );
+    }
+    final room = s!.room;
+    final video = widget.videoBuilder?.call(room, _ended) ??
+        Container(
+          color: Colors.black,
+          alignment: Alignment.center,
+          child: room.cover.isEmpty
+              ? const Icon(Icons.live_tv, color: Colors.white24, size: 64)
+              : Image.network(room.cover, fit: BoxFit.cover),
+        );
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          /* the picture keeps its own box, and the tabs start under it: nothing overlaps the video.
+             The box is bounded by the screen, and the stream is drawn inside it at its own ratio,
+             so a portrait camera stays portrait and nothing is cropped or stretched. */
+          LayoutBuilder(builder: (context, constraints) {
+            final ratio = (widget.streamAspect != null && widget.streamAspect! > 0)
+                ? widget.streamAspect!
+                : 9 / 16;
+            return ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
+              child: Container(
+                color: Colors.black,
+                width: double.infinity,
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: Center(
+                      child: AspectRatio(
+                        key: const ValueKey('live_stream_frame'),
+                        aspectRatio: ratio,
+                        child: video,
+                      ),
+                    ),
+                  ),
+              Positioned(
+                top: 6,
+                left: 6,
+                right: 6,
+                child: Row(children: [
+                  _pill(tr('LIVE'), Colors.red),
+                  const SizedBox(width: 6),
+                  _pill('${s.viewers}', Colors.black54, icon: Icons.visibility),
+                  const Spacer(),
+                  IconButton(
+                    key: const ValueKey('live_close'),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ),
+                ]),
+              ),
+                  if (_ended)
+                    Positioned.fill(
+                      child: Container(
+                        key: const ValueKey('live_ended'),
+                        color: Colors.black.withValues(alpha: 0.6),
+                        alignment: Alignment.center,
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.videocam_off, color: Colors.white70, size: 40),
+                          const SizedBox(height: 8),
+                          Text(tr('The live ended'),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            );
+          }),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Row(children: [
+              Expanded(
+                child: Text(room.title.isEmpty ? tr('Live') : room.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              ),
+              Text(room.hostName, style: TextStyle(color: theme.hintColor, fontSize: 12)),
+            ]),
+          ),
+          _tabBar(),
+          Expanded(
+            child: Container(
+              color: const Color(0xFF111214),
+              child: switch (_tab) {
+                'viewers' => _viewersList(),
+                'gifts' => _giftsList(),
+                _ => _chatList(),
+              },
+            ),
+          ),
+          if (!_ended) _composer(),
+        ]),
+      ),
+    );
+  }
+
+  Widget _pill(String label, Color color, {IconData? icon}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: Colors.white),
+            const SizedBox(width: 3),
+          ],
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+        ]),
+      );
+
+  Widget _tabBar() => Row(children: [
+        for (final (key, label) in [
+          ('chat', tr('Chat')),
+          ('viewers', tr('Viewers')),
+          ('gifts', tr('Gifts')),
+        ])
+          Expanded(
+            child: InkWell(
+              key: ValueKey('live_tab_$key'),
+              onTap: () {
+                setState(() => _tab = key);
+                if (key == 'viewers') _loadViewers();
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: _tab == key ? theme0(context) : Colors.transparent, width: 2),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(label,
+                    style: TextStyle(
+                        color: _tab == key ? Colors.white : Colors.white54,
+                        fontWeight: _tab == key ? FontWeight.w700 : FontWeight.w500)),
+              ),
+            ),
+          ),
+      ]);
+
+  Color theme0(BuildContext context) => Theme.of(context).colorScheme.primary;
+
+  Widget _chatList() => ListView.builder(
+        key: const ValueKey('live_chat_list'),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        itemCount: _comments.length,
+        itemBuilder: (context, i) {
+          final c = _comments[i];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: RichText(
+              text: TextSpan(children: [
+                if (c.name.isNotEmpty)
+                  TextSpan(
+                      text: '${c.name}  ',
+                      style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 13)),
+                TextSpan(text: c.text, style: const TextStyle(color: Colors.white, fontSize: 13)),
+              ]),
+            ),
+          );
+        },
+      );
+
+  Widget _viewersList() => ListView.builder(
+        key: const ValueKey('live_viewers_list'),
+        itemCount: _viewers.length,
+        itemBuilder: (context, i) {
+          final v = _viewers[i];
+          final name = '${v['name'] ?? v['user_name'] ?? ''}';
+          return ListTile(
+            dense: true,
+            title: Text(name.isEmpty ? tr('Viewer') : name, style: const TextStyle(color: Colors.white)),
+          );
+        },
+      );
+
+  Widget _giftsList() => ListView.builder(
+        key: const ValueKey('live_gifts_list'),
+        itemCount: _catalog.length,
+        itemBuilder: (context, i) => ListTile(
+          dense: true,
+          title: Text(_catalog[i].name, style: const TextStyle(color: Colors.white)),
+          trailing: Text('${_catalog[i].price}', style: const TextStyle(color: Colors.white70)),
+        ),
+      );
+
+  Widget _composer() => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom + 6, left: 8, right: 8),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              key: const ValueKey('live_comment_field'),
+              controller: _text,
+              style: const TextStyle(color: Colors.white),
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _send(),
+              decoration: InputDecoration(
+                hintText: tr('Say something'),
+                hintStyle: const TextStyle(color: Colors.white38),
+                filled: true,
+                fillColor: const Color(0xFF1E1F22),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('live_send'),
+            onPressed: _send,
+            icon: const Icon(Icons.send, color: Colors.white),
+          ),
+          ScaleTransition(
+            scale: Tween<double>(begin: 1, end: 1.6).animate(CurvedAnimation(parent: _heart, curve: Curves.easeOut)),
+            child: IconButton(
+              key: const ValueKey('live_like'),
+              onPressed: _like,
+              icon: const Icon(Icons.favorite, color: Colors.redAccent),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('live_gift'),
+            onPressed: _openGifts,
+            icon: const Icon(Icons.card_giftcard, color: Colors.amber),
+          ),
+        ]),
+      );
+}

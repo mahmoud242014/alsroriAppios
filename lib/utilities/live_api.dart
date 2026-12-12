@@ -1,0 +1,339 @@
+import 'dart:convert';
+
+import 'functions.dart';
+
+/// The Live section, read from the site's own endpoints under /apis/php.
+///
+/// Everything here is plain JSON; the video surface is Agora and lives in the room screens, not
+/// in this file, so the whole data layer can be built and tested before the SDK is added.
+///
+/// Seams for tests: every request goes through [liveGet] / [livePost], which a test can replace.
+Future<Map<String, dynamic>> Function(String path, Map<String, String> query) liveGet =
+    (path, query) => sendAPIRequest(path, queryParameters: query);
+
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) livePost =
+    (path, body) => sendAPIRequest(path, method: 'POST', body: body);
+
+String _s(dynamic v) => v == null ? '' : v.toString();
+int _i(dynamic v) => v is int ? v : int.tryParse(_s(v)) ?? 0;
+bool _b(dynamic v) => v == true || v == 1 || v == '1';
+
+/// The site wraps every answer as {status, data, timestamp}; the app's helper hands back the body.
+Map<String, dynamic> liveData(Map<String, dynamic> response) {
+  final body = response['body'];
+  if (body is Map) {
+    final data = body['data'];
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return Map<String, dynamic>.from(body);
+  }
+  return <String, dynamic>{};
+}
+
+bool liveOk(Map<String, dynamic> response) => response['statusCode'] == 200;
+
+/// The site's own refusal, kept as an exception so a screen can tell "nothing is live" apart
+/// from "the site said no". A 200 with an empty payload is an empty list; anything else throws.
+class LiveRefused implements Exception {
+  final Object? code;
+  const LiveRefused(this.code);
+  @override
+  String toString() => 'LiveRefused($code)';
+}
+
+Map<String, dynamic> _checked(Map<String, dynamic> response) {
+  if (!liveOk(response)) throw LiveRefused(response['statusCode']);
+  return liveData(response);
+}
+
+class LiveRoom {
+  final String postId;
+  final String title;
+  final String hostId;
+  final String hostName;
+  final String hostPicture;
+  final bool hostVerified;
+  final String cover;
+  final int viewers;
+  final int likes;
+  final String startedAt;
+  final bool ended;
+  final String categoryId;
+  final String categoryName;
+
+  const LiveRoom({
+    required this.postId,
+    required this.title,
+    required this.hostId,
+    required this.hostName,
+    required this.hostPicture,
+    required this.hostVerified,
+    required this.cover,
+    required this.viewers,
+    required this.likes,
+    required this.startedAt,
+    required this.ended,
+    required this.categoryId,
+    required this.categoryName,
+  });
+
+  factory LiveRoom.from(Map m) => LiveRoom(
+        postId: _s(m['post_id']),
+        title: _s(m['title']),
+        hostId: _s(m['host_id']),
+        hostName: _s(m['host_name']),
+        hostPicture: _s(m['host_picture']),
+        hostVerified: _b(m['host_verified']),
+        cover: _s(m['cover']),
+        viewers: _i(m['viewers']),
+        likes: _i(m['likes']),
+        startedAt: _s(m['started_at']),
+        ended: _b(m['ended']),
+        categoryId: _s(m['category_id']),
+        categoryName: _s(m['category_name']),
+      );
+
+  static List<LiveRoom> list(dynamic raw) => raw is List
+      ? raw.whereType<Map>().map(LiveRoom.from).toList()
+      : const <LiveRoom>[];
+}
+
+class LiveCategory {
+  final String id;
+  final String name;
+  const LiveCategory({required this.id, required this.name});
+
+  factory LiveCategory.from(Map m) => LiveCategory(
+        id: _s(m['category_id'] ?? m['id']),
+        name: _s(m['name'] ?? m['category_name'] ?? m['title']),
+      );
+
+  static List<LiveCategory> list(dynamic raw) => raw is List
+      ? raw.whereType<Map>().map(LiveCategory.from).toList()
+      : const <LiveCategory>[];
+}
+
+/// GET live/sections: the three rails plus the categories and the total live count.
+class LiveSections {
+  final List<LiveRoom> liveNow;
+  final List<LiveRoom> top;
+  final List<LiveRoom> following;
+  final List<LiveCategory> categories;
+  final int total;
+
+  const LiveSections({
+    required this.liveNow,
+    required this.top,
+    required this.following,
+    required this.categories,
+    required this.total,
+  });
+
+  factory LiveSections.from(Map<String, dynamic> data) => LiveSections(
+        liveNow: LiveRoom.list(data['live_now']),
+        top: LiveRoom.list(data['top']),
+        following: LiveRoom.list(data['following']),
+        categories: LiveCategory.list(data['categories']),
+        total: _i(data['total']),
+      );
+
+  bool get isEmpty => liveNow.isEmpty && top.isEmpty && following.isEmpty;
+}
+
+/// One live comment. The room answers with the newest page; last_comment_id pulls what is new.
+class LiveComment {
+  final String id;
+  final String userId;
+  final String name;
+  final String picture;
+  final String text;
+  final String time;
+  const LiveComment({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.picture,
+    required this.text,
+    required this.time,
+  });
+
+  factory LiveComment.from(Map m) => LiveComment(
+        id: _s(m['id'] ?? m['comment_id']),
+        userId: _s(m['user_id']),
+        name: _s(m['name'] ?? m['user_name']),
+        picture: _s(m['picture'] ?? m['user_picture']),
+        text: _s(m['text'] ?? m['message']),
+        time: _s(m['time'] ?? m['date']),
+      );
+}
+
+/// One gift in the catalogue, and the balance the sheet shows next to it.
+class LiveGift {
+  final String id;
+  final String name;
+  final String image;
+  final int price;
+  const LiveGift({required this.id, required this.name, required this.image, required this.price});
+
+  factory LiveGift.from(Map m) => LiveGift(
+        id: _s(m['gift_id'] ?? m['id']),
+        name: _s(m['name'] ?? m['title']),
+        image: _s(m['image'] ?? m['picture']),
+        price: _i(m['price'] ?? m['amount']),
+      );
+
+  static List<LiveGift> list(dynamic raw) =>
+      raw is List ? raw.whereType<Map>().map(LiveGift.from).toList() : const <LiveGift>[];
+}
+
+/// GET live/room: the room, its counters, the newest comments, the gift catalogue and the wallet.
+class LiveRoomState {
+  final LiveRoom room;
+  final int viewers;
+  final int likes;
+  final bool ended;
+  final List<LiveComment> comments;
+  final List<LiveGift> gifts;
+  final List<LiveGift> catalog;
+  final Map<String, dynamic> wallet;
+
+  const LiveRoomState({
+    required this.room,
+    required this.viewers,
+    required this.likes,
+    required this.ended,
+    required this.comments,
+    required this.gifts,
+    required this.catalog,
+    required this.wallet,
+  });
+
+  factory LiveRoomState.from(Map<String, dynamic> data) {
+    final room = data['room'] is Map ? Map<String, dynamic>.from(data['room'] as Map) : <String, dynamic>{};
+    final comments = data['comments'];
+    return LiveRoomState(
+      room: LiveRoom.from(room),
+      viewers: _i(data['viewers']),
+      likes: _i(data['likes']),
+      ended: _b(data['ended']) || _b(room['ended']),
+      comments: comments is List
+          ? comments.whereType<Map>().map(LiveComment.from).toList()
+          : const <LiveComment>[],
+      gifts: LiveGift.list(data['gifts']),
+      catalog: LiveGift.list(data['gifts_catalog']),
+      wallet: data['wallet'] is Map ? Map<String, dynamic>.from(data['wallet'] as Map) : <String, dynamic>{},
+    );
+  }
+}
+
+/// What the site answers when a host goes live or a viewer joins: the channel to connect to.
+class LiveCredentials {
+  final String postId;
+  final String channel;
+  final String uid;
+  final String token;
+  final String appId;
+  final String title;
+  const LiveCredentials({
+    required this.postId,
+    required this.channel,
+    required this.uid,
+    required this.token,
+    required this.appId,
+    required this.title,
+  });
+
+  factory LiveCredentials.from(Map<String, dynamic> data) => LiveCredentials(
+        postId: _s(data['post_id']),
+        channel: _s(data['channel']),
+        uid: _s(data['uid']),
+        token: _s(data['token']),
+        appId: _s(data['app_id']),
+        title: _s(data['title']),
+      );
+
+  bool get isUsable => channel.isNotEmpty && appId.isNotEmpty && uid.isNotEmpty;
+}
+
+/// The Live endpoints, one function each, named after the routes the site published.
+class LiveApi {
+  LiveApi._();
+
+  static Future<LiveSections> sections() async =>
+      LiveSections.from(_checked(await liveGet('live/sections', const {})));
+
+  static Future<(List<LiveRoom>, List<LiveCategory>)> rooms({
+    String categoryId = '',
+    String sort = '',
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final data = _checked(await liveGet('live/rooms', {
+      if (categoryId.isNotEmpty) 'category_id': categoryId,
+      if (sort.isNotEmpty) 'sort': sort,
+      'limit': '$limit',
+      'offset': '$offset',
+    }));
+    return (LiveRoom.list(data['rooms']), LiveCategory.list(data['categories']));
+  }
+
+  static Future<LiveRoomState> room(String postId, {String lastCommentId = ''}) async =>
+      LiveRoomState.from(_checked(await liveGet('live/room', {
+        'post_id': postId,
+        if (lastCommentId.isNotEmpty) 'last_comment_id': lastCommentId,
+      })));
+
+  static Future<LiveCredentials> start({
+    required String title,
+    required String categoryId,
+    required bool tips,
+    String coverBase64 = '',
+  }) async =>
+      LiveCredentials.from(_checked(await livePost('live/start', {
+        'title': title,
+        'category_id': categoryId,
+        'tips': tips ? '1' : '0',
+        if (coverBase64.isNotEmpty) 'cover': coverBase64,
+      })));
+
+  static Future<bool> end(String postId) async =>
+      liveOk(await livePost('live/end', {'post_id': postId}));
+
+  static Future<LiveCredentials> join(String postId) async =>
+      LiveCredentials.from(_checked(await livePost('live/join', {'post_id': postId})));
+
+  static Future<bool> leave(String postId) async =>
+      liveOk(await livePost('live/leave', {'post_id': postId}));
+
+  static Future<String> comment(String postId, String text) async {
+    final data = _checked(await livePost('live/comment', {'post_id': postId, 'text': text}));
+    return _s(data['id']);
+  }
+
+  static Future<int> like(String postId, {int count = 1}) async {
+    final n = count.clamp(1, 20);
+    final data = _checked(await livePost('live/like', {'post_id': postId, 'count': '$n'}));
+    return _i(data['likes']);
+  }
+
+  static Future<List<Map>> viewers(String postId) async {
+    final data = _checked(await liveGet('live/viewers', {'post_id': postId}));
+    final raw = data['viewers'];
+    return raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const [];
+  }
+
+  static Future<(List<LiveGift>, Map<String, dynamic>, String)> gifts() async {
+    final data = _checked(await liveGet('live/gifts', const {}));
+    return (
+      LiveGift.list(data['gifts']),
+      data['wallet'] is Map ? Map<String, dynamic>.from(data['wallet'] as Map) : <String, dynamic>{},
+      _s(data['currency']),
+    );
+  }
+
+  /// What one gift did: the amount, how it split between host and platform, and the new balance.
+  static Future<Map<String, dynamic>> sendGift(String postId, String giftId) async =>
+      _checked(await livePost('live/gift', {'post_id': postId, 'gift_id': giftId}));
+
+  /// The cover frame the host screen captures from the preview, as base64 JPEG without a prefix.
+  static String coverFromJpegBytes(List<int> bytes) => base64Encode(bytes);
+}

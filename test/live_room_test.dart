@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/screens/feed/live_room_screen.dart';
+import 'package:alsrori_app/utilities/live_api.dart';
+
+Map<String, dynamic> wrap(Object? data) => {
+      'statusCode': 200,
+      'body': {'status': 'success', 'data': data, 'timestamp': 1}
+    };
+
+Map<String, dynamic> roomData({bool ended = false, List<Map> comments = const []}) => {
+      'room': {'post_id': '7', 'title': 'ليلة في القاهرة', 'host_name': 'Mahmoud', 'ended': ended ? 1 : 0},
+      'viewers': 128,
+      'likes': 90,
+      'ended': ended,
+      'comments': comments,
+      'gifts': [],
+      'gifts_catalog': [
+        {'gift_id': '1', 'name': 'وردة', 'price': 5},
+      ],
+      'wallet': {'balance': '250'},
+    };
+
+void main() {
+  tearDown(() {
+    liveGet = (p, q) => throw StateError('no request expected');
+    livePost = (p, b) => throw StateError('no request expected');
+  });
+
+  testWidgets('the room draws the title, the host, the counter and the three tabs', (t) async {
+    liveGet = (p, q) async => wrap(roomData(comments: [
+          {'id': '1', 'name': 'Sara', 'text': 'أهلاً'}
+        ]));
+    await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('ليلة في القاهرة'), findsOneWidget);
+    expect(find.text('Mahmoud'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_tab_chat')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_tab_viewers')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_tab_gifts')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_chat_list')), findsOneWidget);
+  });
+
+  testWidgets('a comment is sent and shows in the chat at once', (t) async {
+    liveGet = (p, q) async => wrap(roomData());
+    livePost = (p, b) async {
+      expect(p, 'live/comment');
+      expect(b['text'], 'مرحبا');
+      return wrap({'id': '99'});
+    };
+    await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    await t.enterText(find.byKey(const ValueKey('live_comment_field')), 'مرحبا');
+    await t.tap(find.byKey(const ValueKey('live_send')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('مرحبا', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('an ended room shows the ended overlay and hides the composer', (t) async {
+    liveGet = (p, q) async => wrap(roomData(ended: true));
+    await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('live_ended')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_comment_field')), findsNothing);
+  });
+
+  testWidgets('the frame takes the stream ratio, so a portrait camera stays portrait', (t) async {
+    liveGet = (p, q) async => wrap(roomData());
+    await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7', streamAspect: 9 / 16)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final frame = t.widget<AspectRatio>(find.byKey(const ValueKey('live_stream_frame')));
+    expect(frame.aspectRatio, closeTo(9 / 16, 0.001));
+  });
+
+  testWidgets('with no ratio yet the frame falls back to portrait, never to a landscape slice', (t) async {
+    liveGet = (p, q) async => wrap(roomData());
+    await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final frame = t.widget<AspectRatio>(find.byKey(const ValueKey('live_stream_frame')));
+    expect(frame.aspectRatio, closeTo(9 / 16, 0.001));
+  });
+
+  testWidgets('the viewers tab asks the site and lists who is there', (t) async {
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
+    liveGet = (p, q) async {
+      if (p == 'live/viewers') {
+        return wrap({
+          'viewers': [
+            {'name': 'Nour'},
+            {'name': 'Ali'},
+          ]
+        });
+      }
+      return wrap(roomData());
+    };
+    await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const ValueKey('live_tab_viewers')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final tiles = find.descendant(
+        of: find.byKey(const ValueKey('live_viewers_list')), matching: find.byType(ListTile));
+    expect(tiles, findsNWidgets(2));
+    expect(find.textContaining('Nour', findRichText: true), findsOneWidget);
+  });
+}

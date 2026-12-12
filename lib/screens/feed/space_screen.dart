@@ -220,17 +220,29 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 const SizedBox(height: 8),
                 for (final r in metaRuns) Text(r, style: const TextStyle(color: Colors.grey)),
                 if (eventCounts.isNotEmpty) Text(eventCounts, key: const Key('space_event_counts'), style: const TextStyle(color: Colors.grey)),
-                /* attendees and the rest of the event page exist only on the site: show the site's own page */
-                if (widget.type == 'event')
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: TextButton.icon(
-                      key: const Key('space_event_attendees'),
-                      onPressed: () => openSitePage(context, 'events/${widget.id}', title: tr('Event on the site')),
-                      icon: const Icon(Icons.groups_outlined, size: 18),
-                      label: Text(tr('Attendees on the site')),
+                /* Attendees, natively, whenever the answer carries them. Until the site sends an
+                   attendees list for the space, the site's own page stays one tap away rather than
+                   pretending to have a list it does not have. */
+                if (widget.type == 'event') ...[
+                  if ((info['attendees'] as List?)?.isNotEmpty == true)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: _AttendeesRow(
+                        key: const Key('space_event_attendees_native'),
+                        people: (info['attendees'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: TextButton.icon(
+                        key: const Key('space_event_attendees'),
+                        onPressed: () => openSitePage(context, 'events/${widget.id}', title: tr('Event on the site')),
+                        icon: const Icon(Icons.groups_outlined, size: 18),
+                        label: Text(tr('Attendees on the site')),
+                      ),
                     ),
-                  ),
+                ],
                 if ((info['description'] ?? '').toString().isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
                 /* contract D: page events carry read-only ticketing facts; the app never sells tickets */
@@ -268,6 +280,70 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
           ]);
         },
       ),
+    );
+  }
+}
+
+
+/// Who is going, as faces and a count, with the full list one tap away.
+///
+/// This is the last piece of the event page that used to live only on the site. It renders
+/// whenever the space answer carries an attendees list; with none, the caller keeps the site link.
+class _AttendeesRow extends StatelessWidget {
+  final List<Map<String, dynamic>> people;
+  const _AttendeesRow({super.key, required this.people});
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = people.take(6).toList();
+    return InkWell(
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useRootNavigator: true,
+        builder: (c) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text('${people.length} ${tr('going')}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              ),
+              for (final p in people)
+                ListTile(
+                  dense: true,
+                  leading: CircleAvatar(
+                    backgroundImage: ('${p['picture'] ?? p['user_picture'] ?? ''}').isEmpty
+                        ? null
+                        : CachedNetworkImageProvider('${p['picture'] ?? p['user_picture']}'),
+                  ),
+                  title: Text('${p['name'] ?? p['user_name'] ?? ''}'),
+                ),
+            ],
+          ),
+        ),
+      ),
+      child: Row(children: [
+        for (final p in shown)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: CircleAvatar(
+              radius: 14,
+              backgroundImage: ('${p['picture'] ?? p['user_picture'] ?? ''}').isEmpty
+                  ? null
+                  : CachedNetworkImageProvider('${p['picture'] ?? p['user_picture']}'),
+              child: ('${p['picture'] ?? p['user_picture'] ?? ''}').isEmpty ? const Icon(Icons.person, size: 14) : null,
+            ),
+          ),
+        if (people.length > shown.length)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text('+${people.length - shown.length}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        const SizedBox(width: 8),
+        Text(tr('Attendees'), style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+      ]),
     );
   }
 }

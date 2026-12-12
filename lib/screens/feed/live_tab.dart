@@ -1,0 +1,234 @@
+import 'dart:async';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../utilities/live_api.dart';
+import '../../widgets/family_badge.dart' show VerifiedMarks;
+
+/// The Live tab: the site's three rails, its category chips and its rooms, as cards.
+///
+/// Everything on this screen is data; the video surface is the room screen's job. It refreshes
+/// itself every 15 seconds while it is on show, which is what the site side asked for, and it
+/// keeps the last good answer on screen instead of blanking when a refresh fails.
+class LiveTab extends StatefulWidget {
+  /// Called when a card is tapped. The room screen is pushed by whoever owns the tab.
+  final void Function(LiveRoom room)? onOpenRoom;
+  const LiveTab({super.key, this.onOpenRoom});
+
+  @override
+  State<LiveTab> createState() => _LiveTabState();
+}
+
+class _LiveTabState extends State<LiveTab> {
+  LiveSections? _sections;
+  bool _loading = true;
+  String? _error;
+  String _category = '';
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    /* the site side's own cadence: a live list that is a minute old is a lie */
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) _load(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) setState(() => _loading = _sections == null);
+    try {
+      final s = await LiveApi.sections();
+      if (!mounted) return;
+      setState(() {
+        _sections = s;
+        _error = null;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        /* a failed refresh keeps what is already on screen */
+        if (_sections == null) _error = tr('Could not load. Try again later.');
+        _loading = false;
+      });
+    }
+  }
+
+  List<LiveRoom> _pick(List<LiveRoom> rail) =>
+      _category.isEmpty ? rail : rail.where((r) => r.categoryId == _category).toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null && _sections == null) {
+      return Center(
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(_error!, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton.tonal(key: const ValueKey('live_retry'), onPressed: _load, child: Text(tr('Retry'))),
+        ]),
+      );
+    }
+    final s = _sections;
+    if (s == null || s.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(children: [
+          const SizedBox(height: 120),
+          Center(
+            key: const ValueKey('live_empty'),
+            child: Text(tr('Nobody is live right now.'), style: TextStyle(color: theme.hintColor)),
+          ),
+        ]),
+      );
+    }
+    final rails = <(String, List<LiveRoom>)>[
+      (tr('Live now'), _pick(s.liveNow)),
+      (tr('Most watched'), _pick(s.top)),
+      (tr('Following'), _pick(s.following)),
+    ];
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        key: const ValueKey('live_tab_list'),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        children: [
+          if (s.categories.isNotEmpty)
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  _chip('', tr('All')),
+                  for (final c in s.categories) _chip(c.id, c.name),
+                ],
+              ),
+            ),
+          for (final (title, rooms) in rails)
+            if (rooms.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Row(children: [
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 8),
+                  Text('${rooms.length}', style: TextStyle(fontSize: 12, color: theme.hintColor)),
+                ]),
+              ),
+              SizedBox(
+                height: 236,
+                child: ListView.separated(
+                  key: ValueKey('live_rail_$title'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: rooms.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, i) => LiveCard(
+                    room: rooms[i],
+                    onTap: widget.onOpenRoom == null ? null : () => widget.onOpenRoom!(rooms[i]),
+                  ),
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String id, String label) {
+    final on = _category == id;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        key: ValueKey('live_chip_$id'),
+        label: Text(label),
+        selected: on,
+        onSelected: (_) => setState(() => _category = id),
+      ),
+    );
+  }
+}
+
+/// One live room card: cover, a live badge, the host, the title, the category and the viewers.
+class LiveCard extends StatelessWidget {
+  final LiveRoom room;
+  final VoidCallback? onTap;
+  const LiveCard({super.key, required this.room, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 150,
+      child: InkWell(
+        key: ValueKey('live_card_${room.postId}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Stack(children: [
+              SizedBox(
+                width: 150,
+                height: 176,
+                child: room.cover.isEmpty
+                    ? Container(color: theme.colorScheme.surfaceContainerHighest)
+                    : CachedNetworkImage(imageUrl: room.cover, fit: BoxFit.cover),
+              ),
+              Positioned(
+                top: 8,
+                left: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
+                  child: Text(tr('LIVE'),
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                ),
+              ),
+              Positioned(
+                bottom: 8,
+                left: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.visibility, size: 12, color: Colors.white),
+                    const SizedBox(width: 3),
+                    Text('${room.viewers}',
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Text(room.title.isEmpty ? tr('Live') : room.title,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Row(children: [
+            Flexible(
+              child: Text(room.hostName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.hintColor)),
+            ),
+            if (room.hostVerified) ...[
+              const SizedBox(width: 3),
+              VerifiedMarks(verified: true, size: 12, color: theme.colorScheme.primary),
+            ],
+          ]),
+        ]),
+      ),
+    );
+  }
+}
