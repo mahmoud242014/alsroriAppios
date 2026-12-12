@@ -32,6 +32,13 @@ No secret in the app. The site's join answer already carries the app id, channel
 uid and token, so the app certificate stays on the server where it belongs.
 Nothing in the client has to generate or hold a token.
 
+For Live specifically: /live/join always returned app_id, but /live/room returned
+the room state without it until the site added it to the controller on 12 Dec. So
+the room screen can now join with what the site sends. That is unverified on the
+authenticated path - nobody has called it with an app key yet - so the first
+signed-in room is where it gets confirmed, and a room answer without app_id is a
+site gap, not an app one.
+
 ## What unblocks it
 
 A push, a build run, the APK on a phone, and a second phone to call. The push
