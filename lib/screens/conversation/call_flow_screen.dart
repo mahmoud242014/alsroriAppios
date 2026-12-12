@@ -25,6 +25,9 @@ class CallFlowScreen extends StatefulWidget {
   /// The user id to call, when this side is starting one.
   final String? peerUserId;
 
+  /// True when this phone is being called: it rings first, and nothing joins until he accepts.
+  final bool incoming;
+
   const CallFlowScreen({
     super.key,
     required this.peerName,
@@ -33,6 +36,7 @@ class CallFlowScreen extends StatefulWidget {
     required this.selfUid,
     this.ticket,
     this.peerUserId,
+    this.incoming = false,
   });
 
   @override
@@ -52,7 +56,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     super.initState();
     _video = widget.video;
     _ticket = widget.ticket;
-    if (_ticket != null) {
+    if (widget.incoming) {
+      /* being called: ring, and wait for the accept before touching the engine */
+      _stage = CallStage.incoming;
+    } else if (_ticket != null) {
       _joinAndConnect();
     } else {
       _create();
@@ -137,6 +144,38 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     });
   }
 
+  /// The callee picked up: the site answers with this side's own room and token, and only then
+  /// does the engine join.
+  Future<void> _accept() async {
+    final t = _ticket;
+    if (t == null) return;
+    try {
+      final answered = await answerCall(t.callId, uidFallback: widget.selfUid);
+      if (!mounted) return;
+      final ticket = answered ?? t;
+      _ticket = ticket;
+      _video = ticket.isVideo;
+      await _join();
+      if (mounted) setState(() => _stage = CallStage.connected);
+    } on CallRefused catch (e) {
+      if (mounted) setState(() => _error = e.message.isEmpty ? tr('Could not answer the call') : e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = tr('Could not answer the call'));
+    }
+  }
+
+  Future<void> _decline() async {
+    final t = _ticket;
+    if (t != null) {
+      try {
+        await declineCall(t.callId);
+      } catch (_) {
+        /* declining locally still has to close the screen */
+      }
+    }
+    if (mounted) Navigator.of(context).maybePop();
+  }
+
   Future<void> _hangUp() async {
     _poll?.cancel();
     await _session?.hangUp();
@@ -179,8 +218,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       kind: _video ? CallKind.video : CallKind.audio,
       stage: _stage,
       onHangUp: _hangUp,
-      onDecline: _hangUp,
-      onAccept: () {},
+      onDecline: widget.incoming ? _decline : _hangUp,
+      onAccept: widget.incoming ? _accept : () {},
       onMute: (v) => _session?.setMuted(v),
       onSpeaker: (v) => _session?.setSpeaker(v),
       onCamera: (on) {

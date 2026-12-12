@@ -13,6 +13,7 @@ import 'utilities/functions.dart';
 import 'utilities/country_detect.dart';
 import 'utilities/background_upload_service.dart';
 import 'common/themes.dart';
+import 'common/config.dart' show audioVideoCallEnabled;
 import 'routes/router.dart';
 import 'routes/router.gr.dart';
 import 'screens/error/error_screen.dart';
@@ -23,6 +24,7 @@ import 'providers/user_provider.dart';
 import 'providers/theme_provider.dart';
 import 'utilities/timeago_locale/timeago_locale.dart';
 import 'screens/main/main_screen.dart';
+import 'screens/conversation/incoming_call_watcher.dart';
 import 'widgets/root_dock_overlay.dart';
 import 'widgets/upload_progress_bar.dart';
 import 'widgets/push_banner.dart';
@@ -158,7 +160,13 @@ class MyApp extends ConsumerWidget {
                   /* the upload bar rides above every screen, so a post that is uploading stays
                      visible while he browses the app */
                   child: UploadProgressHost(
-                    navigatorKey: appRouter.navigatorKey, child: shell),
+                    navigatorKey: appRouter.navigatorKey,
+                    /* a call from the other phone has to reach him wherever he is in the app */
+                    child: audioVideoCallEnabled
+                        ? IncomingCallWatcher(
+                            selfUid: '${$user['user_id'] ?? ''}', child: shell)
+                        : shell,
+                  ),
                 );
               },
             );
