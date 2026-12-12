@@ -31,6 +31,7 @@ import '../../widgets/profile_avatars_overlapping.dart';
 import '../../widgets/snackbar.dart';
 import 'components/chat_message.dart';
 import 'components/chat_composer.dart';
+import 'call_flow_screen.dart' show startChatCall;
 import 'refresh_gate.dart';
 import '../../widgets/voice_note.dart';
 
@@ -503,6 +504,23 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     VoiceNotesControllerManager.disposeAllControllers();
   }
 
+  /// The header's handset and camera. Both go through the site first: it decides whether the call
+  /// is allowed at all (busy, balance, switches) and hands back the room and the token.
+  Future<void> _startCall(bool video) async {
+    final peerId = '${conversation['user_id'] ?? widget.userId ?? ''}';
+    if (peerId.isEmpty) return;
+    final name = '${conversation['user_fullname'] ?? widget.user?['user_fullname'] ?? ''}';
+    final avatar = '${conversation['user_picture'] ?? widget.user?['user_picture'] ?? ''}';
+    await startChatCall(
+      context,
+      peerUserId: peerId,
+      peerName: name,
+      peerAvatar: avatar,
+      selfUid: '${ref.read(userProvider)['user_id'] ?? ''}',
+      video: video,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final $system = ref.read(systemProvider);
@@ -662,7 +680,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                     isTrue($system['audio_call_enabled']) &&
                     isTrue($user['can_start_audio_call']))
                   IconButton(
-                    onPressed: () {},
+                    key: const Key('chat_call_voice'),
+                    tooltip: tr('Voice call'),
+                    onPressed: () => _startCall(false),
                     icon: SvgPicture.asset(
                       "assets/images/icons/chat/call_audio.svg",
                       width: 24,
@@ -675,7 +695,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                     isTrue($system['video_call_enabled']) &&
                     isTrue($user['can_start_video_call']))
                   IconButton(
-                    onPressed: () {},
+                    key: const Key('chat_call_video'),
+                    tooltip: tr('Video call'),
+                    onPressed: () => _startCall(true),
                     icon: SvgPicture.asset(
                       "assets/images/icons/chat/call_video.svg",
                       width: 24,

@@ -37,8 +37,8 @@ const String apiBase = "apis";
 const String apiStack = "php";
 const String apiBaseURL = "$apiURL/$apiBase/$apiStack";
 
-// Audio/Video Call (Not implemented yet)
-bool audioVideoCallEnabled = false;
+// Audio/Video calls: the site issues the room and the token, the app joins it.
+bool audioVideoCallEnabled = true;
 
 // Social Login (Not implemented yet)
 bool socialLoginEnabled = false;
