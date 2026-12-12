@@ -365,7 +365,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     final msg = r['body'] is Map ? '${(r['body'] as Map)['message'] ?? ''}' : '';
     if (msg.contains('||NO_PIN')) {
       /* the site's marker for an account with no wallet PIN: set it, do not retry */
-      setState(() => _err = tr('Set your wallet PIN on the site first'));
+      setState(() => _err = tr('Set your wallet PIN first'));
     } else if (r['statusCode'] == 200) {
       /* status 0 means the request is PENDING admin approval, not that money moved */
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(

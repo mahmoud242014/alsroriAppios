@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../utilities/functions.dart';
+import 'wallet_actions.dart' show WalletPinScreen;
 
 /// The wallet's own numbers, read from GET wallet/summary.
 ///
@@ -10,6 +11,24 @@ import '../../utilities/functions.dart';
 /// separate step, and it reads its minimum from this answer rather than a number in the app.
 Future<Map<String, dynamic>> Function(Map<String, String> query)? walletSummaryFetcher;
 Future<Map<String, dynamic>> Function(Map<String, String> query)? walletPaymentsFetcher;
+
+/// Whether this account already has a wallet PIN, read from GET feed/wallet's pin_set. Replaceable
+/// in tests. Null means the read failed, and the row still opens the screen in "set" mode, because a
+/// user who has one and is told "set" sees the site's own current-PIN field and can fill it.
+Future<bool?> Function() walletPinStateReader = () async {
+  try {
+    final r = await sendAPIRequest('feed/wallet');
+    final body = r['body'];
+    final d = body is Map ? body['data'] : null;
+    if (r['statusCode'] == 200 && d is Map && d.containsKey('pin_set')) {
+      final v = d['pin_set'];
+      return v == true || v == 1 || v == '1';
+    }
+  } catch (_) {
+    /* falls through to null */
+  }
+  return null;
+};
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 
@@ -174,6 +193,23 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen> {
                   : Text('${tr('Worth')} ${summary.pointsValue}${summary.currency.isEmpty ? '' : ' ${summary.currency}'}'),
               trailing: Text(summary.points, style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
+          const Divider(),
+          /* The PIN is a secret the app never stores or logs: this row only opens the screen the
+             user types it into, so the setting exists in the app instead of "do it on the site". */
+          ListTile(
+            key: const ValueKey('wallet_pin_row'),
+            leading: const Icon(Icons.lock_outline),
+            title: Text(tr('Wallet PIN')),
+            subtitle: Text(tr('Protects transfers and points conversion')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final has = await walletPinStateReader();
+              if (!context.mounted) return;
+              final ok = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(builder: (_) => WalletPinScreen(hasPin: has ?? false)));
+              if (ok == true && mounted) _load();
+            },
+          ),
           if (summary.withdrawTypes.isNotEmpty) ...[
             const Divider(),
             Padding(

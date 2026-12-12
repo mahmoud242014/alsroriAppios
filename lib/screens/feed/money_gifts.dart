@@ -210,7 +210,7 @@ class SendGiftSheetState extends State<SendGiftSheet> {
     } else {
       final msg = r['body'] is Map ? '${(r['body'] as Map)['message'] ?? ''}' : '';
       setState(() => _err = msg.contains('||NO_PIN')
-          ? tr('Set your wallet PIN on the site first')
+          ? tr('Set your wallet PIN first')
           : adsErrorText(r));
     }
   }

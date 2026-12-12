@@ -71,7 +71,7 @@ class _TipSheetState extends State<TipSheet> {
     if (a == null || a <= 0) return setState(() => _err = tr('You must enter valid amount of money'));
     if (a < _min) return setState(() => _err = '${tr('Minimum tip')}: $_min');
     if (_max > 0 && a > _max) return setState(() => _err = '${tr('Maximum tip')}: $_max');
-    if (!_pinSet) return setState(() => _err = tr('Set your wallet PIN on the site first'));
+    if (!_pinSet) return setState(() => _err = tr('Set your wallet PIN first'));
     if (!validPin(_pin.text)) return setState(() => _err = tr('Please enter your 8-digit PIN code to authorize this transaction'));
     setState(() => _err = null);
     final sure = await showDialog<bool>(
@@ -104,7 +104,7 @@ class _TipSheetState extends State<TipSheet> {
       final b = r['body'];
       final c = r['statusCode'];
       if (c == 200 && b is Map && '${b['message'] ?? ''}'.contains('||NO_PIN')) {
-        err = tr('Set your wallet PIN on the site first');
+        err = tr('Set your wallet PIN first');
         _eventId = null;
       } else if (c == 200 && b is Map && b['status'] == 'success') {
         done = true;
@@ -112,7 +112,7 @@ class _TipSheetState extends State<TipSheet> {
         final m = '${b['message']}';
         /* the site's "||NO_PIN" marker means this account has no wallet PIN yet. It is not a
            failure to retry: the PIN has to be set on the site first. */
-        err = m.contains('||NO_PIN') ? tr('Set your wallet PIN on the site first') : m;
+        err = m.contains('||NO_PIN') ? tr('Set your wallet PIN first') : m;
         _eventId = null; /* refused: nothing was sent */
       } else {
         err = tr('Could not confirm the tip. Check your wallet before trying again. Tap send to retry, it will not be sent twice.');

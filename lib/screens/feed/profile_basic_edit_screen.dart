@@ -2,11 +2,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import '../settings/account_security_screen.dart' show AccountSecurityScreen;
 
 /// Basic profile fields and custom fields (contract: GET feed/profile/fields, write through
 /// POST feed/profile/edit with section "basic" or "other"; partial bodies, the site's own
-/// validation messages). Username is shown read-only: changing it needs the current password,
-/// which stays on the website. Names are offered only when the server marks them editable
+/// validation messages). Username is shown here, not edited: it needs the current password, and the
+/// account screen has that form, so this row opens it instead of sending anyone to the website.
+/// Names are offered only when the server marks them editable
 /// (the site ignores names when it shows usernames). selectbox values are option indexes
 /// ("none" clears), multipleselectbox values are arrays of indexes.
 /// Nothing here is token-tested yet.
@@ -249,7 +251,10 @@ class _ProfileBasicEditScreenState extends State<ProfileBasicEditScreen> {
             key: const ValueKey('pf-username'),
             contentPadding: EdgeInsets.zero,
             title: Text('@$_username'),
-            subtitle: Text(tr('Username changes need your password and are made on the website.')),
+            subtitle: Text(tr('Change it in Account and security, with your password')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const AccountSecurityScreen())),
           ),
         if (namesEditable) ...[
           if (b['firstname'] is Map && b['firstname']['editable'] == true)
