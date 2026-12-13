@@ -25,11 +25,12 @@ import '../../widgets/root_dock_overlay.dart'
 import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
 import '../feed/explore_screen.dart';
+import '../feed/live_tab.dart' show LiveHomeScreen;
 import '../feed/profile_screen.dart';
 import '../../widgets/account_switcher.dart';
 import '../../widgets/family_badge.dart';
 
-enum DockItem { home, reels, explore, chats, notifications, account }
+enum DockItem { home, reels, explore, live, chats, notifications, account }
 
 /// The tabs router of the shell, registered while the shell is on screen, so
 /// the bar can also be shown over root-level screens (chat, story viewer).
@@ -54,6 +55,11 @@ void dockSelect(DockItem item) {
     case DockItem.explore:
       tabs?.setActiveIndex(0);
       openHomeSection('explore', (_) => const ExploreScreen());
+      break;
+    case DockItem.live:
+      /* the live section, one tap from anywhere: he went looking for it and found nothing */
+      tabs?.setActiveIndex(0);
+      openHomeSection('live', (_) => const LiveHomeScreen());
       break;
     case DockItem.chats:
       tabs?.setActiveIndex(1);
@@ -600,6 +606,41 @@ class FloatingDock extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.1)
         : Colors.black.withValues(alpha: 0.08);
 
+    /* The live door in the bar itself, as a filled red button: an icon in a header was not found
+       once already, so this one is the loudest thing on the bar and it says what it is. */
+    Widget liveItem(bool isActive, VoidCallback onPress) => Expanded(
+          child: Semantics(
+            button: true,
+            selected: isActive,
+            label: tr('Live'),
+            child: GestureDetector(
+              key: const ValueKey('dock-live'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onPress,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0245E),
+                    shape: BoxShape.circle,
+                    boxShadow: isActive
+                        ? [
+                            BoxShadow(
+                                color: const Color(0xFFE0245E).withValues(alpha: 0.45),
+                                blurRadius: 10,
+                                spreadRadius: 1)
+                          ]
+                        : null,
+                  ),
+                  child: const Icon(Icons.sensors, size: 22, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        );
+
     // key: stable id used by tests; selected: highlighted; onPress: action.
     Widget item(String key, bool isActive, VoidCallback onPress, Widget icon,
         Widget activeIcon,
@@ -707,6 +748,7 @@ class FloatingDock extends StatelessWidget {
               const Icon(Icons.storefront_outlined),
               const Icon(Icons.storefront),
               label: tr('Explore')),
+          liveItem(onHome && section == 'live', () => onSelect(DockItem.live)),
           item(
               'chats',
               activeIndex == 1,

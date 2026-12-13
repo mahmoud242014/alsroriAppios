@@ -146,11 +146,15 @@ class LiveRoom {
 class LiveCategory {
   final String id;
   final String name;
-  const LiveCategory({required this.id, required this.name});
+
+  /// How many rooms are behind this chip, when the site says: the chip shows it.
+  final int count;
+  const LiveCategory({required this.id, required this.name, this.count = 0});
 
   factory LiveCategory.from(Map m) => LiveCategory(
         id: _s(m['category_id'] ?? m['id']),
         name: _s(m['name'] ?? m['category_name'] ?? m['title']),
+        count: _i(m['count'] ?? m['rooms'] ?? m['total']),
       );
 
   static List<LiveCategory> list(dynamic raw) => raw is List
@@ -263,6 +267,9 @@ class LiveRoomState {
   /// The people waiting at a closed room's door, for the host: user_id, name and picture.
   final List<Map> requests;
 
+  /// Who is inside, for the host: user_id, name, picture and whether they are a viewer or a guest.
+  final List<Map> members;
+
   final List<LiveComment> comments;
   final List<LiveGift> gifts;
 
@@ -280,6 +287,7 @@ class LiveRoomState {
     this.privacy = 'open',
     this.access = 'open',
     this.requests = const [],
+    this.members = const [],
     required this.comments,
     required this.gifts,
     this.events = const [],
@@ -305,6 +313,9 @@ class LiveRoomState {
       access: _s(data['access']).isEmpty ? 'open' : _s(data['access']),
       requests: data['requests'] is List
           ? (data['requests'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : const [],
+      members: data['members'] is List
+          ? (data['members'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : const [],
       comments: comments is List
           ? comments.whereType<Map>().map(LiveComment.from).toList()
@@ -410,10 +421,30 @@ class LiveApi {
     return _s(data['state']).isEmpty ? 'pending' : _s(data['state']);
   }
 
-  /// The host's answer to one person at the door.
-  static Future<bool> decideRequest(String postId, String userId, {required bool accept}) async =>
+  /// The host's answer to one person at the door: in as a viewer, in as a guest, or refused.
+  /// [mode] is the site's own word (viewer or guest), sent with the accept flag.
+  static Future<bool> decideRequest(String postId, String userId,
+          {required bool accept, String mode = 'viewer'}) async =>
       liveOk(await livePost('live/decide_request',
-          {'post_id': postId, 'user_id': userId, 'accept': accept ? '1' : '0'}));
+          {'post_id': postId, 'user_id': userId, 'accept': accept ? '1' : '0', 'mode': mode}));
+
+  /// A member already inside is a viewer or a guest; the host changes that without re-admitting.
+  static Future<bool> setMode(String postId, String userId, {required String mode}) async =>
+      liveOk(await livePost('live/set_mode', {'post_id': postId, 'user_id': userId, 'mode': mode}));
+
+  /// Taking a guest back out of the room.
+  static Future<bool> removeGuest(String postId, String userId) async =>
+      liveOk(await livePost('live/remove_guest', {'post_id': postId, 'user_id': userId}));
+
+  /// The people the host can invite: the site's own friends list for this room, not a name typed
+  /// from memory.
+  static Future<List<Map>> friends(String postId) async {
+    final data = _checked(await livePost('live/friends', {'post_id': postId}));
+    final raw = data['friends'] ?? data['users'] ?? data['list'];
+    return raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const <Map>[];
+  }
 
   /// The host invites somebody by their username; they are let in without asking.
   static Future<bool> invite(String postId, String userName) async =>

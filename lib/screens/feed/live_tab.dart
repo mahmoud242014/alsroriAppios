@@ -4,14 +4,14 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../utilities/dock_metrics.dart' show kDockBarHeight;
-
 import '../../utilities/live_api.dart';
 import '../../widgets/family_badge.dart' show VerifiedMarks;
 import 'live_studio_screen.dart';
 import 'live_watch_screen.dart';
 
-/// The Live tab: the site's three rails, its category chips and its rooms, as cards.
+/// The Live tab, divided the way the site divides it: a hero with the word مباشر and the way to
+/// start a broadcast, three tabs (live now, most watched, the people you follow) each with its
+/// count, the category chips with theirs, and the rooms as cards.
 ///
 /// Everything on this screen is data; the video surface is the room screen's job. It refreshes
 /// itself every 15 seconds while it is on show, which is what the site side asked for, and it
@@ -19,17 +19,25 @@ import 'live_watch_screen.dart';
 class LiveTab extends StatefulWidget {
   /// Called when a card is tapped. The room screen is pushed by whoever owns the tab.
   final void Function(LiveRoom room)? onOpenRoom;
-  const LiveTab({super.key, this.onOpenRoom});
+
+  /// Called by the hero's button and by the empty state's invitation to start one.
+  final VoidCallback? onGoLive;
+
+  const LiveTab({super.key, this.onOpenRoom, this.onGoLive});
 
   @override
   State<LiveTab> createState() => _LiveTabState();
 }
+
+/// The three rails the site shows as tabs, in the site's order.
+enum LiveRail { now, top, following }
 
 class _LiveTabState extends State<LiveTab> {
   LiveSections? _sections;
   bool _loading = true;
   String? _error;
   String _category = '';
+  LiveRail _rail = LiveRail.now;
   Timer? _timer;
 
   @override
@@ -82,6 +90,12 @@ class _LiveTabState extends State<LiveTab> {
   List<LiveRoom> _pick(List<LiveRoom> rail) =>
       _category.isEmpty ? rail : rail.where((r) => r.categoryId == _category).toList();
 
+  List<LiveRoom> _railRooms(LiveSections s) => switch (_rail) {
+        LiveRail.now => _pick(s.liveNow),
+        LiveRail.top => _pick(s.top),
+        LiveRail.following => _pick(s.following),
+      };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -96,68 +110,150 @@ class _LiveTabState extends State<LiveTab> {
       );
     }
     final s = _sections;
-    if (s == null || s.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(children: [
-          const SizedBox(height: 120),
-          Center(
-            key: const ValueKey('live_empty'),
-            child: Text(tr('Nobody is live right now.'), style: TextStyle(color: theme.hintColor)),
-          ),
-        ]),
-      );
+    if (s == null) {
+      return Center(child: Text(tr('Could not load. Try again later.')));
     }
-    final rails = <(String, List<LiveRoom>)>[
-      (tr('Live now'), _pick(s.liveNow)),
-      (tr('Most watched'), _pick(s.top)),
-      (tr('Following'), _pick(s.following)),
-    ];
+    final rooms = _railRooms(s);
+    final width = (MediaQuery.sizeOf(context).width - 12 - 12 - 10) / 2;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         key: const ValueKey('live_tab_list'),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         children: [
-          if (s.categories.isNotEmpty)
+          _hero(theme),
+          const SizedBox(height: 10),
+          _railTabs(theme, s),
+          if (s.categories.isNotEmpty) ...[
+            const SizedBox(height: 10),
             SizedBox(
-              height: 44,
+              height: 40,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
                   _chip('', tr('All')),
-                  for (final c in s.categories) _chip(c.id, c.name),
+                  for (final c in s.categories) _chip(c.id, c.count > 0 ? '${c.name} ${c.count}' : c.name),
                 ],
               ),
             ),
-          for (final (title, rooms) in rails)
-            if (rooms.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Row(children: [
-                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  const SizedBox(width: 8),
-                  Text('${rooms.length}', style: TextStyle(fontSize: 12, color: theme.hintColor)),
-                ]),
-              ),
-              SizedBox(
-                height: 236,
-                child: ListView.separated(
-                  key: ValueKey('live_rail_$title'),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: rooms.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, i) => LiveCard(
-                    room: rooms[i],
-                    onTap: widget.onOpenRoom == null ? null : () => widget.onOpenRoom!(rooms[i]),
+          ],
+          const SizedBox(height: 12),
+          if (rooms.isEmpty)
+            _empty(theme)
+          else
+            Wrap(
+              spacing: 10,
+              runSpacing: 12,
+              children: [
+                for (final room in rooms)
+                  LiveCard(
+                    key: ValueKey('live_card_${room.postId}'),
+                    room: room,
+                    width: width,
+                    onTap: widget.onOpenRoom == null ? null : () => widget.onOpenRoom!(room),
                   ),
-                ),
-              ),
-            ],
+              ],
+            ),
         ],
       ),
+    );
+  }
+
+  /// The site's hero: the word مباشر with a live dot, and the way to start one.
+  Widget _hero(ThemeData theme) {
+    return Row(children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 8),
+      Text(tr('Live'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      const Spacer(),
+      FilledButton.tonalIcon(
+        key: const ValueKey('live_go_live'),
+        onPressed: widget.onGoLive,
+        icon: const Icon(Icons.videocam, size: 18),
+        label: Text(tr('Go live')),
+      ),
+    ]);
+  }
+
+  /// The site's three tabs, in its order, each with the number of rooms behind it.
+  Widget _railTabs(ThemeData theme, LiveSections s) {
+    final items = <(LiveRail, String, int)>[
+      (LiveRail.now, tr('Live now'), _pick(s.liveNow).length),
+      (LiveRail.top, tr('Most watched'), _pick(s.top).length),
+      (LiveRail.following, tr('Following'), _pick(s.following).length),
+    ];
+    return SizedBox(
+      height: 38,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final (rail, label, count) in items)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                key: ValueKey('live_rail_${rail.name}'),
+                onTap: () => setState(() => _rail = rail),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _rail == rail
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: _rail == rail ? theme.colorScheme.onPrimary : null)),
+                    if (count > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                            color: _rail == rail ? theme.colorScheme.onPrimary : theme.colorScheme.primary,
+                            borderRadius: BorderRadius.circular(9)),
+                        child: Text('$count',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: _rail == rail ? theme.colorScheme.primary : theme.colorScheme.onPrimary)),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The site's own words for an empty tab, and a way out of it on the first one.
+  Widget _empty(ThemeData theme) {
+    final following = _rail == LiveRail.following;
+    return Padding(
+      key: const ValueKey('live_empty'),
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Column(children: [
+        Icon(following ? Icons.group_outlined : Icons.sensors_off, size: 44, color: theme.hintColor),
+        const SizedBox(height: 12),
+        Text(following ? tr('No one you follow is live right now.') : tr('Nobody is live right now.'),
+            textAlign: TextAlign.center, style: TextStyle(color: theme.hintColor)),
+        if (!following) ...[
+          const SizedBox(height: 14),
+          FilledButton.tonal(
+            key: const ValueKey('live_start_first'),
+            onPressed: widget.onGoLive,
+            child: Text(tr('Start a live yourself')),
+          ),
+        ],
+      ]),
     );
   }
 
@@ -179,13 +275,16 @@ class _LiveTabState extends State<LiveTab> {
 class LiveCard extends StatelessWidget {
   final LiveRoom room;
   final VoidCallback? onTap;
-  const LiveCard({super.key, required this.room, this.onTap});
+
+  /// Two cards fit a phone's width; the cover keeps the site's 150x176 shape at any size.
+  final double width;
+  const LiveCard({super.key, required this.room, this.onTap, this.width = 150});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      width: 150,
+      width: width,
       child: InkWell(
         key: ValueKey('live_card_${room.postId}'),
         onTap: onTap,
@@ -195,8 +294,8 @@ class LiveCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             child: Stack(children: [
               SizedBox(
-                width: 150,
-                height: 176,
+                width: width,
+                height: width * 176 / 150,
                 child: room.cover.isEmpty
                     ? Container(color: theme.colorScheme.surfaceContainerHighest)
                     : CachedNetworkImage(imageUrl: room.cover, fit: BoxFit.cover),
@@ -225,7 +324,7 @@ class LiveCard extends StatelessWidget {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.lock, size: 11, color: Colors.white),
                         const SizedBox(width: 3),
-                        Text(tr('Closed'),
+                        Text(tr('Locked'),
                             style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,
@@ -279,33 +378,14 @@ class LiveTabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    /* the dock is drawn over the screen, so the list and its button keep clear of it: the go-live
-       button sat half under the bar and could not be tapped where it looked tappable */
-    /* the dock's own reservation, not the raw system inset: the overlay that draws the bar sets
-       padding.bottom to its height plus the safe area, and the raw inset alone left the go-live
-       button under the bar on a phone with a home indicator */
-    final dock = MediaQuery.paddingOf(context).bottom + kDockBarHeight;
-    return Stack(children: [
-      Padding(
-        padding: EdgeInsets.only(bottom: dock),
-        child: LiveTab(
-          onOpenRoom: (room) => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => LiveWatchScreen(postId: room.postId))),
-        ),
-      ),
-      Positioned(
-        right: 16,
-        bottom: dock + 16,
-        child: FloatingActionButton.extended(
-          key: const ValueKey('live_go_live'),
-          heroTag: 'live_go_live',
-          onPressed: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const LiveStudioScreen())),
-          icon: const Icon(Icons.videocam),
-          label: Text(tr('Go live')),
-        ),
-      ),
-    ]);
+    /* the go-live button lives in the tab's own header now: the floating one sat under the dock on
+       a phone with a home indicator, and a button you cannot tap is worse than no button */
+    return LiveTab(
+      onOpenRoom: (room) => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => LiveWatchScreen(postId: room.postId))),
+      onGoLive: () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const LiveStudioScreen())),
+    );
   }
 }
 

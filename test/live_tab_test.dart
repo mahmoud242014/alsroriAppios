@@ -21,7 +21,7 @@ Map<String, dynamic> sections() => {
         {'post_id': '4', 'title': 'Friend room', 'host_name': 'Nour', 'viewers': 12},
       ],
       'categories': [
-        {'category_id': '3', 'name': 'ألعاب'},
+        {'category_id': '3', 'name': 'ألعاب', 'count': 2},
         {'category_id': '4', 'name': 'موسيقى'},
       ],
       'total': 4,
@@ -34,33 +34,59 @@ void main() {
     liveGet = (p, q) => throw StateError('no request expected');
   });
 
-  testWidgets('the tab draws the three rails and the category chips', (t) async {
-    liveGet = (path, query) async => wrap(sections());
-    await t.pumpWidget(wrapWidget(const LiveTab()));
+  Future<void> pumpTab(WidgetTester t, {VoidCallback? onGoLive}) async {
+    await t.pumpWidget(wrapWidget(LiveTab(onGoLive: onGoLive)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
+  }
 
+  testWidgets('the tab is divided the way the site is: hero, three tabs, chips, cards', (t) async {
+    liveGet = (path, query) async => wrap(sections());
+    await pumpTab(t);
+
+    /* the hero carries the way to start one, not a floating button over the dock */
+    expect(find.byKey(const ValueKey('live_go_live')), findsOneWidget);
+    /* three tabs, in the site's order, each with its count */
+    expect(find.byKey(const ValueKey('live_rail_now')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_rail_top')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_rail_following')), findsOneWidget);
+    /* the first tab is live now: its two rooms, and nothing from the other rails */
     expect(find.byKey(const ValueKey('live_card_1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_card_3'), skipOffstage: false), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_card_4'), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_card_2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_card_3'), skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey('live_card_4'), skipOffstage: false), findsNothing);
+    /* the chips, with the category's own count when the site sends one */
     expect(find.byKey(const ValueKey('live_chip_3')), findsOneWidget);
+    expect(find.text('ألعاب 2'), findsOneWidget);
     expect(find.text('42'), findsOneWidget);
   });
 
-  testWidgets('a category chip narrows the rails to that category', (t) async {
+  testWidgets('each tab shows its own rail', (t) async {
     liveGet = (path, query) async => wrap(sections());
-    await t.pumpWidget(wrapWidget(const LiveTab()));
+    await pumpTab(t);
+
+    await t.tap(find.byKey(const ValueKey('live_rail_top')));
     await t.pump();
-    await t.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('live_card_3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_card_1')), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('live_rail_following')));
+    await t.pump();
+    expect(find.byKey(const ValueKey('live_card_4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_card_3')), findsNothing);
+  });
+
+  testWidgets('a category chip narrows the tab it is on', (t) async {
+    liveGet = (path, query) async => wrap(sections());
+    await pumpTab(t);
 
     await t.tap(find.byKey(const ValueKey('live_chip_4')));
     await t.pump();
     expect(find.byKey(const ValueKey('live_card_2')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_card_1')), findsNothing);
-    expect(find.byKey(const ValueKey('live_card_3')), findsNothing);
   });
 
-  testWidgets('an empty live list is its own state, not an error', (t) async {
+  testWidgets('an empty live list is its own state, and offers to start one', (t) async {
     liveGet = (path, query) async => wrap({
           'live_now': [],
           'top': [],
@@ -68,10 +94,26 @@ void main() {
           'categories': [],
           'total': 0
         });
-    await t.pumpWidget(wrapWidget(const LiveTab()));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 50));
+    var started = 0;
+    await pumpTab(t, onGoLive: () => started++);
     expect(find.byKey(const ValueKey('live_empty')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('live_start_first')));
+    expect(started, 1, reason: 'the empty state is where a person decides to broadcast');
+  });
+
+  testWidgets('the following tab has the site words for nobody followed being live', (t) async {
+    liveGet = (path, query) async => wrap({
+          'live_now': [],
+          'top': [],
+          'following': [],
+          'categories': [],
+          'total': 0
+        });
+    await pumpTab(t);
+    await t.tap(find.byKey(const ValueKey('live_rail_following')));
+    await t.pump();
+    expect(find.text('No one you follow is live right now.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_start_first')), findsNothing);
   });
 
   testWidgets('a failed first read offers a retry, and a failed refresh keeps the cards', (t) async {
@@ -81,9 +123,7 @@ void main() {
       if (calls == 1) return {'statusCode': 500, 'body': {}};
       return wrap(sections());
     };
-    await t.pumpWidget(wrapWidget(const LiveTab()));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 50));
+    await pumpTab(t);
     expect(find.byKey(const ValueKey('live_retry')), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('live_retry')));
