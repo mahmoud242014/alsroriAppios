@@ -15,6 +15,7 @@ import '../../../widgets/profile_avatar.dart';
 import '../../../widgets/profile_avatars_overlapping.dart';
 import '../../../modals/report_modal.dart';
 import '../../../widgets/family_badge.dart';
+import '../../../widgets/message_ticks.dart';
 
 class ConversationItem extends StatelessWidget {
   final Map<String, dynamic> conversation;
@@ -27,6 +28,20 @@ class ConversationItem extends StatelessWidget {
     this.onDelete,
     this.onLeave,
   });
+
+  /// The last message's receipt state, or null when the site sent none.
+  ///
+  /// The site annotates a row only when the viewer wrote the last message, so an absent status
+  /// means the other person spoke last and no tick belongs on this row.
+  _LastTick? get _lastTick {
+    final last = conversation['last_message'];
+    if (last is! Map) return null;
+    final row = Map<String, dynamic>.from(last);
+    final word = '${row['status'] ?? row['message_status'] ?? ''}'.trim().toLowerCase();
+    final counts = MessageReceiptCounts.of(row);
+    if (word.isEmpty && counts == null) return null;
+    return _LastTick(state: messageTickStateOf(row), counts: counts);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +174,11 @@ class ConversationItem extends StatelessWidget {
               ],
             ],
           ),
-          subtitle: (conversation['last_message']['image'].isNotEmpty)
+          /* the last message's own receipt state, when the site sends one: it annotates the row
+             only when the viewer wrote that message, so a missing status means the other person
+             spoke last and no tick belongs here */
+          subtitle: Row(children: [
+            Flexible(child: (conversation['last_message']['image'].isNotEmpty)
               ? Text(
                   tr('Sent a photo'),
                   style: TextStyle(
@@ -207,7 +226,16 @@ class ConversationItem extends StatelessWidget {
                                     ? FontWeight.bold
                                     : FontWeight.normal,
                               ),
-                            ),
+                            )),
+            if (_lastTick != null) ...[
+              const SizedBox(width: 4),
+              MessageTicks(
+                state: _lastTick!.state,
+                counts: _lastTick!.counts,
+                size: 14,
+              ),
+            ],
+          ]),
           trailing: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -254,4 +282,10 @@ String conversationRowTime(Map conversation, String locale) {
   } catch (_) {
     return '';
   }
+}
+
+class _LastTick {
+  final MessageTickState state;
+  final MessageReceiptCounts? counts;
+  const _LastTick({required this.state, this.counts});
 }
