@@ -8,6 +8,8 @@ import '../../utilities/call_api.dart';
 import '../../utilities/frame_probe.dart';
 import '../../utilities/call_engine.dart';
 import '../feed/money_gifts.dart' show SendGiftSheet;
+import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController;
+import '../../utilities/live_gifts.dart' show LiveGiftEvent;
 import 'call_screen.dart';
 
 /// A call that is actually happening: it asks the site to create the call, joins the room the site
@@ -79,6 +81,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
 
   @override
   void dispose() {
+    _gifts.dispose();
     /* Leaving the screen any other way than the end button - a system back, a route replacement -
        still has to end the call: otherwise the engine and the heartbeat keep running until the
        site times the row out. */
@@ -226,6 +229,16 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     return t?.toUserId ?? '';
   }
 
+  /// The gifts that play over the call surface, the same overlay the live room uses.
+  final GiftOverlayController _gifts = GiftOverlayController();
+
+  /// A gift this person just sent, drawn on the call surface.
+  ///
+  /// The sheet sent it and nothing showed it, which is what he photographed: a gift that leaves the
+  /// wallet and never appears. The event is built from the sheet's own row so the art, the sound and
+  /// the size are the site's, not the app's invention.
+  void _showGift(Map gift) => _gifts.push(giftEventForCall(gift, 'me'));
+
   /// Gifts are the app's own: the same sheet, catalog and wallet PIN as a profile, sent to the
   /// person on the other end of this call.
   void _openGifts() {
@@ -236,11 +249,14 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       isScrollControlled: true,
       builder: (_) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: SendGiftSheet(to: {
-          'user_id': id,
-          'user_fullname': widget.peerName,
-          'user_picture': widget.peerAvatar,
-        }),
+        child: SendGiftSheet(
+          to: {
+            'user_id': id,
+            'user_fullname': widget.peerName,
+            'user_picture': widget.peerAvatar,
+          },
+          onSent: _showGift,
+        ),
       ),
     );
   }
@@ -289,7 +305,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
         if (didPop) return;
         _hangUp();
       },
-      child: CallScreen(
+      child: Stack(children: [
+        CallScreen(
       peerName: widget.peerName,
       peerAvatar: widget.peerAvatar,
       peerVerified: widget.peerVerified,
@@ -310,7 +327,18 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       initialCameraOn: _video,
       remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),
       localBuilder: engine == null ? null : () => engine.localView() ?? const SizedBox.shrink(),
-      ),
+        ),
+        /* the gift plays over the picture and never takes a tap: the controls underneath stay
+           reachable while it is on screen */
+        Positioned.fill(
+          child: IgnorePointer(
+            child: GiftOverlay(
+              key: const ValueKey('call_gift_overlay'),
+              controller: _gifts,
+            ),
+          ),
+        ),
+      ]),
     );
     if (!frameProbeBuild) return screen;
     return Stack(children: [
@@ -318,6 +346,25 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       const Positioned(left: 8, bottom: 8, child: FrameProbeBadge()),
     ]);
   }
+}
+
+/// The gift event the call surface draws for a gift the sheet just sent.
+///
+/// Built from the sheet's own row, so the art, the sound and the name are the site's catalogue and
+/// not something the app invented. The id is the call's own, because the call has no gift poll to
+/// dedupe against yet.
+LiveGiftEvent giftEventForCall(Map gift, String from) {
+  String s(dynamic v) => (v ?? '').toString();
+  return LiveGiftEvent(
+    id: 'call-${DateTime.now().microsecondsSinceEpoch}',
+    giftId: s(gift['id']),
+    from: from,
+    name: s(gift['name'] ?? gift['title']),
+    image: s(gift['image'] ?? gift['image_url']),
+    media: s(gift['media']),
+    mediaType: s(gift['media_type']),
+    sound: s(gift['sound'] ?? gift['sound_url']),
+  );
 }
 
 /// Who the call is with, resolved from everything the chat already knows.

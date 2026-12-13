@@ -76,7 +76,12 @@ Future<Map<String, dynamic>> Function(String path, Map<String, String> query)
 class SendGiftSheet extends StatefulWidget {
   final Map to;
   final AdsPost post;
-  const SendGiftSheet({super.key, required this.to, this.post = defaultAdsPost});
+
+  /// The gift row that was just sent, on the way out. A screen that draws the gift (the call
+  /// surface does) needs to know which one, and the sheet is the only place that knows.
+  final void Function(Map gift)? onSent;
+
+  const SendGiftSheet({super.key, required this.to, this.post = defaultAdsPost, this.onSent});
   @override
   State<SendGiftSheet> createState() => SendGiftSheetState();
 }
@@ -206,6 +211,8 @@ class SendGiftSheetState extends State<SendGiftSheet> {
     if (r['statusCode'] == 200) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(tr('Gift sent'))));
+      final sent = _picked;
+      if (sent != null) widget.onSent?.call(sent);
       Navigator.of(context).pop(true);
     } else {
       final msg = r['body'] is Map ? '${(r['body'] as Map)['message'] ?? ''}' : '';
