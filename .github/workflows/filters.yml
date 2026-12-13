@@ -21,7 +21,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: The looks match the site's CSS, and the smooth looks are the composite
-        run: flutter test test/call_filters_test.dart
+        run: flutter test test/call_filters_test.dart test/call_filters_i420_test.dart
 
   # What the reference path costs at 720x1280, printed as milliseconds per frame. Server silicon is
   # faster than his phone, so treat the number as the floor, not the answer.
