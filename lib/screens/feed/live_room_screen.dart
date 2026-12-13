@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
 import '../../widgets/gift_overlay.dart';
+import 'live_gift_sheet.dart';
 
 /// The live room, as a screen: the video surface on top, then three tabs underneath so nothing
 /// ever sits on top of the picture.
@@ -264,49 +265,25 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       } catch (_) {}
     }
     if (!mounted) return;
-    final picked = await showModalBottomSheet<LiveGift>(
+    final raw = wallet['balance'] ?? wallet['wallet_balance'];
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
-      builder: (c) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text(tr('Gifts'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                Text('${tr('Balance')}: ${wallet['balance'] ?? wallet['wallet_balance'] ?? '-'}'),
-              ]),
-            ),
-            for (final g in catalog)
-              ListTile(
-                key: ValueKey('live_gift_${g.id}'),
-                leading: g.image.isEmpty
-                    ? const Icon(Icons.card_giftcard)
-                    : Image.network(g.image, width: 32, height: 32, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard)),
-                title: Text(g.name),
-                trailing: Text('${g.price}'),
-                onTap: () => Navigator.of(c).pop(g),
-              ),
-          ],
-        ),
+      builder: (c) => LiveGiftSheet(
+        postId: widget.postId,
+        gifts: catalog,
+        /* the site's own formatting: the balance he reads is the balance he has */
+        balanceText: (wallet['balance_formatted'] ?? wallet['wallet_balance_formatted'] ?? '').toString(),
+        balanceRaw: raw is num ? raw.toDouble() : double.tryParse('$raw'),
+        onSent: (gift) {
+          /* the room is re-read after a gift lands: the site reports the gift as an event (which is
+             what draws the animation) and the wallet it carries is the current one. Nothing is
+             animated here that the site has not confirmed. */
+          _load();
+        },
       ),
     );
-    if (picked == null) return;
-    try {
-      final r = await LiveApi.sendGift(widget.postId, picked.id);
-      if (!mounted) return;
-      final balance = r['balance'];
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(balance == null ? tr('Gift sent.') : '${tr('Gift sent.')} ${tr('Balance')}: $balance')));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..removeCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(tr('The gift was not sent.'))));
-    }
   }
 
   @override

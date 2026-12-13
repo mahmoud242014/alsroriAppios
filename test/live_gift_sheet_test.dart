@@ -1,0 +1,131 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/screens/feed/live_gift_sheet.dart';
+import 'package:alsrori_app/utilities/live_api.dart';
+import 'package:alsrori_app/utilities/live_gift_send.dart';
+
+/// The sheet's behaviour, which is what he actually meets: a refusal he can read and act on, a gift
+/// that stays picked, and a balance that is the site's.
+class _FakeSender implements GiftSendPort {
+  _FakeSender(this.result);
+
+  final GiftSendResult result;
+  int sends = 0;
+
+  @override
+  Future<GiftSendResult> send({double? balanceBefore}) async {
+    sends++;
+    return result;
+  }
+
+}
+
+const _gift = LiveGift(
+  id: '1',
+  name: 'Rose',
+  image: '',
+  price: 150,
+  priceFormatted: '150 ج.م',
+);
+
+/// No localization is loaded here on purpose: `tr` then hands back the key, so the test asserts the
+/// sheet's behaviour rather than the wording of a translation.
+Future<void> _pump(WidgetTester tester, LiveGiftSheet sheet) async {
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: sheet)));
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('a refusal is shown in the site\'s words, the sheet stays, the gift stays picked',
+      (tester) async {
+    final sender = _FakeSender(const GiftSendResult(
+      outcome: GiftSendOutcome.refused,
+      message: 'رصيدك مش كفاية',
+      balanceText: '20 ج.م',
+    ));
+    await _pump(
+      tester,
+      LiveGiftSheet(
+        postId: '281',
+        gifts: const [_gift],
+        balanceText: '20 ج.م',
+        balanceRaw: 20,
+        senderFor: (_) => sender,
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('live_gift_notice')), findsOneWidget);
+    expect(find.text('رصيدك مش كفاية'), findsOneWidget);
+    expect(find.textContaining('Balance'), findsOneWidget,
+        reason: 'the sheet is still open, so he can top up and press again');
+    expect(tester.widget<ListTile>(find.byKey(const ValueKey('live_gift_1'))).selected, isTrue,
+        reason: 'the gift he picked is still the one in hand');
+    expect(sender.sends, 1);
+  });
+
+  testWidgets('a success shows the balance the site now reports', (tester) async {
+    final sender = _FakeSender(const GiftSendResult(
+      outcome: GiftSendOutcome.sent,
+      balanceText: '850 ج.م',
+      chargedText: '150 ج.م',
+    ));
+    await _pump(
+      tester,
+      LiveGiftSheet(
+        postId: '281',
+        gifts: const [_gift],
+        balanceText: '1000 ج.م',
+        balanceRaw: 1000,
+        senderFor: (_) => sender,
+        walletRefresh: () async => (raw: 850.0, text: '850 ج.م'),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Balance: 850 ج.م'), findsOneWidget,
+        reason: 'the number he sees is the number he has');
+    expect(find.byKey(const ValueKey('live_gift_sent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_gift_notice')), findsNothing);
+  });
+
+  testWidgets('an unsettled send locks the rows instead of offering another purchase',
+      (tester) async {
+    final sender = _FakeSender(const GiftSendResult(
+      outcome: GiftSendOutcome.unknown,
+      message: 'The site did not answer. Check your balance before sending again.',
+    ));
+    await _pump(
+      tester,
+      LiveGiftSheet(
+        postId: '281',
+        gifts: const [_gift],
+        balanceText: '1000 ج.م',
+        balanceRaw: 1000,
+        senderFor: (_) => sender,
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('live_gift_notice')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
+    await tester.pumpAndSettle();
+    expect(sender.sends, 1, reason: 'no second purchase while the first is unsettled');
+  });
+
+  testWidgets('the price shown is the site\'s formatted string', (tester) async {
+    await _pump(
+      tester,
+      const LiveGiftSheet(postId: '281', gifts: [_gift], balanceText: '1000 ج.م'),
+    );
+    expect(find.text('150 ج.م'), findsOneWidget);
+    expect(find.text('150'), findsNothing, reason: 'the app does not format money itself');
+  });
+}

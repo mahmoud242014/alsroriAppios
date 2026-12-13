@@ -1,0 +1,188 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../utilities/live_api.dart';
+import '../../utilities/live_gift_send.dart';
+
+/// The gift sheet inside a live room.
+///
+/// It sends through [LiveGiftSender], which sends once and reports the site's own answer. What the
+/// sheet does with that answer is the point:
+///
+/// * a refusal is shown in the site's words, the sheet stays open, and the gift he picked stays
+///   picked - so he can top up and press it again without starting over.
+/// * a success refreshes the balance from the site, so the number he is looking at is the number he
+///   has.
+/// * an unsettled send locks the sheet until it is settled. Nothing here offers a second purchase.
+class LiveGiftSheet extends StatefulWidget {
+  const LiveGiftSheet({
+    super.key,
+    required this.postId,
+    required this.gifts,
+    this.balanceText = '',
+    this.balanceRaw,
+    this.onSent,
+    this.senderFor,
+    this.walletRefresh,
+  });
+
+  final String postId;
+  final List<LiveGift> gifts;
+  final String balanceText;
+
+  /// The wallet's raw number, used only to tell "the money left" from "it did not" when an answer
+  /// never arrives. Never used to compute a charge.
+  final double? balanceRaw;
+
+  final void Function(LiveGift gift)? onSent;
+
+  /// Test seams: one sender per gift, and a way to re-read the wallet.
+  final GiftSendPort Function(LiveGift gift)? senderFor;
+  final Future<({double raw, String text})> Function()? walletRefresh;
+
+  @override
+  State<LiveGiftSheet> createState() => LiveGiftSheetState();
+}
+
+class LiveGiftSheetState extends State<LiveGiftSheet> {
+  late String _balance = widget.balanceText;
+  double? _balanceRaw = widget.balanceRaw;
+  LiveGift? _picked;
+  bool _busy = false;
+  bool _locked = false;
+  String _notice = '';
+  bool _noticeIsError = false;
+  String _sentNote = '';
+
+  Future<void> _send(LiveGift gift) async {
+    if (_busy || _locked) return;
+    setState(() {
+      _busy = true;
+      _picked = gift;
+      _notice = '';
+      _noticeIsError = false;
+      _sentNote = '';
+    });
+    final sender = widget.senderFor?.call(gift) ??
+        LiveGiftSender(postId: widget.postId, giftId: gift.id);
+    final result = await sender.send(balanceBefore: _balanceRaw);
+    if (!mounted) return;
+
+    switch (result.outcome) {
+      case GiftSendOutcome.sent:
+        final refreshed = await _refreshWallet(fallback: result.balanceText);
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _balance = refreshed;
+          _notice = '';
+          _sentNote = result.chargedText.isEmpty
+              ? tr('Gift sent')
+              : '${tr('Gift sent')} - ${result.chargedText}';
+        });
+        widget.onSent?.call(gift);
+        break;
+      case GiftSendOutcome.refused:
+      case GiftSendOutcome.notSent:
+        setState(() {
+          _busy = false;
+          _notice = result.message.isEmpty ? tr('The gift was not sent.') : result.message;
+          _noticeIsError = true;
+          if (result.balanceText.isNotEmpty) _balance = result.balanceText;
+        });
+        break;
+      case GiftSendOutcome.unknown:
+        setState(() {
+          _busy = false;
+          _locked = true;
+          _notice = result.message.isEmpty
+              ? tr('The site did not answer. Check your balance before sending again.')
+              : result.message;
+          _noticeIsError = true;
+        });
+        break;
+    }
+  }
+
+  /// The balance after a send comes from the site, not from arithmetic here.
+  Future<String> _refreshWallet({String fallback = ''}) async {
+    try {
+      final read = widget.walletRefresh;
+      final now = read != null ? await read() : await _siteWallet();
+      _balanceRaw = now.raw;
+      if (now.text.isNotEmpty) return now.text;
+    } catch (_) {
+      /* the answer's own balance is better than a stale number, and better than nothing */
+    }
+    return fallback.isNotEmpty ? fallback : _balance;
+  }
+
+  static Future<({double raw, String text})> _siteWallet() async {
+    final (_, wallet, _) = await LiveApi.gifts();
+    final raw = wallet['balance'] ?? wallet['wallet_balance'];
+    final text =
+        (wallet['balance_formatted'] ?? wallet['wallet_balance_formatted'] ?? raw ?? '').toString();
+    return (raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0, text: text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(tr('Gifts'),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                Text(
+                  '${tr('Balance')}: ${_balance.isEmpty ? '-' : _balance}',
+                  key: const ValueKey('live_gift_balance'),
+                ),
+              ],
+            ),
+          ),
+          if (_notice.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Text(
+                _notice,
+                key: const ValueKey('live_gift_notice'),
+                style: TextStyle(color: _noticeIsError ? theme.colorScheme.error : theme.colorScheme.primary),
+              ),
+            ),
+          if (_sentNote.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Text(_sentNote,
+                  key: const ValueKey('live_gift_sent'),
+                  style: TextStyle(color: theme.colorScheme.primary)),
+            ),
+          for (final g in widget.gifts)
+            ListTile(
+              key: ValueKey('live_gift_${g.id}'),
+              enabled: !_locked && !_busy,
+              selected: _picked?.id == g.id,
+              leading: g.image.isEmpty
+                  ? const Icon(Icons.card_giftcard)
+                  : Image.network(g.image, width: 32, height: 32,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard)),
+              title: Text(g.name),
+              /* the site's own formatting, so the price he reads is the price he pays */
+              trailing: Text(g.priceFormatted.isNotEmpty ? g.priceFormatted : '${g.price}'),
+              onTap: () => _send(g),
+            ),
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+            ),
+        ],
+      ),
+    );
+  }
+}

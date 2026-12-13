@@ -180,6 +180,10 @@ class LiveGift {
   final String image;
   final int price;
 
+  /// The price as the site formats it, with its currency. Shown instead of the bare number so the
+  /// app never formats money itself.
+  final String priceFormatted;
+
   /// How this gift enters, leaves and how big it is, as the admin gifts page sets it.
   final GiftLook look;
 
@@ -188,6 +192,7 @@ class LiveGift {
     required this.name,
     required this.image,
     required this.price,
+    this.priceFormatted = '',
     this.look = const GiftLook(),
   });
 
@@ -196,6 +201,7 @@ class LiveGift {
         name: _s(m['name'] ?? m['title']),
         image: _s(m['image'] ?? m['picture']),
         price: _i(m['price'] ?? m['amount']),
+        priceFormatted: _s(m['price_formatted']),
         look: GiftLook.from(m),
       );
 

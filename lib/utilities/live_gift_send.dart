@@ -1,0 +1,208 @@
+/// Sending a gift in a live room, and reading what the site says about it.
+///
+/// The site charges the gift's price from the wallet. The app does not compute a charge, does not
+/// deduct anything locally, and never guesses: it sends, then reports the site's own answer. Three
+/// things this file exists for, all of them learned from how the room behaved before:
+///
+/// * a refusal has to reach the person in the site's words, with the gift still in hand. "The gift
+///   was not sent" tells him nothing he can act on; the site knows whether it was the balance.
+/// * a send that might have reached the server is never offered as a second purchase. When the
+///   answer never arrives, the wallet is read and compared with what it held before the attempt:
+///   the site's own numbers decide whether it landed.
+/// * the balance shown is the site's formatted string, not a number the app worked out.
+library;
+
+import 'live_api.dart';
+
+/// What happened to one attempt.
+enum GiftSendOutcome {
+  /// The site took it.
+  sent,
+
+  /// The site refused it and said why. Safe to try again once he has fixed the reason.
+  refused,
+
+  /// The answer never arrived and the wallet says nothing changed. Safe to try again.
+  notSent,
+
+  /// The answer never arrived and the outcome is not settled. Nothing else may be attempted until
+  /// this resolves.
+  unknown,
+}
+
+class GiftSendResult {
+  const GiftSendResult({
+    required this.outcome,
+    this.message = '',
+    this.balanceText = '',
+    this.chargedText = '',
+  });
+
+  final GiftSendOutcome outcome;
+
+  /// The site's own words for a refusal, or a plain sentence when the app has to explain itself.
+  final String message;
+
+  /// The wallet as the site formats it, when the answer carried it.
+  final String balanceText;
+
+  /// The amount the site says it charged, formatted, when the answer carried it.
+  final String chargedText;
+
+  bool get isSent => outcome == GiftSendOutcome.sent;
+  bool get canTryAgain =>
+      outcome == GiftSendOutcome.refused || outcome == GiftSendOutcome.notSent;
+}
+
+/// The raw site answer, as the app's request helper returns it: a status code and a body.
+typedef GiftTransport = Future<Map<String, dynamic>> Function(
+    String path, Map<String, dynamic> body);
+
+/// Reads the wallet: its raw number and the site's formatted string.
+typedef WalletReader = Future<({double raw, String text})> Function();
+
+/// What the sheet needs from a sender, so a test can hand it a scripted one.
+abstract class GiftSendPort {
+  Future<GiftSendResult> send({double? balanceBefore});
+}
+
+/// One gift, one attempt at a time.
+class LiveGiftSender implements GiftSendPort {
+  LiveGiftSender({
+    required this.postId,
+    required this.giftId,
+    GiftTransport? transport,
+    WalletReader? wallet,
+  })  : _transport = transport ?? _defaultTransport,
+        _wallet = wallet ?? _defaultWallet;
+
+  final String postId;
+  final String giftId;
+  final GiftTransport _transport;
+  final WalletReader _wallet;
+
+  bool _busy = false;
+  bool get busy => _busy;
+
+  static Future<Map<String, dynamic>> _defaultTransport(
+          String path, Map<String, dynamic> body) =>
+      livePost(path, body);
+
+  /// The wallet, read from the site: its raw number for comparison, and its own formatting for the
+  /// person looking at it.
+  static Future<({double raw, String text})> _defaultWallet() async {
+    final (_, wallet, _) = await LiveApi.gifts();
+    final raw = wallet['balance'] ?? wallet['wallet_balance'];
+    final text = (wallet['balance_formatted'] ??
+            wallet['wallet_balance_formatted'] ??
+            raw ??
+            '')
+        .toString()
+        .trim();
+    return (raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0, text: text);
+  }
+
+  /// Sends once. Never throws: an unanswered send is resolved by reading the wallet, and only then
+  /// does the caller hear whether it landed.
+  @override
+  Future<GiftSendResult> send({double? balanceBefore}) async {
+    if (_busy) {
+      /* a second tap while the first is in flight is not a second purchase */
+      return const GiftSendResult(outcome: GiftSendOutcome.unknown);
+    }
+    _busy = true;
+    try {
+      Map<String, dynamic> answer;
+      try {
+        answer = await _transport('live/gift',
+            <String, dynamic>{'post_id': postId, 'gift_id': giftId});
+      } catch (_) {
+        return _resolveUnknown(balanceBefore);
+      }
+      final body = answer['body'] is Map
+          ? Map<String, dynamic>.from(answer['body'] as Map)
+          : <String, dynamic>{};
+      final code = answer['statusCode'];
+      final status = body['status']?.toString() ?? '';
+      final data = body['data'] is Map
+          ? Map<String, dynamic>.from(body['data'] as Map)
+          : <String, dynamic>{};
+
+      if (status == 'error') {
+        final message = body['message']?.toString() ?? '';
+        return GiftSendResult(
+          outcome: GiftSendOutcome.refused,
+          message: message,
+          balanceText: _balanceText(data),
+        );
+      }
+      if (code != 200) {
+        /* an HTTP failure the site did not phrase: it may or may not have reached the server */
+        return _resolveUnknown(balanceBefore);
+      }
+      return GiftSendResult(
+        outcome: GiftSendOutcome.sent,
+        balanceText: _balanceText(data),
+        chargedText: _chargedText(data),
+      );
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// The answer never arrived: ask the wallet whether the money left.
+  ///
+  /// The site owns the balance, so its number is the evidence. Unchanged means nothing was charged,
+  /// which is the only case where offering another attempt is honest.
+  Future<GiftSendResult> _resolveUnknown(double? balanceBefore) async {
+    if (balanceBefore == null) {
+      return const GiftSendResult(
+        outcome: GiftSendOutcome.unknown,
+        message: 'The site did not answer. Check your balance before sending again.',
+      );
+    }
+    ({double raw, String text}) now;
+    try {
+      now = await _wallet();
+    } catch (_) {
+      return const GiftSendResult(
+        outcome: GiftSendOutcome.unknown,
+        message: 'The site did not answer. Check your balance before sending again.',
+      );
+    }
+    if (now.raw < balanceBefore) {
+      return GiftSendResult(
+        outcome: GiftSendOutcome.sent,
+        balanceText: now.text,
+      );
+    }
+    return GiftSendResult(
+      outcome: GiftSendOutcome.notSent,
+      message: 'The gift did not reach the site. Nothing was charged.',
+      balanceText: now.text,
+    );
+  }
+
+  static String _balanceText(Map<String, dynamic> data) {
+    for (final key in <String>['balance_formatted', 'wallet_balance_formatted', 'balance_text']) {
+      final v = data[key]?.toString().trim() ?? '';
+      if (v.isNotEmpty) return v;
+    }
+    final wallet = data['wallet'];
+    if (wallet is Map) {
+      for (final key in <String>['balance_formatted', 'wallet_balance_formatted']) {
+        final v = wallet[key]?.toString().trim() ?? '';
+        if (v.isNotEmpty) return v;
+      }
+    }
+    return '';
+  }
+
+  static String _chargedText(Map<String, dynamic> data) {
+    for (final key in <String>['price_formatted', 'amount_formatted', 'charged_formatted']) {
+      final v = data[key]?.toString().trim() ?? '';
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+}
