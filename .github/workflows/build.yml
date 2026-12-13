@@ -119,9 +119,9 @@ jobs:
         run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
-          TAG="v2.2.9"
-          TITLE="Alsrori 2.2.9"
-          NOTES="Android app for alsrori.com. Version 2.2.9, build 3009. The call screen now looks and behaves like the site's: the other person fills the screen, your own picture floats in a corner you can drag, tapping it swaps the two, and gifts open from the call."
+          TAG="v2.2.10"
+          TITLE="Alsrori 2.2.10"
+          NOTES="Android app for alsrori.com. Version 2.2.10, build 3010. Links to the site now open inside the app instead of a web page, and the packages screen says plainly when there are no plans instead of sending you to the website."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else

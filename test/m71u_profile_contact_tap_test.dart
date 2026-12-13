@@ -10,7 +10,8 @@ import 'package:network_image_mock/network_image_mock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alsrori_app/utilities/profile_about.dart';
-import 'package:alsrori_app/widgets/in_app_link.dart';
+import 'package:alsrori_app/screens/feed/site_link_unavailable_screen.dart';
+import 'package:alsrori_app/utilities/external_link.dart';
 import 'package:alsrori_app/widgets/profile_details.dart';
 
 /// Contact info and links on the profile open inside the app when the site stored a link,
@@ -60,17 +61,18 @@ Future<ProfileDetails> _details(Map<String, dynamic> data) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => externalLauncher = (uri) async => true);
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     _load(const Locale('en', 'US'), 'en-US.json');
   });
 
-  testWidgets('a stored link opens inside the app', (t) async {
+  testWidgets('somebody else\'s link leaves the app, after saying where it goes', (t) async {
     await mockNetworkImagesFor(() async {
       t.view.physicalSize = const Size(900, 2600);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
-      final details = await _details(_about(website: 'alsrori.com'));
+      final details = await _details(_about(website: 'example.com'));
       await t.pumpWidget(ProviderScope(
           child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: details)))));
       await t.pump();
@@ -78,10 +80,31 @@ void main() {
       expect(find.byKey(const Key('about_row_links_tap')), findsOneWidget,
           reason: 'the row itself is the tap target');
       await t.tap(find.byKey(const Key('about_row_links_tap')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('external-link-dialog')), findsOneWidget,
+          reason: 'the browser is deliberate, so the person is told first');
+      expect(find.textContaining('This link leaves the app.'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('external-link-cancel')));
+      await t.pumpAndSettle();
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('a link back to the site never opens a page of the site', (t) async {
+    await mockNetworkImagesFor(() async {
+      t.view.physicalSize = const Size(900, 2600);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+      final details = await _details(_about(website: 'alsrori.com/somewhere/new'));
+      await t.pumpWidget(ProviderScope(
+          child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: details)))));
       await t.pump();
-      await t.pump(const Duration(milliseconds: 50));
-      expect(find.byType(InAppLinkScreen), findsOneWidget,
-          reason: 'it opens in the app viewer, not the system browser');
+
+      await t.tap(find.byKey(const Key('about_row_links_tap')));
+      await t.pumpAndSettle();
+      expect(find.byType(SiteLinkUnavailableScreen), findsOneWidget,
+          reason: 'no browser, no web view: the app says it has no screen for it');
+      expect(find.byKey(const ValueKey('site-link-address')), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
   });
@@ -106,9 +129,10 @@ void main() {
       expect(find.text('telegram: alsrori_tg'), findsOneWidget);
 
       await t.tap(find.byKey(const Key('about_contact_facebook')));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 50));
-      expect(find.byType(InAppLinkScreen), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('external-link-dialog')), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('external-link-cancel')));
+      await t.pumpAndSettle();
       await t.pumpWidget(const SizedBox());
     });
   });

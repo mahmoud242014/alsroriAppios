@@ -8,7 +8,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 // Import App Files
 import '../../providers/app_provider.dart';
-import '../../providers/system_provider.dart';
 import '../../utilities/functions.dart';
 
 @RoutePage()
@@ -33,7 +32,6 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final $system = ref.watch(systemProvider);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -54,22 +52,28 @@ class _Body extends ConsumerWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            SizedBox(height: 20),
-            Text(
-              tr("Go to our website to see the plans and features and subscribe to the plan that's right for you"),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
+            SizedBox(height: 40),
+            /* nothing to sell yet, so nothing to tap: the site has no plans configured, and a
+               button that leaves the app to show an empty page is worse than saying so here */
+            Container(
+              key: const ValueKey('packages-empty'),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
               ),
+              child: Column(children: [
+                Icon(Icons.workspace_premium_outlined,
+                    size: 34, color: Theme.of(context).colorScheme.outline),
+                const SizedBox(height: 10),
+                Text(
+                  tr('No plans are available at the moment.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 15),
+                ),
+              ]),
             ),
-            SizedBox(height: 60),
-            ElevatedButton(
-              onPressed: () async {
-                await launchURL(context, $system['system_url']);
-              },
-              child: Text(tr("Go to our website")),
-            ),
-            SizedBox(height: 10),
+            SizedBox(height: 14),
             // refersh button
             TextButton(
               onPressed: () async {

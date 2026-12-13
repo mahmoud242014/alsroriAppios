@@ -35,10 +35,10 @@ import '../routes/router.gr.dart';
 import '../providers/system_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/snackbar.dart';
-import '../widgets/in_app_link.dart';
 import '../widgets/push_banner.dart';
 import 'push/push_route.dart';
 import 'push/push_service.dart';
+import 'site_link.dart';
 
 // decodeHtmlEntities
 final HtmlUnescape _htmlUnescape = HtmlUnescape();
@@ -549,12 +549,6 @@ Future<Map<String, dynamic>> getDeviceInfo() async {
   return allInfo;
 }
 
-// launchURL
-Future<void> launchURL(BuildContext context, String url) async {
-  if (!await openInApp(context, url)) {
-    throw 'Could not open $url';
-  }
-}
 
 // requestMicPermission
 Future<bool> requestMicPermission() async {
@@ -658,7 +652,9 @@ Widget parsedChatMessage(BuildContext context, String message, bool isCurrentUse
         ),
       },
       onLinkTap: (url, attributes, element) {
-        if (url != null) launchURL(context, url);
+        /* the site's own pages open on the app's screens, somebody else's in the browser after
+           saying so, and anything else says what it cannot do */
+        if (url != null) openAnyLink(context, url);
       },
     );
   } else {
