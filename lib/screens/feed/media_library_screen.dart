@@ -10,12 +10,12 @@ import '../../widgets/post_engagement.dart' show decodeHtml;
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
 
-/// Read-only Movies and Games, from feed/movies and feed/games.
+/// Read-only Movies, from feed/movies.
 /// Paying for a paid movie is NOT in the app: a locked movie is shown as locked.
-/// YouTube/Vimeo movies and games open outside the app (no embedded player yet).
+/// YouTube/Vimeo movies open outside the app (no embedded player yet).
 class _Library extends StatefulWidget {
-  final String route; /* feed/movies | feed/games */
-  final String listKey; /* movies | games */
+  final String route;
+  final String listKey;
   final String idKey;
   final bool searchable;
   const _Library({required this.route, required this.listKey, required this.idKey, required this.searchable});
@@ -73,7 +73,6 @@ class _LibraryState extends State<_Library> with AutomaticKeepAliveClientMixin {
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final isMovies = widget.listKey == 'movies';
     return Column(children: [
       if (widget.searchable)
         Padding(
@@ -119,16 +118,16 @@ class _LibraryState extends State<_Library> with AutomaticKeepAliveClientMixin {
                         : Text(tr('Nothing here yet')))
             : GridView.builder(
                 padding: const EdgeInsets.all(12),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: isMovies ? 0.62 : 0.85, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.62, crossAxisSpacing: 10, mainAxisSpacing: 10),
                 itemCount: _items.length + (_more || _err ? 1 : 0),
                 itemBuilder: (c, i) {
                   if (i == _items.length) {
                     return Center(child: _busy ? const CircularProgressIndicator() : TextButton(onPressed: _next, child: Text(_err ? tr('Retry') : tr('Load more'))));
                   }
                   final m = _items[i];
-                  final pic = _s(m[isMovies ? 'poster' : 'thumbnail']);
+                  final pic = _s(m['poster']);
                   return InkWell(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => isMovies ? MovieScreen(id: m['movie_id'].toString()) : GameScreen(id: m['game_id'].toString()))),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MovieScreen(id: m['movie_id'].toString()))),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(
                         child: Stack(fit: StackFit.expand, children: [
@@ -156,12 +155,6 @@ class MoviesTab extends StatelessWidget {
   const MoviesTab({super.key});
   @override
   Widget build(BuildContext context) => const _Library(route: 'feed/movies', listKey: 'movies', idKey: 'movie_id', searchable: true);
-}
-
-class GamesTab extends StatelessWidget {
-  const GamesTab({super.key});
-  @override
-  Widget build(BuildContext context) => const _Library(route: 'feed/games', listKey: 'games', idKey: 'game_id', searchable: false);
 }
 
 Future<Map?> _detail(String route, String key, String id) async {
@@ -279,41 +272,5 @@ class _NetworkPlayerState extends State<_NetworkPlayer> {
     }
     if (_cc == null) return const _Box(child: CircularProgressIndicator());
     return AspectRatio(aspectRatio: _vc!.value.aspectRatio, child: Chewie(controller: _cc!));
-  }
-}
-
-class GameScreen extends StatelessWidget {
-  final String id;
-  const GameScreen({super.key, required this.id});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: FutureBuilder<Map?>(
-        future: _detail('feed/games', 'game_id', id),
-        builder: (c, s) {
-          if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          final g = s.data;
-          if (g == null) return Center(child: Text(tr('Something went wrong!')));
-          final pic = _s(g['thumbnail']);
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            if (pic.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(12), child: CachedNetworkImage(imageUrl: pic, height: 200, fit: BoxFit.cover)),
-            const SizedBox(height: 12),
-            Text(_s(g['title']), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text([for (final x in (g['genres_list'] as List? ?? [])) _s((x as Map)['genre_name'])].join(' · '), style: const TextStyle(color: Colors.grey)),
-            const SizedBox(height: 12),
-            Text(_s(g['description_plain'])),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              key: const ValueKey('play-game'),
-              onPressed: () => openInApp(context, _s(g['source'])),
-              icon: const Icon(Icons.sports_esports),
-              label: Text(tr('Play')),
-            ),
-          ]);
-        },
-      ),
-    );
   }
 }
