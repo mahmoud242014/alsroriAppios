@@ -22,7 +22,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../common/config.dart';
+import '../common/config.dart' show apiURL;
 import 'functions.dart';
 
 /// One answer from the site's live endpoints, with the body already decoded.
@@ -58,7 +58,7 @@ Future<LiveSiteAnswer> _httpSend(
   Map<String, String> form = const <String, String>{},
   Map<String, String> headers = const <String, String>{},
 }) async {
-  final uri = Uri.parse('${config.apiURL}/$path');
+  final uri = Uri.parse('$apiURL/$path');
   final token = await getSharedPref('x-auth-token') ?? '';
   final base = <String, String>{
     'X-Requested-With': 'XMLHttpRequest',
