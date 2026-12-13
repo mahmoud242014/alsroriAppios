@@ -11,6 +11,7 @@ import 'package:alsrori_app/utilities/play_billing_setup.dart';
 void main() {
   tearDown(() {
     playBillingAvailable = () => false;
+    playTopupShipped = false;
     setWalletCaps(null);
   });
 
@@ -31,6 +32,7 @@ void main() {
 
   testWidgets('Android shows the Play route and no bank route', (tester) async {
     playBillingAvailable = () => true;
+    playTopupShipped = true;
     await tester.pumpWidget(host(data));
     await tester.pump();
     expect(find.byKey(const Key('svc_play_topup')), findsOneWidget);
@@ -77,6 +79,7 @@ void main() {
   testWidgets('a service the site has closed is not drawn at all, and comes back when it opens',
       (tester) async {
     playBillingAvailable = () => true;
+    playTopupShipped = true;
     /* closed: no capabilities known */
     setWalletCaps(null);
     await tester.pumpWidget(host(data));
@@ -98,6 +101,7 @@ void main() {
 
   testWidgets('a PIN reset already waiting for review is shown as a status, not hidden', (tester) async {
     playBillingAvailable = () => true;
+    playTopupShipped = true;
     setWalletCaps(null);
     final waiting = Map<String, dynamic>.from(data)..['pin_reset_pending'] = 1;
     await tester.pumpWidget(host(waiting));
@@ -105,5 +109,15 @@ void main() {
     expect(find.byKey(const Key('svc_pin_reset')), findsOneWidget);
     /* the security card says it too, so the row is checked by its key and the words appear twice */
     expect(find.text('A PIN reset request is waiting for review.'), findsWidgets);
+  });
+
+  testWidgets('the Play route is absent in a build that does not ship it, even on Android',
+      (tester) async {
+    playBillingAvailable = () => true;
+    playTopupShipped = false; /* the default in every build until the app is on a Play track */
+    setWalletCaps(const {'withdraw': true, 'topup_bank': true, 'pin_reset': true});
+    await tester.pumpWidget(host(data));
+    await tester.pump();
+    expect(find.byKey(const Key('svc_play_topup')), findsNothing);
   });
 }

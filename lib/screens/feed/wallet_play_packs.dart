@@ -62,6 +62,12 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
   String? _note;
   String? _busyProduct;
   PurchaseOutcome? _last;
+
+  /// A purchase that reached Google and has not been settled yet. While one exists the packs are
+  /// not tappable: a second tap would ask Google for a second purchase on top of a paid one, which
+  /// is the only place in this flow where a wrong tap costs money twice. Retry or close is all the
+  /// sheet offers until it resolves.
+  bool get _unresolved => _last != null && _last!.token.isNotEmpty && !_last!.ok;
   StreamSubscription<PurchaseOutcome>? _sub;
 
   @override
@@ -200,8 +206,10 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
                 final title = sameAsPrice
                     ? tr('Wallet balance')
                     : '${tr('Wallet balance')} · $credit';
+                final locked = _busyProduct != null || _unresolved;
                 return ListTile(
                   key: Key('play_pack_${offer.pack.productId}'),
+                  enabled: !locked,
                   title: Text(title),
                   trailing: _busyProduct == offer.pack.productId
                       ? const SizedBox(
@@ -209,7 +217,7 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
                       : Text(offer.price,
                           key: Key('play_price_${offer.pack.productId}'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
-                  onTap: _busyProduct == null ? () => _buy(offer) : null,
+                  onTap: locked ? null : () => _buy(offer),
                 );
               }),
           if (_note != null)

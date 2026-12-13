@@ -1,7 +1,7 @@
 name: alsrori_app
 description: Sngine Messnger
 
-version: 2.2.18+3018
+version: 2.2.19+3019
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

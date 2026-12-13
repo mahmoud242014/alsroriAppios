@@ -205,4 +205,22 @@ void main() {
     expect(find.byKey(const Key('play_packs_retry')), findsOneWidget);
     expect(g.consumed, isEmpty);
   });
+
+  testWidgets('while a purchase is unresolved the packs cannot be tapped again', (tester) async {
+    final g = _Gateway()..products = [_Product('wallet_pack_100', 'EGP 100.00', '100 EGP')];
+    final billing = PlayBilling(
+      gateway: g,
+      packs: () async => const [_pack100],
+      verify: (f) async => const SiteAnswer(503, {}),
+    );
+    await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: billing)));
+    await tester.pumpAndSettle();
+    g.emit(const BillingPurchase(productId: 'wallet_pack_100', token: 'tok-7', orderId: 'GPA.7'));
+    await tester.pumpAndSettle();
+
+    /* the one place a wrong tap costs money twice: a second buy on top of a paid, unconfirmed one */
+    await tester.tap(find.byKey(const Key('play_pack_wallet_pack_100')));
+    await tester.pumpAndSettle();
+    expect(g.bought, isEmpty);
+  });
 }

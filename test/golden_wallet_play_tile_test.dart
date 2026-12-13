@@ -12,7 +12,10 @@ import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalle
 import 'package:alsrori_app/screens/feed/wallet_overview.dart';
 import 'package:alsrori_app/utilities/play_billing_setup.dart';
 
-/// The wallet's services list on Android, where the way to buy balance is Play and nothing else.
+/// The wallet's services list, in Arabic at a phone width, on the app's own dark theme. Three
+/// states that matter: what ships today (Play behind its flag, capabilities open), what ships the
+/// day the store exists, and what the screen looks like when the site has closed the capabilities,
+/// where a service is absent rather than apologetic.
 class _DiskAssetLoader extends AssetLoader {
   const _DiskAssetLoader();
   @override
@@ -43,25 +46,35 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(bd))).load();
   });
 
-  testWidgets('the wallet services list on Android, in Arabic at 412 wide', (tester) async {
+  final data = <String, dynamic>{
+    'balance': 1250,
+    'balance_formatted': '1,250.00 EGP',
+    'pin_set': true,
+    'withdraw': {'enabled': true, 'min_formatted': '50.00 EGP'},
+    'transfer': {'max_formatted': '1000.00 EGP'},
+    'recharge': {'bank_enabled': true},
+  };
+
+  Future<void> render(
+    WidgetTester tester, {
+    required bool shipPlay,
+    required bool capsOpen,
+    required String golden,
+  }) async {
     await EasyLocalization.ensureInitialized();
     playBillingAvailable = () => true;
-    addTearDown(() => playBillingAvailable = () => false);
-    /* the capabilities the site sends with the wallet: with them open, every service is drawn */
-    setWalletCaps(const {'topup_bank': true, 'withdraw': true, 'pin_reset': true});
-    addTearDown(() => setWalletCaps(null));
+    playTopupShipped = shipPlay;
+    setWalletCaps(capsOpen
+        ? const {'topup_bank': true, 'withdraw': true, 'pin_reset': true}
+        : null);
+    addTearDown(() {
+      playBillingAvailable = () => false;
+      playTopupShipped = false;
+      setWalletCaps(null);
+    });
     tester.view.physicalSize = const Size(412, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-
-    final data = <String, dynamic>{
-      'balance': 1250,
-      'balance_formatted': '1,250.00 EGP',
-      'pin_set': true,
-      'withdraw': {'enabled': true, 'min_formatted': '50.00 EGP', 'enabled_flag': 1},
-      'transfer': {'max_formatted': '1000.00 EGP'},
-      'recharge': {'bank_enabled': true},
-    };
 
     await tester.runAsync(() async {
       await tester.pumpWidget(EasyLocalization(
@@ -75,8 +88,6 @@ void main() {
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
-            /* the app's own theme, not a look-alike: a golden is only worth reading if it is the
-               screen a person meets */
             theme: appTheme(isDark: true, context: context),
             debugShowCheckedModeBanner: false,
             home: Builder(
@@ -93,58 +104,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
-    await expectLater(find.byType(Scaffold),
-        matchesGoldenFile('goldens/wallet_services_android_ar_412.png'));
+    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/$golden'));
+  }
+
+  testWidgets('what ships today: the Play route is behind its flag', (tester) async {
+    await render(tester, shipPlay: false, capsOpen: true, golden: 'wallet_services_shipped_ar_412.png');
   });
 
-  testWidgets('the same list with the site\'s capabilities closed: no apology rows', (tester) async {
-    await EasyLocalization.ensureInitialized();
-    playBillingAvailable = () => true;
-    addTearDown(() => playBillingAvailable = () => false);
-    /* no capabilities known is how capBlocked reads "closed" */
-    setWalletCaps(null);
-    tester.view.physicalSize = const Size(412, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets('the day the store exists: the Play route is in the list', (tester) async {
+    await render(tester, shipPlay: true, capsOpen: true, golden: 'wallet_services_play_on_ar_412.png');
+  });
 
-    final data = <String, dynamic>{
-      'balance': 1250,
-      'balance_formatted': '1,250.00 EGP',
-      'pin_set': true,
-      'withdraw': {'enabled': true, 'min_formatted': '50.00 EGP'},
-      'transfer': {'max_formatted': '1000.00 EGP'},
-      'recharge': {'bank_enabled': true},
-    };
-
-    await tester.runAsync(() async {
-      await tester.pumpWidget(EasyLocalization(
-        supportedLocales: const [Locale('ar', 'SA')],
-        path: 'assets/translations',
-        assetLoader: const _DiskAssetLoader(),
-        fallbackLocale: const Locale('ar', 'SA'),
-        startLocale: const Locale('ar', 'SA'),
-        child: Builder(
-          builder: (context) => MaterialApp(
-            locale: context.locale,
-            supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
-            theme: appTheme(isDark: true, context: context),
-            debugShowCheckedModeBanner: false,
-            home: Builder(
-              builder: (inner) => Scaffold(
-                backgroundColor: Theme.of(inner).colorScheme.surface,
-                body: SingleChildScrollView(child: WalletOverview(data: data)),
-              ),
-            ),
-          ),
-        ),
-      ));
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(Scaffold),
-        matchesGoldenFile('goldens/wallet_services_gate_closed_ar_412.png'));
+  testWidgets('capabilities closed: no apology rows', (tester) async {
+    await render(tester, shipPlay: true, capsOpen: false, golden: 'wallet_services_gate_closed_ar_412.png');
   });
 }

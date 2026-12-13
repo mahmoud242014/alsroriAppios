@@ -88,7 +88,7 @@ class WalletOverview extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w700))),
       /* Android buys balance through Play and through nothing else; the bank route is compiled out
          of that build below, so this is the only way the tile can appear there */
-      if (playBillingAvailable())
+      if (playTopupShipped && playBillingAvailable())
         ListTile(
           key: const Key('svc_play_topup'),
           leading: const Icon(Icons.add_card),
