@@ -131,9 +131,10 @@ List<double> composeColorStepsYuv(List<FilterStep> steps) {
           rgb[r * 3 + 2] * _rgbFromYuv[6 + c];
     }
   }
+  /* the CSS steps carry their offset in 0..1 units, this matrix works in 0..255, so it scales */
   final mb = <double>[
     for (var r = 0; r < 3; r++)
-      rgb[r * 3] * _rgbOffset[0] + rgb[r * 3 + 1] * _rgbOffset[1] + rgb[r * 3 + 2] * _rgbOffset[2] + rgb[9 + r],
+      rgb[r * 3] * _rgbOffset[0] + rgb[r * 3 + 1] * _rgbOffset[1] + rgb[r * 3 + 2] * _rgbOffset[2] + 255 * rgb[9 + r],
   ];
   final out = List<double>.filled(9, 0);
   for (var r = 0; r < 3; r++) {
@@ -143,11 +144,12 @@ List<double> composeColorStepsYuv(List<FilterStep> steps) {
           _yuvFromRgb[r * 3 + 2] * ma[6 + c];
     }
   }
+  /* yuv_out = Ainv * rgb_out + binv, and rgb_out already carries everything but binv */
   final outO = <double>[
     for (var r = 0; r < 3; r++)
-      _yuvFromRgb[r * 3] * (mb[0] - _rgbOffset[0]) +
-          _yuvFromRgb[r * 3 + 1] * (mb[1] - _rgbOffset[1]) +
-          _yuvFromRgb[r * 3 + 2] * (mb[2] - _rgbOffset[2]) +
+      _yuvFromRgb[r * 3] * mb[0] +
+          _yuvFromRgb[r * 3 + 1] * mb[1] +
+          _yuvFromRgb[r * 3 + 2] * mb[2] +
           _yuvOffset[r],
   ];
   return <double>[...out, ...outO];
