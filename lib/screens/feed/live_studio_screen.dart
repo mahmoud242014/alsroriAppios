@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
 import '../../utilities/live_engine.dart';
+import '../../utilities/live_site.dart';
 import '../../widgets/live_camera_preview.dart';
 import 'live_host_screen.dart';
 import 'live_watch_screen.dart';
@@ -39,12 +40,19 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   LiveEngine? _engine;
   double? _aspect;
 
+  /// The site's own view of this room: ready once the channel is publishing, a ping a minute, end
+  /// when the host stops. Without it the room is real on Agora and invisible on the site.
+  LiveReporter? _reporter;
+
   /// The phone's own camera, held by the preview while the form is filled. The studio lets it go
   /// before the channel opens the camera for publishing.
   final GlobalKey<LiveCameraPreviewState> _preview = GlobalKey<LiveCameraPreviewState>();
 
   @override
   void dispose() {
+    /* backing out of the screen is still stopping: the site has to hear it */
+    _reporter?.end();
+    _reporter = null;
     final e = _engine;
     _engine = null;
     if (e != null) {
@@ -74,6 +82,11 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         _engine = e;
         _aspect = e.streamAspect.value;
       });
+      /* the channel is publishing: tell the site, so the room exists for everybody else */
+      _reporter = LiveReporter(
+        postId: c.postId,
+        onFailure: (what, message) => debugPrint('live: site $what refused: $message'),
+      )..start();
     } catch (e, st) {
       /* the live exists on the site even if the app cannot publish: say it plainly rather than
          leaving the host believing they are on air, and keep the real reason in the log, because

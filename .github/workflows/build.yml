@@ -42,7 +42,7 @@ jobs:
       # The two screens added tonight. The older suite has failures of its own, so this runs the
       # named files rather than the whole directory; widen it once the older suite is green.
       - name: Widget tests (verification form, waiting page refresh)
-        run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart test/upload_callback_test.dart test/chunk_upload_test.dart test/upload_worker_test.dart test/call_filters_test.dart test/live_door_test.dart
+        run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart test/upload_callback_test.dart test/chunk_upload_test.dart test/upload_worker_test.dart test/call_filters_test.dart test/live_door_test.dart test/live_site_test.dart
       # The release keystore is written from repository secrets for the length of this job and
       # removed at the end, so no key material is ever committed. Without it the build falls back to
       # the runner's throwaway debug key, which is a different identity on every run.
