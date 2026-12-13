@@ -1,0 +1,24 @@
+name: Filter maths
+
+# The site's seven call looks, checked against the site's own CSS numbers. It runs on its own so a
+# failing look cannot hold up a publish, and so the maths can be proven before the frame path that
+# uses it exists.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  filter-maths:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.35.7
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: The looks match the site's CSS, and the smooth looks are the composite
+        run: flutter test test/call_filters_test.dart
