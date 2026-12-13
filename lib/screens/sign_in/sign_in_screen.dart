@@ -25,8 +25,9 @@ class SignInScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      /* no title here: the wordmark and the heading already say which screen this is, and a third
+         "Sign In" in the bar reads like a mistake */
       appBar: AppBar(
-        title: Text(tr("Sign In")),
         actions: [
           const ThemeToggleButton(),
           IconButton(
@@ -52,15 +53,20 @@ class _Body extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final $system = ref.watch(systemProvider);
     return SafeArea(
-      child: SingleChildScrollView(
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight - 24),
+          child: IntrinsicHeight(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             /* the same wordmark the feed header, the splash and the loading screen draw, which is
                generated from the site's own logo file */
-            const BrandLogo(height: 72),
-            const SizedBox(height: 28),
+            const BrandLogo(height: 64),
+            const SizedBox(height: 18),
             Text(
               tr("Sign In to your Account"),
               textAlign: TextAlign.center,
@@ -69,16 +75,29 @@ class _Body extends ConsumerWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Text(
               tr("Welcome back! please enter your details"),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.4,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 60),
-            SignInForm(),
+            const SizedBox(height: 24),
+            /* the form sits on its own surface so the two paths, the fields and the button read as
+               one thing instead of floating on the page background */
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: SignInForm(),
+            ),
+            const SizedBox(height: 12),
             (socialLoginEnabled && isTrue($system['social_login_enabled']))
                 ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -184,7 +203,11 @@ class _Body extends ConsumerWidget {
                     ],
                   )
                 : const SizedBox(height: 0),
-          ],
+            const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
         ),
       ),
     );
