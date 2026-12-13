@@ -39,7 +39,6 @@ class WalletOverview extends StatelessWidget {
     /* the site's own bank-transfer switch (runtime, from GET feed/wallet); a missing flag counts as off */
     final rc = data['recharge'] is Map ? data['recharge'] as Map : const {};
     final siteBank = _on(rc['bank_enabled']);
-    final rechargeOff = !siteBank || capBlocked('topup_bank');
     Widget row(String l, String v, {Key? key}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child:
@@ -97,8 +96,10 @@ class WalletOverview extends StatelessWidget {
               : capBlocked('topup_bank')
                   ? tr('Temporarily unavailable in the app.')
                   : tr('Deposit by bank transfer with a receipt')),
-          trailing: rechargeOff ? null : const Icon(Icons.chevron_right),
-          onTap: rechargeOff
+          trailing: !siteBank || capBlocked('topup_bank')
+              ? null
+              : const Icon(Icons.chevron_right),
+          onTap: !siteBank || capBlocked('topup_bank')
               ? null
               : () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => RechargeBankScreen(
