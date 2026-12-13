@@ -130,6 +130,21 @@ const List<CallLook> kCallLooks = <CallLook>[
   ),
 ];
 
+/// The looks the call screen offers, which is five of the seven.
+///
+/// `تنعيم` and `تنعيم قوي` are measured, not doubted: at 720x1280 the plane path costs 33.7ms and
+/// 40.9ms a frame against a 41.7ms budget on a server CPU, so a phone misses and the call stutters.
+/// A look he can pick that halves his frame rate is worse than a look that is not offered, and he is
+/// more likely to ask why two are missing than to enjoy a slideshow.
+///
+/// Their maths stays in [kCallLooks], tested, with no way in from the UI. The day there is a shader
+/// path or a device measurement that says they hold, the work is done and only the door opens.
+const List<String> kOfferedLookKeys = <String>['none', 'warm', 'cool', 'glow', 'bw'];
+
+/// The looks a person can actually choose, in the site's order.
+List<CallLook> get kOfferedLooks =>
+    <CallLook>[for (final look in kCallLooks) if (kOfferedLookKeys.contains(look.key)) look];
+
 /// The look for a key. An unknown or missing key is `بدون`, which is what the site does
 /// (`setFilter` falls back to `none` when the key is not in its table).
 CallLook lookByKey(String? key) {

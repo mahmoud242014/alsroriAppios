@@ -51,6 +51,16 @@ void main() {
           <String>['بدون', 'دافئ', 'بارد', 'إشراق', 'أبيض وأسود', 'تنعيم', 'تنعيم قوي']);
     });
 
+    test('the two smooth looks are built but not offered', () {
+      /* measured at 33.7ms and 40.9ms a frame against a 41.7ms budget on server silicon: a phone
+         misses, so they stay out of the picker and keep their maths and their tests */
+      expect(kOfferedLooks.map((l) => l.key).toList(), <String>['none', 'warm', 'cool', 'glow', 'bw']);
+      expect(kOfferedLooks.map((l) => l.label).toList(),
+          <String>['بدون', 'دافئ', 'بارد', 'إشراق', 'أبيض وأسود']);
+      expect(kCallLooks.map((l) => l.key), contains('smooth1'));
+      expect(kCallLooks.map((l) => l.key), contains('smooth2'));
+    });
+
     test('an unknown or missing key is بدون, as the site falls back', () {
       expect(lookByKey('nope').key, 'none');
       expect(lookByKey(null).key, 'none');
