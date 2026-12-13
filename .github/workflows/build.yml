@@ -119,9 +119,15 @@ jobs:
         run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
-          TAG="v2.2.11"
-          TITLE="Alsrori 2.2.11"
-          NOTES="Android app for alsrori.com. Version 2.2.11, build 3011. Uploads now tell you why the site refused a file instead of failing silently, live rooms play and can be started from the app, and gifts in a live room show at the size and with the entrance the admin page sets."
+          # The version comes from pubspec.yaml, not from this file. A hardcoded tag here once put a
+          # newer build on an older release with --clobber and silently replaced the file people
+          # had already downloaded.
+          VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
+          TAG="v${VERSION%%+*}"
+          BUILD="${VERSION##*+}"
+          TITLE="Alsrori ${VERSION%%+*}"
+          NOTES="Android app for alsrori.com. Version ${VERSION%%+*}, build ${BUILD}. Uploads now tell you why the site refused a file instead of failing silently, live rooms play and can be started from the app, closed rooms ask the host before letting anyone in, gifts in a live room show at the size and with the entrance the admin page sets, and the studio shows the phone's camera while the form is being filled."
+          echo "publishing $TAG (build $BUILD)"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else

@@ -11,7 +11,7 @@ so it belongs in its own change and not in a push that is meant to ship a build.
 Order of work: get the full `test/` directory green locally, then replace the two
 named files with the directory, then the build step means what it looks like.
 
-## The release notes describe the wrong build
+## The release notes describe the wrong build (fixed 2.2.12)
 
 The notes text in `build.yml` is hardcoded to a version and build number, so it
 kept saying "2.2.1, build 3001" while the APK attached to it was 2.2.0 build 3000.
@@ -19,3 +19,25 @@ The APK is what installs, so this misleads rather than breaks, but a release pag
 that names the wrong build is exactly what makes someone doubt their own install
 three months later. Read the version from pubspec, or from the APK the job just
 built, instead of typing it into the workflow.
+
+It was worse than mislabelling: the tag was hardcoded too, so the 2.2.12 run
+published its universal APK onto the v2.2.11 release with `--clobber` and
+replaced the file that release had been handing out. The 2.2.11 file was
+restored from the run's own artifact and checked by hash. The step now reads
+`version:` out of pubspec.yaml for the tag, the title and the notes, so a bump
+to pubspec is the only place a version is written.
+
+## Gifts inside a call (parked, do not start without the go-ahead)
+
+The app has live-room gifts and feed gifts and no call gifts, and it is not a
+test gap: the app's API has no call-gift route. The site's path is
+`includes/ajax/chat/call2.php` with three actions, a gift list, a send and a
+poll, the wallet charged through the same helper the live rooms use, and a
+`conversations_call_gifts` table behind it. When it is started, the site is the
+contract: read those three actions and that table, and build the sheet and the
+overlay on the drawing code the live gifts already use (`GiftLook`,
+`LiveGiftEvent`, `GiftOverlay`) rather than a second gift model.
+
+Parked on purpose. The studio's filters are parked on the same rule: a filter
+that looks right on the host's own screen and does not reach the viewer is worse
+than no filter, so nothing here ships against a maybe.
