@@ -32,8 +32,9 @@ abstract class LiveEngine {
   /// The picture's own width over its height, so the room can be shaped to it.
   ValueListenable<double?> get streamAspect;
 
-  /// The current preview frame as base64 JPEG, or empty when it cannot be taken.
-  Future<String> captureCover();
+  /// A frame as base64 JPEG, or empty when it cannot be taken. `uid` names whose picture: the
+  /// local one by default, or another uid's when the caller is watching someone else.
+  Future<String> captureCover({int uid});
 
   Future<void> dispose();
 }
@@ -197,7 +198,7 @@ class AgoraLiveEngine implements LiveEngine {
   }
 
   @override
-  Future<String> captureCover() async {
+  Future<String> captureCover({int uid = 0}) async {
     final engine = _engine;
     if (engine == null) return '';
     final path =
@@ -205,7 +206,7 @@ class AgoraLiveEngine implements LiveEngine {
     final waiting = Completer<String>();
     _snapshot = waiting;
     try {
-      await engine.takeSnapshot(uid: 0, filePath: path);
+      await engine.takeSnapshot(uid: uid, filePath: path);
       /* the callback can take a frame or two; no answer is no cover, never a stuck studio */
       return await waiting.future.timeout(const Duration(seconds: 4), onTimeout: () => '');
     } catch (_) {
@@ -276,7 +277,7 @@ class FakeLiveEngine implements LiveEngine {
   Widget? localView({Key? key}) => host ? const SizedBox(key: Key('fake-live-local')) : null;
 
   @override
-  Future<String> captureCover() async => 'Y292ZXI=';
+  Future<String> captureCover({int uid = 0}) async => 'Y292ZXI=';
 
   @override
   Future<void> dispose() async {

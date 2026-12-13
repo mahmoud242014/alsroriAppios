@@ -22,6 +22,14 @@ on:
       token:
         description: The token itself, short lived
         required: true
+      audience_uid:
+        description: A second uid, audience role, when the site mints one
+        required: false
+        default: ''
+      audience_token:
+        description: The audience token for that uid
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -35,6 +43,8 @@ jobs:
       LIVE_UID: ${{ inputs.uid }}
       LIVE_POST_ID: ${{ inputs.post_id }}
       LIVE_TOKEN: ${{ inputs.token }}
+      LIVE_AUDIENCE_UID: ${{ inputs.audience_uid }}
+      LIVE_AUDIENCE_TOKEN: ${{ inputs.audience_token }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -78,7 +88,9 @@ jobs:
               --dart-define=LIVE_APP_ID="$LIVE_APP_ID" \
               --dart-define=LIVE_UID="$LIVE_UID" \
               --dart-define=LIVE_POST_ID="$LIVE_POST_ID" \
-              --dart-define=LIVE_TOKEN="$LIVE_TOKEN"
+              --dart-define=LIVE_TOKEN="$LIVE_TOKEN" \
+              --dart-define=LIVE_AUDIENCE_UID="$LIVE_AUDIENCE_UID" \
+              --dart-define=LIVE_AUDIENCE_TOKEN="$LIVE_AUDIENCE_TOKEN"
             code=$?
             adb logcat -d | grep -iE 'agora|live:' | tail -120
             exit $code

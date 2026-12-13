@@ -23,6 +23,8 @@ const String _channel = String.fromEnvironment('LIVE_CHANNEL');
 const String _token = String.fromEnvironment('LIVE_TOKEN');
 const String _uid = String.fromEnvironment('LIVE_UID');
 const String _postId = String.fromEnvironment('LIVE_POST_ID', defaultValue: '0');
+const String _audienceUid = String.fromEnvironment('LIVE_AUDIENCE_UID');
+const String _audienceToken = String.fromEnvironment('LIVE_AUDIENCE_TOKEN');
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +78,45 @@ void main() {
     debugPrint('publish: snapshot base64 length ${cover.length}');
     expect(cover.isNotEmpty, isTrue,
         reason: 'a frame the engine can snapshot is a frame it is publishing');
+
+    /* the receive half, when the site minted a second token: a different uid joins as audience and
+       has to see the host's picture. The transport and the product, both, or neither counts. */
+    if (_audienceToken.isNotEmpty) {
+      final viewer = await createLiveEngine();
+      await viewer.join(
+        credentials: LiveCredentials(
+          postId: _postId,
+          channel: _channel,
+          uid: _audienceUid,
+          token: _audienceToken,
+          appId: _appId,
+          title: 'publish proof audience',
+        ),
+        host: false,
+      );
+      var seen = false;
+      for (var i = 0; i < 50 && !seen; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        await tester.pump();
+        seen = viewer.remotePresent.value && viewer.streamAspect.value != null;
+      }
+      debugPrint('publish: audience remote=${viewer.remotePresent.value} '
+          'aspect=${viewer.streamAspect.value}');
+      expect(viewer.remotePresent.value, isTrue, reason: 'the audience has to see the host arrive');
+      final aspect = viewer.streamAspect.value;
+      expect(aspect, isNotNull, reason: 'a real video size is the picture having arrived');
+      expect(aspect!, greaterThan(0.2), reason: 'a portrait or landscape frame, not a placeholder');
+      expect(aspect, lessThan(5.0), reason: 'a portrait or landscape frame, not a placeholder');
+
+      final remote = await viewer.captureCover(uid: int.tryParse(_uid) ?? 0);
+      debugPrint('publish: remote snapshot base64 length ${remote.length}');
+      /* a black frame compresses to almost nothing; a real picture does not */
+      expect(remote.length, greaterThan(8000),
+          reason: 'the host frame the audience received is not a black rectangle');
+
+      await viewer.leave();
+      await viewer.dispose();
+    }
 
     await engine.leave();
     await engine.dispose();
