@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/screens/feed/live_tab.dart' show LiveHomeScreen;
+import 'package:alsrori_app/screens/feed/live_watch_screen.dart';
+import 'package:alsrori_app/utilities/live_api.dart';
+
+/// The site answers HTTP 200 and puts its verdict in the body's own status, with a message for the
+/// person when it refuses. Reading statusCode alone made two different answers look the same: a
+/// refused list became "Nobody is live right now" over a room that was live, and a refused join
+/// became one generic sentence with the site's reason lost. These tests are that rule.
+void main() {
+  late Future<Map<String, dynamic>> Function(String, Map<String, String>) originalGet;
+  late Future<Map<String, dynamic>> Function(String, Map<String, dynamic>) originalPost;
+
+  setUp(() {
+    originalGet = liveGet;
+    originalPost = livePost;
+  });
+  tearDown(() {
+    liveGet = originalGet;
+    livePost = originalPost;
+  });
+
+  Map<String, dynamic> ok(Map<String, dynamic> data) => {
+        'statusCode': 200,
+        'body': {'status': 'success', 'data': data},
+      };
+  Map<String, dynamic> refused(String message) => {
+        'statusCode': 200,
+        'body': {'status': 'error', 'message': message},
+      };
+
+  testWidgets('a refused list shows the site words, never the empty state', (tester) async {
+    liveGet = (path, query) async => refused('سجّل الدخول من جديد');
+    await tester.pumpWidget(const MaterialApp(home: LiveHomeScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('سجّل الدخول من جديد'), findsOneWidget,
+        reason: 'the site said why; the screen shows why');
+    expect(find.byKey(const ValueKey('live_empty')), findsNothing,
+        reason: 'a refusal is not an empty list');
+  });
+
+  testWidgets('an empty answer that the site calls a success is the empty state', (tester) async {
+    liveGet = (path, query) async => ok(<String, dynamic>{});
+    await tester.pumpWidget(const MaterialApp(home: LiveHomeScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('live_empty')), findsOneWidget);
+  });
+
+  testWidgets('a refused join shows the site reason and retries from the top', (tester) async {
+    var joins = 0;
+    liveGet = (path, query) async {
+      if (path == 'live/room') {
+        return ok(<String, dynamic>{
+          'room': <String, dynamic>{'post_id': '281', 'title': 'بث', 'privacy': 'open', 'ended': false},
+          'privacy': 'open',
+          'access': 'open',
+          'viewers': 3,
+          'likes': 0,
+        });
+      }
+      return ok(<String, dynamic>{});
+    };
+    livePost = (path, body) async {
+      if (path == 'live/join') {
+        joins++;
+        return refused('البث انتهى');
+      }
+      return ok(<String, dynamic>{});
+    };
+    await tester.pumpWidget(const MaterialApp(home: LiveWatchScreen(postId: '281')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('البث انتهى'), findsOneWidget, reason: 'the site reason, not a generic sentence');
+    expect(find.byKey(const ValueKey('live_watch_retry')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('live_watch_retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(joins, 2, reason: 'retry asks the site again instead of leaving the room dead');
+  });
+
+  test('a 200 with a refusal status is a refusal, and a success keeps its data', () async {
+    liveGet = (path, query) async => refused('ممنوع');
+    await expectLater(LiveApi.sections(), throwsA(isA<LiveRefused>()));
+    liveGet = (path, query) async => ok(<String, dynamic>{'total': 2});
+    expect((await LiveApi.sections()).total, 2);
+  });
+}
