@@ -3,6 +3,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/pay_route.dart';
+import '../../utilities/play_billing_setup.dart';
+import 'wallet_play_packs.dart';
 
 import 'ad_campaign_screens.dart' show capBlocked;
 import 'affiliates_screen.dart';
@@ -84,6 +86,25 @@ class WalletOverview extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(tr('Wallet Services & Sources'),
               style: const TextStyle(fontWeight: FontWeight.w700))),
+      /* Android buys balance through Play and through nothing else; the bank route is compiled out
+         of that build below, so this is the only way the tile can appear there */
+      if (playBillingAvailable())
+        ListTile(
+          key: const Key('svc_play_topup'),
+          leading: const Icon(Icons.play_circle_outline),
+          title: Text(tr('Buy wallet balance')),
+          subtitle: Text(tr('Through Google Play')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => WalletPlayPacksSheet(
+              billing: walletBilling(),
+              /* the balance changed, so the wallet is re-read (GET only) when the sheet closes */
+              onCredited: (_) => onChanged?.call(),
+            ),
+          ),
+        ),
       /* compiled out of the Android build: Play Billing is the only way balance is bought there,
          and the bank route must leave no screen, route or wording behind */
       if (kBankTopupEnabled)

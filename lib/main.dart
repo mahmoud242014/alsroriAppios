@@ -12,6 +12,7 @@ import 'utilities/dev/http_overrides.dart';
 import 'utilities/functions.dart';
 import 'utilities/country_detect.dart';
 import 'utilities/background_upload_service.dart';
+import 'utilities/play_billing_setup.dart';
 import 'common/themes.dart';
 import 'common/config.dart' show audioVideoCallEnabled;
 import 'routes/router.dart';
@@ -42,6 +43,8 @@ Future<void> main() async {
   if (Platform.isAndroid) {
     await initBackgroundUploads();
   }
+  /* a balance bought through Play but never confirmed is settled on the next start, not lost */
+  startPlayBilling();
   for (final code in [
     'ar',
     'de',
