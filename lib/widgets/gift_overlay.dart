@@ -1,0 +1,426 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import '../utilities/live_gifts.dart';
+
+/// Plays one gift's sound. Replaceable in tests, and it never throws: a sound that will not load
+/// must not stop the gift being drawn.
+Future<void> Function(String url) giftSoundPlayer = (url) async {
+  final player = AudioPlayer();
+  try {
+    await player.play(UrlSource(url));
+    /* a gift sound is short: the player goes once it has finished, so a room does not keep one
+       alive per gift */
+    await player.onPlayerComplete.first.timeout(const Duration(seconds: 15), onTimeout: () {});
+  } catch (_) {
+    /* nothing to say: the gift is already on screen */
+  } finally {
+    try {
+      await player.dispose();
+    } catch (_) {}
+  }
+};
+
+/// The queue behind the gift display: one gift at a time, in the order they were sent.
+///
+/// The site keeps the same queue and drops the oldest when more than six are waiting, so a busy
+/// room cannot leave a gift on screen for a minute after it was sent.
+class GiftOverlayController extends ChangeNotifier {
+  final List<LiveGiftEvent> _queue = [];
+
+  LiveGiftEvent? _current;
+  LiveGiftEvent? get current => _current;
+
+  /// Bumped for every gift that starts, so the display rebuilds even when two identical gifts
+  /// arrive one after the other.
+  int _serial = 0;
+  int get serial => _serial;
+
+  int get waiting => _queue.length;
+
+  void push(LiveGiftEvent event) {
+    if (_queue.length > 6) _queue.removeAt(0);
+    _queue.add(event);
+    if (_current == null) _advance();
+  }
+
+  /// The gift on screen finished its exit: the next one, or nothing.
+  void finished() => _advance();
+
+  void clear() {
+    _queue.clear();
+    _current = null;
+    _serial++;
+    notifyListeners();
+  }
+
+  void _advance() {
+    _current = _queue.isEmpty ? null : _queue.removeAt(0);
+    _serial++;
+    notifyListeners();
+  }
+}
+
+/// The big gift over the live picture, drawn the way the site draws it.
+///
+/// Size, entry and exit come from the gift's own admin row ([GiftLook]); nothing here picks a
+/// direction of its own. The timings are the stylesheet's: the room's own entry is 620ms with the
+/// bounce the site uses, a chosen direction is 600ms, the exit is 500ms (550ms for a chosen
+/// direction), and the gift stays up for the row's seconds before it leaves.
+class GiftOverlay extends StatefulWidget {
+  final GiftOverlayController controller;
+
+  /// Where a bare sound name resolves. The site's own host by default.
+  final String soundBase;
+  final bool muted;
+
+  const GiftOverlay({
+    super.key,
+    required this.controller,
+    this.soundBase = 'https://alsrori.com',
+    this.muted = false,
+  });
+
+  @override
+  State<GiftOverlay> createState() => _GiftOverlayState();
+}
+
+class _GiftOverlayState extends State<GiftOverlay> {
+  int _shown = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onChange);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onChange);
+    super.dispose();
+  }
+
+  void _onChange() {
+    if (!mounted) return;
+    if (widget.controller.serial != _shown) {
+      setState(() => _shown = widget.controller.serial);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gift = widget.controller.current;
+    if (gift == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: _GiftRun(
+        key: ValueKey(_shown),
+        event: gift,
+        soundBase: widget.soundBase,
+        muted: widget.muted,
+        onDone: widget.controller.finished,
+      ),
+    );
+  }
+}
+
+class _GiftRun extends StatefulWidget {
+  final LiveGiftEvent event;
+  final String soundBase;
+  final bool muted;
+  final VoidCallback onDone;
+
+  const _GiftRun({
+    super.key,
+    required this.event,
+    required this.soundBase,
+    required this.muted,
+    required this.onDone,
+  });
+
+  @override
+  State<_GiftRun> createState() => _GiftRunState();
+}
+
+class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.event.look.plainEntry ? 620 : 600),
+  );
+  late final AnimationController _out = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.event.look.plainExit ? 500 : 550),
+  );
+  late final AnimationController _float = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
+  Timer? _hold;
+  Timer? _soundAt;
+  bool _soundPlayed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _in.forward();
+    _float.repeat(reverse: true);
+    _playSound();
+    final hold = widget.event.look.seconds.clamp(1, 60);
+    _hold = Timer(Duration(seconds: hold), () {
+      if (!mounted) return;
+      _out.forward();
+    });
+    _out.addStatusListener((s) {
+      if (s == AnimationStatus.completed && mounted) widget.onDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    _soundAt?.cancel();
+    _in.dispose();
+    _out.dispose();
+    _float.dispose();
+    super.dispose();
+  }
+
+  void _playSound() {
+    final raw = widget.event.sound;
+    if (raw.isEmpty) return;
+    final at = widget.event.soundAt;
+    void play() {
+      if (!mounted || _soundPlayed) return;
+      _soundPlayed = true;
+      if (widget.muted) return;
+      final url = resolveGiftSound(raw, base: widget.soundBase);
+      giftSoundPlayer(url);
+    }
+
+    if (at > 0) {
+      /* a gift can carry the second its sound belongs to, so the roar lands on the cut */
+      _soundAt = Timer(Duration(milliseconds: (at * 1000).round()), play);
+    } else {
+      play();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final box = Size(constraints.maxWidth, constraints.maxHeight);
+      return AnimatedBuilder(
+        animation: Listenable.merge([_in, _out, _float]),
+        builder: (context, _) {
+          final frame = _frame(box);
+          return Opacity(
+            opacity: frame.opacity,
+            child: ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: frame.blur, sigmaY: frame.blur),
+              child: Transform.translate(
+                key: const ValueKey('gift_place'),
+                offset: frame.offset,
+                child: Transform.scale(
+                  key: const ValueKey('gift_scale'),
+                  scale: frame.scale * widget.event.look.zoom,
+                  child: _gift(box),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    });
+  }
+
+  /// Where the gift is at this moment: the entry, the float while it is held, then the exit.
+  _Frame _frame(Size box) {
+    final look = widget.event.look;
+    /* the exit wins once it starts, exactly as the site's animation-delay does */
+    if (_out.isAnimating || _out.isCompleted) {
+      final t = Curves.ease.transform(_out.value);
+      if (look.plainExit) {
+        return _Frame(
+          opacity: 1 - t,
+          scale: 1 - 0.04 * t,
+          offset: Offset(0, -16 * t),
+          blur: 0,
+        );
+      }
+      return _named(t, look.exitTo, box, entering: false);
+    }
+    final t = _in.value;
+    if (look.plainEntry) {
+      /* the stylesheet's own entry: 0% scale .3 / y 48 / blur 7, 55% scale 1.1 / y -8,
+         78% scale .97, 100% scale 1 */
+      final double scale;
+      final double dy;
+      final double blur;
+      final double opacity;
+      if (t < 0.55) {
+        final k = Curves.easeOut.transform(t / 0.55);
+        scale = 0.3 + (1.1 - 0.3) * k;
+        dy = 48 + (-8 - 48) * k;
+        blur = 7 * (1 - k);
+        opacity = k;
+      } else if (t < 0.78) {
+        final k = (t - 0.55) / 0.23;
+        scale = 1.1 + (0.97 - 1.1) * k;
+        dy = -8 + 8 * k;
+        blur = 0;
+        opacity = 1;
+      } else {
+        final k = (t - 0.78) / 0.22;
+        scale = 0.97 + 0.03 * k;
+        dy = 0;
+        blur = 0;
+        opacity = 1;
+      }
+      /* the card breathes while it is up, the way the site's float does */
+      final bob = math.sin(_float.value * math.pi) * -12;
+      return _Frame(opacity: opacity, scale: scale, offset: Offset(0, dy + bob), blur: blur);
+    }
+    final named = _named(Curves.easeOutCubic.transform(t), look.enterFrom, box, entering: true);
+    return named;
+  }
+
+  _Frame _named(double t, String direction, Size box, {required bool entering}) {
+    final opacity = entering ? t : 1 - t;
+    switch (direction) {
+      case 'top':
+        return _Frame(
+            opacity: opacity,
+            scale: 1,
+            offset: Offset(0, (entering ? -1 : 1) * box.height * 1.2 * (entering ? 1 - t : t)));
+      case 'bottom':
+        return _Frame(
+            opacity: opacity,
+            scale: 1,
+            offset: Offset(0, (entering ? 1 : -1) * box.height * 1.2 * (entering ? 1 - t : t)));
+      case 'left':
+        return _Frame(
+            opacity: opacity,
+            scale: 1,
+            offset: Offset((entering ? -1 : 1) * box.width * 1.2 * (entering ? 1 - t : t), 0));
+      case 'right':
+        return _Frame(
+            opacity: opacity,
+            scale: 1,
+            offset: Offset((entering ? 1 : -1) * box.width * 1.2 * (entering ? 1 - t : t), 0));
+      case 'centre':
+        /* .35 -> 1 with a six pixel blur coming off, both ways */
+        final s = entering ? 0.35 + 0.65 * t : 1 - 0.65 * t;
+        return _Frame(opacity: opacity, scale: s, offset: Offset.zero, blur: 6 * (1 - t));
+      case 'scale':
+        final s = entering ? t : 1 - t;
+        return _Frame(opacity: opacity, scale: s, offset: Offset.zero);
+      default:
+        return _Frame(opacity: opacity, scale: 1, offset: Offset.zero);
+    }
+  }
+
+  Widget _gift(Size box) {
+    final maxW = math.min(box.width * 0.74, 320.0);
+    final maxH = box.height * 0.52;
+    final art = widget.event.art;
+    /* the gift sits in the middle of the picture, the way the site centres it in the layer */
+    return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxW, maxHeight: maxH),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: const [
+              BoxShadow(color: Color(0x8C000000), blurRadius: 60, offset: Offset(0, 26)),
+              BoxShadow(color: Color(0x38FFD666), blurRadius: 1, spreadRadius: 1),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: art.isEmpty
+                ? const Icon(Icons.card_giftcard, color: Colors.white70, size: 96)
+                : widget.event.hasVideo
+                    ? _GiftVideo(url: art)
+                    : Image.network(
+                        art,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard,
+                            color: Colors.white70, size: 96),
+                      ),
+          ),
+        ),
+      ),
+      if (widget.event.line.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0x73000000),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(widget.event.line,
+              key: const ValueKey('gift_line'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+      ],
+    ]));
+  }
+}
+
+class _Frame {
+  final double opacity;
+  final double scale;
+  final Offset offset;
+  final double blur;
+  const _Frame({required this.opacity, required this.scale, required this.offset, this.blur = 0});
+}
+
+/// A gift whose artwork is a video: it plays once, without sound of its own, and the gift's own
+/// sound is played by the overlay.
+class _GiftVideo extends StatefulWidget {
+  final String url;
+  const _GiftVideo({required this.url});
+
+  @override
+  State<_GiftVideo> createState() => _GiftVideoState();
+}
+
+class _GiftVideoState extends State<_GiftVideo> {
+  VideoPlayerController? _c;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _c = c;
+    c.initialize().then((_) {
+      if (!mounted) return;
+      c.setVolume(0);
+      c.play();
+      setState(() {});
+    }).catchError((_) {
+      if (mounted) setState(() => _c = null);
+    });
+  }
+
+  @override
+  void dispose() {
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    if (c == null || !c.value.isInitialized) {
+      return const Icon(Icons.card_giftcard, color: Colors.white70, size: 96);
+    }
+    return AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c));
+  }
+}

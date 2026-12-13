@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'functions.dart';
+import 'live_gifts.dart';
 
 /// The Live section, read from the site's own endpoints under /apis/php.
 ///
@@ -172,13 +173,24 @@ class LiveGift {
   final String name;
   final String image;
   final int price;
-  const LiveGift({required this.id, required this.name, required this.image, required this.price});
+
+  /// How this gift enters, leaves and how big it is, as the admin gifts page sets it.
+  final GiftLook look;
+
+  const LiveGift({
+    required this.id,
+    required this.name,
+    required this.image,
+    required this.price,
+    this.look = const GiftLook(),
+  });
 
   factory LiveGift.from(Map m) => LiveGift(
         id: _s(m['gift_id'] ?? m['id']),
         name: _s(m['name'] ?? m['title']),
         image: _s(m['image'] ?? m['picture']),
         price: _i(m['price'] ?? m['amount']),
+        look: GiftLook.from(m),
       );
 
   static List<LiveGift> list(dynamic raw) =>
@@ -193,6 +205,10 @@ class LiveRoomState {
   final bool ended;
   final List<LiveComment> comments;
   final List<LiveGift> gifts;
+
+  /// The gifts sent since the caller's cursor, ready to draw, with each one's own size, entry and
+  /// exit already resolved from its admin row.
+  final List<LiveGiftEvent> events;
   final List<LiveGift> catalog;
   final Map<String, dynamic> wallet;
 
@@ -203,9 +219,13 @@ class LiveRoomState {
     required this.ended,
     required this.comments,
     required this.gifts,
+    this.events = const [],
     required this.catalog,
     required this.wallet,
   });
+
+  /// The look of each gift in the catalogue, keyed by gift id: the same rows the site reads.
+  Map<String, GiftLook> get giftLooks => {for (final g in catalog) g.id: g.look};
 
   factory LiveRoomState.from(Map<String, dynamic> data) {
     final room = data['room'] is Map ? Map<String, dynamic>.from(data['room'] as Map) : <String, dynamic>{};
@@ -219,6 +239,18 @@ class LiveRoomState {
           ? comments.whereType<Map>().map(LiveComment.from).toList()
           : const <LiveComment>[],
       gifts: LiveGift.list(data['gifts']),
+      events: () {
+        final looks = {
+          for (final g in LiveGift.list(data['gifts_catalog'])) g.id: g.look
+        };
+        final raw = data['gifts'];
+        if (raw is! List) return const <LiveGiftEvent>[];
+        return raw
+            .whereType<Map>()
+            .map((e) => LiveGiftEvent.fromPoll(Map<String, dynamic>.from(e), settings: looks))
+            .where((e) => e.id.isNotEmpty)
+            .toList();
+      }(),
       catalog: LiveGift.list(data['gifts_catalog']),
       wallet: data['wallet'] is Map ? Map<String, dynamic>.from(data['wallet'] as Map) : <String, dynamic>{},
     );
@@ -276,10 +308,12 @@ class LiveApi {
     return (LiveRoom.list(data['rooms']), LiveCategory.list(data['categories']));
   }
 
-  static Future<LiveRoomState> room(String postId, {String lastCommentId = ''}) async =>
+  static Future<LiveRoomState> room(String postId,
+          {String lastCommentId = '', String lastGiftId = ''}) async =>
       LiveRoomState.from(_checked(await liveGet('live/room', {
         'post_id': postId,
         if (lastCommentId.isNotEmpty) 'last_comment_id': lastCommentId,
+        if (lastGiftId.isNotEmpty) 'last_gift_id': lastGiftId,
       })));
 
   static Future<LiveCredentials> start({

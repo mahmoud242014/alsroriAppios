@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
+import '../../widgets/gift_overlay.dart';
 
 /// The live room, as a screen: the video surface on top, then three tabs underneath so nothing
 /// ever sits on top of the picture.
@@ -45,6 +46,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   final List<Map> _viewers = [];
   final List<LiveGift> _catalog = [];
   String _lastCommentId = '';
+  String _lastGiftId = '';
+  final GiftOverlayController _gifts = GiftOverlayController();
+  bool _firstPoll = true;
   String _tab = 'chat';
   bool _ended = false;
   bool _loading = true;
@@ -66,6 +70,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   @override
   void dispose() {
     _timer?.cancel();
+    _gifts.dispose();
     _heart.dispose();
     _text.dispose();
     super.dispose();
@@ -74,7 +79,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   Future<void> _load({bool silent = false}) async {
     if (!silent) setState(() => _loading = _state == null);
     try {
-      final s = await LiveApi.room(widget.postId, lastCommentId: _lastCommentId);
+      final s = await LiveApi.room(widget.postId,
+          lastCommentId: _lastCommentId, lastGiftId: _lastGiftId);
       if (!mounted) return;
       setState(() {
         _state = s;
@@ -90,6 +96,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           _comments.add(c);
           _lastCommentId = c.id;
         }
+        /* Gifts already in the room when the screen opens are history: they belong in the chat,
+           not as an animation for somebody who just walked in. The site skips its first poll the
+           same way, so both sides start quiet. */
+        for (final g in s.events) {
+          final n = int.tryParse(g.id) ?? 0;
+          final cursor = int.tryParse(_lastGiftId) ?? 0;
+          if (n > cursor) _lastGiftId = g.id;
+          if (!_firstPoll) _gifts.push(g);
+        }
+        _firstPoll = false;
         _error = null;
         _loading = false;
       });
@@ -303,6 +319,14 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   ),
                 ]),
               ),
+                  /* the gift fills the picture the way it does on the site: over the stream,
+                     under the close button and the pills */
+                  Positioned.fill(
+                    child: GiftOverlay(
+                      key: const ValueKey('live_gift_overlay'),
+                      controller: _gifts,
+                    ),
+                  ),
                   if (_ended)
                     Positioned.fill(
                       child: Container(
