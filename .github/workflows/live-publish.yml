@@ -92,14 +92,9 @@ jobs:
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
             adb shell pm grant site.alsrori.app android.permission.CAMERA
             adb shell pm grant site.alsrori.app android.permission.RECORD_AUDIO
-            # the room values reach the test through a file, so the token is not on a command line
-            python3 -c "import json,os; keys=['LIVE_CHANNEL','LIVE_APP_ID','LIVE_UID','LIVE_POST_ID','LIVE_TOKEN','LIVE_AUDIENCE_UID','LIVE_AUDIENCE_TOKEN','LIVE_SESSION_TOKEN']; json.dump({k: os.environ.get(k,'') for k in keys}, open('/tmp/live_defines.json','w')); print('defines written:', sorted(json.load(open('/tmp/live_defines.json')).keys()))"
-            # the file holds the token for the length of the test and is removed on any exit, pass or
-            # fail, including a failure in the steps above
-            trap 'rm -f /tmp/live_defines.json' EXIT
-            set +e
-            flutter test integration_test/live_publish_test.dart -d emulator-5554 --dart-define-from-file=/tmp/live_defines.json
-            code=$?
-            rm -f /tmp/live_defines.json
+            # one line, one shell: the file is written, used and removed together, so the token's
+            # lifetime on disk is the test's lifetime whether it passes or fails. The runner runs
+            # each line in its own shell, so a trap on an earlier line would delete the file before
+            # the test ever read it.
+            python3 -c "import json,os; keys=['LIVE_CHANNEL','LIVE_APP_ID','LIVE_UID','LIVE_POST_ID','LIVE_TOKEN','LIVE_AUDIENCE_UID','LIVE_AUDIENCE_TOKEN','LIVE_SESSION_TOKEN']; json.dump({k: os.environ.get(k,'') for k in keys}, open('/tmp/live_defines.json','w')); print('defines written:', sorted(json.load(open('/tmp/live_defines.json')).keys()))"; flutter test integration_test/live_publish_test.dart -d emulator-5554 --dart-define-from-file=/tmp/live_defines.json; code=$?; rm -f /tmp/live_defines.json; echo "define file removed, test exit $code"; exit $code
             adb logcat -d | grep -iE 'agora|live:' | tail -120
-            exit $code
