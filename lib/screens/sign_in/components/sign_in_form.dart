@@ -13,6 +13,7 @@ import '../../../utilities/accounts.dart';
 import '../../../utilities/signin_outcome.dart';
 import '../../../utilities/countries.dart';
 import '../../../utilities/phone_number.dart';
+import '../../../widgets/auth_field.dart';
 import '../../../widgets/country_picker.dart';
 import '../../../widgets/lockout_notice.dart';
 import '../../../widgets/sign_in_attempts_hint.dart';
@@ -95,9 +96,7 @@ class _SignInFormState extends ConsumerState<SignInForm> {
             TextFormField(
               controller: usernameEmailController,
               keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: tr("Email or Username"),
-              ),
+              decoration: authFieldDecoration(tr("Email or Username")),
               validator: (value) {
                 if (value == null || value.isEmpty) {
                   return tr("Enter valid email or username");
@@ -121,9 +120,7 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
                     textDirection: ui.TextDirection.ltr,
-                    decoration: InputDecoration(
-                      labelText: tr('Phone number'),
-                    ),
+                    decoration: authFieldDecoration(tr('Phone number')),
                     validator: (value) {
                       final national = nationalDigits(value ?? '',
                           dialCode: signinCountry.dial);
@@ -141,8 +138,8 @@ class _SignInFormState extends ConsumerState<SignInForm> {
           TextFormField(
             controller: passwordController,
             obscureText: isPasswordObscure,
-            decoration: InputDecoration(
-              labelText: tr("Password"),
+            decoration: authFieldDecoration(
+              tr("Password"),
               suffixIcon: IconButton(
                 onPressed: () {
                   setState(() {

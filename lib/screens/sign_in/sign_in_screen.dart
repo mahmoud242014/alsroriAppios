@@ -12,6 +12,7 @@ import '../../providers/system_provider.dart';
 import '../../widgets/divider_text.dart';
 import '../../widgets/language_selection_dialog.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/auth_field.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/social_login_button.dart';
 import 'components/sign_in_form.dart';
@@ -95,7 +96,10 @@ class _Body extends ConsumerWidget {
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: SignInForm(),
+              child: Theme(
+                data: Theme.of(context).copyWith(inputDecorationTheme: authInputDecorationTheme()),
+                child: SignInForm(),
+              ),
             ),
             const SizedBox(height: 12),
             (socialLoginEnabled && isTrue($system['social_login_enabled']))

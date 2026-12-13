@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 // Import App Files
 import '../../routes/router.gr.dart';
+import '../../widgets/auth_field.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/language_selection_dialog.dart';
 import 'components/sign_up_form.dart';
@@ -78,7 +79,10 @@ class _Body extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-            SignUpForm(),
+            Theme(
+              data: Theme.of(context).copyWith(inputDecorationTheme: authInputDecorationTheme()),
+              child: SignUpForm(),
+            ),
             /* and the way back, for someone who landed here and already has an account */
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

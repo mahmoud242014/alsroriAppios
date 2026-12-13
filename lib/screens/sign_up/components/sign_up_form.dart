@@ -416,7 +416,9 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                 (!isTrue($system['genders_disabled']))
                     ? Column(
                         children: [
-                          DropdownButtonFormField(
+                          DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            icon: const Icon(Icons.expand_more, size: 20),
                             decoration: InputDecoration(
                               labelText: tr("Gender"),
                             ),

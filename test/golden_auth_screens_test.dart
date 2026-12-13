@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/providers/system_provider.dart';
 import 'package:alsrori_app/screens/sign_in/sign_in_screen.dart';
 import 'package:alsrori_app/screens/sign_up/sign_up_screen.dart';
+import 'package:alsrori_app/utilities/country_detect.dart';
 import 'package:alsrori_app/utilities/username_check.dart';
 
 /// The two screens a person meets before they are inside the app, at both phone widths, in Arabic.
@@ -64,6 +65,9 @@ void main() {
     /* the username check is a seam: a real one answers 400 in a test, starts a rate-limit
        backoff, and leaves its timer behind after the tree is gone */
     usernameCheck = (name) async => const UsernameCheckResult(UsernameVerdict.available);
+    /* the phone's own timezone is how the sign-up screen picks the dial code: without this the
+       test renderer says UTC and the golden shows +1, which no Egyptian phone ever shows */
+    debugSetLocalTimeZone('Africa/Cairo');
   });
 
   /* the flags a real device sees: registration open, social login on with the three the site
