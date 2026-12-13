@@ -83,7 +83,10 @@ void main() {
     expect(await liveReady('278'), isFalse);
     expect(await livePing('278'), isFalse);
     expect(await liveEnd('278'), isFalse);
-    expect(calls.length, 1, reason: 'one nonce attempt, and no write without it');
+    /* a nonce is tried again on each call, because a session can arrive later, and not one write
+       goes out without one */
+    expect(calls.where((c) => c['path'] != 'live?do=nonce'), isEmpty);
+    expect(calls.length, 3, reason: 'three calls, three nonce attempts, no writes');
   });
 
   test('the reporter goes ready, pings on its cadence, and ends once', () async {

@@ -104,7 +104,10 @@ Future<bool> liveReady(String postId) async {
     form: <String, String>{'post_id': postId},
     headers: <String, String>{'X-Alrlive-Nonce': nonce},
   );
-  return answer.ok && (answer.data['ready'] == true || answer.data['ready'] == 1);
+  if (!answer.ok) return false;
+  /* the site sends ready:true, and a success without the field is still a success */
+  final flag = answer.data['ready'];
+  return flag == null || flag == true || flag == 1;
 }
 
 /// Says "still here", and whether a picture is flowing. `frames` is what keeps `last_frame` moving,
