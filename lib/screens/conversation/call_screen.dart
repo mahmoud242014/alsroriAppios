@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
 
+import '../../utilities/functions.dart' show absoluteImageUrl;
 import '../../widgets/family_badge.dart' show VerifiedMarks;
 
 /// Where a call is in its life. One screen draws all of them, so the person never sees a dialog
@@ -336,14 +338,30 @@ class _CallScreenState extends State<CallScreen> {
     );
   }
 
-  Widget _avatar({double size = 56}) => CircleAvatar(
-        key: const ValueKey('call_avatar'),
-        radius: size / 2,
-        backgroundImage: widget.peerAvatar.isEmpty ? null : NetworkImage(widget.peerAvatar),
-        child: widget.peerAvatar.isEmpty
-            ? Icon(Icons.person, size: size * 0.5, color: Colors.white54)
-            : null,
-      );
+  /// The other person, with the site's own picture. The chat hands over a site-relative path, so it
+  /// is made absolute here; when there is no picture at all the initials say who it is rather than a
+  /// grey stranger, because a call is the one screen where the name has to be visible.
+  Widget _avatar({double size = 56}) {
+    final url = widget.peerAvatar.trim().isEmpty ? '' : absoluteImageUrl(widget.peerAvatar);
+    final initials = widget.peerName.trim().isEmpty
+        ? ''
+        : widget.peerName.trim().split(RegExp(r'\s+')).take(2).map((w) => w.characters.first).join();
+    return CircleAvatar(
+      key: const ValueKey('call_avatar'),
+      radius: size / 2,
+      backgroundColor: const Color(0xFF3B4A6B),
+      backgroundImage: url.isEmpty ? null : NetworkImage(url),
+      child: url.isNotEmpty
+          ? null
+          : initials.isNotEmpty
+              ? Text(initials,
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: size * 0.34,
+                      fontWeight: FontWeight.w700))
+              : Icon(Icons.person, size: size * 0.5, color: Colors.white54),
+    );
+  }
 
   /// Name, tick and timer, then the controls: where the web puts them, and out of the small
   /// window's reach by sitting outside the area it can move in.

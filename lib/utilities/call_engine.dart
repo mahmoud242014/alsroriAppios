@@ -104,6 +104,11 @@ class AgoraCallEngine implements CallEngine {
     await engine.setChannelProfile(ChannelProfileType.channelProfileCommunication);
     if (video) {
       await engine.enableVideo();
+      /* the picture a person sends must be the right way round for the person receiving it. The
+         selfie preview is mirrored so it feels like a mirror; the published stream never is. Both
+         are stated rather than left to the SDK's default, which is what put a flipped picture on
+         the far end. */
+      await engine.setLocalVideoMirrorMode(VideoMirrorModeType.videoMirrorModeDisabled);
       await engine.startPreview();
     }
     /* One line per device: the room, the uid this side joined as, and a short token prefix. A call
@@ -162,6 +167,15 @@ class AgoraCallEngine implements CallEngine {
   @override
   Future<void> switchCamera() async => _engine?.switchCamera();
 
+  /// The other person's picture: never mirrored.
+  VideoCanvas remoteCanvas(int uid) =>
+      VideoCanvas(uid: uid, mirrorMode: VideoMirrorModeType.videoMirrorModeDisabled);
+
+  /// The person's own preview: mirrored, and only here. This is a rendering choice on this device,
+  /// so it can never reach the other side.
+  VideoCanvas localCanvas() =>
+      const VideoCanvas(uid: 0, mirrorMode: VideoMirrorModeType.videoMirrorModeEnabled);
+
   @override
   Widget? remoteView({Key? key}) {
     if (!_video || _remoteUid == 0) return null;
@@ -169,7 +183,7 @@ class AgoraCallEngine implements CallEngine {
       key: key,
       controller: VideoViewController.remote(
         rtcEngine: _engine!,
-        canvas: VideoCanvas(uid: _remoteUid),
+        canvas: remoteCanvas(_remoteUid),
         connection: RtcConnection(channelId: _channel, localUid: _localUid),
         useAndroidSurfaceView: true,
       ),
@@ -183,7 +197,7 @@ class AgoraCallEngine implements CallEngine {
       key: key,
       controller: VideoViewController(
         rtcEngine: _engine!,
-        canvas: const VideoCanvas(uid: 0),
+        canvas: localCanvas(),
       ),
     );
   }

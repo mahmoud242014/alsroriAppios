@@ -31,7 +31,7 @@ import '../../widgets/profile_avatars_overlapping.dart';
 import '../../widgets/snackbar.dart';
 import 'components/chat_message.dart';
 import 'components/chat_composer.dart';
-import 'call_flow_screen.dart' show startChatCall;
+import 'call_flow_screen.dart' show startChatCall, callPeer;
 import 'refresh_gate.dart';
 import '../../widgets/voice_note.dart';
 
@@ -507,17 +507,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// The header's handset and camera. Both go through the site first: it decides whether the call
   /// is allowed at all (busy, balance, switches) and hands back the room and the token.
   Future<void> _startCall(bool video) async {
-    final peerId = '${conversation['user_id'] ?? widget.userId ?? ''}';
-    if (peerId.isEmpty) return;
-    final name = '${conversation['user_fullname'] ?? widget.user?['user_fullname'] ?? ''}';
-    final avatar = '${conversation['user_picture'] ?? widget.user?['user_picture'] ?? ''}';
+    /* the same resolution the money control uses, so the call screen names the same person a
+       transfer would: the chat carries the peer's name as `name`, not as `user_fullname` */
+    final peer = callPeer(conversation: conversation, user: widget.user, fallbackId: widget.userId);
+    if (peer.id.isEmpty) return;
     /* the tick the chat already shows, so the call screen shows the same one */
     final verified = isTrue(conversation['user_verified']) || isTrue(widget.user?['user_verified']);
     await startChatCall(
       context,
-      peerUserId: peerId,
-      peerName: name,
-      peerAvatar: avatar,
+      peerUserId: peer.id,
+      peerName: peer.name,
+      peerAvatar: peer.avatar,
       selfUid: '${ref.read(userProvider)['user_id'] ?? ''}',
       video: video,
       peerVerified: verified,

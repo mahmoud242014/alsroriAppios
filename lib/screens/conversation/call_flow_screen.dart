@@ -320,6 +320,38 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   }
 }
 
+/// Who the call is with, resolved from everything the chat already knows.
+///
+/// The chat's payload carries the other person's name as `name`, while a screen opened from a list
+/// carries it as `user_fullname` on the user map, and the call screen was being handed neither:
+/// it drew a grey circle and no name, which is what he photographed. The id is the same id the
+/// money control uses, so a call and a transfer can never name two different people.
+({String id, String name, String avatar}) callPeer({
+  required Map conversation,
+  Map? user,
+  String? fallbackId,
+}) {
+  String first(List<dynamic> values) {
+    for (final v in values) {
+      final s = (v ?? '').toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+    return '';
+  }
+
+  return (
+    id: first([user?['user_id'], conversation['user_id'], fallbackId]),
+    name: first([
+      user?['user_fullname'],
+      conversation['user_fullname'],
+      conversation['name'],
+      user?['user_name'],
+      conversation['user_name'],
+    ]),
+    avatar: first([user?['user_picture'], conversation['user_picture']]),
+  );
+}
+
 /// Starts a call from a chat: asks the site, then opens the full-screen call. Refusals are shown in
 /// the site's own words, because "busy" and "recharge" mean different things to the person tapping.
 Future<void> startChatCall(

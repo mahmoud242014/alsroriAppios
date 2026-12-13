@@ -286,3 +286,22 @@ class LiveTabPage extends StatelessWidget {
     ]);
   }
 }
+
+/// The live section as its own screen, reachable from the feed header.
+///
+/// The room list and the go-live button already existed inside Explore, which is where nobody
+/// looked for them. This is the door: the same list, its own title, and the same two actions.
+class LiveHomeScreen extends StatelessWidget {
+  const LiveHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        key: const ValueKey('live_home_appbar'),
+        title: Text(tr('Live')),
+      ),
+      body: const LiveTabPage(),
+    );
+  }
+}
