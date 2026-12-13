@@ -17,6 +17,18 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Maven Central throttled a runner mid-download twice in one afternoon (HTTP 429 on
+      # kotlin-stdlib), which costs a whole build for someone else's rate limit. The downloads are
+      # cacheable and nothing about them reaches the binary.
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.35.7
