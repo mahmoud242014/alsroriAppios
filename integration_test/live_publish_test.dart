@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:alsrori_app/utilities/live_api.dart';
 import 'package:alsrori_app/utilities/live_engine.dart';
+import 'package:alsrori_app/utilities/live_site.dart';
 import 'package:alsrori_app/widgets/live_camera_preview.dart';
 
 /// Does the studio actually put a frame on a channel?
@@ -25,6 +28,7 @@ const String _uid = String.fromEnvironment('LIVE_UID');
 const String _postId = String.fromEnvironment('LIVE_POST_ID', defaultValue: '0');
 const String _audienceUid = String.fromEnvironment('LIVE_AUDIENCE_UID');
 const String _audienceToken = String.fromEnvironment('LIVE_AUDIENCE_TOKEN');
+const String _sessionToken = String.fromEnvironment('LIVE_SESSION_TOKEN');
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -78,6 +82,24 @@ void main() {
     debugPrint('publish: snapshot base64 length ${cover.length}');
     expect(cover.isNotEmpty, isTrue,
         reason: 'a frame the engine can snapshot is a frame it is publishing');
+
+    /* the site's own view of the room: ready, then a ping that claims a frame. This is the half
+       whose absence made a real publish invisible - the host was broadcasting into a channel the
+       site had never been told about. */
+    if (_sessionToken.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('x-auth-token', _sessionToken);
+      final ready = await liveReady(_postId);
+      debugPrint('publish: site ready=$ready');
+      expect(ready, isTrue,
+          reason: 'the site has to mark the room ready, or nobody can find it');
+      final pinged = await livePing(_postId, frames: true);
+      debugPrint('publish: site ping=$pinged');
+      expect(pinged, isTrue, reason: 'the frame ping is what moves last_frame');
+      final nonce = await liveNonce();
+      debugPrint('publish: nonce length ${nonce.length}');
+      expect(nonce, isNotEmpty, reason: 'no nonce means no write ever leaves the app');
+    }
 
     /* the receive half, when the site minted a second token: a different uid joins as audience and
        has to see the host's picture. The transport and the product, both, or neither counts. */
