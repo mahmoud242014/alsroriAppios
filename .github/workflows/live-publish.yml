@@ -82,15 +82,11 @@ jobs:
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
             adb shell pm grant site.alsrori.app android.permission.CAMERA
             adb shell pm grant site.alsrori.app android.permission.RECORD_AUDIO
+            # the room values reach the test through a file, so the token is not on a command line
+            python3 -c "import json,os; json.dump({k: os.environ.get('LIVE_'+k.upper(), '') for k in ['channel','app_id','uid','post_id','token','audience_uid','audience_token']}, open('/tmp/live_defines.json','w'))"
             set +e
-            flutter test integration_test/live_publish_test.dart -d emulator-5554 \
-              --dart-define=LIVE_CHANNEL="$LIVE_CHANNEL" \
-              --dart-define=LIVE_APP_ID="$LIVE_APP_ID" \
-              --dart-define=LIVE_UID="$LIVE_UID" \
-              --dart-define=LIVE_POST_ID="$LIVE_POST_ID" \
-              --dart-define=LIVE_TOKEN="$LIVE_TOKEN" \
-              --dart-define=LIVE_AUDIENCE_UID="$LIVE_AUDIENCE_UID" \
-              --dart-define=LIVE_AUDIENCE_TOKEN="$LIVE_AUDIENCE_TOKEN"
+            flutter test integration_test/live_publish_test.dart -d emulator-5554 --dart-define-from-file=/tmp/live_defines.json
             code=$?
+            rm -f /tmp/live_defines.json
             adb logcat -d | grep -iE 'agora|live:' | tail -120
             exit $code
