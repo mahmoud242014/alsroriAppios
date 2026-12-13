@@ -54,6 +54,10 @@ class LiveRoom {
   final String hostPicture;
   final bool hostVerified;
   final String cover;
+
+  /// 'closed' or 'open': a closed room's card carries a mark, so a person knows before they tap
+  /// that they will have to ask to get in.
+  final String privacy;
   final int viewers;
   final int likes;
   final String startedAt;
@@ -69,6 +73,7 @@ class LiveRoom {
     required this.hostPicture,
     required this.hostVerified,
     required this.cover,
+    this.privacy = 'open',
     required this.viewers,
     required this.likes,
     required this.startedAt,
@@ -85,6 +90,7 @@ class LiveRoom {
         hostPicture: _s(m['host_picture']),
         hostVerified: _b(m['host_verified']),
         cover: _s(m['cover']),
+        privacy: _s(m['privacy']).isEmpty ? 'open' : _s(m['privacy']),
         viewers: _i(m['viewers']),
         likes: _i(m['likes']),
         startedAt: _s(m['started_at']),
@@ -203,6 +209,15 @@ class LiveRoomState {
   final int viewers;
   final int likes;
   final bool ended;
+  /// 'closed' or 'open'. A closed room hands out no stream until the host lets the person in.
+  final String privacy;
+
+  /// What this person may do: host, accepted, invited, pending, refused, or open.
+  final String access;
+
+  /// The people waiting at a closed room's door, for the host: user_id, name and picture.
+  final List<Map> requests;
+
   final List<LiveComment> comments;
   final List<LiveGift> gifts;
 
@@ -217,6 +232,9 @@ class LiveRoomState {
     required this.viewers,
     required this.likes,
     required this.ended,
+    this.privacy = 'open',
+    this.access = 'open',
+    this.requests = const [],
     required this.comments,
     required this.gifts,
     this.events = const [],
@@ -235,6 +253,14 @@ class LiveRoomState {
       viewers: _i(data['viewers']),
       likes: _i(data['likes']),
       ended: _b(data['ended']) || _b(room['ended']),
+      /* the site reads both places: the payload and the room inside it */
+      privacy: _s(data['privacy'] ?? room['privacy']).isEmpty
+          ? 'open'
+          : _s(data['privacy'] ?? room['privacy']),
+      access: _s(data['access']).isEmpty ? 'open' : _s(data['access']),
+      requests: data['requests'] is List
+          ? (data['requests'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : const [],
       comments: comments is List
           ? comments.whereType<Map>().map(LiveComment.from).toList()
           : const <LiveComment>[],
@@ -320,14 +346,37 @@ class LiveApi {
     required String title,
     required String categoryId,
     required bool tips,
+    bool closed = false,
     String coverBase64 = '',
   }) async =>
       LiveCredentials.from(_checked(await livePost('live/start', {
         'title': title,
         'category_id': categoryId,
         'tips': tips ? '1' : '0',
+        /* a closed room: the host lets each person in, or invites them */
+        if (closed) 'privacy_closed': '1',
         if (coverBase64.isNotEmpty) 'cover': coverBase64,
       })));
+
+  /// Asks the host of a closed room to let this person in. The site answers with the state to show:
+  /// pending when the ask landed.
+  static Future<String> requestAccess(String postId) async {
+    final data = _checked(await livePost('live/request_access', {'post_id': postId}));
+    return _s(data['state']).isEmpty ? 'pending' : _s(data['state']);
+  }
+
+  /// The host's answer to one person at the door.
+  static Future<bool> decideRequest(String postId, String userId, {required bool accept}) async =>
+      liveOk(await livePost('live/decide_request',
+          {'post_id': postId, 'user_id': userId, 'accept': accept ? '1' : '0'}));
+
+  /// The host invites somebody by their username; they are let in without asking.
+  static Future<bool> invite(String postId, String userName) async =>
+      liveOk(await livePost('live/invite', {'post_id': postId, 'user_id': userName}));
+
+  /// Claiming an invitation: this is what turns it into an entry.
+  static Future<bool> acceptInvite(String postId) async =>
+      liveOk(await livePost('live/accept_invite', {'post_id': postId}));
 
   static Future<bool> end(String postId) async =>
       liveOk(await livePost('live/end', {'post_id': postId}));

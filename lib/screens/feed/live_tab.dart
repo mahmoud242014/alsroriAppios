@@ -191,12 +191,36 @@ class LiveCard extends StatelessWidget {
               Positioned(
                 top: 8,
                 left: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
-                  child: Text(tr('LIVE'),
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
-                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration:
+                        BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
+                    child: Text(tr('LIVE'),
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ),
+                  /* a closed room says so on its card: the person knows before they tap that they
+                     will have to ask to get in */
+                  if (room.privacy == 'closed') ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      key: ValueKey('live_card_closed_${room.postId}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.lock, size: 11, color: Colors.white),
+                        const SizedBox(width: 3),
+                        Text(tr('Closed'),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ],
+                ]),
               ),
               Positioned(
                 bottom: 8,

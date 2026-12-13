@@ -119,6 +119,68 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     }
   }
 
+  /// Who is at a closed room's door. The host accepts or refuses each one, and can invite somebody
+  /// by their username without them asking.
+  Future<void> _openRequests(List<Map> requests) async {
+    final list = List<Map>.from(requests);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(builder: (context, setSheet) {
+        Future<void> decide(Map row, bool accept) async {
+          final uid = '${row['user_id'] ?? ''}';
+          if (uid.isEmpty) return;
+          try {
+            await LiveApi.decideRequest(widget.postId, uid, accept: accept);
+            setSheet(() => list.removeWhere((r) => '${r['user_id']}' == uid));
+          } catch (_) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                ..removeCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(tr('That did not go through. Try again.'))));
+            }
+          }
+        }
+
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+              child: Text(tr('Requests to enter'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            ),
+            if (list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(tr('No one is waiting.'), key: const ValueKey('live_no_requests')),
+              )
+            else
+              for (final row in list)
+                ListTile(
+                  key: ValueKey('live_request_${row['user_id']}'),
+                  title: Text('${row['name'] ?? row['user_name'] ?? ''}'),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    TextButton(
+                      key: ValueKey('live_refuse_${row['user_id']}'),
+                      onPressed: () => decide(row, false),
+                      child: Text(tr('Refuse')),
+                    ),
+                    FilledButton(
+                      key: ValueKey('live_accept_${row['user_id']}'),
+                      onPressed: () => decide(row, true),
+                      child: Text(tr('Accept')),
+                    ),
+                  ]),
+                ),
+            const Divider(height: 1),
+            _InviteBox(postId: widget.postId),
+          ]),
+        );
+      }),
+    );
+  }
+
   Future<void> _loadViewers() async {
     try {
       final v = await LiveApi.viewers(widget.postId);
@@ -311,6 +373,14 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   _pill(tr('LIVE'), Colors.red),
                   const SizedBox(width: 6),
                   _pill('${s.viewers}', Colors.black54, icon: Icons.visibility),
+                  if (s.requests.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      key: const ValueKey('live_requests_chip'),
+                      onTap: () => _openRequests(s.requests),
+                      child: _pill('${s.requests.length}', Colors.black54, icon: Icons.person_add_alt_1),
+                    ),
+                  ],
                   const Spacer(),
                   IconButton(
                     key: const ValueKey('live_close'),
@@ -502,4 +572,71 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           ),
         ]),
       );
+}
+
+/// The host's invitation box: a username, and the site sends that person straight in.
+class _InviteBox extends StatefulWidget {
+  final String postId;
+  const _InviteBox({required this.postId});
+
+  @override
+  State<_InviteBox> createState() => _InviteBoxState();
+}
+
+class _InviteBoxState extends State<_InviteBox> {
+  final _name = TextEditingController();
+  String _hint = '';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _invite() async {
+    final who = _name.text.trim();
+    if (who.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await LiveApi.invite(widget.postId, who);
+      if (mounted) {
+        setState(() {
+          _hint = tr('Invited');
+          _name.clear();
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _hint = tr('That did not go through. Try again.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('live_invite_name'),
+            controller: _name,
+            decoration: InputDecoration(
+              labelText: tr('Invite by username'),
+              helperText: _hint.isEmpty ? null : _hint,
+              isDense: true,
+            ),
+            onSubmitted: (_) => _invite(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          key: const ValueKey('live_invite_send'),
+          onPressed: _busy ? null : _invite,
+          child: Text(tr('Invite')),
+        ),
+      ]),
+    );
+  }
 }

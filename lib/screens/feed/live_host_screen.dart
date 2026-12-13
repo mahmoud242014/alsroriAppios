@@ -46,6 +46,8 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
   List<LiveCategory> _categories = const [];
   String _categoryId = '';
   bool _tips = false;
+  /* a closed room: each person is let in by the host, or invited */
+  bool _closed = false;
   bool _starting = false;
   String? _error;
 
@@ -101,7 +103,8 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
       if (capture != null) {
         cover = await capture() ?? '';
       }
-      final c = await LiveApi.start(title: title, categoryId: _categoryId, tips: _tips, coverBase64: cover);
+      final c = await LiveApi.start(
+          title: title, categoryId: _categoryId, tips: _tips, closed: _closed, coverBase64: cover);
       if (!mounted) return;
       setState(() {
         _live = true;
@@ -225,6 +228,14 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
           value: _tips,
           onChanged: (v) => setState(() => _tips = v),
           title: Text(tr('Allow tips'), style: const TextStyle(color: Colors.white)),
+        ),
+        SwitchListTile(
+          key: const ValueKey('live_closed'),
+          value: _closed,
+          onChanged: (v) => setState(() => _closed = v),
+          title: Text(tr('Closed room'), style: const TextStyle(color: Colors.white)),
+          subtitle: Text(tr('Only people the host lets in'),
+              style: const TextStyle(color: Colors.white54, fontSize: 12)),
         ),
         if (_error != null)
           Padding(
