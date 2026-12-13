@@ -119,9 +119,9 @@ jobs:
         run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
-          TAG="v2.2.7"
-          TITLE="Alsrori 2.2.7"
-          NOTES="Android app for alsrori.com. Version 2.2.7, build 3007. One APK that installs on any Android phone."
+          TAG="v2.2.8"
+          TITLE="Alsrori 2.2.8"
+          NOTES="Android app for alsrori.com. Version 2.2.8, build 3008. One APK that installs on any Android phone."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else

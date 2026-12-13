@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../utilities/functions.dart';
 import '../utilities/profile_about.dart';
 import 'family_badge.dart';
-import 'in_app_link.dart';
+import '../utilities/external_link.dart' show isExternalWebLink, openExternalLink;
 
 /// The profile's details block: counts, the four detail rows, and the friends grid. Everything here
 /// comes from the site's about route. A section the viewer may not see says "Private" instead of
@@ -198,7 +198,7 @@ class ProfileDetails extends StatelessWidget {
     /* the whole row is the tap target for a single link, not just its text */
     return InkWell(
       key: Key('about_row_${key}_tap'),
-      onTap: () => openInApp(context, link),
+      onTap: () => openExternalLink(context, link),
       child: row,
     );
   }
@@ -210,7 +210,7 @@ class ProfileDetails extends StatelessWidget {
     if (v.isEmpty || v.contains(' ')) return null;
     final withScheme =
         (v.startsWith('http://') || v.startsWith('https://')) ? v : 'https://$v';
-    if (!isWebTarget(withScheme)) return null;
+    if (!isExternalWebLink(withScheme)) return null;
     /* a bare word is a handle, not a host: a host needs at least one dot and a real suffix,
        so "alsrori_tg" stays plain text while "alsrori.com" opens */
     final host = Uri.parse(withScheme).host.toLowerCase();
@@ -225,7 +225,7 @@ class ProfileDetails extends StatelessWidget {
     final color = Theme.of(context).colorScheme.primary;
     return InkWell(
       key: Key(key),
-      onTap: () => openInApp(context, url),
+      onTap: () => openExternalLink(context, url),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Flexible(
           child: Text(text,

@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'ad_video.dart';
-import 'in_app_link.dart';
+import '../utilities/external_link.dart' show openExternalLink;
 import 'family_badge.dart';
 import '../utilities/ad_billing.dart';
 import 'package:auto_route/auto_route.dart';
@@ -15,7 +15,8 @@ import 'post_engagement.dart' show postStateReader;
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
 /// app's own link viewer (never the system browser). Opening a link reports nothing: no view or click is sent to the site.
 Future<bool> openAdTarget(Map ad, [BuildContext? context]) async {
-  return openInApp(context, (ad['url'] ?? '').toString());
+  if (context == null) return false;
+  return openExternalLink(context, (ad['url'] ?? '').toString());
 }
 
 /// Opens the one-to-one chat with the advertiser. Replaceable in tests.
@@ -164,7 +165,7 @@ class _AdCardState extends State<AdCard> {
           MaterialPageRoute(builder: (_) => ProfileScreen(username: _advertiserUserName)));
       return;
     }
-    if (_advertiserUrl.isNotEmpty) openInApp(context, _advertiserUrl);
+    if (_advertiserUrl.isNotEmpty) openExternalLink(context, _advertiserUrl);
   }
 
   void _tap(BuildContext context) {
