@@ -22,3 +22,18 @@ jobs:
       - run: flutter pub get
       - name: The looks match the site's CSS, and the smooth looks are the composite
         run: flutter test test/call_filters_test.dart
+
+  # What the reference path costs at 720x1280, printed as milliseconds per frame. Server silicon is
+  # faster than his phone, so treat the number as the floor, not the answer.
+  filter-cost:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.35.7
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Milliseconds per frame at 720x1280
+        run: dart run tool/filter_bench.dart
