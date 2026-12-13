@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,18 +23,35 @@ LiveGiftEvent gift({
   String name = 'اسد',
   String from = 'سارة',
   GiftLook look = const GiftLook(),
+  String media = 'wide.png',
 }) =>
-    LiveGiftEvent(id: id, giftId: '7', name: name, from: from, look: look);
+    LiveGiftEvent(id: id, giftId: '7', name: name, from: from, media: media, look: look);
 
-double scaleOf(WidgetTester t) =>
-    (t.widget(find.byKey(const ValueKey('gift_scale'))) as Transform).transform.storage[0];
 
 Offset translateOf(WidgetTester t) {
   final m = (t.widget(find.byKey(const ValueKey('gift_place'))) as Transform).transform;
   return Offset(m.storage[12], m.storage[13]);
 }
 
+
+/// Lets the artwork decode: a memory image decodes on a real async turn, and a size read before
+/// that is zero, which would make every geometry check pass for the wrong reason.
+Future<void> settleArt(WidgetTester t) async {
+  await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+  await t.pump();
+}
+
 void main() {
+  /* real artwork, because a widget test cannot fetch a picture and the drawn size is the point */
+  final wide = File('test/fixtures/gift_wide.png').readAsBytesSync();
+  final tall = File('test/fixtures/gift_tall.png').readAsBytesSync();
+  setUp(() => giftArtBuilder = (url) => Image.memory(
+        url.contains('tall') ? tall : wide,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+      ));
+  tearDown(() => giftArtBuilder = null);
+
   testWidgets('nothing is drawn until a gift arrives', (t) async {
     final c = GiftOverlayController();
     await t.pumpWidget(host(c));
@@ -49,22 +68,69 @@ void main() {
   });
 
   testWidgets('the size comes from the gift row, not from the app', (t) async {
-    for (final entry in {
-      'small': 0.55,
-      'medium': 0.78,
-      'large': 1.12,
-      'xlarge': 1.45,
-      'auto': 1.0,
-    }.entries) {
+    /* the size is what the artwork is given, and it never leaves the picture: the largest size is
+       the one that fills the frame and the rest take their share of it */
+    const shares = {
+      'small': 0.55 / 1.45,
+      'medium': 0.78 / 1.45,
+      'large': 1.12 / 1.45,
+      'xlarge': 1.0,
+      'auto': 1.0 / 1.45,
+    };
+    final widths = <String, double>{};
+    for (final entry in shares.entries) {
       final c = GiftOverlayController();
       await t.pumpWidget(host(c));
       c.push(gift(look: GiftLook(size: entry.key)));
       await t.pump();
       await t.pump(const Duration(milliseconds: 700));
-      expect(scaleOf(t), closeTo(entry.value, 0.001), reason: entry.key);
+      await settleArt(t);
+      final box = t.getRect(find.byKey(const ValueKey('gift_art_box')));
+      widths[entry.key] = box.width;
+      expect(box.width, closeTo((360 - 24) * entry.value, 0.5), reason: entry.key);
       c.clear();
       await t.pumpWidget(const SizedBox());
     }
+    expect(widths['small']!, lessThan(widths['medium']!));
+    expect(widths['medium']!, lessThan(widths['large']!));
+    expect(widths['large']!, lessThan(widths['xlarge']!));
+  });
+
+  testWidgets('no size, wide or tall artwork leaves the picture', (t) async {
+    for (final size in ['small', 'medium', 'large', 'xlarge', 'auto']) {
+      final c = GiftOverlayController();
+      await t.pumpWidget(host(c));
+      c.push(gift(look: GiftLook(size: size), media: size == 'small' ? 'tall.png' : 'wide.png'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 700));
+      await settleArt(t);
+      const picture = Rect.fromLTWH(0, 0, 360, 640);
+      final art = t.getRect(find.byKey(const ValueKey('gift_art_box')));
+      final line = t.getRect(find.byKey(const ValueKey('gift_line')));
+      expect(picture.contains(art.topLeft) && picture.contains(art.bottomRight - const Offset(0.01, 0.01)),
+          isTrue, reason: 'artwork at $size stays inside the picture: $art');
+      expect(line.bottom, lessThanOrEqualTo(picture.bottom),
+          reason: 'the caption at $size stays inside the picture: $line');
+      expect(art.bottom, lessThanOrEqualTo(line.top),
+          reason: 'the caption sits under the artwork, not over it');
+      c.clear();
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('the biggest gift is held to the picture, and the caption keeps its room', (t) async {
+    final c = GiftOverlayController();
+    await t.pumpWidget(host(c));
+    c.push(gift(look: const GiftLook(size: 'xlarge')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 700));
+    await settleArt(t);
+    final art = t.getRect(find.byKey(const ValueKey('gift_art_box')));
+    expect(art.width, lessThanOrEqualTo(360 - 24 + 0.01));
+    /* the caption's row is taken out of the artwork's height before the size is applied, so the
+       line can never be pushed under the picture and onto the controls */
+    expect(art.height, lessThanOrEqualTo(640 - 24 - 34 + 0.01));
+    c.clear();
   });
 
   testWidgets('a gift asked to come in from the left starts off the left edge', (t) async {

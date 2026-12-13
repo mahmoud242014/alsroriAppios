@@ -48,6 +48,17 @@ class GiftLook {
         _ => 1.0,
       };
 
+  /// How much of the picture this gift takes, from 0 to 1.
+  ///
+  /// The site's zoom values are relative to each other, and on a phone its biggest one overflows
+  /// the layer and gets clipped at the screen edge. The app does the same arithmetic without the
+  /// overflow: the largest size is the one that fills the picture, and every other size takes its
+  /// share of that, so the order and the proportions between the five stay the site's own and no
+  /// setting can push the artwork out of the frame.
+  static const double largestZoom = 1.45;
+
+  double get frameShare => (zoom / largestZoom).clamp(0.0, 1.0);
+
   /// True when the gift enters and leaves the way the room always did, which is its own animation
   /// rather than one of the chosen directions.
   bool get plainEntry => enterFrom == 'side';

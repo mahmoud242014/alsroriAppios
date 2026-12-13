@@ -26,6 +26,10 @@ Future<void> Function(String url) giftSoundPlayer = (url) async {
   }
 };
 
+/// How a gift's still artwork is drawn. The default fetches it from the site; a test or a golden
+/// can replace it, because neither can fetch a picture.
+Widget Function(String url)? giftArtBuilder;
+
 /// The queue behind the gift display: one gift at a time, in the order they were sent.
 ///
 /// The site keeps the same queue and drops the oldest when more than six are waiting, so a busy
@@ -213,26 +217,31 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final box = Size(constraints.maxWidth, constraints.maxHeight);
-      return AnimatedBuilder(
-        animation: Listenable.merge([_in, _out, _float]),
-        builder: (context, _) {
-          final frame = _frame(box);
-          return Opacity(
-            opacity: frame.opacity,
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: frame.blur, sigmaY: frame.blur),
-              child: Transform.translate(
-                key: const ValueKey('gift_place'),
-                offset: frame.offset,
-                child: Transform.scale(
-                  key: const ValueKey('gift_scale'),
-                  scale: frame.scale * widget.event.look.zoom,
-                  child: _gift(box),
+      /* the site's gift layer clips: its artwork slides in from the edge of the picture and is cut
+         there rather than drawn over the controls or off the screen. The same clip here means no
+         size, entry or exit can paint outside the picture. */
+      return ClipRect(
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_in, _out, _float]),
+          builder: (context, _) {
+            final frame = _frame(box);
+            return Opacity(
+              opacity: frame.opacity,
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(sigmaX: frame.blur, sigmaY: frame.blur),
+                child: Transform.translate(
+                  key: const ValueKey('gift_place'),
+                  offset: frame.offset,
+                  child: Transform.scale(
+                    key: const ValueKey('gift_scale'),
+                    scale: frame.scale,
+                    child: _gift(box),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       );
     });
   }
@@ -324,13 +333,23 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
   }
 
   Widget _gift(Size box) {
-    final maxW = math.min(box.width * 0.74, 320.0);
-    final maxH = box.height * 0.52;
+    final line = widget.event.line;
+    /* the caption gets its own room inside the picture, so a gift at the largest size can never
+       push the line under it onto the controls, which is the defect the site had to fix by moving
+       its band above the tool row */
+    final captionRoom = line.isEmpty ? 0.0 : 34.0;
+    const edge = 12.0;
+    final share = widget.event.look.frameShare;
+    final maxW = math.max(0.0, (box.width - edge * 2) * share);
+    final maxH = math.max(0.0, (box.height - edge * 2 - captionRoom) * share);
     final art = widget.event.art;
-    /* the gift sits in the middle of the picture, the way the site centres it in the layer */
+    /* the gift sits in the middle of the picture, the way the site centres it in the layer, and
+       its frame hugs the artwork: the limits are what the size allows, not what the frame is
+       drawn at, so a wide gift is a wide card and a tall one is a tall card */
     return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
       ConstrainedBox(
+        key: const ValueKey('gift_art_box'),
         constraints: BoxConstraints(maxWidth: maxW, maxHeight: maxH),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -346,16 +365,17 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
                 ? const Icon(Icons.card_giftcard, color: Colors.white70, size: 96)
                 : widget.event.hasVideo
                     ? _GiftVideo(url: art)
-                    : Image.network(
-                        art,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard,
-                            color: Colors.white70, size: 96),
-                      ),
+                    : (giftArtBuilder?.call(art) ??
+                        Image.network(
+                          art,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard,
+                              color: Colors.white70, size: 96),
+                        )),
           ),
         ),
       ),
-      if (widget.event.line.isNotEmpty) ...[
+      if (line.isNotEmpty) ...[
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -363,7 +383,7 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
             color: const Color(0x73000000),
             borderRadius: BorderRadius.circular(999),
           ),
-          child: Text(widget.event.line,
+          child: Text(line,
               key: const ValueKey('gift_line'),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
