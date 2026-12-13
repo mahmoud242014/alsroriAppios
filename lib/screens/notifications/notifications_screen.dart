@@ -21,6 +21,9 @@ import '../../widgets/site_page_view.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
 import '../feed/ad_campaign_detail_screen.dart';
+import '../feed/live_room_screen.dart';
+import '../feed/market_orders_screens.dart';
+import 'unsupported_notification_screen.dart';
 import '../feed/affiliates_screen.dart';
 import '../feed/explore_screen.dart';
 import '../feed/forums_screen.dart';
@@ -676,6 +679,18 @@ Future<void> openNotification(
       return;
     case NotifTarget.affiliates:
       _push(context, (_) => const AffiliatesScreen());
+      return;
+    case NotifTarget.liveStream:
+      _push(context, (_) => LiveRoomScreen(postId: t.id));
+      return;
+    case NotifTarget.marketOrder:
+      _push(context, (_) => OrderDetailScreen(orderId: t.id));
+      return;
+    case NotifTarget.marketOrders:
+      _push(context, (_) => t.id == 'sales' ? const MySalesScreen() : const MyOrdersScreen());
+      return;
+    case NotifTarget.unsupported:
+      _push(context, (_) => UnsupportedNotificationScreen(action: t.id));
       return;
     case NotifTarget.adsCampaign:
       _push(context, (_) => AdCampaignScreen(campaignId: t.id));

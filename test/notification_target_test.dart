@@ -37,9 +37,9 @@ void main() {
     expect(t.commentId, '9');
     expect(r({'action': 'comment', 'node_type': 'post', 'url': 'https://x.test/posts/5'}).commentId, '');
     expect(r({'action': 'react_like', 'node_type': 'photo', 'url': 'https://x.test/photos/3'}).kind, NotifTarget.photo);
-    /* the admin panel has no native screen: it opens the site's own page read-only */
+    /* admin moderation has no native screen yet: it says so, and keeps the action verbatim */
     final admin = r({'action': 'pending_user', 'url': 'https://x.test/admincp/users/pending'});
-    expect([admin.kind, admin.id], [NotifTarget.sitePage, 'admincp/users/pending']);
+    expect([admin.kind, admin.id], [NotifTarget.unsupported, 'pending_user']);
     expect(r({'action': 'comment', 'node_type': 'post', 'url': 'https://x.test/posts/abc'}).kind, NotifTarget.none);
     expect(r({}).kind, NotifTarget.none);
   });
@@ -77,16 +77,18 @@ void main() {
     expect(r({'action': 'merit_sent', 'url': 'https://x.test/posts/5'}).kind, NotifTarget.post);
     /* no native screen: the notification opens the site's own read-only page for its path */
     var s1 = r({'action': 'market_withdrawal_approved', 'url': 'https://x.test/settings/market'});
-    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'settings/market']);
+    expect([s1.kind, s1.id], [NotifTarget.unsupported, 'market_withdrawal_approved']);
     /* verification has a native screen too */
     s1 = r({'action': 'verification_request_approved', 'url': 'https://x.test/settings/verification'});
     expect(s1.kind, NotifTarget.verification);
     s1 = r({'action': 'verification_request_declined', 'url': 'https://x.test/settings/verification'});
     expect(s1.kind, NotifTarget.verification);
     s1 = r({'action': 'market_order', 'url': 'https://x.test/market/sales?query=9'});
-    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'market/sales']);
+    expect([s1.kind, s1.id], [NotifTarget.marketOrders, 'sales']);
     s1 = r({'action': 'market_order', 'url': 'https://x.test/market/orders'});
-    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'market/orders']);
+    expect([s1.kind, s1.id], [NotifTarget.marketOrders, '']);
+    s1 = r({'action': 'market_order', 'node_url': '12', 'url': 'https://x.test/market/orders?order=12'});
+    expect([s1.kind, s1.id], [NotifTarget.marketOrder, '12']);
     /* support has native screens, so its notifications no longer open the site page */
     s1 = r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets/4'});
     expect([s1.kind, s1.id], [NotifTarget.ticket, '4']);
@@ -98,17 +100,19 @@ void main() {
     expect(s1.kind, NotifTarget.support);
     expect(r({'action': 'support_ticket_updated', 'url': 'https://x.test/support/tickets/7'}).id, '7');
     s1 = r({'action': 'ads_campaign_added', 'url': 'https://x.test/admincp/ads/users_ads'});
-    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'admincp/ads/users_ads']);
+    expect(s1.kind, NotifTarget.adsCampaigns);
+    s1 = r({'action': 'ads_campaign_approved', 'node_url': '31', 'url': 'https://x.test/ads/31'});
+    expect([s1.kind, s1.id], [NotifTarget.adsCampaign, '31']);
     /* the app has a native thread screen, so an unparseable thread id stays closed */
     expect(r({'action': 'forum_reply', 'url': 'https://x.test/forums/thread/abc'}).kind, NotifTarget.none);
     s1 = r({'action': 'ads_campaign_approved', 'url': 'https://x.test/ads/billing'});
-    expect([s1.kind, s1.id], [NotifTarget.sitePage, 'ads/billing']);
+    expect(s1.kind, NotifTarget.adsCampaigns);
     /* nothing to open stays closed: no URL, or a path the viewer must not load */
-    expect(r({'action': 'x'}).kind, NotifTarget.none);
+    expect([r({'action': 'x'}).kind, r({'action': 'x'}).id], [NotifTarget.unsupported, 'x']);
     /* the URL parser normalises the traversal away; only the plain segment is left */
     final trav = r({'action': 'x', 'url': 'https://x.test/a/../../etc'});
-    expect([trav.kind, trav.id], [NotifTarget.sitePage, 'etc']);
-    expect(r({'action': 'x', 'url': 'https://x.test/'}).kind, NotifTarget.none);
+    expect([trav.kind, trav.id], [NotifTarget.unsupported, 'x']);
+    expect(r({'action': 'x', 'url': 'https://x.test/'}).kind, NotifTarget.unsupported);
   });
 
   test('notification targets: photo notifications resolve to photo kind', () {
