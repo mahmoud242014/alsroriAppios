@@ -1,7 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chewie/chewie.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../utilities/functions.dart';
@@ -189,7 +192,8 @@ class MovieScreen extends StatelessWidget {
                file, and both play in the app's own player. */
             player = _NetworkPlayer(url: type == 'uploaded' ? _uploadUrl(src) : src);
           } else if (type == 'youtube' || type == 'vimeo') {
-            player = HostedVideoNotice(provider: type, videoId: src);
+            /* the provider's own player, in its own frame, locked to the provider's hosts */
+            player = ProviderVideoPlayer(provider: type, videoId: src);
           } else {
             /* the site stores an embed it could not identify; nothing here can play it */
             player = HostedVideoNotice(provider: '', videoId: src);
@@ -259,6 +263,125 @@ class HostedVideoNotice extends StatelessWidget {
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
         ),
       ]),
+    );
+  }
+}
+
+/// Where the provider's own player lives for a stored id. YouTube and Vimeo both document this
+/// as the way an app plays their videos: their player, in their frame.
+String providerEmbedUrl(String provider, String videoId) {
+  final id = videoId.trim();
+  if (id.isEmpty) return '';
+  switch (provider) {
+    case 'youtube':
+      return 'https://www.youtube.com/embed/$id?playsinline=1&rel=0';
+    case 'vimeo':
+      return 'https://player.vimeo.com/video/$id';
+    default:
+      return '';
+  }
+}
+
+/// The hosts the provider player is allowed to be on. Anything else is refused, so this surface
+/// can never become a browser and can never reach alsrori.com.
+Set<String> providerHosts(String provider) => switch (provider) {
+      'youtube' => const {
+          'www.youtube.com',
+          'youtube.com',
+          'm.youtube.com',
+          'www.youtube-nocookie.com',
+          'youtube-nocookie.com',
+          'consent.youtube.com',
+        },
+      'vimeo' => const {'player.vimeo.com', 'vimeo.com', 'www.vimeo.com'},
+      _ => const {},
+    };
+
+/// A movie the site stores as a provider id: the provider's own player fills the frame, and a
+/// failure inside it falls back to the app's own "could not be played" card, never to a page of
+/// the site.
+class ProviderVideoPlayer extends StatefulWidget {
+  final String provider;
+  final String videoId;
+  const ProviderVideoPlayer({super.key, required this.provider, required this.videoId});
+
+  @override
+  State<ProviderVideoPlayer> createState() => _ProviderVideoPlayerState();
+}
+
+class _ProviderVideoPlayerState extends State<ProviderVideoPlayer> {
+  WebViewController? _web;
+  Timer? _watchdog;
+  bool _failed = false;
+  bool _reached = false;
+  int _attempts = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  @override
+  void dispose() {
+    _watchdog?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    _attempts++;
+    final url = providerEmbedUrl(widget.provider, widget.videoId);
+    if (url.isEmpty) {
+      setState(() => _failed = true);
+      return;
+    }
+    final hosts = providerHosts(widget.provider);
+    final controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xFF000000))
+      ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (p) {
+          if (p >= 60 && !_reached) {
+            _reached = true;
+            _watchdog?.cancel();
+          }
+        },
+        onWebResourceError: (e) {
+          if (!mounted || e.isForMainFrame != true) return;
+          _watchdog?.cancel();
+          setState(() => _failed = true);
+        },
+        onNavigationRequest: (r) {
+          final host = Uri.tryParse(r.url)?.host ?? '';
+          return hosts.contains(host) ? NavigationDecision.navigate : NavigationDecision.prevent;
+        },
+      ));
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 20), () {
+      if (!mounted || _reached) return;
+      setState(() => _failed = true);
+    });
+    try {
+      await controller.loadRequest(Uri.parse(url));
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+    if (!mounted) return;
+    setState(() {
+      _web = controller;
+      _failed = false;
+      _reached = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) return MediaUnavailable(attempts: _attempts, onRetry: _open);
+    final web = _web;
+    if (web == null) return const _Box(child: CircularProgressIndicator());
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: WebViewWidget(key: const ValueKey('provider-player'), controller: web),
     );
   }
 }
