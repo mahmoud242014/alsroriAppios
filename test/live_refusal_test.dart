@@ -136,6 +136,30 @@ void main() {
         reason: 'the site said why; the screen says why');
   });
 
+  test('a room the GET refuses is asked again the way the site asks', () async {
+    var posts = 0;
+    liveGet = (path, query) async => {
+          'statusCode': 405,
+          'body': {'status': 'error', 'message': 'method not allowed'},
+        };
+    livePost = (path, body) async {
+      if (path == 'live/room') {
+        posts++;
+        return ok(<String, dynamic>{
+          'room': <String, dynamic>{'post_id': '191', 'privacy': 'open'},
+          'privacy': 'open',
+          'access': 'open',
+          'viewers': 2,
+          'likes': 0,
+        });
+      }
+      return ok(<String, dynamic>{});
+    };
+    final state = await LiveApi.room('191');
+    expect(posts, 1, reason: 'one question, asked the other way');
+    expect(state.viewers, 2);
+  });
+
   test('a 200 with a refusal status is a refusal, and a success keeps its data', () async {
     liveGet = (path, query) async => refused('ممنوع');
     await expectLater(LiveApi.sections(), throwsA(isA<LiveRefused>()));
