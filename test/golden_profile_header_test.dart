@@ -4,12 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
 
+import 'support/app_fonts.dart';
+
 import 'support/highlights_stub.dart';
 
 /// The profile header as it actually lays out on a narrow phone: the name with both badges beside
 /// it, the username on its own line under it, and every action in one row that scrolls instead of
 /// wrapping into a block.
 void main() {
+  setUpAll(loadAppFonts);
+
   setUp(() => stubHighlights());
 
   testWidgets('profile header, 360 x 800', (t) async {

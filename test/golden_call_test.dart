@@ -3,9 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/screens/conversation/call_screen.dart';
 
+import 'support/app_fonts.dart';
+
 Widget wrap(Widget child) => MaterialApp(theme: ThemeData.dark(), home: child);
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('incoming', (t) async {
     t.view.physicalSize = const Size(1080, 2100);
     t.view.devicePixelRatio = 2.5;

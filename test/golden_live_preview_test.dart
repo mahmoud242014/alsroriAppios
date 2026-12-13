@@ -4,12 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/feed/live_tab.dart';
 import 'package:alsrori_app/utilities/live_api.dart';
 
+import 'support/app_fonts.dart';
+
 Map<String, dynamic> wrap(Object? data) => {
       'statusCode': 200,
       'body': {'status': 'success', 'data': data, 'timestamp': 1}
     };
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('live tab render', (t) async {
     t.view.physicalSize = const Size(1080, 1500);
     t.view.devicePixelRatio = 2.0;

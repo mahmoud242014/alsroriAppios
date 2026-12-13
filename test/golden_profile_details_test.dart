@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/utilities/profile_about.dart';
 import 'package:alsrori_app/widgets/profile_details.dart';
 
+import 'support/app_fonts.dart';
+
 /// The details block on a narrow phone: one labelled row per fact, the label above the value so a
 /// long Arabic label can never squeeze the value, and a golden so the whole block is checkable
 /// without a phone.
@@ -48,6 +50,8 @@ Future<ProfileDetails> _details() async {
 }
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('every value starts in the same place and has room to be read', (t) async {
     t.view.physicalSize = const Size(1080, 2000);
     t.view.devicePixelRatio = 3.0;
