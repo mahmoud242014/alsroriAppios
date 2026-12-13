@@ -101,12 +101,13 @@ void main() {
       'body': {
         'data': {
           'gifts': [
-            {'gift_id': 'g1', 'points': 50, 'image': ''},
-            {'gift_id': 'g2', 'points': 100, 'image': ''},
+            {'gift_id': 'g1', 'points': 50, 'price': 150, 'price_formatted': '150 ج.م', 'image': ''},
+            {'gift_id': 'g2', 'points': 100, 'price': 300, 'price_formatted': '300 ج.م', 'image': ''},
           ],
           'cost_in_points': 1,
           'can_send': 1,
           'viewer_points': 800,
+          'wallet_balance_formatted': '1000 ج.م',
           'app_enabled': 1,
         }
       }
@@ -125,12 +126,13 @@ void main() {
         'body': {
           'data': {
             'gifts': [
-              {'gift_id': 'g1', 'points': 50, 'image': ''},
-              {'gift_id': 'g2', 'points': 100, 'image': ''},
+              {'gift_id': 'g1', 'points': 50, 'price': 150, 'price_formatted': '150 ج.م', 'image': ''},
+              {'gift_id': 'g2', 'points': 100, 'price': 300, 'price_formatted': '300 ج.م', 'image': ''},
             ],
             'cost_in_points': 1,
             'can_send': 1,
             'viewer_points': 800,
+            'wallet_balance_formatted': '1000 ج.م',
             'app_enabled': 1,
           }
         }
@@ -158,7 +160,8 @@ void main() {
       await pumpSheet(t);
       expect(find.byKey(const Key('gift_g1')), findsOneWidget);
       expect(find.byKey(const Key('gift_g2')), findsOneWidget);
-      expect(find.textContaining('800'), findsOneWidget);
+      expect(find.text('Balance: 1000 ج.م'), findsOneWidget,
+          reason: 'the balance is the site\'s string, not a points figure');
       expect(find.byKey(const Key('gift_go')), findsOneWidget);
       await t.tap(find.byKey(const Key('gift_go'))); // nothing picked: disabled
       await t.pumpAndSettle();
@@ -169,7 +172,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('gift-confirm')), findsOneWidget);
       expect(find.textContaining('Sam Test'), findsOneWidget);
-      expect(find.textContaining('50'), findsWidgets);
+      expect(find.textContaining('150 ج.م'), findsWidgets,
+          reason: 'the confirm names the site\'s price in money, not points');
       await t.tap(find.byKey(const ValueKey('gift_confirm')));
       await t.pumpAndSettle();
       expect(calls.length, 1);
@@ -177,8 +181,45 @@ void main() {
       expect(calls[0]['user_id'], '9');
       expect(calls[0]['gift_id'], 'g1');
       expect(calls[0]['event_id'] as String, matches(_eventIdRe));
-      expect(find.byType(SendGiftSheet), findsNothing); // success pops the sheet
+      /* a success keeps the sheet open with the balance the site now reports, so the number he is
+         looking at is the number he has */
+      expect(find.byType(SendGiftSheet), findsOneWidget);
+      expect(find.byKey(const Key('gift_sent_note')), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('a refusal that arrives as HTTP 200 is a refusal, and the gift stays picked',
+        (t) async {
+      var sentCallbacks = 0;
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SendGiftSheet(
+                  to: const {'user_id': 9, 'user_fullname': 'Sam Test'},
+                  post: (p, b) async {
+                    calls.add({'path': p, ...b});
+                    /* the site's real refusal shape: 200, status error, its own Arabic message */
+                    return {
+                      'statusCode': 200,
+                      'body': {
+                        'status': 'error',
+                        'message': 'رصيد المحفظة مش كافي: سعر الهدية ج150.00 ورصيدك ج28.00'
+                      }
+                    };
+                  },
+                  onSent: (_) => sentCallbacks++))));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('gift_g1')));
+      await t.pump();
+      await t.tap(find.byKey(const Key('gift_go')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('gift_confirm')));
+      await t.pumpAndSettle();
+      expect(find.text('رصيد المحفظة مش كافي: سعر الهدية ج150.00 ورصيدك ج28.00'), findsOneWidget,
+          reason: 'his language, from the site, in the sheet');
+      expect(find.byType(SendGiftSheet), findsOneWidget, reason: 'the sheet does not close');
+      expect(find.byKey(const Key('gift_sent_note')), findsNothing,
+          reason: 'nothing says sent when the site refused');
+      expect(sentCallbacks, 0, reason: 'no gift is drawn for a gift that was not sent');
     });
 
     testWidgets('explicit retry reuses the event_id; changing the gift makes a new one',
@@ -248,7 +289,7 @@ void main() {
       await t.pumpAndSettle();
       expect(calls.length, 2);
       expect(calls[1]['event_id'], first); // replay answer reads as success
-      expect(find.byType(SendGiftSheet), findsNothing);
+      expect(find.byKey(const Key('gift_sent_note')), findsOneWidget);
     });
 
     testWidgets('closed gates: app flag off and can_send off show their own text',

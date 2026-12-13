@@ -96,6 +96,9 @@ class SendGiftSheetState extends State<SendGiftSheet> {
   List<Map> _gifts = [];
   Map? _picked;
   String? _err;
+
+  /// Shown after a gift the site accepted, with the balance it left behind.
+  String _sentNote = '';
   String? _eventId;
   String _eventKey = '';
   /* the wallet PIN is typed for this send, kept only until the answer, then cleared */
@@ -148,6 +151,38 @@ class SendGiftSheetState extends State<SendGiftSheet> {
     }
   }
 
+  /// The wallet after a send: the answer's own figure first, then a fresh read of the site.
+  Future<String> _refreshWallet(Map<String, dynamic> data) async {
+    for (final key in <String>['wallet_balance_formatted', 'balance_formatted']) {
+      final v = _s(data[key]).trim();
+      if (v.isNotEmpty) return v;
+    }
+    final wallet = data['wallet'];
+    if (wallet is Map) {
+      final v = _s(wallet['wallet_balance_formatted'] ?? wallet['balance_formatted']).trim();
+      if (v.isNotEmpty) return v;
+    }
+    try {
+      final r = await giftsFetcher('feed/gifts');
+      final d = r['statusCode'] == 200 && r['body'] is Map ? (r['body'] as Map)['data'] : null;
+      if (d is Map) {
+        final v = _s(d['wallet_balance_formatted']).trim();
+        if (v.isNotEmpty) return v;
+      }
+    } catch (_) {
+      /* a stale balance is worse than none: the sent note carries the site's charge either way */
+    }
+    return _walletLabel;
+  }
+
+  /// The gift's price as the site formats it. The app formats no money of its own.
+  String _priceOf(Map gift) {
+    final formatted = _s(gift['price_formatted']).trim();
+    if (formatted.isNotEmpty) return formatted;
+    final price = _n(gift['price']);
+    return _plain(price);
+  }
+
   String get _toName {
     final f = _s(widget.to['user_fullname']);
     return f.isEmpty ? _s(widget.to['user_name']) : f;
@@ -156,8 +191,7 @@ class SendGiftSheetState extends State<SendGiftSheet> {
   Future<void> _send() async {
     if (_busy || _picked == null) return;
     final giftId = _s(_picked!['gift_id']);
-    final pts = _n(_picked!['points']);
-    /* a gift is paid with points, and the site requires the wallet PIN for that */
+    /* a gift is paid from the wallet in money, and the site asks for the wallet PIN to authorise it */
     final pin = normalizePin(_pin.text);
     if (!validPin(pin)) {
       setState(() => _err = tr('Enter your 8-digit wallet PIN.'));
@@ -169,9 +203,9 @@ class SendGiftSheetState extends State<SendGiftSheet> {
         key: const ValueKey('gift-confirm'),
         title: Text(tr('Confirm')),
         content: Text(tr(
-                'Send this gift to {}? It costs {} points and they leave your balance right away.')
+                'Send this gift to {}? It costs {} and it leaves your balance right away.')
             .replaceFirst('{}', _toName)
-            .replaceFirst('{}', _plain(pts))),
+            .replaceFirst('{}', _priceOf(_picked!))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -213,18 +247,33 @@ class SendGiftSheetState extends State<SendGiftSheet> {
     _pin.clear();
     if (!mounted) return;
     setState(() => _busy = false);
-    if (r['statusCode'] == 200) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr('Gift sent'))));
-      final sent = _picked;
-      if (sent != null) widget.onSent?.call(sent);
-      Navigator.of(context).pop(true);
-    } else {
-      final msg = r['body'] is Map ? '${(r['body'] as Map)['message'] ?? ''}' : '';
-      setState(() => _err = msg.contains('||NO_PIN')
-          ? tr('Set your wallet PIN first')
-          : adsErrorText(r));
+    /* the site answers HTTP 200 even when it refuses, with {"status":"error","message":...} in the
+       body. Reading the status code alone is how a refused gift used to be reported as sent, which
+       is the app lying about money. The status field is the truth. */
+    final body = r['body'] is Map ? Map<String, dynamic>.from(r['body'] as Map) : <String, dynamic>{};
+    final status = body['status']?.toString() ?? '';
+    final data = body['data'] is Map ? Map<String, dynamic>.from(body['data'] as Map) : <String, dynamic>{};
+    if (r['statusCode'] != 200 || status == 'error') {
+      final msg = body['message']?.toString() ?? '';
+      setState(() {
+        _err = msg.contains('||NO_PIN')
+            ? tr('Set your wallet PIN first')
+            : (msg.isNotEmpty ? msg : adsErrorText(r));
+        _sentNote = '';
+      });
+      /* the sheet stays open and the gift stays picked: he tops up and presses again from here */
+      return;
     }
+    final sent = _picked;
+    if (sent != null) widget.onSent?.call(sent);
+    final fresh = await _refreshWallet(data);
+    if (!mounted) return;
+    setState(() {
+      _err = null;
+      _walletLabel = fresh;
+      final charged = _s(data['price_formatted']);
+      _sentNote = charged.isEmpty ? tr('Gift sent') : '${tr('Gift sent')} - $charged';
+    });
   }
 
   @override
@@ -263,9 +312,7 @@ class SendGiftSheetState extends State<SendGiftSheet> {
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               const Spacer(),
               Text(
-                  _walletLabel.isNotEmpty
-                      ? '${tr('Balance')}: $_walletLabel'
-                      : '${tr('Your points')}: ${_plain(_viewerPoints)}',
+                  '${tr('Balance')}: ${_walletLabel.isNotEmpty ? _walletLabel : '-'}',
                   key: const Key('gifts_viewer_points')),
             ]),
             const SizedBox(height: 12),
@@ -311,7 +358,7 @@ class SendGiftSheetState extends State<SendGiftSheet> {
                         Text(
                             _s(g['price_formatted']).isNotEmpty
                                 ? _s(g['price_formatted'])
-                                : '${_plain(_n(g['points']))} ${tr('points')}',
+                                : _priceOf(g),
                             key: Key('gift_price_${_s(g['id'])}'),
                             style: const TextStyle(fontSize: 12)),
                       ]),
@@ -319,6 +366,12 @@ class SendGiftSheetState extends State<SendGiftSheet> {
                   ),
               ],
             ),
+            if (_sentNote.isNotEmpty)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_sentNote,
+                      key: const Key('gift_sent_note'),
+                      style: TextStyle(color: Theme.of(context).colorScheme.primary))),
             pinField(_pin, key: const Key('gift_pin')),
             if (_err != null)
               Padding(
