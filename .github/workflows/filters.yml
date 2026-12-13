@@ -19,6 +19,11 @@ jobs:
           flutter-version: 3.35.7
           channel: stable
           cache: true
+      # the feed header's widget test loads the generated brand logo, and the logo is not committed
+      - name: Generate brand assets (icons, launch images, logo) from the site logo
+        run: |
+          python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
+          python3 tool/generate_brand_assets.py
       - run: flutter pub get
       - name: The looks match the site's CSS, and the smooth looks are the composite
         run: flutter test test/call_filters_test.dart test/call_filters_i420_test.dart test/live_door_test.dart
