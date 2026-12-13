@@ -42,7 +42,7 @@ jobs:
       # The two screens added tonight. The older suite has failures of its own, so this runs the
       # named files rather than the whole directory; widen it once the older suite is green.
       - name: Widget tests (verification form, waiting page refresh)
-        run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart test/upload_callback_test.dart test/chunk_upload_test.dart test/upload_worker_test.dart test/call_filters_test.dart
+        run: flutter test test/m72a_verification_fields_test.dart test/m72b_approval_poll_test.dart test/upload_callback_test.dart test/chunk_upload_test.dart test/upload_worker_test.dart test/call_filters_test.dart test/live_door_test.dart
       # The release keystore is written from repository secrets for the length of this job and
       # removed at the end, so no key material is ever committed. Without it the build falls back to
       # the runner's throwaway debug key, which is a different identity on every run.
@@ -64,14 +64,14 @@ jobs:
       # WALLET_BANK_TOPUP=false is what keeps every non-Play way of buying balance out of the
       # Android binary: with the constant false the branch is dead and the compiler drops it, so
       # the screen, its route and its wording are not in the build at all.
-      - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false
+      - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=LIVE_DOOR=true
       # One universal APK as well, so there is a single file that installs on any phone
       # with one tap instead of a zip of three split APKs.
-      - run: flutter build apk --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false
+      - run: flutter build apk --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=LIVE_DOOR=true
       # The bundle Google Play takes. It is signed with the same release keystore as the APKs,
       # which is the upload key Play wants; the identity step below prints its signer so the run
       # itself proves which key signed it.
-      - run: flutter build appbundle --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false
+      - run: flutter build appbundle --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=LIVE_DOOR=true
       # Does this runner already carry a debug keystore, or does the build create one? An image-baked
       # keystore is the same on every run; one created during the build is a new key every time.
       - name: Note the debug keystore before the build
@@ -172,7 +172,7 @@ jobs:
           python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
           python3 tool/generate_brand_assets.py
       - run: flutter pub get
-      - run: flutter build ios --release --no-codesign --dart-define=ADS_LIVE=true
+      - run: flutter build ios --release --no-codesign --dart-define=ADS_LIVE=true --dart-define=LIVE_DOOR=true
       - name: Package unsigned IPA (for Sideloadly)
         run: |
           mkdir -p Payload
