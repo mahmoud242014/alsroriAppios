@@ -119,9 +119,9 @@ jobs:
         run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
-          TAG="v2.2.10"
-          TITLE="Alsrori 2.2.10"
-          NOTES="Android app for alsrori.com. Version 2.2.10, build 3010. Links to the site now open inside the app instead of a web page, and the packages screen says plainly when there are no plans instead of sending you to the website."
+          TAG="v2.2.11"
+          TITLE="Alsrori 2.2.11"
+          NOTES="Android app for alsrori.com. Version 2.2.11, build 3011. Uploads now tell you why the site refused a file instead of failing silently, live rooms play and can be started from the app, and gifts in a live room show at the size and with the entrance the admin page sets."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
