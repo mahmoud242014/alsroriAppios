@@ -41,3 +41,20 @@ overlay on the drawing code the live gifts already use (`GiftLook`,
 Parked on purpose. The studio's filters are parked on the same rule: a filter
 that looks right on the host's own screen and does not reach the viewer is worse
 than no filter, so nothing here ships against a maybe.
+
+## The three files are published by the run itself
+
+A `publish` job now runs after both builds are green, takes this run's own artifacts, renames
+the arm64 split and the IPA to their versioned names, and publishes all three: `app-release.apk`,
+`Alsrori-<version>-build<code>-arm64.apk` and `Alsrori-<version>-unsigned.ipa`. The tag, the
+title and the notes come from `pubspec.yaml`.
+
+It never replaces a published file. For each of the three it compares the asset's digest on the
+release with the digest of the file it just built: equal means it leaves the asset alone, a
+different digest fails the run and prints both, and a file the release does not have yet is
+added. A release whose title names another version fails before anything is uploaded.
+
+The hand route still exists and is still correct when the automated path has a bad day: add an
+asset with `POST https://uploads.github.com/repos/<owner>/<repo>/releases/<id>/assets?name=<name>`
+and check it by downloading it anonymously and hashing it. Adding a name that already exists is
+rejected by the API, so the hand route cannot silently replace a file either.

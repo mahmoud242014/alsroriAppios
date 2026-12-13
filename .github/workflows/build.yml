@@ -113,51 +113,6 @@ jobs:
           path: build/app/outputs/flutter-apk/*-release.apk
       # Publishes the one file a phone can install with a single tap. The asset keeps the same name
       # every time, so the /releases/latest/download/ link stays good across versions.
-      - name: Publish the universal APK as a release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          # The version comes from pubspec.yaml, not from this file: a hardcoded tag once put a
-          # newer build on an older release and replaced the file that release was handing out.
-          VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
-          VERSION_ONLY="${VERSION%%+*}"
-          BUILD="${VERSION##*+}"
-          TAG="v$VERSION_ONLY"
-          LOCAL=$(sha256sum "$APK" | cut -d' ' -f1)
-          NOTES="Android app for alsrori.com. Version $VERSION_ONLY, build $BUILD."
-          echo "this build: $VERSION, sha256 $LOCAL, tag $TAG"
-
-          # A release is something people have already downloaded. This step never replaces a
-          # published file with a different build: it publishes a new tag, or it finds this exact
-          # file already there and stops. Anything else fails the job and says why.
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            TITLE=$(gh release view "$TAG" --json name -q .name)
-            case "$TITLE" in
-              *"$VERSION_ONLY"*) : ;;
-              *)
-                echo "::error::release $TAG is titled '$TITLE', which is not version $VERSION_ONLY. Refusing to publish $VERSION into it."
-                exit 1
-                ;;
-            esac
-            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
-              --jq '.assets[] | select(.name=="app-release.apk") | (.digest // "")' | head -1)
-            if [ -n "$EXISTING" ]; then
-              if [ "$EXISTING" = "sha256:$LOCAL" ]; then
-                echo "this exact file is already published on $TAG; nothing to replace"
-                echo "published: $(gh release view "$TAG" --json url -q .url)"
-                exit 0
-              fi
-              echo "::error::release $TAG already carries an app-release.apk with digest '${EXISTING:-unknown}', and this build is sha256:$LOCAL. Refusing to replace a published file with a different build."
-              exit 1
-            fi
-            # no universal APK on that release yet: adding one is not a replacement
-            gh release upload "$TAG" "$APK"
-          else
-            gh release create "$TAG" "$APK" --title "Alsrori $VERSION_ONLY" --notes "$NOTES" --latest
-          fi
-          echo "published: $(gh release view "$TAG" --json url -q .url)"
       - name: Remove the keystore and its properties
         if: always()
         run: |
@@ -187,3 +142,82 @@ jobs:
         with:
           name: alsrori-ios-unsigned-ipa
           path: Alsrori-unsigned.ipa
+
+  # Publishes the three files the app is handed out as, taken from this run's own artifacts, so no
+  # file is ever added by hand. It runs only when both builds are green, and it never replaces a
+  # published file: a tag that exists with a different build in it fails the run instead.
+  publish:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: alsrori-android-apks
+          path: dist/android
+      - uses: actions/download-artifact@v6
+        with:
+          name: alsrori-ios-unsigned-ipa
+          path: dist/ios
+      - name: Assemble and publish the three files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
+          VERSION_ONLY="${VERSION%%+*}"
+          BUILD="${VERSION##*+}"
+          TAG="v$VERSION_ONLY"
+          NOTES="Android app for alsrori.com. Version $VERSION_ONLY, build $BUILD."
+
+          mkdir -p dist/out
+          cp dist/android/app-release.apk dist/out/app-release.apk
+          cp dist/android/app-arm64-v8a-release.apk "dist/out/Alsrori-$VERSION_ONLY-build$BUILD-arm64.apk"
+          cp dist/ios/Alsrori-unsigned.ipa "dist/out/Alsrori-$VERSION_ONLY-unsigned.ipa"
+          cd dist/out
+          ls -l
+          sha256sum ./*
+
+          # A release is something people have already downloaded. Nothing below replaces a
+          # published file: the same file is skipped, a different one fails the run and says both
+          # digests. Adding a file a release does not have yet is not a replacement.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            TITLE=$(gh release view "$TAG" --json name -q .name)
+            case "$TITLE" in
+              *"$VERSION_ONLY"*) : ;;
+              *)
+                echo "::error::release $TAG is titled '$TITLE', which is not version $VERSION_ONLY. Refusing to publish $VERSION into it."
+                exit 1
+                ;;
+            esac
+            HAVE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              --jq '.assets[] | "\(.name) \(.digest // "")"')
+            UPLOAD=()
+            for f in ./*; do
+              name="${f#./}"
+              want="sha256:$(sha256sum "$f" | cut -d' ' -f1)"
+              have=$(printf '%s\n' "$HAVE" | awk -v n="$name" '$1==n {print $2; exit}')
+              if [ -n "$have" ]; then
+                if [ "$have" = "$want" ]; then
+                  echo "$name: already published with this digest, leaving it"
+                else
+                  echo "::error::release $TAG already carries $name with digest '$have', and this build is $want. Refusing to replace a published file with a different build."
+                  exit 1
+                fi
+              else
+                echo "$name: not on $TAG yet, will add it"
+                UPLOAD+=("$name")
+              fi
+            done
+            if [ ${#UPLOAD[@]} -gt 0 ]; then
+              gh release upload "$TAG" "${UPLOAD[@]}"
+            fi
+          else
+            gh release create "$TAG" app-release.apk \
+              "Alsrori-$VERSION_ONLY-build$BUILD-arm64.apk" \
+              "Alsrori-$VERSION_ONLY-unsigned.ipa" \
+              --title "Alsrori $VERSION_ONLY" --notes "$NOTES" --latest
+          fi
+          echo "published: $(gh release view "$TAG" --json url -q .url)"
