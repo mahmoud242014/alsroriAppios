@@ -119,9 +119,9 @@ jobs:
         run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
-          TAG="v2.2.8"
-          TITLE="Alsrori 2.2.8"
-          NOTES="Android app for alsrori.com. Version 2.2.8, build 3008. One APK that installs on any Android phone."
+          TAG="v2.2.9"
+          TITLE="Alsrori 2.2.9"
+          NOTES="Android app for alsrori.com. Version 2.2.9, build 3009. The call screen now looks and behaves like the site's: the other person fills the screen, your own picture floats in a corner you can drag, tapping it swaps the two, and gifts open from the call."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else

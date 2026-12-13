@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/family_badge.dart' show VerifiedMarks;
+
 /// Where a call is in its life. One screen draws all of them, so the person never sees a dialog
 /// pretending to be a call.
 enum CallStage { outgoing, incoming, connected, ended }
@@ -13,17 +15,29 @@ enum CallKind { audio, video }
 
 /// A full-screen call: ringing out, ringing in, connected, ended, audio or video.
 ///
+/// The layout follows the site's own call screen, because that is the one the person already knows:
+/// the other side fills the window, their own picture sits in a small window they can drag anywhere
+/// in the upper part of the screen (it snaps to the nearest corner, and the control row is laid out
+/// below it, so it can never cover the buttons), tapping that small window swaps the two pictures,
+/// and the name, the verified tick and the timer sit together above the controls.
+///
 /// The media is injected through [remoteBuilder] and [localBuilder] so the RTC SDK plugs in later
 /// without this layout changing. Everything here is layout and state, which is what makes it
 /// testable without a device.
 class CallScreen extends StatefulWidget {
   final String peerName;
   final String peerAvatar;
+
+  /// The other person's verified tick, when the conversation already told us. The web takes this
+  /// from its own poll; here it comes from the chat payload, so an unknown answer draws nothing
+  /// rather than a tick that might be wrong.
+  final bool peerVerified;
+
   final CallKind kind;
   final CallStage stage;
 
   /// Called when the person answers, declines, hangs up, mutes, switches the speaker, turns the
-  /// camera on or off, flips the camera, or asks to minimise the call.
+  /// camera on or off, flips the camera, asks for the gift sheet, or minimises the call.
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
   final VoidCallback? onHangUp;
@@ -32,6 +46,9 @@ class CallScreen extends StatefulWidget {
   final void Function(bool on)? onCamera;
   final VoidCallback? onFlipCamera;
   final VoidCallback? onMinimise;
+
+  /// Opens the app's own gift sheet for the other person. No button is drawn without it.
+  final VoidCallback? onGift;
 
   /// The other side's video. Null until the SDK is in.
   final Widget Function()? remoteBuilder;
@@ -48,6 +65,7 @@ class CallScreen extends StatefulWidget {
     super.key,
     required this.peerName,
     required this.peerAvatar,
+    this.peerVerified = false,
     this.kind = CallKind.audio,
     this.stage = CallStage.incoming,
     this.onAccept,
@@ -58,6 +76,7 @@ class CallScreen extends StatefulWidget {
     this.onCamera,
     this.onFlipCamera,
     this.onMinimise,
+    this.onGift,
     this.remoteBuilder,
     this.localBuilder,
     this.initialSpeaker = false,
@@ -69,15 +88,34 @@ class CallScreen extends StatefulWidget {
 }
 
 class _CallScreenState extends State<CallScreen> {
+  /// How far the small window stays from every edge, the same 8 the web uses.
+  static const double _margin = 8;
+
+  /// A tap that moves less than this is a tap, not a drag: without it, reaching for the swap
+  /// gesture nudges the window and snaps it to another corner.
+  static const double _dragSlack = 6;
+
   late CallKind _kind = widget.kind;
   late CallStage _stage = widget.stage;
   bool _muted = false;
   bool _speaker = false;
   bool _cameraOn = false;
   bool _controlsShown = true;
+
+  /// Which picture is big. False is the other person filling the screen, true is the person's own.
+  bool _swapped = false;
+
+  /// The corner the small window is parked in, and where the finger has it while dragging. The
+  /// corner is kept rather than a pixel position so the window lands in the same place after a
+  /// rotation or a swap, exactly as the web keeps it in the call rather than in the element.
+  int _corner = 1; // 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
+  Offset? _dragAt;
+  Offset _dragFrom = Offset.zero;
+  Offset _dragBy = Offset.zero;
+  bool _dragging = false;
+
   Duration _elapsed = Duration.zero;
   Timer? _ticker;
-  Offset _previewAt = const Offset(0.72, 0.08);
 
   @override
   void initState() {
@@ -137,185 +175,303 @@ class _CallScreenState extends State<CallScreen> {
     widget.onCamera?.call(_cameraOn);
   }
 
+  /* ---------------- the small window ---------------- */
+
+  Size _pipSize(double width) {
+    /* the web clamps the small window between 84 and 132 wide and lets it take the shape of the
+       picture inside; the engine does not tell this screen the picture's shape, so it keeps a
+       portrait window inside that range */
+    final w = (width * 0.26).clamp(84.0, 132.0);
+    return Size(w, w * 4 / 3);
+  }
+
+  Offset _cornerAt(int corner, Size area, Size pip) {
+    final maxX = (area.width - pip.width - _margin).clamp(_margin, double.infinity);
+    final maxY = (area.height - pip.height - _margin).clamp(_margin, double.infinity);
+    final left = corner == 0 || corner == 2 ? _margin : maxX;
+    final top = corner < 2 ? _margin : maxY;
+    return Offset(left, top);
+  }
+
+  Offset _clampPip(Offset at, Size area, Size pip) {
+    final maxX = (area.width - pip.width - _margin).clamp(_margin, double.infinity);
+    final maxY = (area.height - pip.height - _margin).clamp(_margin, double.infinity);
+    return Offset(at.dx.clamp(_margin, maxX), at.dy.clamp(_margin, maxY));
+  }
+
+  int _nearestCorner(Offset at, Size area, Size pip) {
+    var best = 0;
+    var bestDistance = double.infinity;
+    for (var c = 0; c < 4; c++) {
+      final d = (at - _cornerAt(c, area, pip)).distanceSquared;
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
   @override
   Widget build(BuildContext context) {
     final showVideo = _kind == CallKind.video && _stage == CallStage.connected;
+    final remote = showVideo ? widget.remoteBuilder?.call() : null;
+    final local = showVideo ? widget.localBuilder?.call() : null;
+
     return Scaffold(
       backgroundColor: const Color(0xFF0B0C0E),
       body: SafeArea(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          /* tapping the picture hides the controls, tapping again brings them back: a video call
-             should be the person's face, not a wall of buttons */
-          onTap: showVideo ? () => setState(() => _controlsShown = !_controlsShown) : null,
-          child: Stack(fit: StackFit.expand, children: [
-            if (showVideo)
-              Positioned.fill(
-                child: Container(
-                  key: const ValueKey('call_remote'),
-                  color: Colors.black,
-                  child: widget.remoteBuilder?.call() ??
-                      const Center(child: Icon(Icons.person, color: Colors.white24, size: 96)),
-                ),
-              ),
-            if (showVideo && widget.localBuilder != null)
-              Positioned(
-                left: 12,
-                top: 12 + _previewAt.dy * 40,
-                child: GestureDetector(
-                  onPanUpdate: (d) => setState(() {
-                    _previewAt = Offset(
-                      (_previewAt.dx + d.delta.dx / 300).clamp(0.0, 1.0),
-                      (_previewAt.dy + d.delta.dy / 300).clamp(0.0, 1.0),
-                    );
-                  }),
-                  child: Container(
-                    key: const ValueKey('call_local_preview'),
-                    width: 108,
-                    height: 160,
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: widget.localBuilder!(),
-                  ),
-                ),
-              ),
-            /* the person, their name and the state: always visible on an audio call, and over the
-               picture with a scrim on a video call */
-            if (!showVideo || _controlsShown)
-              Positioned.fill(
-                child: IgnorePointer(
-                  ignoring: false,
-                  child: Column(children: [
-                    const Spacer(flex: 2),
-                    CircleAvatar(
-                      key: const ValueKey('call_avatar'),
-                      radius: 56,
-                      backgroundImage:
-                          widget.peerAvatar.isEmpty ? null : NetworkImage(widget.peerAvatar),
-                      child: widget.peerAvatar.isEmpty
-                          ? const Icon(Icons.person, size: 56, color: Colors.white54)
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(widget.peerName,
-                          key: const ValueKey('call_peer_name'),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(_statusLine,
-                        key: const ValueKey('call_status'),
-                        style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                    const Spacer(flex: 3),
-                  ]),
-                ),
-              ),
-            if (_stage == CallStage.incoming && _controlsShown)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 28,
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  _bigControl(
-                    key: 'call_decline',
-                    icon: Icons.call_end,
-                    label: tr('Decline'),
-                    color: const Color(0xFFE53935),
-                    onTap: widget.onDecline,
-                  ),
-                  _bigControl(
-                    key: 'call_accept',
-                    icon: _kind == CallKind.video ? Icons.videocam : Icons.call,
-                    label: tr('Accept'),
-                    color: const Color(0xFF2E7D32),
-                    onTap: widget.onAccept,
-                  ),
-                ]),
-              ),
-            if ((_stage == CallStage.outgoing || _stage == CallStage.connected) && _controlsShown)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 24,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                    _roundControl(
-                      key: 'call_mute',
-                      icon: _muted ? Icons.mic_off : Icons.mic,
-                      label: _muted ? tr('Unmute') : tr('Mute'),
-                      active: _muted,
-                      onTap: () {
-                        setState(() => _muted = !_muted);
-                        widget.onMute?.call(_muted);
-                      },
-                    ),
-                    _roundControl(
-                      key: 'call_speaker',
-                      icon: _speaker ? Icons.volume_up : Icons.volume_down,
-                      label: tr('Speaker'),
-                      active: _speaker,
-                      onTap: () {
-                        setState(() => _speaker = !_speaker);
-                        widget.onSpeaker?.call(_speaker);
-                      },
-                    ),
-                    _roundControl(
-                      key: 'call_camera',
-                      icon: _cameraOn ? Icons.videocam : Icons.videocam_off,
-                      label: _cameraOn ? tr('Camera off') : tr('Camera'),
-                      active: _cameraOn,
-                      onTap: _toggleCamera,
-                    ),
-                    if (_cameraOn)
-                      _roundControl(
-                        key: 'call_flip',
-                        icon: Icons.cameraswitch,
-                        label: tr('Flip'),
-                        onTap: widget.onFlipCamera,
-                      ),
-                  ]),
-                  const SizedBox(height: 18),
-                  /* the end control sits apart from the rest, in red, where a thumb expects it */
-                  _roundControl(
-                    key: 'call_end',
-                    icon: Icons.call_end,
-                    label: tr('End'),
-                    color: const Color(0xFFE53935),
-                    size: 64,
-                    onTap: widget.onHangUp,
-                  ),
-                  if (widget.onMinimise != null)
-                    TextButton(
-                      key: const ValueKey('call_minimise'),
-                      onPressed: widget.onMinimise,
-                      child: Text(tr('Minimise'), style: const TextStyle(color: Colors.white70)),
-                    ),
-                ]),
-              ),
-            if (_stage == CallStage.ended)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 32,
-                child: Center(
-                  child: FilledButton.tonal(
-                    key: const ValueKey('call_close'),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(tr('Close')),
-                  ),
-                ),
-              ),
-          ]),
-        ),
+        /* the picture and the small window live in the space above the bottom stack, so the
+           window can never be dragged over the name or the buttons */
+        child: Column(children: [
+          Expanded(
+            child: showVideo
+                ? _videoArea(remote, local)
+                : _person(showIdent: _stage != CallStage.connected),
+          ),
+          if (_controlsShown || _stage != CallStage.connected) _bottomStack(),
+        ]),
       ),
+    );
+  }
+
+  /// The other person filling the window, with the person's own picture in the small window.
+  Widget _videoArea(Widget? remote, Widget? local) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final area = Size(constraints.maxWidth, constraints.maxHeight);
+      final pip = _pipSize(area.width);
+      final at = _dragAt ?? _cornerAt(_corner, area, pip);
+      final big = _swapped ? (local ?? remote) : remote;
+      final small = _swapped ? remote : local;
+
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        /* tapping the picture hides the controls, tapping again brings them back: a video call
+           should be the person's face, not a wall of buttons */
+        onTap: () => setState(() => _controlsShown = !_controlsShown),
+        child: Stack(children: [
+          Positioned.fill(
+            child: Container(
+              key: const ValueKey('call_remote'),
+              color: Colors.black,
+              child: big == null
+                  ? _avatar(size: 96)
+                  : SizedBox.expand(child: big),
+            ),
+          ),
+          if (small != null)
+            AnimatedPositioned(
+              duration: _dragging ? Duration.zero : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              left: at.dx,
+              top: at.dy,
+              width: pip.width,
+              height: pip.height,
+              child: GestureDetector(
+                onTap: () => setState(() => _swapped = !_swapped),
+                onPanStart: (_) {
+                  _dragFrom = at;
+                  _dragBy = Offset.zero;
+                  _dragging = false;
+                },
+                onPanUpdate: (d) {
+                  _dragBy += d.delta;
+                  if (!_dragging && _dragBy.distance < _dragSlack) return;
+                  setState(() {
+                    _dragging = true;
+                    _dragAt = _clampPip(_dragFrom + _dragBy, area, pip);
+                  });
+                },
+                onPanEnd: (_) {
+                  if (!_dragging) return;
+                  final from = _dragAt ?? _dragFrom;
+                  setState(() {
+                    _corner = _nearestCorner(from, area, pip);
+                    _dragAt = null;
+                    _dragging = false;
+                  });
+                },
+                child: Container(
+                  key: const ValueKey('call_local_preview'),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: small,
+                ),
+              ),
+            ),
+        ]),
+      );
+    });
+  }
+
+  /// An audio call, or a video call before it connects: the person, and while it is still ringing
+  /// their name and the state. Once connected the name and the timer live in the bottom stack, so
+  /// drawing them here as well would print them twice.
+  Widget _person({required bool showIdent}) {
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _avatar(size: 112),
+        if (showIdent) ...[
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(widget.peerName,
+                key: const ValueKey('call_peer_name'),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(height: 6),
+          Text(_statusLine,
+              key: const ValueKey('call_status'),
+              style: const TextStyle(color: Colors.white70, fontSize: 14)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _avatar({double size = 56}) => CircleAvatar(
+        key: const ValueKey('call_avatar'),
+        radius: size / 2,
+        backgroundImage: widget.peerAvatar.isEmpty ? null : NetworkImage(widget.peerAvatar),
+        child: widget.peerAvatar.isEmpty
+            ? Icon(Icons.person, size: size * 0.5, color: Colors.white54)
+            : null,
+      );
+
+  /// Name, tick and timer, then the controls: where the web puts them, and out of the small
+  /// window's reach by sitting outside the area it can move in.
+  Widget _bottomStack() {
+    final connected = _stage == CallStage.connected;
+    return Container(
+      key: const ValueKey('call_bottom'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: connected && _kind == CallKind.video
+          ? const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Color(0xCC000000)],
+              ),
+            )
+          : null,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (connected) ...[
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(
+              child: Text(widget.peerName,
+                  key: const ValueKey('call_peer_name'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+            if (widget.peerVerified) ...[
+              const SizedBox(width: 6),
+              const VerifiedMarks(verified: true, size: 16),
+            ],
+          ]),
+          const SizedBox(height: 2),
+          Text(_timer,
+              key: const ValueKey('call_status'),
+              style: const TextStyle(color: Colors.white70, fontSize: 14)),
+          const SizedBox(height: 14),
+        ],
+        if (_stage == CallStage.incoming)
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _bigControl(
+              key: 'call_decline',
+              icon: Icons.call_end,
+              label: tr('Decline'),
+              color: const Color(0xFFE53935),
+              onTap: widget.onDecline,
+            ),
+            _bigControl(
+              key: 'call_accept',
+              icon: _kind == CallKind.video ? Icons.videocam : Icons.call,
+              label: tr('Accept'),
+              color: const Color(0xFF2E7D32),
+              onTap: widget.onAccept,
+            ),
+          ]),
+        if (_stage == CallStage.outgoing || _stage == CallStage.connected)
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            _roundControl(
+              key: 'call_mute',
+              icon: _muted ? Icons.mic_off : Icons.mic,
+              label: _muted ? tr('Unmute') : tr('Mute'),
+              active: _muted,
+              onTap: () {
+                setState(() => _muted = !_muted);
+                widget.onMute?.call(_muted);
+              },
+            ),
+            _roundControl(
+              key: 'call_camera',
+              icon: _cameraOn ? Icons.videocam : Icons.videocam_off,
+              label: _cameraOn ? tr('Camera off') : tr('Camera'),
+              active: _cameraOn,
+              onTap: _toggleCamera,
+            ),
+            _roundControl(
+              key: 'call_speaker',
+              icon: _speaker ? Icons.volume_up : Icons.volume_down,
+              label: tr('Speaker'),
+              active: _speaker,
+              onTap: () {
+                setState(() => _speaker = !_speaker);
+                widget.onSpeaker?.call(_speaker);
+              },
+            ),
+            if (widget.onGift != null)
+              _roundControl(
+                key: 'call_gift',
+                icon: Icons.card_giftcard,
+                label: tr('Gift'),
+                onTap: widget.onGift,
+              ),
+            if (_cameraOn)
+              _roundControl(
+                key: 'call_flip',
+                icon: Icons.cameraswitch,
+                label: tr('Flip'),
+                onTap: widget.onFlipCamera,
+              ),
+            /* the end control sits at the end of the row, in red, where a thumb expects it */
+            _roundControl(
+              key: 'call_end',
+              icon: Icons.call_end,
+              label: tr('End'),
+              color: const Color(0xFFE53935),
+              size: 62,
+              onTap: widget.onHangUp,
+            ),
+          ]),
+        if (_stage == CallStage.connected && widget.onMinimise != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: TextButton(
+              key: const ValueKey('call_minimise'),
+              onPressed: widget.onMinimise,
+              child: Text(tr('Minimise'), style: const TextStyle(color: Colors.white70)),
+            ),
+          ),
+        if (_stage == CallStage.ended)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: FilledButton.tonal(
+              key: const ValueKey('call_close'),
+              onPressed: () => Navigator.of(context).maybePop(),
+              child: Text(tr('Close')),
+            ),
+          ),
+      ]),
     );
   }
 
@@ -345,6 +501,8 @@ class _CallScreenState extends State<CallScreen> {
         Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
       ]);
 
+  /// An icon-only round control, like the web's: six of them plus the red end button have to fit
+  /// across a phone, and the label lives in the tooltip where it does not push the row apart.
   Widget _roundControl({
     required String key,
     required IconData icon,
@@ -352,10 +510,11 @@ class _CallScreenState extends State<CallScreen> {
     VoidCallback? onTap,
     bool active = false,
     Color? color,
-    double size = 56,
+    double size = 52,
   }) =>
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
+      Tooltip(
+        message: label,
+        child: SizedBox(
           width: size,
           height: size,
           child: Material(
@@ -365,18 +524,9 @@ class _CallScreenState extends State<CallScreen> {
               key: ValueKey(key),
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: Icon(icon, color: active ? Colors.black : Colors.white, size: size * 0.45),
+              child: Icon(icon, color: active ? Colors.black : Colors.white, size: size * 0.46),
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        SizedBox(
-          width: 84,
-          child: Text(label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 11)),
-        ),
-      ]);
+      );
 }

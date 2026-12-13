@@ -511,6 +511,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (peerId.isEmpty) return;
     final name = '${conversation['user_fullname'] ?? widget.user?['user_fullname'] ?? ''}';
     final avatar = '${conversation['user_picture'] ?? widget.user?['user_picture'] ?? ''}';
+    /* the tick the chat already shows, so the call screen shows the same one */
+    final verified = isTrue(conversation['user_verified']) || isTrue(widget.user?['user_verified']);
     await startChatCall(
       context,
       peerUserId: peerId,
@@ -518,6 +520,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       peerAvatar: avatar,
       selfUid: '${ref.read(userProvider)['user_id'] ?? ''}',
       video: video,
+      peerVerified: verified,
     );
   }
 

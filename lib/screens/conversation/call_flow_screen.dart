@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/call_api.dart';
 import '../../utilities/frame_probe.dart';
 import '../../utilities/call_engine.dart';
+import '../feed/money_gifts.dart' show SendGiftSheet;
 import 'call_screen.dart';
 
 /// A call that is actually happening: it asks the site to create the call, joins the room the site
@@ -18,6 +19,10 @@ import 'call_screen.dart';
 class CallFlowScreen extends StatefulWidget {
   final String peerName;
   final String peerAvatar;
+
+  /// The other person's verified tick, when the chat already knew it. Unknown draws nothing.
+  final bool peerVerified;
+
   final bool video;
   final String selfUid;
 
@@ -34,6 +39,7 @@ class CallFlowScreen extends StatefulWidget {
     super.key,
     required this.peerName,
     required this.peerAvatar,
+    this.peerVerified = false,
     required this.video,
     required this.selfUid,
     this.ticket,
@@ -211,6 +217,34 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     if (mounted) Navigator.of(context).maybePop();
   }
 
+  /// The other side of this call, as the app's own gift sheet needs it: a user id and a name.
+  String get _peerUserId {
+    final t = _ticket;
+    if (widget.incoming) return t?.callerId ?? '';
+    final direct = widget.peerUserId ?? '';
+    if (direct.isNotEmpty) return direct;
+    return t?.toUserId ?? '';
+  }
+
+  /// Gifts are the app's own: the same sheet, catalog and wallet PIN as a profile, sent to the
+  /// person on the other end of this call.
+  void _openGifts() {
+    final id = _peerUserId;
+    if (id.isEmpty) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        child: SendGiftSheet(to: {
+          'user_id': id,
+          'user_fullname': widget.peerName,
+          'user_picture': widget.peerAvatar,
+        }),
+      ),
+    );
+  }
+
   Future<void> _hangUp() async {
     _poll?.cancel();
     await _session?.hangUp();
@@ -258,6 +292,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       child: CallScreen(
       peerName: widget.peerName,
       peerAvatar: widget.peerAvatar,
+      peerVerified: widget.peerVerified,
       kind: _video ? CallKind.video : CallKind.audio,
       stage: _stage,
       onHangUp: _hangUp,
@@ -270,6 +305,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
         _session?.setCameraOn(on);
       },
       onFlipCamera: () => _session?.flipCamera(),
+      onGift: _peerUserId.isEmpty ? null : _openGifts,
       initialSpeaker: _session?.speaker ?? _video,
       initialCameraOn: _video,
       remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),
@@ -293,6 +329,7 @@ Future<void> startChatCall(
   required String peerAvatar,
   required String selfUid,
   required bool video,
+  bool peerVerified = false,
 }) async {
   try {
     final t = await createCall(userId: peerUserId, video: video, uidFallback: selfUid);
@@ -305,6 +342,7 @@ Future<void> startChatCall(
       builder: (_) => CallFlowScreen(
         peerName: peerName,
         peerAvatar: peerAvatar,
+        peerVerified: peerVerified,
         video: t.isVideo,
         selfUid: selfUid,
         ticket: t,
