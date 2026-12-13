@@ -17,6 +17,17 @@ import 'live_watch_screen.dart';
 /// The camera opens while the form is being filled, as the site's studio does, and the channel
 /// takes the picture over the moment the site answers the start. A refused permission or a camera
 /// another app is using is said in one plain sentence inside the frame, never a fake picture.
+/// The camera changes hands before the channel opens it: the preview lets go first, then the
+/// publish starts. Exposed so the order itself can be proven without a camera on the test machine,
+/// because getting it the wrong way round is exactly what made the studio say the camera failed.
+Future<void> handOverCamera({
+  required Future<void> Function() release,
+  required Future<void> Function() start,
+}) async {
+  await release();
+  await start();
+}
+
 class LiveStudioScreen extends StatefulWidget {
   const LiveStudioScreen({super.key});
 
@@ -27,6 +38,10 @@ class LiveStudioScreen extends StatefulWidget {
 class _LiveStudioScreenState extends State<LiveStudioScreen> {
   LiveEngine? _engine;
   double? _aspect;
+
+  /// The phone's own camera, held by the preview while the form is filled. The studio lets it go
+  /// before the channel opens the camera for publishing.
+  final GlobalKey<LiveCameraPreviewState> _preview = GlobalKey<LiveCameraPreviewState>();
 
   @override
   void dispose() {
@@ -41,8 +56,15 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   Future<void> _started(LiveCredentials c) async {
     try {
-      final e = await createLiveEngine();
-      await e.join(credentials: c, host: true);
+      /* the preview lets go of the camera first: one camera, one owner, before the publish */
+      late final LiveEngine e;
+      await handOverCamera(
+        release: () async => await _preview.currentState?.release(),
+        start: () async {
+          e = await createLiveEngine();
+          await e.join(credentials: c, host: true);
+        },
+      );
       if (!mounted) {
         await e.dispose();
         return;
@@ -52,9 +74,11 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         _engine = e;
         _aspect = e.streamAspect.value;
       });
-    } catch (_) {
+    } catch (e, st) {
       /* the live exists on the site even if the app cannot publish: say it plainly rather than
-         leaving the host believing they are on air */
+         leaving the host believing they are on air, and keep the real reason in the log, because
+         "the camera could not start" is a symptom and the reason is what gets fixed */
+      debugPrint('live: the channel could not publish: $e\n$st');
       if (mounted) {
         ScaffoldMessenger.of(context)
           ..removeCurrentSnackBar()
@@ -77,7 +101,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         if (view != null) return view;
         /* the live exists but the channel has not taken over yet: the phone's own camera keeps the
            studio looking like the site's */
-        return const LiveCameraPreview();
+        return LiveCameraPreview(key: _preview);
       },
       coverCapture: () async => await _engine?.captureCover() ?? '',
       onStarted: _started,

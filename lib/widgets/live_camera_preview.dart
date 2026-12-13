@@ -12,12 +12,31 @@ class LiveCameraPreview extends StatefulWidget {
   const LiveCameraPreview({super.key});
 
   @override
-  State<LiveCameraPreview> createState() => _LiveCameraPreviewState();
+  LiveCameraPreviewState createState() => LiveCameraPreviewState();
 }
 
-class _LiveCameraPreviewState extends State<LiveCameraPreview> {
+class LiveCameraPreviewState extends State<LiveCameraPreview> {
   CameraController? _camera;
   String? _problem;
+  bool _released = false;
+
+  /// Gives the camera up, and answers when it has actually let go.
+  ///
+  /// Two owners of one camera is how the studio came to say "the camera could not start" while the
+  /// room was already live on the site: this preview held the camera through the `camera` plugin at
+  /// the moment the Agora channel tried to open the same one for publishing. The studio calls this
+  /// before it joins, so the channel is the only owner by the time it publishes.
+  Future<void> release() async {
+    final c = _camera;
+    _camera = null;
+    if (mounted) setState(() => _released = true);
+    if (c == null) return;
+    try {
+      await c.dispose();
+    } catch (_) {
+      /* a controller that will not close still releases the device on its own teardown */
+    }
+  }
 
   @override
   void initState() {
@@ -57,6 +76,13 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
 
   @override
   Widget build(BuildContext context) {
+    if (_released) {
+      /* the channel has the camera now: this says so instead of drawing a dead frame */
+      return Center(
+        key: const ValueKey('live_camera_handover'),
+        child: Text(tr('Opening the camera…'), style: const TextStyle(color: Colors.white70)),
+      );
+    }
     final camera = _camera;
     if (camera != null && camera.value.isInitialized) {
       return _fit(camera);

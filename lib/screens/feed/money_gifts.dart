@@ -89,6 +89,10 @@ class SendGiftSheet extends StatefulWidget {
 class SendGiftSheetState extends State<SendGiftSheet> {
   bool _loading = true, _failed = false, _busy = false, _canSend = false;
   double _viewerPoints = 0;
+
+  /// What the site says the wallet holds, in its own formatting. Shown instead of the points
+  /// figure, because a gift is paid for with money and the number he watches must be his balance.
+  String _walletLabel = '';
   List<Map> _gifts = [];
   Map? _picked;
   String? _err;
@@ -131,6 +135,7 @@ class SendGiftSheetState extends State<SendGiftSheet> {
         _loading = false;
         _canSend = _on(d['can_send']);
         _viewerPoints = _n(d['viewer_points']);
+        _walletLabel = (d['wallet_balance_formatted'] ?? '').toString().trim();
         _gifts = (d['gifts'] as List? ?? const []).whereType<Map>().toList();
       });
     } catch (_) {
@@ -257,7 +262,10 @@ class SendGiftSheetState extends State<SendGiftSheet> {
               Text(tr('Choose a gift'),
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               const Spacer(),
-              Text('${tr('Your points')}: ${_plain(_viewerPoints)}',
+              Text(
+                  _walletLabel.isNotEmpty
+                      ? '${tr('Balance')}: $_walletLabel'
+                      : '${tr('Your points')}: ${_plain(_viewerPoints)}',
                   key: const Key('gifts_viewer_points')),
             ]),
             const SizedBox(height: 12),
@@ -298,7 +306,13 @@ class SendGiftSheetState extends State<SendGiftSheet> {
                                       size: 40),
                                 ),
                         ),
-                        Text('${_plain(_n(g['points']))} ${tr('points')}',
+                        /* the site's own money string, printed by the site: one formatter, not two.
+                           The charge path is untouched: this is what the sheet shows. */
+                        Text(
+                            _s(g['price_formatted']).isNotEmpty
+                                ? _s(g['price_formatted'])
+                                : '${_plain(_n(g['points']))} ${tr('points')}',
+                            key: Key('gift_price_${_s(g['id'])}'),
                             style: const TextStyle(fontSize: 12)),
                       ]),
                     ),

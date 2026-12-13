@@ -84,7 +84,10 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         } catch (_) {/* the join below still decides: a refused entry is shown, not guessed */}
       }
       await _join();
-    } catch (_) {
+    } catch (e, st) {
+      /* the sentence stays in Arabic; the reason the room refused goes to the log, because a join
+         that fails with no record is a join nobody can fix */
+      debugPrint('live: could not join room=${widget.postId}: $e\n$st');
       if (mounted) {
         setState(() {
           _joining = false;

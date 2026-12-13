@@ -4,6 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../utilities/dock_metrics.dart' show kDockBarHeight;
+
 import '../../utilities/live_api.dart';
 import '../../widgets/family_badge.dart' show VerifiedMarks;
 import 'live_studio_screen.dart';
@@ -266,14 +268,20 @@ class LiveTabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    /* the dock is drawn over the screen, so the list and its button keep clear of it: the go-live
+       button sat half under the bar and could not be tapped where it looked tappable */
+    final dock = MediaQuery.of(context).viewPadding.bottom + kDockBarHeight;
     return Stack(children: [
-      LiveTab(
-        onOpenRoom: (room) => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => LiveWatchScreen(postId: room.postId))),
+      Padding(
+        padding: EdgeInsets.only(bottom: dock),
+        child: LiveTab(
+          onOpenRoom: (room) => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => LiveWatchScreen(postId: room.postId))),
+        ),
       ),
       Positioned(
         right: 16,
-        bottom: 16,
+        bottom: dock + 16,
         child: FloatingActionButton.extended(
           key: const ValueKey('live_go_live'),
           heroTag: 'live_go_live',

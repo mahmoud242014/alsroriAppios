@@ -146,7 +146,12 @@ class AgoraLiveEngine implements LiveEngine {
       const Duration(seconds: 12),
       onTimeout: () => throw StateError('the live did not join within 12 seconds'),
     );
-    if (firstError != null) throw StateError('agora refused the join: $firstError');
+    if (firstError != null) {
+      /* the SDK's own code is the only thing that says why a publish failed: keep it in the log
+         rather than in the sentence a host reads */
+      debugPrint('live: join refused by agora: $firstError room=$_channel host=$_host');
+      throw StateError('agora refused the join: $firstError');
+    }
   }
 
   @override
