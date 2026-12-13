@@ -5,6 +5,43 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/play_billing.dart';
 
+/// The number inside a store's price string, so the screen can tell whether the credit it is about
+/// to show says anything the price does not. Handles Arabic-Indic digits and the Arabic decimal
+/// separator, because Play localises the string and an Arabic phone gets "٥٠٫٠٠ ج.م".
+num? amountInPrice(String price) {
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  final buf = StringBuffer();
+  for (final rune in price.runes) {
+    final ch = String.fromCharCode(rune);
+    final ai = arabic.indexOf(ch);
+    final pi = persian.indexOf(ch);
+    if (ai >= 0) {
+      buf.write(ai);
+    } else if (pi >= 0) {
+      buf.write(pi);
+    } else if (ch == '٫') {
+      buf.write('.');
+    } else if (ch == ',') {
+      buf.write(',');
+    } else if (RegExp(r'[0-9.]').hasMatch(ch)) {
+      buf.write(ch);
+    }
+  }
+  /* the first number in the string, without a trailing separator or the currency's own dot */
+  final match = RegExp(r'[0-9][0-9.,]*').firstMatch(buf.toString());
+  if (match == null) return null;
+  var text = match.group(0)!.replaceAll(RegExp(r'[.,]+$'), '');
+  final hasDot = text.contains('.');
+  final hasComma = text.contains(',');
+  if (hasDot && hasComma) {
+    text = text.replaceAll(',', ''); /* 1,250.50: the comma groups thousands */
+  } else if (hasComma) {
+    text = text.replaceAll(',', '.'); /* 500,00: the comma is the decimal */
+  }
+  return num.tryParse(text);
+}
+
 /// Buying wallet balance on Android: the packs the site lists, at the prices Play charges.
 ///
 /// This screen never says what a pack is worth in money terms of its own: the price is Play's
@@ -125,18 +162,24 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
           if (offers != null)
             for (final offer in offers)
               Builder(builder: (context) {
-                /* what the person gets, then what it costs. Play's own product title often says the
-                   same thing as the credit, so it is shown once rather than twice */
+                /* The price is the row's identity: it is what the person is charged, and it is the
+                   only number Play controls. The credit is shown only when it says something the
+                   price does not, which is the case for a promotion, and not for the usual pack
+                   where fifty pounds buys fifty pounds of balance. */
                 final credit = '${offer.pack.credit} ${offer.pack.currency}';
-                final title = offer.title.trim().isEmpty ? credit : offer.title.trim();
+                final sameAsPrice = amountInPrice(offer.price) == offer.pack.credit;
+                final title = sameAsPrice
+                    ? tr('Wallet balance')
+                    : '${tr('Wallet balance')} · $credit';
                 return ListTile(
                   key: Key('play_pack_${offer.pack.productId}'),
                   title: Text(title),
-                  subtitle: title == credit ? null : Text(credit),
                   trailing: _busyProduct == offer.pack.productId
                       ? const SizedBox(
                           width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(offer.price, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      : Text(offer.price,
+                          key: Key('play_price_${offer.pack.productId}'),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                   onTap: _busyProduct == null ? () => _buy(offer) : null,
                 );
               }),

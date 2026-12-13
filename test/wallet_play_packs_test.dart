@@ -70,9 +70,10 @@ void main() {
     await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: _billing(g))));
     await tester.pumpAndSettle();
 
-    expect(find.text('EGP 100.00'), findsOneWidget);
+    expect(find.text('EGP 100.00'), findsOneWidget, reason: 'the price is the row\'s identity');
     expect(find.text('EGP 250.00'), findsOneWidget);
-    expect(find.text('100 EGP'), findsOneWidget, reason: 'the credit is the site\'s number');
+    expect(find.text('100 EGP'), findsNothing, reason: 'the credit repeats the price, so it is not shown twice');
+    expect(find.text('250 EGP'), findsNothing);
     expect(find.byKey(const Key('play_packs_loading')), findsNothing);
   });
 
@@ -137,5 +138,21 @@ void main() {
     await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: _billing(g))));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('play_packs_empty')), findsOneWidget);
+  });
+
+  testWidgets('a credit that differs from the price is shown beside it', (tester) async {
+    final g = _Gateway()..products = [_Product('wallet_pack_100', 'EGP 80.00', 'bonus pack')];
+    await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: _billing(g))));
+    await tester.pumpAndSettle();
+    expect(find.text('EGP 80.00'), findsOneWidget, reason: 'what he pays');
+    expect(find.textContaining('100 EGP'), findsOneWidget, reason: 'what he gets, when it differs');
+  });
+
+  test('the price is read back out of a localised string, digits and all', () {
+    expect(amountInPrice('EGP 50.00'), 50);
+    expect(amountInPrice('٥٠٫٠٠ ج.م'), 50);
+    expect(amountInPrice('۵۰۰,۰۰'), 500);
+    expect(amountInPrice('1,250.50 EGP'), 1250.50);
+    expect(amountInPrice('free'), isNull);
   });
 }

@@ -91,17 +91,20 @@ void main() {
                 colorSchemeSeed: Colors.indigo),
             debugShowCheckedModeBanner: false,
             home: Scaffold(
-              body: Align(
-                alignment: Alignment.bottomCenter,
-                /* the sheet's own surface: the theme's, read from below MaterialApp so the golden
-                   shows the contrast a person actually gets */
-                child: Builder(
-                  builder: (inner) => Material(
-                    color: Theme.of(inner).colorScheme.surface,
-                    child: home,
+              /* a bottom sheet over its scrim, at the sheet's own height: the golden has to show
+                 the thing a person sees, not the sheet floating in an empty screen */
+              body: Stack(children: [
+                const Positioned.fill(child: ColoredBox(color: Colors.black54)),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Builder(
+                    builder: (inner) => Material(
+                      color: Theme.of(inner).colorScheme.surface,
+                      child: home,
+                    ),
                   ),
                 ),
-              ),
+              ]),
             ),
           ),
         ),
