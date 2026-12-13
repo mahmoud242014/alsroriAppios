@@ -71,6 +71,7 @@ class LiveGiftSender implements GiftSendPort {
   LiveGiftSender({
     required this.postId,
     required this.giftId,
+    this.eventId = '',
     GiftTransport? transport,
     WalletReader? wallet,
   })  : _transport = transport ?? _defaultTransport,
@@ -78,6 +79,11 @@ class LiveGiftSender implements GiftSendPort {
 
   final String postId;
   final String giftId;
+
+  /// The key the site claims before it charges, so a retry of the same attempt cannot charge twice.
+  /// Same field name as the in-call path's event_id, generated on the first attempt and reused only
+  /// on an explicit retry of the same gift.
+  final String eventId;
   final GiftTransport _transport;
   final WalletReader _wallet;
 
@@ -114,8 +120,11 @@ class LiveGiftSender implements GiftSendPort {
     try {
       Map<String, dynamic> answer;
       try {
-        answer = await _transport('live/gift',
-            <String, dynamic>{'post_id': postId, 'gift_id': giftId});
+        answer = await _transport('live/gift', <String, dynamic>{
+          'post_id': postId,
+          'gift_id': giftId,
+          if (eventId.isNotEmpty) 'event_id': eventId,
+        });
       } catch (_) {
         return _resolveUnknown(balanceBefore);
       }

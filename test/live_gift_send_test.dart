@@ -11,6 +11,27 @@ void main() {
   Map<String, dynamic> answer(int code, Map<String, dynamic> body) =>
       <String, dynamic>{'statusCode': code, 'body': body};
 
+  test('the send carries the event id the site claims before charging', () async {
+    Map<String, dynamic>? sent;
+    final sender = LiveGiftSender(
+      postId: '281',
+      giftId: '9',
+      eventId: 'evt-abc-123',
+      transport: (path, body) async {
+        sent = body;
+        return answer(200, <String, dynamic>{
+          'status': 'success',
+          'data': <String, dynamic>{'balance_formatted': '850 ج.م'},
+        });
+      },
+    );
+    await sender.send(balanceBefore: 1000);
+    expect(sent?['post_id'], '281');
+    expect(sent?['gift_id'], '9');
+    expect(sent?['event_id'], 'evt-abc-123',
+        reason: 'the same word the in-call path uses, so the site reads one key');
+  });
+
   test('a refusal arrives in the site\'s own words and offers another try', () async {
     final sender = LiveGiftSender(
       postId: '281',

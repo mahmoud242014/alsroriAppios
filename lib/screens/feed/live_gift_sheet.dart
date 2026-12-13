@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../utilities/functions.dart' show getGUID;
 import '../../utilities/live_api.dart';
 import '../../utilities/live_gift_send.dart';
 
@@ -36,8 +37,9 @@ class LiveGiftSheet extends StatefulWidget {
 
   final void Function(LiveGift gift)? onSent;
 
-  /// Test seams: one sender per gift, and a way to re-read the wallet.
-  final GiftSendPort Function(LiveGift gift)? senderFor;
+  /// Test seams: one sender per gift (handed the event id it must send), and a way to re-read the
+  /// wallet.
+  final GiftSendPort Function(LiveGift gift, String eventId)? senderFor;
   final Future<({double raw, String text})> Function()? walletRefresh;
 
   @override
@@ -55,6 +57,12 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   }
 
   LiveGift? _picked;
+
+  /// One key per gift per action: generated on the first attempt, reused only when he presses the
+  /// same gift again, so the site can claim it and refuse to charge twice.
+  String _eventId = '';
+  String _eventKey = '';
+
   bool _busy = false;
   bool _locked = false;
   String _notice = '';
@@ -70,8 +78,12 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
       _noticeIsError = false;
       _sentNote = '';
     });
-    final sender = widget.senderFor?.call(gift) ??
-        LiveGiftSender(postId: widget.postId, giftId: gift.id);
+    if (_eventId.isEmpty || _eventKey != gift.id) {
+      _eventId = getGUID();
+      _eventKey = gift.id;
+    }
+    final sender = widget.senderFor?.call(gift, _eventId) ??
+        LiveGiftSender(postId: widget.postId, giftId: gift.id, eventId: _eventId);
     final result = await sender.send(balanceBefore: _balanceRaw);
     if (!mounted) return;
 

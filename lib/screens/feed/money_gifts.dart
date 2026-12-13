@@ -88,7 +88,6 @@ class SendGiftSheet extends StatefulWidget {
 
 class SendGiftSheetState extends State<SendGiftSheet> {
   bool _loading = true, _failed = false, _busy = false, _canSend = false;
-  double _viewerPoints = 0;
 
   /// What the site says the wallet holds, in its own formatting. Shown instead of the points
   /// figure, because a gift is paid for with money and the number he watches must be his balance.
@@ -137,7 +136,6 @@ class SendGiftSheetState extends State<SendGiftSheet> {
       setState(() {
         _loading = false;
         _canSend = _on(d['can_send']);
-        _viewerPoints = _n(d['viewer_points']);
         _walletLabel = (d['wallet_balance_formatted'] ?? '').toString().trim();
         _gifts = (d['gifts'] as List? ?? const []).whereType<Map>().toList();
       });

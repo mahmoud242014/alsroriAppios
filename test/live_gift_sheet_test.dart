@@ -51,7 +51,7 @@ void main() {
         gifts: const [_gift],
         balanceText: '20 ج.م',
         balanceRaw: 20,
-        senderFor: (_) => sender,
+        senderFor: (_, __) => sender,
       ),
     );
 
@@ -80,7 +80,7 @@ void main() {
         gifts: const [_gift],
         balanceText: '1000 ج.م',
         balanceRaw: 1000,
-        senderFor: (_) => sender,
+        senderFor: (_, __) => sender,
         walletRefresh: () async => (raw: 850.0, text: '850 ج.م'),
       ),
     );
@@ -107,7 +107,7 @@ void main() {
         gifts: const [_gift],
         balanceText: '1000 ج.م',
         balanceRaw: 1000,
-        senderFor: (_) => sender,
+        senderFor: (_, __) => sender,
       ),
     );
 
@@ -118,6 +118,41 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('live_gift_1')));
     await tester.pumpAndSettle();
     expect(sender.sends, 1, reason: 'no second purchase while the first is unsettled');
+  });
+
+  testWidgets('the same gift retried keeps its event id; a different gift gets a new one',
+      (tester) async {
+    final ids = <String>[];
+    final sender = _FakeSender(const GiftSendResult(
+      outcome: GiftSendOutcome.refused,
+      message: 'رصيدك مش كافي',
+    ));
+    await _pump(
+      tester,
+      LiveGiftSheet(
+        postId: '281',
+        gifts: const [_gift, LiveGift(id: '2', name: 'Crown', image: '', price: 300, priceFormatted: '300 ج.م')],
+        balanceText: '20 ج.م',
+        balanceRaw: 20,
+        senderFor: (gift, eventId) {
+          ids.add('${gift.id}:$eventId');
+          return sender;
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
+    await tester.pumpAndSettle();
+    expect(ids.length, 2);
+    final first = ids[0].split(':')[1];
+    final second = ids[1].split(':')[1];
+    expect(second, first, reason: 'an explicit retry of the same gift reuses the key');
+    expect(first, isNotEmpty);
+    await tester.tap(find.byKey(const ValueKey('live_gift_2')));
+    await tester.pumpAndSettle();
+    expect(ids.length, 3);
+    expect(ids[2].split(':')[1], isNot(first), reason: 'a different gift is a new action');
   });
 
   testWidgets('the price shown is the site\'s formatted string', (tester) async {
