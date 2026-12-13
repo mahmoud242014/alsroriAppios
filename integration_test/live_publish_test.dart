@@ -124,7 +124,8 @@ void main() {
     if (_sessionToken.isNotEmpty) {
       for (var i = 0; i < 9; i++) {
         await Future<void>.delayed(const Duration(seconds: 10));
-        if (i == 5) {
+        /* every thirty seconds, so a sampler running every five never reads a stale frame */
+        if ((i + 1) % 3 == 0) {
           final held = await livePing(postId, frames: true);
           debugPrint('publish: hold ping at ${(i + 1) * 10}s -> $held');
         }
