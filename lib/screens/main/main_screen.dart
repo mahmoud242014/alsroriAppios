@@ -582,6 +582,7 @@ class FloatingDock extends StatelessWidget {
   final VoidCallback? onAccountLongPress;
 
   const FloatingDock({
+    super.key,
     required this.activeIndex,
     required this.onSelect,
     required this.avatarUrl,
@@ -708,8 +709,9 @@ class FloatingDock extends StatelessWidget {
     }
 
     // Keyboard open: the bar steps aside so inputs are never covered.
-    if (MediaQuery.viewInsetsOf(context).bottom > 0)
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
       return const SizedBox.shrink();
+    }
 
     return ValueListenableBuilder<String?>(
       valueListenable: homeSection,
