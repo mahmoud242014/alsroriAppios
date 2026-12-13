@@ -168,6 +168,7 @@ void main() {
       expect(calls, isEmpty);
       await t.tap(find.byKey(const Key('gift_g1')));
       await t.pump();
+      await t.enterText(find.byKey(const Key('gift_pin')), '12345678');
       await t.tap(find.byKey(const Key('gift_go')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('gift-confirm')), findsOneWidget);
@@ -210,6 +211,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('gift_g1')));
       await t.pump();
+      await t.enterText(find.byKey(const Key('gift_pin')), '12345678');
       await t.tap(find.byKey(const Key('gift_go')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('gift_confirm')));
@@ -228,6 +230,7 @@ void main() {
       reply = {'statusCode': 400, 'body': {'message': 'Not enough points'}};
       await t.tap(find.byKey(const Key('gift_g1')));
       await t.pump();
+      await t.enterText(find.byKey(const Key('gift_pin')), '12345678');
       await t.tap(find.byKey(const Key('gift_go')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('gift_confirm')));
@@ -237,6 +240,7 @@ void main() {
       final first = calls[0]['event_id'] as String;
       /* same gift, explicit retry: the same event_id goes again (server replays a landed one) */
       reply = {'statusCode': 400, 'body': {'message': 'Not enough points'}};
+      await t.enterText(find.byKey(const Key('gift_pin')), '12345678');
       await t.tap(find.byKey(const Key('gift_go')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('gift_confirm')));
@@ -246,6 +250,7 @@ void main() {
       /* a different gift is a new action: new event_id */
       await t.tap(find.byKey(const Key('gift_g2')));
       await t.pump();
+      await t.enterText(find.byKey(const Key('gift_pin')), '12345678');
       await t.tap(find.byKey(const Key('gift_go')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('gift_confirm')));
@@ -275,6 +280,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('gift_g1')));
       await t.pump();
+      await t.enterText(find.byKey(const Key('gift_pin')), '12345678');
       await t.tap(find.byKey(const Key('gift_go')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('gift_confirm')));
@@ -283,6 +289,7 @@ void main() {
       expect(find.byKey(const Key('gift_go')), findsOneWidget); // not stuck busy
       final first = calls[0]['event_id'] as String;
       boom = false;
+      await t.enterText(find.byKey(const Key('gift_pin')), '12345678');
       await t.tap(find.byKey(const Key('gift_go')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('gift_confirm')));
