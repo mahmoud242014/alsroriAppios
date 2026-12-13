@@ -119,19 +119,43 @@ jobs:
         run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
-          # The version comes from pubspec.yaml, not from this file. A hardcoded tag here once put a
-          # newer build on an older release with --clobber and silently replaced the file people
-          # had already downloaded.
+          # The version comes from pubspec.yaml, not from this file: a hardcoded tag once put a
+          # newer build on an older release and replaced the file that release was handing out.
           VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
-          TAG="v${VERSION%%+*}"
+          VERSION_ONLY="${VERSION%%+*}"
           BUILD="${VERSION##*+}"
-          TITLE="Alsrori ${VERSION%%+*}"
-          NOTES="Android app for alsrori.com. Version ${VERSION%%+*}, build ${BUILD}. Uploads now tell you why the site refused a file instead of failing silently, live rooms play and can be started from the app, closed rooms ask the host before letting anyone in, gifts in a live room show at the size and with the entrance the admin page sets, and the studio shows the phone's camera while the form is being filled."
-          echo "publishing $TAG (build $BUILD)"
+          TAG="v$VERSION_ONLY"
+          LOCAL=$(sha256sum "$APK" | cut -d' ' -f1)
+          NOTES="Android app for alsrori.com. Version $VERSION_ONLY, build $BUILD."
+          echo "this build: $VERSION, sha256 $LOCAL, tag $TAG"
+
+          # A release is something people have already downloaded. This step never replaces a
+          # published file with a different build: it publishes a new tag, or it finds this exact
+          # file already there and stops. Anything else fails the job and says why.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            TITLE=$(gh release view "$TAG" --json name -q .name)
+            case "$TITLE" in
+              *"$VERSION_ONLY"*) : ;;
+              *)
+                echo "::error::release $TAG is titled '$TITLE', which is not version $VERSION_ONLY. Refusing to publish $VERSION into it."
+                exit 1
+                ;;
+            esac
+            EXISTING=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+              --jq '.assets[] | select(.name=="app-release.apk") | (.digest // "")' | head -1)
+            if [ -n "$EXISTING" ]; then
+              if [ "$EXISTING" = "sha256:$LOCAL" ]; then
+                echo "this exact file is already published on $TAG; nothing to replace"
+                echo "published: $(gh release view "$TAG" --json url -q .url)"
+                exit 0
+              fi
+              echo "::error::release $TAG already carries an app-release.apk with digest '${EXISTING:-unknown}', and this build is sha256:$LOCAL. Refusing to replace a published file with a different build."
+              exit 1
+            fi
+            # no universal APK on that release yet: adding one is not a replacement
+            gh release upload "$TAG" "$APK"
           else
-            gh release create "$TAG" "$APK" --title "$TITLE" --notes "$NOTES" --latest
+            gh release create "$TAG" "$APK" --title "Alsrori $VERSION_ONLY" --notes "$NOTES" --latest
           fi
           echo "published: $(gh release view "$TAG" --json url -q .url)"
       - name: Remove the keystore and its properties
