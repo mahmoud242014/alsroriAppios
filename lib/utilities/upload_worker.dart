@@ -16,7 +16,8 @@ typedef JobCheck = Future<UploadJobFile?> Function(UploadJobFile file);
 /// Sends one video straight to storage, whole, and answers the stored source. Null means "use the
 /// host path", which is what every failure on the direct route falls back to.
 typedef JobDirect = Future<String?> Function(
-    UploadJobFile file, void Function(int sent, int total)? onProgress);
+    UploadJobFile file, void Function(int sent, int total)? onProgress,
+    {void Function(String note)? onNote});
 
 /// Runs a whole upload away from the screen: every file through the site's own upload route, then
 /// the publish call, exactly as the composer would have done in the app.
@@ -35,6 +36,19 @@ Future<UploadJobResult> runUploadJob(
   final sources = <String>[];
   String? videoSource;
   var uploaded = 0;
+  /* which route each video actually took, and why the fast one was skipped when it was: a row that
+     says only "the upload failed" leaves the next person guessing which of the two was running */
+  final directNotes = <String>[];
+  var wentDirect = false;
+  /* what the row says about the route, in one line */
+  String routeLine() {
+    /* only a job with a video has two routes to tell apart */
+    if (job.files.every((f) => f.isPhoto)) return '';
+    if (wentDirect) return 'sent straight to storage';
+    if (directNotes.isEmpty) return 'sent through the site\'s upload route';
+    return 'sent through the site\'s upload route; the direct route was skipped: '
+        '${directNotes.join(' | ')}';
+  }
   for (var i = 0; i < job.files.length; i++) {
     final file = job.files[i];
     final held = check == null ? null : await check(file);
@@ -50,10 +64,13 @@ Future<UploadJobResult> runUploadJob(
       continue;
     }
     if (!file.isPhoto && direct != null) {
-      /* one PUT to storage instead of the whole file through the host; silent when it fails */
+      /* one PUT to storage instead of the whole file through the host; when it fails the reason is
+         kept and travels with the row if the host path then fails too */
       try {
-        final src = await direct(file, (sent, total) => onProgress?.call(i, sent, total));
+        final src = await direct(file, (sent, total) => onProgress?.call(i, sent, total),
+            onNote: directNotes.add);
         if (src != null && src.isNotEmpty) {
+          wentDirect = true;
           videoSource = src;
           uploaded++;
           continue;
@@ -92,7 +109,7 @@ Future<UploadJobResult> runUploadJob(
       final head = said.isEmpty ? 'upload failed' : said;
       return UploadJobResult(
         ok: false,
-        message: withAnswer(head, rawAnswer(up)),
+        message: withAnswer(withAnswer(head, rawAnswer(up)), routeLine()),
         uploaded: uploaded,
       );
     }
@@ -123,7 +140,7 @@ Future<UploadJobResult> runUploadJob(
     final head = said.isEmpty ? 'the post did not go through' : said;
     return UploadJobResult(
       ok: false,
-      message: withAnswer(head, rawAnswer(res)),
+      message: withAnswer(withAnswer(head, rawAnswer(res)), routeLine()),
       uploaded: uploaded,
     );
   }

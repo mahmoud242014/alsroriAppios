@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-import 'chunk_upload.dart' show UploadRejected, describeUploadError, rawAnswerLimit;
+import 'chunk_upload.dart' show UploadRejected, describeUploadError, rawAnswer, rawAnswerLimit;
 import 'functions.dart' show sendAPIRequest;
 import 'upload_dedupe.dart' show sha256OfFile;
 
@@ -122,7 +122,7 @@ Future<String?> uploadDirect({
       'sha256': sha,
     });
     if (mint['statusCode'] != 200) {
-      onNote?.call('mint refused: ${_said(mint)}');
+      onNote?.call('mint refused: ${rawAnswer(mint)}');
       return null;
     }
     final body = mint['body'];
@@ -150,7 +150,7 @@ Future<String?> uploadDirect({
       'sha256': sha,
     });
     if (confirm['statusCode'] != 200) {
-      onNote?.call('confirm refused: ${_said(confirm)}');
+      onNote?.call('confirm refused: ${rawAnswer(confirm)}');
       return null;
     }
     final stored = confirm['body'];
@@ -165,20 +165,6 @@ Future<String?> uploadDirect({
     onNote?.call('direct upload failed: ${describeUploadError(e)}');
     return null;
   }
-}
-
-/// The site's own words, when its answer carries any.
-String _said(Map response) {
-  final body = response['body'];
-  if (body is Map) {
-    final m = body['message'];
-    if (m != null) {
-      final s = m.toString().trim();
-      if (s.isNotEmpty) return s;
-    }
-  }
-  final code = response['statusCode'];
-  return code == null ? 'no answer' : 'HTTP $code';
 }
 
 /// Whether the reply's mime is one a PUT can carry. Kept here so a test can check the shape without

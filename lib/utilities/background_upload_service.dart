@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../common/config.dart';
 import 'upload_job.dart';
 import 'upload_worker.dart';
+import 'direct_upload.dart' show uploadDirect;
 
 /// Android runs the upload in a foreground service, which is the only thing that keeps it going
 /// when the screen is off, another app is in front, or the app has been swiped away.
@@ -109,6 +110,16 @@ void uploadServiceEntry(ServiceInstance service) async {
     final client = http.Client();
     final result = await runUploadJob(
       job,
+      /* the composer sends video straight to storage; the background has to do the same, or a
+         reel handed off when the app is backgrounded goes up the slow host route and fails at a
+         size the website itself never uses */
+      direct: (file, onProgress, {onNote}) => uploadDirect(
+        file: File(file.path),
+        kind: file.kind,
+        name: file.name,
+        onProgress: onProgress,
+        onNote: onNote,
+      ),
       onProgress: (index, sent, total) {
         final pct = total <= 0 ? 0 : (sent * 100 / total).round();
         final which = index + 1;
@@ -134,7 +145,7 @@ void uploadServiceEntry(ServiceInstance service) async {
       service.invoke('uploadDone', {
         'ok': result.ok,
         'files': job.files.length,
-        'message': result.message ?? '',
+        'message': result.message,
       });
     } catch (_) {}
   } catch (e) {

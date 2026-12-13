@@ -47,7 +47,7 @@ void main() {
     final notes = <String>[];
     final result = await runUploadJob(
       job([clip]),
-      direct: (f, onProgress) async {
+      direct: (f, onProgress, {onNote}) async {
         calls.add('direct:${f.kind}');
         onProgress?.call(50, 100);
         return null; /* the direct route could not do it: the host must take over */
@@ -71,7 +71,7 @@ void main() {
     final publish = <String, String>{};
     final result = await runUploadJob(
       job([clip]),
-      direct: (f, onProgress) async => 'uploads/2026/12/reel.mp4',
+      direct: (f, onProgress, {onNote}) async => 'uploads/2026/12/reel.mp4',
       send: (endpoint, {fields, filePath, onProgress}) async {
         calls.add(endpoint);
         publish.addAll(fields ?? const {});
@@ -87,7 +87,7 @@ void main() {
     final calls = <String>[];
     final result = await runUploadJob(
       job([clip]),
-      direct: (f, onProgress) async => throw StateError('mint exploded'),
+      direct: (f, onProgress, {onNote}) async => throw StateError('mint exploded'),
       send: (endpoint, {fields, filePath, onProgress}) async {
         calls.add(endpoint);
         return endpoint == 'data/upload'
@@ -103,7 +103,7 @@ void main() {
     var directCalled = false;
     await runUploadJob(
       job([photoA]),
-      direct: (f, onProgress) async {
+      direct: (f, onProgress, {onNote}) async {
         directCalled = true;
         return 'x';
       },
@@ -174,5 +174,48 @@ void main() {
     expect(back.publish['message'], 'hello');
     expect(back.token, 'token');
     expect(UploadJob.decode('not json'), isNull);
+  });
+
+  test('the background sends video straight to storage, with the kind the job carries', () async {
+    final seen = <String>[];
+    final result = await runUploadJob(
+      job([const UploadJobFile(path: '/tmp/r.mp4', kind: 'reel', name: 'r.mp4')]),
+      direct: (f, onProgress, {onNote}) async {
+        seen.add('direct:${f.kind}');
+        return 'content/uploads/reels/r.mp4';
+      },
+      send: (endpoint, {fields, filePath, onProgress}) async => {'statusCode': 200},
+    );
+    expect(seen, ['direct:reel'], reason: 'a reel must be minted as a reel');
+    expect(result.ok, isTrue);
+    expect(result.published, isTrue);
+  });
+
+  test('a failed background upload says which route ran, not just that it failed', () async {
+    final result = await runUploadJob(
+      job([const UploadJobFile(path: '/tmp/r.mp4', kind: 'reel', name: 'r.mp4')]),
+      direct: (f, onProgress, {onNote}) async {
+        onNote?.call('mint refused: HTTP 400: can_upload_videos is off');
+        return null;
+      },
+      send: (endpoint, {fields, filePath, onProgress}) async =>
+          {'statusCode': 500, 'body': {'weird': 'assembly failed'}},
+    );
+    expect(result.ok, isFalse);
+    expect(result.message, contains('assembly failed'), reason: 'the site\'s own answer');
+    expect(result.message, contains('site\'s upload route'), reason: 'which route ran');
+    expect(result.message, contains('mint refused'), reason: 'why the fast route was skipped');
+  });
+
+  test('a straight-to-storage send that fails at publish still says it went to storage', () async {
+    final result = await runUploadJob(
+      job([const UploadJobFile(path: '/tmp/r.mp4', kind: 'reel', name: 'r.mp4')]),
+      direct: (f, onProgress, {onNote}) async => 'content/uploads/reels/r.mp4',
+      send: (endpoint, {fields, filePath, onProgress}) async =>
+          endpoint == 'feed/post/publish' ? {'statusCode': 403, 'message': 'audience_not_available'} : {'statusCode': 200},
+    );
+    expect(result.ok, isFalse);
+    expect(result.message, contains('audience_not_available'));
+    expect(result.message, contains('straight to storage'));
   });
 }
