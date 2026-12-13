@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
 import '../../utilities/live_engine.dart';
+import '../../widgets/live_camera_preview.dart';
 import 'live_host_screen.dart';
 import 'live_watch_screen.dart';
 
@@ -75,17 +76,9 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       previewBuilder: (live) {
         final view = _engine?.localView(key: const ValueKey('live_host_camera'));
         if (view != null) return view;
-        return Container(
-          color: const Color(0xFF15171A),
-          alignment: Alignment.center,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.videocam_outlined, color: Colors.white24, size: 56),
-            const SizedBox(height: 10),
-            Text(tr('Your camera opens when the live starts'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white38, fontSize: 12)),
-          ]),
-        );
+        /* the live exists but the channel has not taken over yet: the phone's own camera keeps the
+           studio looking like the site's */
+        return const LiveCameraPreview();
       },
       coverCapture: () async => await _engine?.captureCover() ?? '',
       onStarted: _started,

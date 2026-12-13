@@ -74,6 +74,31 @@ String _said(Map up) {
   return '';
 }
 
+/// The site's upload handler answers a refusal with HTTP 200 and a modal callback instead of an
+/// error status: {"callback":"modal('#modal-error', {title: 'Error', message: '…'})"}. A 200 that
+/// carries a callback is a refusal, and the reason inside it is the only thing that says why a
+/// piece did not land - "Something wrong with upload! Is 'upload_max_filesize' set correctly?" is
+/// exactly that shape. Reading it as success counted a rejected piece as uploaded and left the
+/// file broken with nothing to show for it.
+String siteCallbackRefusal(Map up) {
+  final body = up['body'];
+  if (body is! Map) return '';
+  final raw = body['callback'];
+  if (raw == null) return '';
+  final text = raw.toString();
+  final match = RegExp(r"message\s*:\s*'([^']*)'").firstMatch(text) ??
+      RegExp(r'message\s*:\s*"([^"]*)"').firstMatch(text);
+  final reason = _unescapeHtml((match?.group(1) ?? '').trim());
+  return reason.isEmpty ? 'the site refused this piece' : reason;
+}
+
+String _unescapeHtml(String s) => s
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&');
+
 /// Uploads [file] through the site's data/upload handler in [chunkSize] pieces.
 /// Only the last chunk's response carries the stored source, which is returned.
 /// [send] performs one request (injected so the loop can be tested without a network).
@@ -126,11 +151,21 @@ Future<String> uploadChunked({
               'totalChunks': '$total',
             }, tmp.path).timeout(pieceTimeout);
             final code = up['statusCode'];
+            /* the handler's refusal is a 200 with a callback body: it is an answer, so it is not
+               retried, and its own words go to the upload row */
+            final callbackSaid = siteCallbackRefusal(up);
+            if (callbackSaid.isNotEmpty) {
+              failure = UploadRejected(callbackSaid);
+              break;
+            }
             final source = _sourceOf(up);
             /* the file only exists once the last piece has been answered with a source: a 200
                that carries no source means the site's own finishing step died, which is worth
                sending that last piece again */
-            if (code == 200 && (!last || source.isNotEmpty)) break;
+            if (code == 200 && (!last || source.isNotEmpty)) {
+              failure = null;
+              break;
+            }
             final said = _said(up);
             if (code == 200) {
               failure = UploadRejected(
@@ -149,7 +184,12 @@ Future<String> uploadChunked({
             await Future<void>.delayed(retryDelay * (attempt * attempt));
           }
         }
-        if (up['statusCode'] != 200 || (last && _sourceOf(up).isEmpty)) {
+        /* a refusal in the site's callback body is final even when the status is 200 and this is
+           not the last piece: without this a refused middle piece finished the file as if it had
+           been stored */
+        if (failure is UploadRejected ||
+            up['statusCode'] != 200 ||
+            (last && _sourceOf(up).isEmpty)) {
           throw describeUploadError(failure);
         }
         onProgress?.call(i + 1, total);
