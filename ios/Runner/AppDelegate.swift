@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import frame_probe
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -16,6 +17,9 @@ import UIKit
       channel.setMethodCallHandler { call, result in
         BackgroundUploader.shared.handle(call, result: result)
       }
+      /* The native video frame hook: the same channel the Android side answers, so one Dart file
+         drives both. Off unless a probe build asks for it. */
+      FrameProbe.attach(to: controller.binaryMessenger)
     }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }

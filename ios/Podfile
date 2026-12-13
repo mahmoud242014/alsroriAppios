@@ -32,6 +32,10 @@ target 'Runner' do
   use_modular_headers!
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+
+  # The writable video frame hook. A local pod rather than files dropped into Runner, so the
+  # Xcode project itself never has to be edited by hand.
+  pod 'frame_probe', :path => 'frame_probe'
 end
 
 post_install do |installer|
