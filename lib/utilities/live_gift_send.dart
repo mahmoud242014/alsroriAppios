@@ -131,21 +131,21 @@ class LiveGiftSender implements GiftSendPort {
       final body = answer['body'] is Map
           ? Map<String, dynamic>.from(answer['body'] as Map)
           : <String, dynamic>{};
-      final code = answer['statusCode'];
-      final status = body['status']?.toString() ?? '';
       final data = body['data'] is Map
           ? Map<String, dynamic>.from(body['data'] as Map)
           : <String, dynamic>{};
-
-      if (status == 'error') {
-        final message = body['message']?.toString() ?? '';
-        return GiftSendResult(
-          outcome: GiftSendOutcome.refused,
-          message: message,
-          balanceText: _balanceText(data),
-        );
-      }
-      if (code != 200) {
+      /* The site's verdict is in the body, on whatever code it chose: 400 for a business refusal
+         now, 500 before the server was changed, and 200 on the site's own page route. No code is
+         read as a verdict, and a refusal that carries a sentence is never reported as "unknown". */
+      final verdict = liveVerdict(answer);
+      if (!verdict.ok) {
+        if (verdict.message.isNotEmpty) {
+          return GiftSendResult(
+            outcome: GiftSendOutcome.refused,
+            message: verdict.message,
+            balanceText: _balanceText(data),
+          );
+        }
         /* an HTTP failure the site did not phrase: it may or may not have reached the server */
         return _resolveUnknown(balanceBefore);
       }

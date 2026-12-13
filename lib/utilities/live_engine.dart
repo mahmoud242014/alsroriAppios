@@ -105,6 +105,11 @@ class AgoraLiveEngine implements LiveEngine {
   @override
   Future<void> join({required LiveCredentials credentials, required bool host}) async {
     if (!credentials.isUsable) throw StateError('live room without a channel or an app id');
+    /* The token is bound to the site's own uid, channel and app id. Joining as 0 or as anything the
+       app made up gets a token error that looks exactly like a room that will not open. */
+    if (int.tryParse(credentials.uid) == null) {
+      throw StateError('live room without a numeric uid from the site: ${credentials.uid}');
+    }
     _host = host;
     _channel = credentials.channel;
     final engine = await _init(credentials.appId);
@@ -132,7 +137,7 @@ class AgoraLiveEngine implements LiveEngine {
     await engine.joinChannel(
       token: credentials.token,
       channelId: credentials.channel,
-      uid: int.tryParse(credentials.uid) ?? 0,
+      uid: int.parse(credentials.uid),
       options: ChannelMediaOptions(
         channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
         clientRoleType:

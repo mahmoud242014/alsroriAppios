@@ -82,6 +82,60 @@ void main() {
     expect(joins, 2, reason: 'retry asks the site again instead of leaving the room dead');
   });
 
+  testWidgets('a refusal that arrives as HTTP 500 still shows the site sentence', (tester) async {
+    /* the route answered 500 for a business refusal until tonight, and may again if it is rolled
+       back: the code is not the verdict, the body is */
+    liveGet = (path, query) async => {
+          'statusCode': 500,
+          'body': {'status': 'error', 'message': 'الغرفة مقفولة'},
+        };
+    await tester.pumpWidget(const MaterialApp(home: LiveHomeScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('الغرفة مقفولة'), findsOneWidget);
+  });
+
+  testWidgets('a refusal that arrives as HTTP 400 still shows the site sentence', (tester) async {
+    liveGet = (path, query) async => {
+          'statusCode': 400,
+          'body': {'status': 'error', 'message': 'البث ده مش موجود'},
+        };
+    await tester.pumpWidget(const MaterialApp(home: LiveHomeScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('البث ده مش موجود'), findsOneWidget);
+  });
+
+  testWidgets('a refused join on HTTP 500 shows the site sentence, not a generic line', (tester) async {
+    liveGet = (path, query) async {
+      if (path == 'live/room') {
+        return ok(<String, dynamic>{
+          'room': <String, dynamic>{'post_id': '191', 'title': 'بث', 'privacy': 'closed', 'ended': false},
+          'privacy': 'closed',
+          'access': 'accepted',
+          'viewers': 1,
+          'likes': 0,
+        });
+      }
+      return ok(<String, dynamic>{});
+    };
+    livePost = (path, body) async {
+      if (path == 'live/join') {
+        return {
+          'statusCode': 500,
+          'body': {'status': 'error', 'message': 'الغرفة مقفولة'},
+        };
+      }
+      return ok(<String, dynamic>{});
+    };
+    await tester.pumpWidget(const MaterialApp(home: LiveWatchScreen(postId: '191')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('الغرفة مقفولة'), findsOneWidget);
+    expect(find.text('Could not join this live.'), findsNothing,
+        reason: 'the site said why; the screen says why');
+  });
+
   test('a 200 with a refusal status is a refusal, and a success keeps its data', () async {
     liveGet = (path, query) async => refused('ممنوع');
     await expectLater(LiveApi.sections(), throwsA(isA<LiveRefused>()));

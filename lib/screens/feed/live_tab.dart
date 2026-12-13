@@ -147,7 +147,6 @@ class _LiveTabState extends State<LiveTab> {
               children: [
                 for (final room in rooms)
                   LiveCard(
-                    key: ValueKey('live_card_${room.postId}'),
                     room: room,
                     width: width,
                     onTap: widget.onOpenRoom == null ? null : () => widget.onOpenRoom!(room),
