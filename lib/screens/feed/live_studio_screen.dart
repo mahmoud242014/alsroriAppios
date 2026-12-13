@@ -14,10 +14,9 @@ import 'live_watch_screen.dart';
 /// the room the site answers with as its broadcaster, shows the host their own picture, and takes
 /// the cover frame from it.
 ///
-/// The camera opens when the live starts, not before: the app has no Agora app id until the site
-/// answers the start, and the site's own studio gets one from its page. A pre-live preview needs
-/// either that app id on a route the app can read or a plain camera preview; neither exists here
-/// yet, and the box says so instead of showing a fake.
+/// The camera opens while the form is being filled, as the site's studio does, and the channel
+/// takes the picture over the moment the site answers the start. A refused permission or a camera
+/// another app is using is said in one plain sentence inside the frame, never a fake picture.
 class LiveStudioScreen extends StatefulWidget {
   const LiveStudioScreen({super.key});
 

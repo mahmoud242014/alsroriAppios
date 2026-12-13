@@ -180,7 +180,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
             child: Center(
               child: AspectRatio(
                 key: const ValueKey('live_host_frame'),
-                aspectRatio: _ratio(3 / 4),
+                aspectRatio: _studioRatio(context),
                 child: widget.previewBuilder?.call(false) ??
                     Container(
                       color: const Color(0xFF15171A),
@@ -312,6 +312,12 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
     final a = widget.streamAspect;
     return (a != null && a > 0) ? a : fallback;
   }
+
+  /// The studio frame before the live starts: the phone's own way up, so the picture behind the
+  /// form is the shape of the picture the camera is taking, not a portrait box with a letterboxed
+  /// landscape inside it when the phone is turned.
+  double _studioRatio(BuildContext context) =>
+      _ratio(MediaQuery.orientationOf(context) == Orientation.landscape ? 4 / 3 : 3 / 4);
 
   Widget _control(String key, IconData icon, VoidCallback onTap, {Color? color}) => Column(mainAxisSize: MainAxisSize.min, children: [
         IconButton.filledTonal(

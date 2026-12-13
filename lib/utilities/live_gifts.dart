@@ -102,17 +102,19 @@ class LiveGiftEvent {
     String s(dynamic v) => (v ?? '').toString();
     final giftId = s(row['gift_id'] ?? row['id']);
     final own = settings[giftId] ?? const GiftLook();
-    /* the row may carry its own size and directions; when it does they win, because the site's
-       overlay checks the row first and the catalog second */
+    /* The site puts the gift's own size, entry and exit on every gift event, and its room reads
+       them from the event first and from the catalogue second. Reading them the same way is what
+       keeps a setting changed in the admin page visible on the next gift without a restart: the
+       catalogue here is only the fallback for an older event that carries none of the three. */
     final rowLook = GiftLook.from(row);
+    bool given(String key) => (row[key] ?? '').toString().trim().isNotEmpty;
     final look = GiftLook(
-      size: (row['display_size'] ?? '').toString().trim().isEmpty ? own.size : rowLook.size,
-      enterFrom:
-          (row['enter_from'] ?? '').toString().trim().isEmpty ? own.enterFrom : rowLook.enterFrom,
-      exitTo: (row['exit_to'] ?? '').toString().trim().isEmpty ? own.exitTo : rowLook.exitTo,
-      seconds: (row['seconds'] ?? '').toString().trim().isEmpty || rowLook.seconds == 4
-          ? own.seconds
-          : rowLook.seconds,
+      size: given('display_size') ? rowLook.size : own.size,
+      enterFrom: given('enter_from') ? rowLook.enterFrom : own.enterFrom,
+      exitTo: given('exit_to') ? rowLook.exitTo : own.exitTo,
+      /* the site takes the hold from the event alone and reads a missing one as 4 seconds; the
+         catalogue's own seconds are never consulted there, so they are not consulted here */
+      seconds: given('seconds') ? rowLook.seconds : 4,
     );
     return LiveGiftEvent(
       id: s(row['id'] ?? row['event_id']),

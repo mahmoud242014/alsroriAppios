@@ -1,6 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show DeviceOrientation;
 
 /// The phone's own camera, open while the studio form is being filled.
 ///
@@ -58,7 +59,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
   Widget build(BuildContext context) {
     final camera = _camera;
     if (camera != null && camera.value.isInitialized) {
-      return CameraPreview(camera, key: const ValueKey('live_camera_preview'));
+      return _fit(camera);
     }
     return Container(
       color: const Color(0xFF15171A),
@@ -72,5 +73,32 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
             style: const TextStyle(color: Colors.white38, fontSize: 12)),
       ]),
     );
+  }
+
+  /// The picture fills its frame the way the site's preview does (`object-fit: cover`), and it
+  /// follows the phone: the preview's own size turns with the device, so holding the phone the
+  /// other way gives a frame the other way instead of a small picture in a black portrait box.
+  Widget _fit(CameraController camera) {
+    final size = _pictureSize(camera.value);
+    final preview = CameraPreview(camera, key: const ValueKey('live_camera_preview'));
+    if (size == null) return preview;
+    return ClipRect(
+      child: SizedBox.expand(
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox(width: size.width, height: size.height, child: preview),
+        ),
+      ),
+    );
+  }
+
+  /// The preview's size as it is drawn: the camera reports it in the sensor's own landscape
+  /// orientation, and it is the other way round when the phone is held portrait.
+  Size? _pictureSize(CameraValue value) {
+    final reported = value.previewSize;
+    if (reported == null || reported.width <= 0 || reported.height <= 0) return null;
+    final landscape = const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+        .contains(value.deviceOrientation);
+    return landscape ? Size(reported.width, reported.height) : Size(reported.height, reported.width);
   }
 }

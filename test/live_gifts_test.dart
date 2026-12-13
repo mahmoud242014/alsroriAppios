@@ -46,7 +46,9 @@ void main() {
     expect(e.look.size, 'xlarge');
     expect(e.look.enterFrom, 'top');
     expect(e.look.exitTo, 'centre');
-    expect(e.look.seconds, 6);
+    /* the hold is the event's own; the site never reads it from the catalogue, and reads a
+       missing one as 4 seconds */
+    expect(e.look.seconds, 4);
     expect(e.art, 'https://cdn.example/art.webp');
     expect(e.hasVideo, isFalse);
     expect(e.line, 'سارة أرسل gift'.replaceAll('gift', 'هدية اسد'));
@@ -66,6 +68,16 @@ void main() {
     expect(e.look.enterFrom, 'bottom');
     expect(e.look.exitTo, 'top');
     expect(e.look.seconds, 2);
+  });
+
+  test('the hold comes from the event, never from the catalogue the screen opened with', () {
+    final looks = {'7': const GiftLook(seconds: 20)};
+    final without = LiveGiftEvent.fromPoll({'id': 3, 'gift_id': 7}, settings: looks);
+    expect(without.look.seconds, 4, reason: 'no hold on the event is the site\'s 4 seconds');
+    final with_ = LiveGiftEvent.fromPoll({'id': 4, 'gift_id': 7, 'seconds': 9}, settings: looks);
+    expect(with_.look.seconds, 9);
+    final four = LiveGiftEvent.fromPoll({'id': 5, 'gift_id': 7, 'seconds': 4}, settings: looks);
+    expect(four.look.seconds, 4, reason: 'an explicit 4 is 4, not the catalogue\'s 20');
   });
 
   test('the sentence under the gift names the sender and the gift', () {
