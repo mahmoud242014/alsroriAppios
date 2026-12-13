@@ -84,6 +84,15 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         } catch (_) {/* the join below still decides: a refused entry is shown, not guessed */}
       }
       await _join();
+    } on LiveRefused catch (e) {
+      /* the site refused the room itself: show its words, and keep the reason in the log */
+      debugPrint('live: room refused room=${widget.postId}: $e');
+      if (mounted) {
+        setState(() {
+          _joining = false;
+          _error = e.message.isNotEmpty ? e.message : tr('Could not join this live.');
+        });
+      }
     } catch (e, st) {
       /* the sentence stays in Arabic; the reason the room refused goes to the log, because a join
          that fails with no record is a join nobody can fix */
@@ -164,7 +173,18 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         _aspect = e.streamAspect.value;
         _joining = false;
       });
-    } catch (_) {
+    } on LiveRefused catch (e) {
+      debugPrint('live: join refused room=${widget.postId}: $e');
+      if (mounted) {
+        setState(() {
+          _joining = false;
+          _error = e.message.isNotEmpty ? e.message : tr('Could not join this live.');
+        });
+      }
+    } catch (e, st) {
+      /* the engine, not the site: a token that will not verify, an app id that does not match, a
+         camera another app holds. The screen keeps one Arabic sentence; the reason goes to the log */
+      debugPrint('live: engine join failed room=${widget.postId}: $e\n$st');
       if (mounted) {
         setState(() {
           _joining = false;
@@ -172,6 +192,16 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         });
       }
     }
+  }
+
+  /// Tries the room again from the top, which is what a refusal that was a stale state needs.
+  void _retry() {
+    setState(() {
+      _error = null;
+      _door = LiveDoor.open;
+      _joining = true;
+    });
+    _open();
   }
 
   void _onAspect() {
@@ -246,6 +276,11 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white)),
               const SizedBox(height: 16),
+              FilledButton(
+                key: const ValueKey('live_watch_retry'),
+                onPressed: _retry,
+                child: Text(tr('Retry')),
+              ),
               TextButton(
                 onPressed: () => Navigator.of(context).maybePop(),
                 child: Text(tr('Close'), style: const TextStyle(color: Colors.white70)),

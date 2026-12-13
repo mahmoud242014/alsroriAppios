@@ -58,6 +58,17 @@ class _LiveTabState extends State<LiveTab> {
         _error = null;
         _loading = false;
       });
+    } on LiveRefused catch (e) {
+      if (!mounted) return;
+      setState(() {
+        /* the site's own words when it refuses. "Nobody is live right now" is only ever the answer
+           to an answer that said the list is empty, never to a refusal: the two looked the same
+           while this read statusCode alone. */
+        if (_sections == null) {
+          _error = e.message.isNotEmpty ? e.message : tr('Could not load. Try again later.');
+        }
+        _loading = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -270,7 +281,10 @@ class LiveTabPage extends StatelessWidget {
   Widget build(BuildContext context) {
     /* the dock is drawn over the screen, so the list and its button keep clear of it: the go-live
        button sat half under the bar and could not be tapped where it looked tappable */
-    final dock = MediaQuery.of(context).viewPadding.bottom + kDockBarHeight;
+    /* the dock's own reservation, not the raw system inset: the overlay that draws the bar sets
+       padding.bottom to its height plus the safe area, and the raw inset alone left the go-live
+       button under the bar on a phone with a home indicator */
+    final dock = MediaQuery.paddingOf(context).bottom + kDockBarHeight;
     return Stack(children: [
       Padding(
         padding: EdgeInsets.only(bottom: dock),

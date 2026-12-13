@@ -30,19 +30,58 @@ Map<String, dynamic> liveData(Map<String, dynamic> response) {
   return <String, dynamic>{};
 }
 
-bool liveOk(Map<String, dynamic> response) => response['statusCode'] == 200;
+/// What the site itself said about a reply.
+///
+/// The site answers HTTP 200 and puts its verdict in the body's own `status`, with a `message` for
+/// the person when it refuses. Reading statusCode alone called a refusal a success: that is how the
+/// app came to say "Nobody is live right now" over a room that was live, and how a refused join
+/// lost the site's reason on the way to the screen.
+class LiveVerdict {
+  final bool ok;
+  final String message;
+  final Object? status;
+  const LiveVerdict(this.ok, {this.message = '', this.status});
+}
+
+bool _truthy(dynamic v) {
+  if (v == true) return true;
+  if (v is num) return v != 0;
+  final s = _s(v).trim().toLowerCase();
+  return s == '1' || s == '200' || s == 'true' || s == 'success' || s == 'ok';
+}
+
+LiveVerdict liveVerdict(Map<String, dynamic> response) {
+  final http = response['statusCode'];
+  final body = response['body'];
+  final map = body is Map ? Map<String, dynamic>.from(body) : const <String, dynamic>{};
+  final data = map['data'] is Map ? Map<String, dynamic>.from(map['data'] as Map) : map;
+  final message = _s(map['message']).isNotEmpty ? _s(map['message']) : _s(data['message']);
+  if (http != 200) return LiveVerdict(false, message: message, status: http);
+  /* a reply with no status field at all is an older route that only sets HTTP codes */
+  if (!map.containsKey('status')) return LiveVerdict(true, message: message);
+  return LiveVerdict(_truthy(map['status']), message: message, status: map['status']);
+}
+
+bool liveOk(Map<String, dynamic> response) => liveVerdict(response).ok;
 
 /// The site's own refusal, kept as an exception so a screen can tell "nothing is live" apart
-/// from "the site said no". A 200 with an empty payload is an empty list; anything else throws.
+/// from "the site said no". [message] is the site's own words, Arabic, and is what the screen
+/// shows when it has one.
 class LiveRefused implements Exception {
   final Object? code;
-  const LiveRefused(this.code);
+  final String message;
+  final Object? httpStatus;
+  const LiveRefused(this.code, {this.message = '', this.httpStatus});
   @override
-  String toString() => 'LiveRefused($code)';
+  String toString() => 'LiveRefused(code=$code, http=$httpStatus, message=$message)';
 }
 
 Map<String, dynamic> _checked(Map<String, dynamic> response) {
-  if (!liveOk(response)) throw LiveRefused(response['statusCode']);
+  final v = liveVerdict(response);
+  if (!v.ok) {
+    throw LiveRefused(v.status ?? response['statusCode'],
+        message: v.message, httpStatus: response['statusCode']);
+  }
   return liveData(response);
 }
 
