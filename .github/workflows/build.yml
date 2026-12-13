@@ -53,6 +53,10 @@ jobs:
       # One universal APK as well, so there is a single file that installs on any phone
       # with one tap instead of a zip of three split APKs.
       - run: flutter build apk --release --dart-define=ADS_LIVE=true
+      # The bundle Google Play takes. It is signed with the same release keystore as the APKs,
+      # which is the upload key Play wants; the identity step below prints its signer so the run
+      # itself proves which key signed it.
+      - run: flutter build appbundle --release --dart-define=ADS_LIVE=true
       # Does this runner already carry a debug keystore, or does the build create one? An image-baked
       # keystore is the same on every run; one created during the build is a new key every time.
       - name: Note the debug keystore before the build
@@ -93,6 +97,23 @@ jobs:
               echo
             done
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          # The bundle Play receives: its signer and its hash, read from the file itself.
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          if [ -f "$AAB" ]; then
+            {
+              echo "### Play bundle identity"
+              echo
+              echo '```'
+              keytool -printcert -jarfile "$AAB" | sed -n '1,6p'
+              sha256sum "$AAB"
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            AAB_CERT=$(keytool -printcert -jarfile "$AAB" | grep -oE 'SHA256: [0-9A-F:]+' | head -1 | tr -d ':' | sed 's/SHA256 //')
+            echo "::notice title=Play bundle signer::certSHA256=$AAB_CERT"
+          else
+            echo "::error::no app-release.aab was produced"
+            exit 1
+          fi
           # One annotation as well, so the identity can be read without opening the log.
           UNI=build/app/outputs/flutter-apk/app-release.apk
           PKG=$("$BT/aapt2" dump badging "$UNI" | sed -n '1p' | cut -c1-150)
@@ -111,6 +132,10 @@ jobs:
         with:
           name: alsrori-android-apks
           path: build/app/outputs/flutter-apk/*-release.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alsrori-play-bundle
+          path: build/app/outputs/bundle/release/app-release.aab
       # Publishes the one file a phone can install with a single tap. The asset keeps the same name
       # every time, so the /releases/latest/download/ link stays good across versions.
       - name: Remove the keystore and its properties
@@ -161,7 +186,11 @@ jobs:
         with:
           name: alsrori-ios-unsigned-ipa
           path: dist/ios
-      - name: Assemble and publish the three files
+      - uses: actions/download-artifact@v6
+        with:
+          name: alsrori-play-bundle
+          path: dist/bundle
+      - name: Assemble and publish the four files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -176,6 +205,7 @@ jobs:
           cp dist/android/app-release.apk dist/out/app-release.apk
           cp dist/android/app-arm64-v8a-release.apk "dist/out/Alsrori-$VERSION_ONLY-build$BUILD-arm64.apk"
           cp dist/ios/Alsrori-unsigned.ipa "dist/out/Alsrori-$VERSION_ONLY-unsigned.ipa"
+          cp dist/bundle/app-release.aab "dist/out/Alsrori-$VERSION_ONLY-play.aab"
           cd dist/out
           ls -l
           sha256sum ./*
@@ -218,6 +248,7 @@ jobs:
             gh release create "$TAG" app-release.apk \
               "Alsrori-$VERSION_ONLY-build$BUILD-arm64.apk" \
               "Alsrori-$VERSION_ONLY-unsigned.ipa" \
+              "Alsrori-$VERSION_ONLY-play.aab" \
               --title "Alsrori $VERSION_ONLY" --notes "$NOTES" --latest
           fi
           echo "published: $(gh release view "$TAG" --json url -q .url)"
