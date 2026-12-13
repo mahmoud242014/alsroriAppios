@@ -29,6 +29,28 @@ String sitePageUrl(String path) {
   return '$apiURL/$p';
 }
 
+/// Lets a page inside the viewer use the camera and the microphone.
+///
+/// A page asks the WebView for the device, the WebView asks the app, and the app has to answer:
+/// with no answer `getUserMedia` is refused and a call page inside the viewer shows nothing but a
+/// black rectangle. Only camera and microphone are granted; anything else the page asks for is
+/// refused. The app's own runtime permission still has to be held before this helps.
+Future<void> allowSiteMedia(WebViewController controller) async {
+  try {
+    await controller.platform.setOnPlatformPermissionRequest((request) async {
+      final wantsDevice = request.types.contains(WebViewPermissionResourceType.camera) ||
+          request.types.contains(WebViewPermissionResourceType.microphone);
+      if (wantsDevice) {
+        await request.grant();
+      } else {
+        await request.deny();
+      }
+    });
+  } catch (_) {
+    /* a platform without the hook keeps refusing, exactly as it did before */
+  }
+}
+
 /// True for the site's own pages, including the www host.
 bool isSiteTarget(String url) {
   final u = Uri.tryParse(url.trim());
@@ -103,6 +125,8 @@ class _SitePageScreenState extends State<SitePageScreen> {
           },
           onNavigationRequest: (r) => isSiteTarget(r.url) ? NavigationDecision.navigate : NavigationDecision.prevent,
         ));
+      /* a call page inside the viewer needs the camera: answer its request before it loads */
+      await allowSiteMedia(c);
       await c.loadRequest(Uri.parse(widget.url), headers: token.isEmpty ? const {} : {'x-auth-token': token});
       if (mounted) setState(() => _c = c);
       /* A page that never reaches 100 is the failure he actually sees: the site's own splash sits
