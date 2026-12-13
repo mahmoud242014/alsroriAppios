@@ -1,4 +1,4 @@
-import 'chunk_upload.dart' show describeUploadError;
+import 'chunk_upload.dart' show describeUploadError, rawAnswer, withAnswer;
 import 'upload_job.dart';
 
 /// One request to the site. Injected so the worker can be tested without a network, and so the
@@ -87,9 +87,12 @@ Future<UploadJobResult> runUploadJob(
     final data = up['data'];
     if (up['statusCode'] != 200 || data == null) {
       final said = (up['message'] ?? '').toString().trim();
+      /* the answer itself travels with the failure: "HTTP 500" alone costs a round trip to
+         diagnose, and the body is what says which check refused the piece */
+      final head = said.isEmpty ? 'upload failed' : said;
       return UploadJobResult(
         ok: false,
-        message: said.isEmpty ? 'upload failed' : said,
+        message: withAnswer(head, rawAnswer(up)),
         uploaded: uploaded,
       );
     }
@@ -117,9 +120,10 @@ Future<UploadJobResult> runUploadJob(
   }
   if (res['statusCode'] != 200) {
     final said = (res['message'] ?? '').toString().trim();
+    final head = said.isEmpty ? 'the post did not go through' : said;
     return UploadJobResult(
       ok: false,
-      message: said.isEmpty ? 'the post did not go through' : said,
+      message: withAnswer(head, rawAnswer(res)),
       uploaded: uploaded,
     );
   }

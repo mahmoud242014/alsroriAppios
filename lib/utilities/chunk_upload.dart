@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -19,9 +20,59 @@ class UploadCancelled implements Exception {
 /// Asking again cannot change it, so it is never retried.
 class UploadRejected implements Exception {
   final String message;
-  const UploadRejected(this.message);
+  /// The answer that produced this refusal, cut to [rawAnswerLimit] characters, so a failure that
+  /// came back with words the app does not know how to read still shows what the site actually
+  /// sent. Empty when there is no answer to show (a dropped connection has none).
+  final String raw;
+  const UploadRejected(this.message, {this.raw = ''});
   @override
   String toString() => message;
+}
+
+/// A failure's own words, with the site's answer under them when that answer says anything the
+/// words do not already say. When the answer repeats the message there is nothing to add, so the
+/// row stays one line.
+String withAnswer(String message, String raw) {
+  if (raw.isEmpty) return message;
+  final body = raw.replaceFirst(RegExp(r'^HTTP \d+:\s*'), '').trim();
+  /* an empty answer, a bare {} or the message itself inside a JSON wrapper says nothing the
+     message does not already say */
+  const saysNothing = {'', '{}', '[]', 'null', '""'};
+  if (saysNothing.contains(body) || message.contains(body) || body.contains(message)) {
+    return message;
+  }
+  return '$message\n\n$raw';
+}
+
+/// How much of an answer travels with a failure. Enough for a JSON error body or a host's error
+/// page, short enough to read in an upload row.
+const int rawAnswerLimit = 500;
+
+/// The site's answer, as one short line, for the failure text.
+///
+/// A failure that says only "HTTP 500" costs a whole round trip to diagnose: the body usually says
+/// which check refused the piece. The whole answer is never kept, only its first
+/// [rawAnswerLimit] characters, and only on the failure path.
+String rawAnswer(Map up, {int limit = rawAnswerLimit}) {
+  final code = up['statusCode'];
+  final body = up['body'];
+  String text;
+  if (body is Map || body is List) {
+    try {
+      text = jsonEncode(body);
+    } catch (_) {
+      text = body.toString();
+    }
+  } else if (body != null) {
+    text = body.toString();
+  } else {
+    text = (up['raw'] ?? up['message'] ?? '').toString();
+  }
+  text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (text.length > limit) text = '${text.substring(0, limit)}...';
+  final head = code == null ? '' : 'HTTP $code: ';
+  if (text.isEmpty) return code == null ? '' : 'HTTP $code';
+  return '$head$text';
 }
 
 /// Why a file could not be sent, in words the upload row can show.
@@ -31,7 +82,7 @@ class UploadRejected implements Exception {
 /// told nobody anything. Everything the app knows about the failure comes out here instead.
 String describeUploadError(Object? error) {
   if (error == null) return 'upload failed';
-  if (error is UploadRejected) return error.message;
+  if (error is UploadRejected) return withAnswer(error.message, error.raw);
   if (error is String) return error;
   if (error is UploadCancelled) return 'upload cancelled';
   if (error is TimeoutException) {
@@ -155,7 +206,7 @@ Future<String> uploadChunked({
                retried, and its own words go to the upload row */
             final callbackSaid = siteCallbackRefusal(up);
             if (callbackSaid.isNotEmpty) {
-              failure = UploadRejected(callbackSaid);
+              failure = UploadRejected(callbackSaid, raw: rawAnswer(up));
               break;
             }
             final source = _sourceOf(up);
@@ -169,9 +220,11 @@ Future<String> uploadChunked({
             final said = _said(up);
             if (code == 200) {
               failure = UploadRejected(
-                  said.isEmpty ? 'the site did not finish the file' : said);
+                  said.isEmpty ? 'the site did not finish the file' : said,
+                  raw: rawAnswer(up));
             } else {
-              failure = UploadRejected(said.isEmpty ? 'HTTP $code' : said);
+              failure = UploadRejected(said.isEmpty ? 'HTTP $code' : said,
+                  raw: rawAnswer(up));
               /* answered, not dropped: the site refused this piece in words, so a retry repeats it */
               if (code is int && code >= 400 && code < 500) break;
             }

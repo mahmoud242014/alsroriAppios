@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-import 'chunk_upload.dart' show UploadRejected, describeUploadError;
+import 'chunk_upload.dart' show UploadRejected, describeUploadError, rawAnswerLimit;
 import 'functions.dart' show sendAPIRequest;
 import 'upload_dedupe.dart' show sha256OfFile;
 
@@ -71,9 +71,15 @@ Future<void> putWholeFile(
       rethrow;
     }
     await pumping;
-    await response.stream.drain<void>();
+    /* the body is kept, not drained away: on a refusal it is the only thing that says which check
+       the storage turned down, and it travels with the failure */
+    final answer = await response.stream.bytesToString();
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw UploadRejected('the storage answered ${response.statusCode}');
+      final said = answer.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final cut =
+          said.length > rawAnswerLimit ? '${said.substring(0, rawAnswerLimit)}...' : said;
+      throw UploadRejected('the storage answered ${response.statusCode}',
+          raw: cut.isEmpty ? '' : 'HTTP ${response.statusCode}: $cut');
     }
   } finally {
     client.close();
