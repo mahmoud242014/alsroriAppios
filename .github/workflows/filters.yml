@@ -25,6 +25,10 @@ jobs:
           python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
           python3 tool/generate_brand_assets.py
       - run: flutter pub get
+      # a compile error in the proof test would cost a whole emulator run, so the files this work
+      # touched are analysed first
+      - name: Analyse what this work touched
+        run: flutter analyze lib/utilities/live_site.dart lib/utilities/call_filters.dart lib/utilities/call_filters_i420.dart lib/screens/feed/live_studio_screen.dart lib/utilities/live_engine.dart integration_test/live_publish_test.dart
       - name: The looks match the site's CSS, and the smooth looks are the composite
         run: flutter test test/call_filters_test.dart test/call_filters_i420_test.dart test/live_door_test.dart test/live_site_test.dart
 
