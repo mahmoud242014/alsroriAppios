@@ -55,3 +55,38 @@ task.
   single fact decides between the overlap and the hard cutover.
 - How many installs are on a build older than the change, if that is knowable at
   all, because that is who the hard cutover breaks.
+
+## The decision (recorded)
+
+**Leave the pair alone for now. The fix is removing the secret from the client, and it happens
+before the app is published.**
+
+The reasoning, so it can be held to:
+
+- Rotating buys nothing on its own. The secret is compiled into every APK, so anyone holding an
+  APK can read it whether or not it is also in the repository. Rotating while the app still ships
+  a secret just publishes a new secret.
+- Making the repository private does not help either: the public release links are how the app is
+  installed. Cutting those off to hide a key is the wrong trade.
+- So the only change that ends the exposure is the one where the app carries no secret at all, and
+  the window to do it cheaply is before launch, when there are no strangers' installs to break.
+
+### Pre-launch item: the client stops signing
+
+Before the app is published, the app signs nothing itself. It calls a small site endpoint that
+mints what the API needs for that one request, and no shared secret ships in any build.
+
+What has to exist on the site first:
+
+1. A route that authenticates the app by something that is not a shipped secret (the account's own
+   auth token, a short-lived token issued per session, or an app attestation), and answers with
+   whatever the API call needs.
+2. The stock API's signature check relaxed for that path only, so the minted call is the one the
+   API trusts, not the app's HMAC over a compiled-in secret.
+3. A stated lifetime for what it mints, so a leaked answer is worth nothing after minutes rather
+   than forever.
+
+Until that lands:
+
+- Nothing new in the app depends on the key pair.
+- No additional secret joins it in the repository.
