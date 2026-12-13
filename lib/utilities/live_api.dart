@@ -64,6 +64,20 @@ LiveVerdict liveVerdict(Map<String, dynamic> response) {
 
 bool liveOk(Map<String, dynamic> response) => liveVerdict(response).ok;
 
+/// A payload that is not the shape the route promises is a failure, never an empty list.
+///
+/// A wrong method matches no route at all, and the framework's not-found path answers with a page
+/// or a redirect: no JSON, no rails. Reading that as "no rooms" is the same lie as swallowing a
+/// refusal, arriving by a different door, so a payload missing every key the route promises throws
+/// instead. It carries no message of its own: the screen says its Arabic line, because the app has
+/// no business inventing the site's words.
+void _requireShape(Map<String, dynamic> data, List<String> keys) {
+  for (final k in keys) {
+    if (data.containsKey(k)) return;
+  }
+  throw const LiveRefused('shape');
+}
+
 /// The site's own refusal, kept as an exception so a screen can tell "nothing is live" apart
 /// from "the site said no". [message] is the site's own words, Arabic, and is what the screen
 /// shows when it has one.
@@ -372,8 +386,11 @@ class LiveCredentials {
 class LiveApi {
   LiveApi._();
 
-  static Future<LiveSections> sections() async =>
-      LiveSections.from(_checked(await liveGet('live/sections', const {})));
+  static Future<LiveSections> sections() async {
+    final data = _checked(await liveGet('live/sections', const {}));
+    _requireShape(data, const ['live_now', 'top', 'following', 'total']);
+    return LiveSections.from(data);
+  }
 
   static Future<(List<LiveRoom>, List<LiveCategory>)> rooms({
     String categoryId = '',
@@ -387,16 +404,20 @@ class LiveApi {
       'limit': '$limit',
       'offset': '$offset',
     }));
+    _requireShape(data, const ['rooms']);
     return (LiveRoom.list(data['rooms']), LiveCategory.list(data['categories']));
   }
 
   static Future<LiveRoomState> room(String postId,
-          {String lastCommentId = '', String lastGiftId = ''}) async =>
-      LiveRoomState.from(_checked(await liveGet('live/room', {
-        'post_id': postId,
-        if (lastCommentId.isNotEmpty) 'last_comment_id': lastCommentId,
-        if (lastGiftId.isNotEmpty) 'last_gift_id': lastGiftId,
-      })));
+      {String lastCommentId = '', String lastGiftId = ''}) async {
+    final data = _checked(await liveGet('live/room', {
+      'post_id': postId,
+      if (lastCommentId.isNotEmpty) 'last_comment_id': lastCommentId,
+      if (lastGiftId.isNotEmpty) 'last_gift_id': lastGiftId,
+    }));
+    _requireShape(data, const ['room']);
+    return LiveRoomState.from(data);
+  }
 
   static Future<LiveCredentials> start({
     required String title,

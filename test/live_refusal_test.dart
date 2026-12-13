@@ -43,7 +43,13 @@ void main() {
   });
 
   testWidgets('an empty answer that the site calls a success is the empty state', (tester) async {
-    liveGet = (path, query) async => ok(<String, dynamic>{});
+    liveGet = (path, query) async => ok(<String, dynamic>{
+          'live_now': <dynamic>[],
+          'top': <dynamic>[],
+          'following': <dynamic>[],
+          'categories': <dynamic>[],
+          'total': 0,
+        });
     await tester.pumpWidget(const MaterialApp(home: LiveHomeScreen()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -80,6 +86,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(joins, 2, reason: 'retry asks the site again instead of leaving the room dead');
+  });
+
+  testWidgets('a page where a live list was promised is a failure, not an empty list', (tester) async {
+    /* a wrong method matches no route, and the not-found path answers with a page: no rooms key,
+       nothing to read. That is not "nobody is live". */
+    liveGet = (path, query) async => ok(<String, dynamic>{'html': '<html>Not found</html>'});
+    await tester.pumpWidget(const MaterialApp(home: LiveHomeScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('live_empty')), findsNothing,
+        reason: 'a shape the app does not know is not an empty room list');
+    expect(find.byKey(const ValueKey('live_retry')), findsOneWidget);
   });
 
   testWidgets('a refusal that arrives as HTTP 500 still shows the site sentence', (tester) async {
