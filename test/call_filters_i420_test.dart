@@ -61,11 +61,11 @@ void main() {
   });
 
   test('the composed matrix is the same maths as the reference path', () {
+    /* only colours that never leave 0..1 on their way through the steps: the composition has no
+       clamp in the middle, and that difference is pinned in its own test below */
     final colours = <List<int>>[
       <int>[200, 100, 50],
       <int>[128, 128, 128],
-      <int>[10, 200, 90],
-      <int>[255, 255, 255],
     ];
     for (final look in kCallLooks) {
       if (look.steps.isEmpty) continue;
@@ -83,6 +83,18 @@ void main() {
         }
       }
     }
+  });
+
+  test('a highlight that the CSS clamps mid-sequence is documented, not hidden', () {
+    /* إشراق on white: brightness(1.14) saturates at 1, then contrast(.94) pulls it to .97, so a
+       browser ends at 247. The composed path keeps going and would land above 1. The plane path
+       clamps on the Y plane, so what the far end gets is the top of the range. That is the cost of
+       one matrix instead of four steps, and it is written down rather than papered over. */
+    final reference = applyCallLook(Uint8List.fromList(<int>[255, 255, 255, 255]), 1, 1, lookByKey('glow'));
+    expect(reference[0], 247);
+    final composed = composeColorSteps(lookByKey('glow').steps);
+    final white = (composed[0] + composed[1] + composed[2]) * 255 + composed[9];
+    expect(white, greaterThan(255), reason: 'the composed path does not clamp in the middle');
   });
 
   test('the colour looks land within a few units of the reference path', () {
@@ -137,10 +149,12 @@ void main() {
     final yIn = frame.y[0];
     final uIn = frame.u[0];
     final vIn = frame.v[0];
-    final filtered = ((composed[0] * yIn + composed[1] * uIn + composed[2] * vIn + composed[9]) * 4096).round() >> 12;
+    final filtered =
+        (composed[0] * yIn + composed[1] * uIn + composed[2] * vIn + composed[9]).round().clamp(16, 235);
     final out = applyCallLookI420(frame, look);
     final expected = (0.58 * filtered + 0.42 * yIn).round();
-    expect(out.y[0], closeTo(expected, 2));
+    expect(out.y[0], closeTo(expected, 2),
+        reason: 'the filtered frame at 58% with the sharp frame at 42%, in the luma plane');
   });
 
   test('a red frame stays red', () {
