@@ -77,15 +77,18 @@ void main() {
     expect(find.text('Attendees'), findsOneWidget);
   });
 
-  testWidgets('without attendees the site link stays, so the list is never pretended', (t) async {
+  testWidgets('no attendees field at all still draws natively and sends nobody to the site', (t) async {
     await open(t, base());
-    expect(find.byKey(const Key('space_event_attendees_native')), findsNothing);
-    expect(find.byKey(const Key('space_event_attendees')), findsOneWidget);
+    expect(find.byKey(const Key('space_event_attendees_native')), findsOneWidget);
+    expect(find.byKey(const Key('space_event_attendees_empty')), findsOneWidget);
+    expect(find.byKey(const Key('space_event_attendees')), findsNothing);
   });
 
-  testWidgets('an empty attendees list is treated as none, not as a native list', (t) async {
+  testWidgets('an empty attendees list says nobody is going, natively', (t) async {
     await open(t, base(attendees: const []));
-    expect(find.byKey(const Key('space_event_attendees_native')), findsNothing);
-    expect(find.byKey(const Key('space_event_attendees')), findsOneWidget);
+    expect(find.byKey(const Key('space_event_attendees_native')), findsOneWidget);
+    expect(find.byKey(const Key('space_event_attendees_empty')), findsOneWidget);
+    expect(find.text('Nobody is going yet.'), findsOneWidget);
+    expect(find.byKey(const Key('space_event_attendees')), findsNothing);
   });
 }

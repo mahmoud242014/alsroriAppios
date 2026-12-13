@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
-import '../../widgets/site_page_view.dart';
 import '../../widgets/post_engagement.dart';
 import '../../widgets/post_card.dart' show PostCard;
 import 'post_composer_screen.dart';
@@ -224,24 +223,19 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                    attendees list for the space, the site's own page stays one tap away rather than
                    pretending to have a list it does not have. */
                 if (widget.type == 'event') ...[
-                  if ((info['attendees'] as List?)?.isNotEmpty == true)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: _AttendeesRow(
-                        key: const Key('space_event_attendees_native'),
-                        people: (info['attendees'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList(),
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: TextButton.icon(
-                        key: const Key('space_event_attendees'),
-                        onPressed: () => openSitePage(context, 'events/${widget.id}', title: tr('Event on the site')),
-                        icon: const Icon(Icons.groups_outlined, size: 18),
-                        label: Text(tr('Attendees on the site')),
-                      ),
+                  /* The payload always carries attendees as an array, so this is drawn natively
+                     whether it has people in it or not: an event nobody has joined says so,
+                     and no version of this row sends anyone to the site. */
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _AttendeesRow(
+                      key: const Key('space_event_attendees_native'),
+                      people: ((info['attendees'] as List?) ?? const [])
+                          .whereType<Map>()
+                          .map((e) => Map<String, dynamic>.from(e))
+                          .toList(),
                     ),
+                  ),
                 ],
                 if ((info['description'] ?? '').toString().isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
@@ -295,6 +289,13 @@ class _AttendeesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (people.isEmpty) {
+      return Row(key: const Key('space_event_attendees_empty'), children: [
+        const Icon(Icons.groups_outlined, size: 18, color: Colors.grey),
+        const SizedBox(width: 6),
+        Text(tr('Nobody is going yet.'), style: const TextStyle(color: Colors.grey)),
+      ]);
+    }
     final shown = people.take(6).toList();
     return InkWell(
       onTap: () => showModalBottomSheet<void>(

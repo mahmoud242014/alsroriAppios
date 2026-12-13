@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../utilities/functions.dart';
-import '../../widgets/in_app_link.dart';
+import '../../utilities/post_pattern.dart' show postPatternImageUrl;
 import '../../widgets/post_engagement.dart' show decodeHtml;
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
@@ -185,9 +185,14 @@ class MovieScreen extends StatelessWidget {
               Text(tr('This movie is paid. Buying it is not available in the app yet.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
             ]));
           } else if (type == 'uploaded' || type == 'link') {
-            player = _NetworkPlayer(url: src);
+            /* uploaded carries a path on the site, link carries a whole URL: both are one video
+               file, and both play in the app's own player. */
+            player = _NetworkPlayer(url: type == 'uploaded' ? _uploadUrl(src) : src);
+          } else if (type == 'youtube' || type == 'vimeo') {
+            player = HostedVideoNotice(provider: type, videoId: src);
           } else {
-            player = _Box(child: FilledButton.icon(onPressed: () => openInApp(context, src), icon: const Icon(Icons.play_arrow), label: Text(tr('Watch'))));
+            /* the site stores an embed it could not identify; nothing here can play it */
+            player = HostedVideoNotice(provider: '', videoId: src);
           }
           return ListView(children: [
             player,
@@ -222,6 +227,42 @@ class _Box extends StatelessWidget {
   Widget build(BuildContext context) => AspectRatio(aspectRatio: 16 / 9, child: Container(color: Colors.black, alignment: Alignment.center, padding: const EdgeInsets.all(16), child: child));
 }
 
+/// A movie's uploaded source is a path in the site's uploads folder, the same shape a post's
+/// image has, so it resolves with the same helper.
+String _uploadUrl(String path) => postPatternImageUrl(path);
+
+/// A movie the site stores as a provider id rather than a file. The app has no native player for
+/// these yet, and it does not open a page of the site instead: it says what it is and stops.
+class HostedVideoNotice extends StatelessWidget {
+  final String provider; // youtube | vimeo | '' when the site could not tell
+  final String videoId;
+  const HostedVideoNotice({super.key, required this.provider, required this.videoId});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = switch (provider) {
+      'youtube' => 'YouTube',
+      'vimeo' => 'Vimeo',
+      _ => tr('another video site'),
+    };
+    return _Box(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.ondemand_video_outlined, size: 36, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(height: 10),
+        Text(
+          provider.isEmpty
+              ? tr('This video is hosted on another site and cannot be played in the app yet.')
+              : '${tr('This video is hosted on')} $name ${tr('and cannot be played in the app yet.')}',
+          key: const ValueKey('media-hosted-notice'),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ]),
+    );
+  }
+}
+
 class _NetworkPlayer extends StatefulWidget {
   final String url;
   const _NetworkPlayer({required this.url});
@@ -233,6 +274,8 @@ class _NetworkPlayerState extends State<_NetworkPlayer> {
   VideoPlayerController? _vc;
   ChewieController? _cc;
   bool _err = false;
+  bool _busy = false;
+  int _attempts = 0;
 
   @override
   void initState() {
@@ -241,20 +284,28 @@ class _NetworkPlayerState extends State<_NetworkPlayer> {
   }
 
   Future<void> _init() async {
+    if (_busy) return;
+    _busy = true;
+    _attempts++;
+    if (mounted) setState(() => _err = false);
+    _cc?.dispose();
+    _cc = null;
+    await _vc?.dispose();
+    _vc = null;
     try {
       final u = videoUri(widget.url);
       if (u == null) {
         _err = true;
-        if (mounted) setState(() {});
-        return;
+      } else {
+        final vc = VideoPlayerController.networkUrl(u);
+        await vc.initialize();
+        _vc = vc;
+        _cc = ChewieController(videoPlayerController: vc, autoPlay: false, aspectRatio: vc.value.aspectRatio);
       }
-      final vc = VideoPlayerController.networkUrl(u);
-      await vc.initialize();
-      _vc = vc;
-      _cc = ChewieController(videoPlayerController: vc, autoPlay: false, aspectRatio: vc.value.aspectRatio);
     } catch (_) {
       _err = true;
     }
+    _busy = false;
     if (mounted) setState(() {});
   }
 
@@ -268,9 +319,47 @@ class _NetworkPlayerState extends State<_NetworkPlayer> {
   @override
   Widget build(BuildContext context) {
     if (_err) {
-      return _Box(child: FilledButton.icon(onPressed: () => openInApp(context, widget.url), icon: const Icon(Icons.open_in_new), label: Text(tr('Watch'))));
+      /* A member is already trying to watch something: the answer is another go at the same
+         stream, natively, not a page of the site. */
+      return MediaUnavailable(attempts: _attempts, onRetry: _busy ? null : _init);
     }
     if (_cc == null) return const _Box(child: CircularProgressIndicator());
     return AspectRatio(aspectRatio: _vc!.value.aspectRatio, child: Chewie(controller: _cc!));
+  }
+}
+
+/// The player could not open the stream. Says so, offers another attempt, and after a second
+/// failure stops pretending a third will be different.
+class MediaUnavailable extends StatelessWidget {
+  final int attempts;
+  final VoidCallback? onRetry;
+  const MediaUnavailable({super.key, required this.attempts, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _Box(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.videocam_off_outlined, size: 36, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(height: 10),
+        Text(tr('This video could not be played.'),
+            key: const ValueKey('media-unavailable'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          key: const ValueKey('media-retry'),
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: Text(tr('Try again')),
+        ),
+        if (attempts > 1) ...[
+          const SizedBox(height: 10),
+          Text(tr('It failed again. The file may have moved on the site.'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+        ],
+      ]),
+    );
   }
 }
