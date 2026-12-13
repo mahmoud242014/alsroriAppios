@@ -27,6 +27,12 @@ jobs:
           flutter-version: 3.35.7
           channel: stable
           cache: true
+      # launch_background.xml points at @drawable/launch_logo, which is generated from the site
+      # logo and not committed, so the resource step fails without this. Same step as build.yml.
+      - name: Generate brand assets (icons, launch images, logo) from the site logo
+        run: |
+          python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
+          python3 tool/generate_brand_assets.py
       - run: flutter pub get
       # the emulator needs KVM, and a runner does not hand it out by default
       - name: Enable KVM
