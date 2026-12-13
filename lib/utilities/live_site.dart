@@ -93,6 +93,61 @@ Future<String> liveNonce({bool refresh = false}) async {
 /// For tests: forget the cached nonce between cases.
 void resetLiveNonceForTest() => _nonce = '';
 
+/// What the site answers when a host starts a room: the channel to publish into and the token for
+/// it. The app mints its own room instead of being handed one, which is how a real host goes live.
+class LiveStart {
+  const LiveStart({
+    required this.postId,
+    required this.channel,
+    required this.uid,
+    required this.token,
+    required this.appId,
+    required this.title,
+    required this.ready,
+    required this.reused,
+  });
+
+  final String postId;
+  final String channel;
+  final String uid;
+  final String token;
+  final String appId;
+  final String title;
+  final bool ready;
+  final bool reused;
+
+  bool get isUsable => postId.isNotEmpty && channel.isNotEmpty && appId.isNotEmpty && token.isNotEmpty;
+
+  static LiveStart? from(LiveSiteAnswer answer) {
+    if (!answer.ok) return null;
+    final d = answer.data;
+    final start = LiveStart(
+      postId: d['post_id']?.toString() ?? '',
+      channel: d['channel']?.toString() ?? '',
+      uid: d['uid']?.toString() ?? '',
+      token: d['token']?.toString() ?? '',
+      appId: d['app_id']?.toString() ?? '',
+      title: d['title']?.toString() ?? '',
+      ready: d['ready'] == true || d['ready'] == 1,
+      reused: d['reused'] == true || d['reused'] == 1,
+    );
+    return start.isUsable ? start : null;
+  }
+}
+
+/// Starts a room as the signed-in host. The room is real from here: it exists on the site, and the
+/// channel and token below are what the studio publishes into.
+Future<LiveStart?> liveStart({required String title, bool closed = false}) async {
+  final nonce = await liveNonce();
+  final answer = await liveSiteSend(
+    'live?do=start',
+    method: 'POST',
+    form: <String, String>{'title': title, if (closed) 'privacy_closed': '1'},
+    headers: <String, String>{if (nonce.isNotEmpty) 'X-Alrlive-Nonce': nonce},
+  );
+  return LiveStart.from(answer);
+}
+
 /// Tells the site the host is publishing. This is the call whose absence made a real publish
 /// invisible: without it the room never becomes ready and never appears anywhere.
 Future<bool> liveReady(String postId) async {

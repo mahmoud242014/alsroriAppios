@@ -8,20 +8,25 @@ on:
   workflow_dispatch:
     inputs:
       channel:
+        required: false
+        default: ''
         description: The channel the site minted the token for
-        required: true
       app_id:
+        required: false
+        default: ''
         description: The Agora app id for that channel
-        required: true
       uid:
+        required: false
+        default: ''
         description: The uid the token was minted for
-        required: true
       post_id:
+        required: false
+        default: ''
         description: The room's post id
-        required: true
       token:
+        required: false
+        default: ''
         description: The token itself, short lived
-        required: true
       audience_uid:
         description: A second uid, audience role, when the site mints one
         required: false
