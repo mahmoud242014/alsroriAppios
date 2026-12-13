@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
 import '../../widgets/family_badge.dart' show VerifiedMarks;
+import 'live_studio_screen.dart';
+import 'live_watch_screen.dart';
 
 /// The Live tab: the site's three rails, its category chips and its rooms, as cards.
 ///
@@ -230,5 +232,33 @@ class LiveCard extends StatelessWidget {
         ]),
       ),
     );
+  }
+}
+
+/// The Live tab as it is reached from the app: the rails, a card that opens the room natively, and
+/// the way to go live from the app.
+class LiveTabPage extends StatelessWidget {
+  const LiveTabPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(children: [
+      LiveTab(
+        onOpenRoom: (room) => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => LiveWatchScreen(postId: room.postId))),
+      ),
+      Positioned(
+        right: 16,
+        bottom: 16,
+        child: FloatingActionButton.extended(
+          key: const ValueKey('live_go_live'),
+          heroTag: 'live_go_live',
+          onPressed: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const LiveStudioScreen())),
+          icon: const Icon(Icons.videocam),
+          label: Text(tr('Go live')),
+        ),
+      ),
+    ]);
   }
 }

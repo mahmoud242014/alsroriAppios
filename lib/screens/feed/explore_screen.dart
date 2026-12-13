@@ -20,11 +20,13 @@ import 'product_write_screen.dart';
 import 'forums_screen.dart';
 import 'merits_screen.dart';
 import 'media_library_screen.dart';
+import 'live_tab.dart';
 
 /// Read-only browsing of the site's content types that live in the newsfeed
 /// API (`feed/posts?filter=`): blogs, market, jobs, courses, funding, offers
 /// and polls. Job apply and course enroll are in the app; buying, donating and claiming are NOT.
 const _tabs = <List<String>>[
+  ['live', 'Live'],
   ['article', 'Blogs'],
   ['product', 'Market'],
   ['job', 'Jobs'],
@@ -63,7 +65,20 @@ class ExploreScreen extends StatelessWidget {
           title: Text(tr('Explore')),
           bottom: TabBar(isScrollable: true, tabs: [for (final t in _tabs) Tab(text: tr(t[1]))]),
         ),
-        body: TabBarView(children: [for (final t in _tabs) t[0] == 'wallet' ? const WalletTab() : t[0] == 'merits' ? const MeritsTab() : t[0] == 'forums' ? const ForumsTab() : t[0] == 'movies' ? const MoviesTab() : _ExploreList(filter: t[0])]),
+        body: TabBarView(children: [
+            for (final t in _tabs)
+              t[0] == 'live'
+                  ? const LiveTabPage()
+                  : t[0] == 'wallet'
+                      ? const WalletTab()
+                      : t[0] == 'merits'
+                          ? const MeritsTab()
+                          : t[0] == 'forums'
+                              ? const ForumsTab()
+                              : t[0] == 'movies'
+                                  ? const MoviesTab()
+                                  : _ExploreList(filter: t[0])
+          ]),
       ),
     );
   }

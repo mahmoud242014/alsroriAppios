@@ -20,6 +20,10 @@ class LiveHostScreen extends StatefulWidget {
   /// Where the room screen opens once the host is live. Given the post id.
   final void Function(String postId)? onLive;
 
+  /// The channel, token and uid the site answered with, so the media engine can join the room it
+  /// just created. Called once the live exists, before [onLive].
+  final void Function(LiveCredentials credentials)? onStarted;
+
   /// The camera's own width divided by its height, as the media surface reports it. The preview is
   /// shaped to it and letterboxed inside its box, never stretched or cropped to a fixed frame.
   final double? streamAspect;
@@ -29,6 +33,7 @@ class LiveHostScreen extends StatefulWidget {
     this.previewBuilder,
     this.coverCapture,
     this.onLive,
+    this.onStarted,
     this.streamAspect,
   });
 
@@ -107,6 +112,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
       _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _elapsed += const Duration(seconds: 1));
       });
+      widget.onStarted?.call(c);
       if (_postId.isNotEmpty) widget.onLive?.call(_postId);
     } catch (_) {
       if (!mounted) return;

@@ -1,0 +1,282 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'live_api.dart';
+
+/// What the live screens need from a real-time engine, and nothing else.
+///
+/// The rooms were built against this shape before any engine existed, and the Agora implementation
+/// below is the only place the SDK is named. Tests use [FakeLiveEngine], so a room or a studio can
+/// be checked without a device, a network or a token.
+abstract class LiveEngine {
+  /// Joins the room's channel as its broadcaster (the host) or as a viewer.
+  Future<void> join({required LiveCredentials credentials, required bool host});
+
+  Future<void> leave();
+  Future<void> setMuted(bool muted);
+  Future<void> setCameraEnabled(bool on);
+  Future<void> switchCamera();
+
+  /// The room's picture: the host's stream, once they are in the channel.
+  Widget? remoteView({Key? key});
+
+  /// The host's own camera. Null for a viewer.
+  Widget? localView({Key? key});
+
+  ValueListenable<bool> get remotePresent;
+
+  /// The picture's own width over its height, so the room can be shaped to it.
+  ValueListenable<double?> get streamAspect;
+
+  /// The current preview frame as base64 JPEG, or empty when it cannot be taken.
+  Future<String> captureCover();
+
+  Future<void> dispose();
+}
+
+/// Builds the engine. A test swaps this for one that returns [FakeLiveEngine].
+Future<LiveEngine> Function() createLiveEngine = () async => AgoraLiveEngine();
+
+/// Agora, live-broadcasting profile: one host publishes, everyone else subscribes.
+class AgoraLiveEngine implements LiveEngine {
+  RtcEngine? _engine;
+  int _remoteUid = 0;
+  int _localUid = 0;
+  final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
+  final ValueNotifier<double?> _aspect = ValueNotifier<double?>(null);
+  bool _host = false;
+  String _channel = '';
+  Completer<String>? _snapshot;
+
+  @override
+  ValueListenable<bool> get remotePresent => _remote;
+
+  @override
+  ValueListenable<double?> get streamAspect => _aspect;
+
+  Future<RtcEngine> _init(String appId) async {
+    final existing = _engine;
+    if (existing != null) return existing;
+    final engine = createAgoraRtcEngine();
+    _engine = engine;
+    await engine.initialize(RtcEngineContext(appId: appId));
+    engine.registerEventHandler(RtcEngineEventHandler(
+      onUserJoined: (connection, uid, elapsed) {
+        /* in a live room the only other publisher is the host */
+        if (uid == _localUid) return;
+        debugPrint('live: remote uid=$uid joined room=$_channel');
+        _remoteUid = uid;
+        _remote.value = true;
+      },
+      onUserOffline: (connection, uid, reason) {
+        if (uid == _remoteUid) {
+          _remoteUid = 0;
+          _remote.value = false;
+        }
+      },
+      onVideoSizeChanged: (connection, sourceType, uid, width, height, rotation) {
+        if (width > 0 && height > 0) _aspect.value = width / height;
+      },
+      onError: (err, msg) => debugPrint('live: agora error $err ($msg) room=$_channel'),
+      /* a cover is taken with takeSnapshot, which answers here rather than returning a path */
+      onSnapshotTaken: (connection, uid, filePath, width, height, errCode) {
+        final waiting = _snapshot;
+        if (waiting == null || waiting.isCompleted) return;
+        if (errCode != 0 || filePath.isEmpty) {
+          waiting.complete('');
+          return;
+        }
+        File(filePath).readAsBytes().then((b) {
+          waiting.complete(b.isEmpty ? '' : LiveApi.coverFromJpegBytes(b));
+        }).catchError((Object _) {
+          waiting.complete('');
+        });
+      },
+    ));
+    await engine.setChannelProfile(ChannelProfileType.channelProfileLiveBroadcasting);
+    return engine;
+  }
+
+  @override
+  Future<void> join({required LiveCredentials credentials, required bool host}) async {
+    if (!credentials.isUsable) throw StateError('live room without a channel or an app id');
+    _host = host;
+    _channel = credentials.channel;
+    final engine = await _init(credentials.appId);
+    await engine.setClientRole(
+        role: host ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience);
+    if (host) {
+      await engine.enableVideo();
+      await engine.startPreview();
+    }
+    final joined = Completer<void>();
+    ErrorCodeType? firstError;
+    engine.registerEventHandler(RtcEngineEventHandler(
+      onJoinChannelSuccess: (connection, elapsed) {
+        _localUid = connection.localUid ?? _localUid;
+        debugPrint('live: joined room=$_channel uid=$_localUid in ${elapsed}ms');
+        if (!joined.isCompleted) joined.complete();
+      },
+      onError: (err, msg) {
+        if (!joined.isCompleted) {
+          firstError = err;
+          joined.complete();
+        }
+      },
+    ));
+    await engine.joinChannel(
+      token: credentials.token,
+      channelId: credentials.channel,
+      uid: int.tryParse(credentials.uid) ?? 0,
+      options: ChannelMediaOptions(
+        channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+        clientRoleType:
+            host ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience,
+        publishCameraTrack: host,
+        publishMicrophoneTrack: host,
+        autoSubscribeAudio: true,
+        autoSubscribeVideo: true,
+      ),
+    );
+    await joined.future.timeout(
+      const Duration(seconds: 12),
+      onTimeout: () => throw StateError('the live did not join within 12 seconds'),
+    );
+    if (firstError != null) throw StateError('agora refused the join: $firstError');
+  }
+
+  @override
+  Future<void> leave() async {
+    try {
+      await _engine?.leaveChannel();
+    } catch (_) {/* leaving a channel we never joined is not worth showing */}
+    _remoteUid = 0;
+    _remote.value = false;
+    _aspect.value = null;
+  }
+
+  @override
+  Future<void> setMuted(bool muted) async => _engine?.muteLocalAudioStream(muted);
+
+  @override
+  Future<void> setCameraEnabled(bool on) async => _engine?.muteLocalVideoStream(!on);
+
+  @override
+  Future<void> switchCamera() async => _engine?.switchCamera();
+
+  @override
+  Widget? remoteView({Key? key}) {
+    if (_engine == null || _remoteUid == 0) return null;
+    return AgoraVideoView(
+      key: key,
+      controller: VideoViewController.remote(
+        rtcEngine: _engine!,
+        canvas: VideoCanvas(uid: _remoteUid),
+        connection: RtcConnection(channelId: _channel, localUid: _localUid),
+        useAndroidSurfaceView: true,
+      ),
+    );
+  }
+
+  @override
+  Widget? localView({Key? key}) {
+    if (_engine == null || !_host) return null;
+    return AgoraVideoView(
+      key: key,
+      controller: VideoViewController(rtcEngine: _engine!, canvas: const VideoCanvas(uid: 0)),
+    );
+  }
+
+  @override
+  Future<String> captureCover() async {
+    final engine = _engine;
+    if (engine == null) return '';
+    final path =
+        '${Directory.systemTemp.path}/alr_live_cover_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final waiting = Completer<String>();
+    _snapshot = waiting;
+    try {
+      await engine.takeSnapshot(uid: 0, filePath: path);
+      /* the callback can take a frame or two; no answer is no cover, never a stuck studio */
+      return await waiting.future.timeout(const Duration(seconds: 4), onTimeout: () => '');
+    } catch (_) {
+      /* no cover is better than a wrong one: the site starts the live without it */
+      return '';
+    } finally {
+      _snapshot = null;
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    final e = _engine;
+    _engine = null;
+    try {
+      await e?.leaveChannel();
+      await e?.release();
+    } catch (_) {/* a released engine throwing on the way out changes nothing */}
+    _remote.dispose();
+    _aspect.dispose();
+  }
+}
+
+/// A stand-in engine for tests: it records what it was asked to do and never touches a network.
+class FakeLiveEngine implements LiveEngine {
+  final List<String> calls = [];
+  final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
+  final ValueNotifier<double?> _aspect = ValueNotifier<double?>(null);
+  bool host = false;
+  String channel = '';
+  bool joined = false;
+
+  @override
+  ValueListenable<bool> get remotePresent => _remote;
+
+  @override
+  ValueListenable<double?> get streamAspect => _aspect;
+
+  void arrive({double? aspect}) {
+    _remote.value = true;
+    if (aspect != null) _aspect.value = aspect;
+  }
+
+  @override
+  Future<void> join({required LiveCredentials credentials, required bool host}) async {
+    this.host = host;
+    channel = credentials.channel;
+    joined = true;
+    calls.add('join:${host ? 'host' : 'viewer'}:${credentials.channel}');
+  }
+
+  @override
+  Future<void> leave() async => calls.add('leave');
+
+  @override
+  Future<void> setMuted(bool muted) async => calls.add('muted:$muted');
+
+  @override
+  Future<void> setCameraEnabled(bool on) async => calls.add('camera:$on');
+
+  @override
+  Future<void> switchCamera() async => calls.add('flip');
+
+  @override
+  Widget? remoteView({Key? key}) => _remote.value ? const SizedBox(key: Key('fake-live-remote')) : null;
+
+  @override
+  Widget? localView({Key? key}) => host ? const SizedBox(key: Key('fake-live-local')) : null;
+
+  @override
+  Future<String> captureCover() async => 'Y292ZXI=';
+
+  @override
+  Future<void> dispose() async {
+    calls.add('dispose');
+    _remote.dispose();
+    _aspect.dispose();
+  }
+}
