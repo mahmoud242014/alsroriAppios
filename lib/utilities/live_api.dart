@@ -372,16 +372,8 @@ class LiveCredentials {
 class LiveApi {
   LiveApi._();
 
-  /// The three rails, the categories and the total.
-  ///
-  /// The site's own page reads this state with POST; the app asks with GET first and takes the same
-  /// question to POST only when the GET is refused, because a route that refuses the method answers
-  /// exactly like a route that refuses the person.
-  static Future<LiveSections> sections() async {
-    final first = await liveGet('live/sections', const {});
-    if (liveVerdict(first).ok) return LiveSections.from(liveData(first));
-    return LiveSections.from(_checked(await livePost('live/sections', const <String, dynamic>{})));
-  }
+  static Future<LiveSections> sections() async =>
+      LiveSections.from(_checked(await liveGet('live/sections', const {})));
 
   static Future<(List<LiveRoom>, List<LiveCategory>)> rooms({
     String categoryId = '',
@@ -398,21 +390,13 @@ class LiveApi {
     return (LiveRoom.list(data['rooms']), LiveCategory.list(data['categories']));
   }
 
-  /// One room's state: the door, the members, the comments and the gifts.
-  ///
-  /// Same fallback as [sections]: GET first, then the POST the site's own page uses, and only then
-  /// the site's words for the refusal.
   static Future<LiveRoomState> room(String postId,
-      {String lastCommentId = '', String lastGiftId = ''}) async {
-    final query = <String, String>{
-      'post_id': postId,
-      if (lastCommentId.isNotEmpty) 'last_comment_id': lastCommentId,
-      if (lastGiftId.isNotEmpty) 'last_gift_id': lastGiftId,
-    };
-    final first = await liveGet('live/room', query);
-    if (liveVerdict(first).ok) return LiveRoomState.from(liveData(first));
-    return LiveRoomState.from(_checked(await livePost('live/room', query)));
-  }
+          {String lastCommentId = '', String lastGiftId = ''}) async =>
+      LiveRoomState.from(_checked(await liveGet('live/room', {
+        'post_id': postId,
+        if (lastCommentId.isNotEmpty) 'last_comment_id': lastCommentId,
+        if (lastGiftId.isNotEmpty) 'last_gift_id': lastGiftId,
+      })));
 
   static Future<LiveCredentials> start({
     required String title,
