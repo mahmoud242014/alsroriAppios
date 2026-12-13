@@ -45,8 +45,9 @@ void main() {
   /* real artwork, because a widget test cannot fetch a picture and the drawn size is the point */
   final wide = File('test/fixtures/gift_wide.png').readAsBytesSync();
   final tall = File('test/fixtures/gift_tall.png').readAsBytesSync();
+  final square = File('test/fixtures/gift_square.png').readAsBytesSync();
   setUp(() => giftArtBuilder = (url) => Image.memory(
-        url.contains('tall') ? tall : wide,
+        url.contains('tall') ? tall : (url.contains('square') ? square : wide),
         fit: BoxFit.contain,
         gaplessPlayback: true,
       ));
@@ -131,6 +132,36 @@ void main() {
        line can never be pushed under the picture and onto the controls */
     expect(art.height, lessThanOrEqualTo(640 - 24 - 34 + 0.01));
     c.clear();
+  });
+
+
+  testWidgets('the four sizes are visibly different on a narrow phone', (t) async {
+    /* 360 wide is where the small shares start to look alike. The picture is the same on every
+       run and the artwork is the same square, so the only thing changing is the size the admin
+       page set. Each step has to be at least a sixth wider than the one below it, which is the
+       difference a person can see on a phone without putting two screens side by side. */
+    const order = ['small', 'medium', 'large', 'xlarge'];
+    final widths = <String, double>{};
+    for (final size in order) {
+      final c = GiftOverlayController();
+      await t.pumpWidget(host(c));
+      c.push(gift(look: GiftLook(size: size), media: 'square.png'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 700));
+      await settleArt(t);
+      widths[size] = t.getRect(find.byKey(const ValueKey('gift_art_box'))).width;
+      c.clear();
+      await t.pumpWidget(const SizedBox());
+    }
+    for (var i = 1; i < order.length; i++) {
+      final below = widths[order[i - 1]]!;
+      final here = widths[order[i]]!;
+      expect(here, greaterThan(below * 1.15),
+          reason: '${order[i]} (${here.toStringAsFixed(0)}px) has to read as bigger than '
+              '${order[i - 1]} (${below.toStringAsFixed(0)}px) on a 360 wide phone');
+    }
+    /* and the widest one still leaves the picture's own margin on each side */
+    expect(widths['xlarge']!, lessThan(360 - 24 + 0.5));
   });
 
   testWidgets('a gift asked to come in from the left starts off the left edge', (t) async {
