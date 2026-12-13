@@ -91,7 +91,7 @@ class WalletOverview extends StatelessWidget {
       if (playBillingAvailable())
         ListTile(
           key: const Key('svc_play_topup'),
-          leading: const Icon(Icons.play_circle_outline),
+          leading: const Icon(Icons.add_card),
           title: Text(tr('Buy wallet balance')),
           subtitle: Text(tr('Through Google Play')),
           trailing: const Icon(Icons.chevron_right),
@@ -106,64 +106,53 @@ class WalletOverview extends StatelessWidget {
           ),
         ),
       /* compiled out of the Android build: Play Billing is the only way balance is bought there,
-         and the bank route must leave no screen, route or wording behind */
-      if (kBankTopupEnabled)
+         and the bank route must leave no screen, route or wording behind.
+
+         A service is drawn only when it can act. A row that exists to say it does nothing in the app
+         is a dead end in his own language on his own screen, so when the site closes a capability
+         the row is absent, not apologetic, and comes back when the capability does. */
+      if (kBankTopupEnabled && siteBank && !capBlocked('topup_bank'))
         ListTile(
           key: const Key('svc_recharge'),
           leading: const Icon(Icons.add_circle_outline),
           title: Text(tr('Recharge Wallet')),
-          subtitle: Text(!siteBank
-              ? tr('Wallet recharge is not available on Alsrori right now.')
-              : capBlocked('topup_bank')
-                  ? tr('Temporarily unavailable in the app.')
-                  : tr('Deposit by bank transfer with a receipt')),
-          trailing: !siteBank || capBlocked('topup_bank')
-              ? null
-              : const Icon(Icons.chevron_right),
-          onTap: !siteBank || capBlocked('topup_bank')
-              ? null
-              : () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => RechargeBankScreen(
-                      recharge: data['recharge'] is Map
-                          ? data['recharge'] as Map
-                          : const {},
-                      balanceLabel: _s(data['balance_formatted'])))),
+          subtitle: Text(tr('Deposit by bank transfer with a receipt')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => RechargeBankScreen(
+                  recharge: data['recharge'] is Map
+                      ? data['recharge'] as Map
+                      : const {},
+                  balanceLabel: _s(data['balance_formatted'])))),
         ),
-      if (_on(wd['enabled']))
+      if (_on(wd['enabled']) && !capBlocked('withdraw'))
         ListTile(
           key: const Key('svc_withdraw'),
           leading: const Icon(Icons.payments_outlined),
           title: Text(tr('Withdraw Funds')),
-          subtitle: Text(capBlocked('withdraw')
-              ? tr('Temporarily unavailable in the app.')
-              : tr('Request a payout')),
-          trailing:
-              capBlocked('withdraw') ? null : const Icon(Icons.chevron_right),
-          onTap: capBlocked('withdraw')
-              ? null
-              : () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => WithdrawScreen(
-                      points: false,
-                      withdraw: wd,
-                      available: data['balance'] is num
-                          ? (data['balance'] as num).toDouble()
-                          : 0,
-                      moneyLabel: _s(data['balance_formatted'])))),
+          subtitle: Text(tr('Request a payout')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => WithdrawScreen(
+                  points: false,
+                  withdraw: wd,
+                  available: data['balance'] is num
+                      ? (data['balance'] as num).toDouble()
+                      : 0,
+                  moneyLabel: _s(data['balance_formatted'])))),
         ),
-      if (pinSet)
+      /* a request already waiting for review is worth showing even though it cannot be tapped:
+         it is a status, not an apology. A closed capability draws nothing. */
+      if (pinSet && (pending || !capBlocked('pin_reset')))
         ListTile(
           key: const Key('svc_pin_reset'),
           leading: const Icon(Icons.lock_reset),
           title: Text(tr('Forgot your wallet PIN?')),
           subtitle: Text(pending
               ? tr('A PIN reset request is waiting for review.')
-              : (capBlocked('pin_reset')
-                  ? tr('Temporarily unavailable in the app.')
-                  : tr('Send a request with your ID'))),
-          trailing: capBlocked('pin_reset') || pending
-              ? null
-              : const Icon(Icons.chevron_right),
-          onTap: capBlocked('pin_reset') || pending
+              : tr('Send a request with your ID')),
+          trailing: pending ? null : const Icon(Icons.chevron_right),
+          onTap: pending
               ? null
               : () => Navigator.of(context)
                   .push(MaterialPageRoute(

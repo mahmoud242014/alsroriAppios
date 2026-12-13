@@ -274,7 +274,7 @@ void main() {
   });
 
   testWidgets(
-      'overview: tiles are inert and say unavailable while flags are not true; open screens when true',
+      'overview: a service the site has closed is absent, not apologetic; open screens when true',
       (t) async {
     final data = <String, dynamic>{
       'balance': 20.5,
@@ -289,10 +289,11 @@ void main() {
         t,
         Scaffold(
             body: SingleChildScrollView(child: WalletOverview(data: data))));
-    expect(find.text('Temporarily unavailable in the app.'), findsNWidgets(3));
-    await t.tap(find.byKey(const Key('svc_recharge')));
-    await t.pumpAndSettle();
-    expect(find.byType(RechargeBankScreen), findsNothing);
+    /* a row that exists only to say it does nothing in the app is a dead end on his own screen */
+    expect(find.byKey(const Key('svc_recharge')), findsNothing);
+    expect(find.byKey(const Key('svc_withdraw')), findsNothing);
+    expect(find.byKey(const Key('svc_pin_reset')), findsNothing);
+    expect(find.text('Temporarily unavailable in the app.'), findsNothing);
     setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': true});
     await pump(
         t,
@@ -303,7 +304,7 @@ void main() {
   });
 
   testWidgets(
-      'overview: site bank-transfer switch off (live today) or missing keeps recharge inert and says not available, even when the app flag is true',
+      'overview: site bank-transfer switch off or missing draws no recharge row, even when the app flag is true',
       (t) async {
     setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': true});
     for (final rc in [
@@ -322,12 +323,10 @@ void main() {
           t,
           Scaffold(
               body: SingleChildScrollView(child: WalletOverview(data: data))));
-      expect(
-          find.text('Wallet recharge is not available on Alsrori right now.'),
-          findsOneWidget);
-      await t.tap(find.byKey(const Key('svc_recharge')));
-      await t.pumpAndSettle();
-      expect(find.byType(RechargeBankScreen), findsNothing);
+      expect(find.byKey(const Key('svc_recharge')), findsNothing,
+          reason: 'the site has no bank route to offer, so there is no row');
+      expect(find.text('Wallet recharge is not available on Alsrori right now.'),
+          findsNothing);
     }
   });
 
@@ -348,13 +347,13 @@ void main() {
     for (final bad in [false, null, 'true', 1]) {
       setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': bad});
       await show(data());
-      await t.tap(find.byKey(const Key('svc_pin_reset')));
-      await t.pumpAndSettle();
-      expect(find.byType(PinResetRequestScreen), findsNothing,
-          reason: 'flag $bad keeps it closed');
+      expect(find.byKey(const Key('svc_pin_reset')), findsNothing,
+          reason: 'flag $bad keeps it closed, and a closed row is not drawn');
     }
     setWalletCaps({'topup_bank': true, 'withdraw': true, 'pin_reset': true});
     await show(data(pending: true));
+    expect(find.byKey(const Key('svc_pin_reset')), findsOneWidget,
+        reason: 'a request already waiting is a status worth showing');
     await t.tap(find.byKey(const Key('svc_pin_reset')));
     await t.pumpAndSettle();
     expect(find.byType(PinResetRequestScreen), findsNothing,

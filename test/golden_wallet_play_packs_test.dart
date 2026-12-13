@@ -33,7 +33,9 @@ class _Product {
 
 class _Gateway implements BillingGateway {
   final List<Object> products;
+  final _events = StreamController<BillingPurchase>.broadcast();
   _Gateway(this.products);
+  void emit(BillingPurchase p) => _events.add(p);
   @override
   Future<bool> isAvailable() async => true;
   @override
@@ -52,7 +54,7 @@ class _Gateway implements BillingGateway {
   @override
   Future<void> restore() async {}
   @override
-  Stream<BillingPurchase> get purchases => const Stream.empty();
+  Stream<BillingPurchase> get purchases => _events.stream;
 }
 
 void main() {
@@ -145,5 +147,42 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(find.byType(WalletPlayPacksSheet),
         matchesGoldenFile('goldens/wallet_play_packs_ar_412.png'));
+  });
+
+  Future<void> render(WidgetTester tester, PlayBilling billing) async {
+    await EasyLocalization.ensureInitialized();
+    tester.view.physicalSize = const Size(412, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(wrap(WalletPlayPacksSheet(billing: billing)));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the empty state: nothing the site and the store both know', (tester) async {
+    final billing = PlayBilling(
+      gateway: _Gateway(const []),
+      packs: () async => const [WalletPack(productId: 'wallet_pack_100', credit: 100, currency: 'EGP')],
+      verify: (f) async => const SiteAnswer(200, {'status': 'success', 'data': {'credited': 100}}),
+    );
+    await render(tester, billing);
+    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/wallet_play_packs_empty_ar_412.png'));
+  });
+
+  testWidgets('the refusal state: the site\'s own words under the message', (tester) async {
+    final gateway = _Gateway([_Product('wallet_pack_100', 'EGP 100.00', '100 EGP')]);
+    final billing = PlayBilling(
+      gateway: gateway,
+      packs: () async => const [WalletPack(productId: 'wallet_pack_100', credit: 100, currency: 'EGP')],
+      verify: (f) async => const SiteAnswer(400, {'message': 'the purchase could not be confirmed'}),
+    );
+    await render(tester, billing);
+    gateway.emit(const BillingPurchase(productId: 'wallet_pack_100', token: 'tok', orderId: 'GPA.1'));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/wallet_play_packs_refused_ar_412.png'));
   });
 }

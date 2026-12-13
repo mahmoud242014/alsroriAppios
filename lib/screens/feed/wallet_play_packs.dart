@@ -61,6 +61,7 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
   String? _problem;
   String? _note;
   String? _busyProduct;
+  PurchaseOutcome? _last;
   StreamSubscription<PurchaseOutcome>? _sub;
 
   @override
@@ -101,10 +102,25 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
             : tr('Added to your wallet.');
       } else {
         _note = null;
+        _last = outcome;
         _problem = outcome.problem ?? tr('Could not confirm the purchase');
       }
     });
     if (outcome.ok && widget.onCredited != null) widget.onCredited!(outcome.balance);
+  }
+
+  Future<void> _retryPurchase() async {
+    final last = _last;
+    if (last == null || last.token.isEmpty) return;
+    setState(() {
+      _busyProduct = last.productId;
+      _problem = null;
+    });
+    final outcome = await widget.billing.settle(BillingPurchase(
+      productId: last.productId,
+      token: last.token,
+    ));
+    _onOutcome(outcome);
   }
 
   Future<void> _buy(PackOffer offer) async {
@@ -140,18 +156,31 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
               child: Center(child: CircularProgressIndicator(key: Key('play_packs_loading'))),
             ),
           if (_problem != null) ...[
-            Text(_problem!, key: const Key('play_packs_problem'), style: const TextStyle(color: Colors.red)),
+            Text(_problem!,
+                key: const Key('play_packs_problem'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
             const SizedBox(height: 8),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                key: const Key('play_packs_retry'),
-                onPressed: () {
-                  setState(() => _problem = null);
-                  _load();
-                },
-                child: Text(tr('Try again')),
-              ),
+              /* a purchase that reached Google but not the site is retried with the same token: a
+                 second purchase would be a second charge. Anything else just re-reads the packs. */
+              child: _last != null && _last!.retryable && _last!.token.isNotEmpty
+                  ? TextButton(
+                      key: const Key('play_packs_retry_purchase'),
+                      onPressed: _retryPurchase,
+                      child: Text(tr('Try again')),
+                    )
+                  : TextButton(
+                      key: const Key('play_packs_retry'),
+                      onPressed: () {
+                        setState(() {
+                          _problem = null;
+                          _last = null;
+                        });
+                        _load();
+                      },
+                      child: Text(_last == null ? tr('Try again') : tr('Close')),
+                    ),
             ),
           ],
           if (offers != null && offers.isEmpty)

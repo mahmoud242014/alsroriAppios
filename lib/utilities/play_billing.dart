@@ -90,6 +90,11 @@ class PurchaseOutcome {
   final String balance;
   final num creditedAmount;
 
+  /// Which purchase this came from, so a retry sends the same token instead of asking Google for a
+  /// second one. A retry after a 5xx must not be a second purchase.
+  final String productId;
+  final String token;
+
   /// Why it did not work, in words. Null on success.
   final String? problem;
 
@@ -103,6 +108,8 @@ class PurchaseOutcome {
     this.creditedAmount = 0,
     this.problem,
     this.retryable = false,
+    this.productId = '',
+    this.token = '',
   });
 
   bool get ok => problem == null && credited;
@@ -227,10 +234,23 @@ class PlayBilling {
       return PurchaseOutcome(
         problem: 'the site could not be reached to confirm the purchase',
         retryable: true,
+        productId: purchase.productId,
+        token: purchase.token,
       );
     }
     final outcome = readVerifyAnswer(answer);
-    if (!outcome.ok) return outcome;
+    if (!outcome.ok) {
+      return PurchaseOutcome(
+        credited: outcome.credited,
+        alreadyCredited: outcome.alreadyCredited,
+        balance: outcome.balance,
+        creditedAmount: outcome.creditedAmount,
+        problem: outcome.problem,
+        retryable: outcome.retryable,
+        productId: purchase.productId,
+        token: purchase.token,
+      );
+    }
     try {
       await gateway.consume(purchase);
     } catch (e) {
@@ -243,9 +263,18 @@ class PlayBilling {
         creditedAmount: outcome.creditedAmount,
         problem: 'the balance was added, but Google did not close the purchase',
         retryable: true,
+        productId: purchase.productId,
+        token: purchase.token,
       );
     }
-    return outcome;
+    return PurchaseOutcome(
+      credited: outcome.credited,
+      alreadyCredited: outcome.alreadyCredited,
+      balance: outcome.balance,
+      creditedAmount: outcome.creditedAmount,
+      productId: purchase.productId,
+      token: purchase.token,
+    );
   }
 
   /// Purchases that never reached the site: a crash between paying and confirming, a lost answer,

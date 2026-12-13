@@ -155,4 +155,54 @@ void main() {
     expect(amountInPrice('1,250.50 EGP'), 1250.50);
     expect(amountInPrice('free'), isNull);
   });
+
+  testWidgets('a purchase the site could not confirm is retried with the same token, never a new buy',
+      (tester) async {
+    final g = _Gateway()..products = [_Product('wallet_pack_100', 'EGP 100.00', '100 EGP')];
+    final tokens = <String>[];
+    var down = true;
+    final billing = PlayBilling(
+      gateway: g,
+      packs: () async => const [_pack100],
+      verify: (f) async {
+        tokens.add(f['purchase_token'] ?? '');
+        if (down) return const SiteAnswer(503, {});
+        return const SiteAnswer(200, {
+          'status': 'success',
+          'data': {'credited': 100, 'balance': '1100.00', 'already_credited': false},
+        });
+      },
+    );
+    await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: billing)));
+    await tester.pumpAndSettle();
+    g.emit(const BillingPurchase(productId: 'wallet_pack_100', token: 'tok-9', orderId: 'GPA.9'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('play_packs_retry_purchase')), findsOneWidget);
+    expect(g.consumed, isEmpty, reason: 'nothing is consumed while the site has not credited');
+
+    down = false;
+    await tester.tap(find.byKey(const Key('play_packs_retry_purchase')));
+    await tester.pumpAndSettle();
+
+    expect(tokens, ['tok-9', 'tok-9'], reason: 'the same token, not a second purchase');
+    expect(g.bought, isEmpty, reason: 'no second buy: that would be a second charge');
+    expect(g.consumed.length, 1);
+    expect(find.byKey(const Key('play_packs_note')), findsOneWidget);
+  });
+
+  testWidgets('a refusal that cannot succeed on retry offers no purchase retry', (tester) async {
+    final g = _Gateway()..products = [_Product('wallet_pack_100', 'EGP 100.00', '100 EGP')];
+    final billing = PlayBilling(
+      gateway: g,
+      packs: () async => const [_pack100],
+      verify: (f) async => const SiteAnswer(409, {}),
+    );
+    await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: billing)));
+    await tester.pumpAndSettle();
+    g.emit(const BillingPurchase(productId: 'wallet_pack_100', token: 'tok-1', orderId: 'GPA.1'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('play_packs_retry_purchase')), findsNothing);
+    expect(find.byKey(const Key('play_packs_retry')), findsOneWidget);
+    expect(g.consumed, isEmpty);
+  });
 }
