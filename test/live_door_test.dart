@@ -13,9 +13,20 @@ void main() {
   setUp(() {
     original = liveGet;
     /* the room list asks the site; an empty answer is the empty state, not an error */
+    /* the list's own shape: rails, categories, total. A payload without them is a failure the
+       screen shows with a retry, not an empty list */
     liveGet = (path, query) async => {
           'statusCode': 200,
-          'body': {'status': 'success', 'data': <String, dynamic>{'rooms': <dynamic>[], 'categories': <dynamic>[]}},
+          'body': {
+            'status': 'success',
+            'data': <String, dynamic>{
+              'live_now': <dynamic>[],
+              'top': <dynamic>[],
+              'following': <dynamic>[],
+              'categories': <dynamic>[],
+              'total': 0,
+            },
+          },
         };
   });
   tearDown(() {
