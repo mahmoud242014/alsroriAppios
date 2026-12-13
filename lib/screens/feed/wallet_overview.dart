@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../utilities/pay_route.dart';
+
 import 'ad_campaign_screens.dart' show capBlocked;
 import 'affiliates_screen.dart';
 import 'points_screen.dart';
@@ -83,25 +85,28 @@ class WalletOverview extends StatelessWidget {
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(tr('Wallet Services & Sources'),
               style: const TextStyle(fontWeight: FontWeight.w700))),
-      ListTile(
-        key: const Key('svc_recharge'),
-        leading: const Icon(Icons.add_circle_outline),
-        title: Text(tr('Recharge Wallet')),
-        subtitle: Text(!siteBank
-            ? tr('Wallet recharge is not available on Alsrori right now.')
-            : capBlocked('topup_bank')
-                ? tr('Temporarily unavailable in the app.')
-                : tr('Deposit by bank transfer with a receipt')),
-        trailing: rechargeOff ? null : const Icon(Icons.chevron_right),
-        onTap: rechargeOff
-            ? null
-            : () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => RechargeBankScreen(
-                    recharge: data['recharge'] is Map
-                        ? data['recharge'] as Map
-                        : const {},
-                    balanceLabel: _s(data['balance_formatted'])))),
-      ),
+      /* compiled out of the Android build: Play Billing is the only way balance is bought there,
+         and the bank route must leave no screen, route or wording behind */
+      if (kBankTopupEnabled)
+        ListTile(
+          key: const Key('svc_recharge'),
+          leading: const Icon(Icons.add_circle_outline),
+          title: Text(tr('Recharge Wallet')),
+          subtitle: Text(!siteBank
+              ? tr('Wallet recharge is not available on Alsrori right now.')
+              : capBlocked('topup_bank')
+                  ? tr('Temporarily unavailable in the app.')
+                  : tr('Deposit by bank transfer with a receipt')),
+          trailing: rechargeOff ? null : const Icon(Icons.chevron_right),
+          onTap: rechargeOff
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => RechargeBankScreen(
+                      recharge: data['recharge'] is Map
+                          ? data['recharge'] as Map
+                          : const {},
+                      balanceLabel: _s(data['balance_formatted'])))),
+        ),
       if (_on(wd['enabled']))
         ListTile(
           key: const Key('svc_withdraw'),
