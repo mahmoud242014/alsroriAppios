@@ -83,7 +83,7 @@ class ProfileDetails extends StatelessWidget {
     }
 
     if (v.location && (a.locationCity.isNotEmpty || a.locationHometown.isNotEmpty)) {
-      final value = [a.locationCity, a.locationHometown].where((s) => s.isNotEmpty).join(' · ');
+      final value = _joinUnique([a.locationCity, a.locationHometown]);
       rows.add(_row(context, Icons.place_outlined, tr('Location'), value, 'location'));
     } else if (!v.location) {
       rows.add(_row(context, Icons.place_outlined, tr('Location'), tr('Private'), 'location', private: true));
@@ -110,16 +110,20 @@ class ProfileDetails extends StatelessWidget {
       final color = Theme.of(context).colorScheme.outline;
       rows.add(Padding(
         key: const Key('about_row_contact'),
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(Icons.alternate_email, size: 20, color: color),
-            const SizedBox(width: 10),
-            Text('${tr('Contact info')}:', style: const TextStyle(fontWeight: FontWeight.w600)),
+            Icon(Icons.alternate_email, size: 18, color: color),
+            const SizedBox(width: 8),
+            Text(tr('Contact info'),
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
           for (final e in a.social.entries)
             Padding(
-              padding: const EdgeInsetsDirectional.only(start: 30, top: 4),
+              padding: const EdgeInsetsDirectional.only(start: 26, top: 4),
               child: _linkTarget(e.value) != null
                   ? _linkText(context, '${e.key}: ${_shownLink(e.value)}', _linkTarget(e.value)!,
                       key: 'about_contact_${e.key}')
@@ -167,15 +171,27 @@ class ProfileDetails extends StatelessWidget {
 
   Widget _row(BuildContext context, IconData icon, String label, String value, String key,
       {bool private = false, String? link, Widget? valueWidget}) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    /* The label sits on its own line above the value. Side by side, an Arabic label like
+       "الحالة الاجتماعية" is wider than the column it can be given on a 360 phone, so it wrapped to
+       three lines and squeezed the value into whatever was left - "Private" arrived one letter per
+       line and a birthday over three. Stacked, every value starts in the same place and has the
+       whole width, whatever the label is. */
     final row = Padding(
       key: Key('about_row_$key'),
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 20, color: Theme.of(context).colorScheme.outline),
-        const SizedBox(width: 10),
-        Text('$label:', style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(width: 8),
-        Expanded(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, size: 18, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w600, color: muted)),
+          ),
+        ]),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 26, top: 2),
           child: private
               ? Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.lock_outline,
@@ -191,7 +207,10 @@ class ProfileDetails extends StatelessWidget {
                     ),
                   ),
                 ])
-              : (valueWidget ?? Text(value, key: Key('about_value_$key'))),
+              : (valueWidget ??
+                  Text(value,
+                      key: Key('about_value_$key'),
+                      style: const TextStyle(fontSize: 15))),
         ),
       ]),
     );
