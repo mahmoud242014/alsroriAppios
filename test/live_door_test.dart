@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/screens/feed/feed_screen.dart' show buildFeedAppBar;
-import 'package:alsrori_app/screens/feed/live_tab.dart' show LiveHomeScreen;
+import 'package:alsrori_app/screens/feed/live_tab.dart' show LiveHomeScreen, liveDoorShipped;
 import 'package:alsrori_app/utilities/live_api.dart';
 
 /// He went looking for live and found nothing, because the only way in was a tab inside Explore.
@@ -18,14 +18,19 @@ void main() {
           'body': {'status': 'success', 'data': <String, dynamic>{'rooms': <dynamic>[], 'categories': <dynamic>[]}},
         };
   });
-  tearDown(() => liveGet = original);
+  tearDown(() {
+    liveGet = original;
+    liveDoorShipped = false;
+  });
 
   Widget host(Widget child) => MaterialApp(home: Scaffold(appBar: PreferredSize(
         preferredSize: const Size.fromHeight(kToolbarHeight),
         child: Builder(builder: (context) => child),
       )));
 
-  testWidgets('the feed header carries the live door', (tester) async {
+  testWidgets('the feed header carries the live door when the build ships it', (tester) async {
+    liveDoorShipped = true;
+    addTearDown(() => liveDoorShipped = false);
     await tester.pumpWidget(host(Builder(
       builder: (context) => buildFeedAppBar(context, null),
     )));
@@ -41,5 +46,15 @@ void main() {
     expect(find.byKey(const ValueKey('live_home_appbar')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_go_live')), findsOneWidget,
         reason: 'hosting is part of the door, not a separate trip');
+  });
+
+  testWidgets('the door is absent in a build that does not ship it', (tester) async {
+    liveDoorShipped = false; /* the default until a build has proven a publish */
+    await tester.pumpWidget(host(Builder(
+      builder: (context) => buildFeedAppBar(context, null),
+    )));
+    await tester.pump();
+    expect(find.byKey(const Key('header_live')), findsNothing,
+        reason: 'a button that ends in a failed camera is worse than no button');
   });
 }

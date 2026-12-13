@@ -21,7 +21,7 @@ import '../../widgets/ad_card.dart';
 import '../../utilities/feed_slots.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/brand_logo.dart';
-import 'live_tab.dart' show LiveHomeScreen;
+import 'live_tab.dart' show LiveHomeScreen, liveDoorShipped;
 import '../../widgets/tab_navigator.dart';
 import '../../widgets/story_cards.dart';
 
@@ -188,8 +188,10 @@ PreferredSizeWidget buildFeedAppBar(
     centerTitle: false,
     actions: [
       /* the live door: the room list was only reachable from a tab inside Explore, which is where
-         he went looking and found nothing */
-      _HeaderButton(
+         he went looking and found nothing. It stays behind its flag until a build has proven a
+         publish on a real runtime. */
+      if (liveDoorShipped)
+        _HeaderButton(
         key: const Key('header_live'),
         tooltip: tr('Live'),
         icon: Icons.sensors,

@@ -295,6 +295,17 @@ class LiveTabPage extends StatelessWidget {
   }
 }
 
+/// Whether the live door is shipped in this build.
+///
+/// Off until a build has proven a publish on a real Android runtime (an emulator with a camera, or
+/// a phone): the app's live screens had never published a frame outside this machine, and a button
+/// that ends in "the camera could not start" is worse than no button at all.
+const bool kLiveDoorShipped = bool.fromEnvironment('LIVE_DOOR', defaultValue: false);
+
+/// The flag the header reads. Same value as [kLiveDoorShipped] in a build; a seam so the door can
+/// be rendered in a test that is not a live-enabled build.
+bool liveDoorShipped = kLiveDoorShipped;
+
 /// The live section as its own screen, reachable from the feed header.
 ///
 /// The room list and the go-live button already existed inside Explore, which is where nobody
