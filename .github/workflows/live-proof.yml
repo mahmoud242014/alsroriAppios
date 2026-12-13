@@ -52,4 +52,17 @@ jobs:
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back emulated -camera-front emulated
           disable-animations: true
-          script: flutter test integration_test/live_camera_test.dart -d emulator-5554
+          script: |
+            # The emulated camera exists, but a runtime permission dialog has nobody to tap it in a
+            # headless run: CameraX waits for the answer and then reports the camera as unavailable.
+            # Grant what the plugin asks for before the test, and keep the camera's own words in the
+            # log, because a guess about the cause is the thing this job exists to replace.
+            flutter build apk --debug
+            adb install -r build/app/outputs/flutter-apk/app-debug.apk
+            adb shell pm grant site.alsrori.app android.permission.CAMERA
+            adb shell pm grant site.alsrori.app android.permission.RECORD_AUDIO
+            set +e
+            flutter test integration_test/live_camera_test.dart -d emulator-5554
+            code=$?
+            adb logcat -d | grep -iE 'camera|camerax|permission' | tail -80
+            exit $code
