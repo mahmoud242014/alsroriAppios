@@ -32,10 +32,6 @@ enum NotifTarget {
   /// The verification request screen: the app draws it natively, so an approval or a refusal
   /// lands there instead of on the site's own settings page.
   verification,
-  /// A page on the site itself (market orders, attendees, admin panel): the app shows
-  /// the site's own read-only page instead of guessing the payload. [NotificationTarget.id]
-  /// carries the site path.
-  sitePage,
   none
 }
 

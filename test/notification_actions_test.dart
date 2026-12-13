@@ -87,14 +87,16 @@ void main() {
     }
     expect(r({'action': 'pending_user', 'url': 'https://x.test/admincp/users/pending'}).id, 'pending_user');
     expect(r({'action': 'unknown_thing', 'url': 'https://x.test/somewhere/new'}).kind, NotifTarget.unsupported);
-    /* nothing anywhere in this file may resolve to the site page */
+    /* no row may land on nothing: the site's own pages are gone from the app,
+       so an unplaced action has to surface itself on the native card */
     final samples = [
       {'action': 'pending_user', 'url': 'https://x.test/admincp/users/pending'},
       {'action': 'ads_campaign_approved', 'url': 'https://x.test/ads/billing'},
       {'action': 'market_withdrawal_approved', 'url': 'https://x.test/settings/market'},
     ];
     for (final s in samples) {
-      expect(r(s).kind, isNot(NotifTarget.sitePage), reason: '$s');
+      expect(r(s).opens, isTrue, reason: '$s');
+      expect(r(s).kind, isNot(NotifTarget.none), reason: '$s');
     }
   });
 

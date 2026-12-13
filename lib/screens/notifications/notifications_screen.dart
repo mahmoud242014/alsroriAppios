@@ -17,7 +17,6 @@ import '../../utilities/story_from_notification.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/family_badge.dart';
-import '../../widgets/site_page_view.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
 import '../feed/ad_campaign_detail_screen.dart';
@@ -711,12 +710,6 @@ Future<void> openNotification(
         return;
       }
       _push(context, (_) => TicketScreen(ticketId: ticketId));
-      return;
-    case NotifTarget.sitePage:
-      if (!await openSitePage(context, t.id, title: tr('On the site'))) {
-        if (context.mounted)
-          say("This notification can't be opened in the app yet");
-      }
       return;
     case NotifTarget.spaceByName:
       Map<String, dynamic> r;
