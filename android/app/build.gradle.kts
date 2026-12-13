@@ -33,6 +33,12 @@ android {
         jvmTarget = JavaVersion.VERSION_11.toString()
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "site.alsrori.app"

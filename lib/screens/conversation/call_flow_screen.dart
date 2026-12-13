@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/call_api.dart';
+import '../../utilities/frame_probe.dart';
 import '../../utilities/call_engine.dart';
 import 'call_screen.dart';
 
@@ -246,7 +247,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       );
     }
     final engine = _session?.engine;
-    return PopScope(
+    final screen = PopScope(
       /* a back gesture ends the call the same way the red button does, instead of leaving it
          running behind the chat screen */
       canPop: _stage == CallStage.ended,
@@ -275,6 +276,11 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       localBuilder: engine == null ? null : () => engine.localView() ?? const SizedBox.shrink(),
       ),
     );
+    if (!frameProbeBuild) return screen;
+    return Stack(children: [
+      screen,
+      const Positioned(left: 8, bottom: 8, child: FrameProbeBadge()),
+    ]);
   }
 }
 

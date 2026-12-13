@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+
+import 'frame_probe.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -128,6 +130,12 @@ class AgoraCallEngine implements CallEngine {
     );
     if (firstError != null) {
       throw StateError('agora refused the join: $firstError');
+    }
+    /* Probe builds only: put the native frame hook on this engine and say whether it took. */
+    if (frameProbeBuild && video) {
+      final handle = engine.getApiEngineHandle();
+      final installed = await installFrameProbe(handle);
+      debugPrint('call: frame probe handle=$handle install=$installed');
     }
   }
 
