@@ -118,6 +118,21 @@ void main() {
       expect(pinged, isTrue, reason: 'the frame ping is what moves last_frame');
     }
 
+    /* hold the room up for ninety seconds after it is ready, because the site samples rooms on
+       its own cadence: a seven-second ready window is real but nobody can read it, and the end
+       action resets the flag. A ping inside the window keeps last_frame moving while they look. */
+    if (_sessionToken.isNotEmpty) {
+      for (var i = 0; i < 9; i++) {
+        await Future<void>.delayed(const Duration(seconds: 10));
+        if (i == 5) {
+          final held = await livePing(postId, frames: true);
+          debugPrint('publish: hold ping at ${(i + 1) * 10}s -> $held');
+        }
+        await tester.pump();
+      }
+      debugPrint('publish: held 90s with the room ready, post=$postId');
+    }
+
     await engine.leave();
     await engine.dispose();
 
