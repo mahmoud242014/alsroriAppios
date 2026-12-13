@@ -20,6 +20,7 @@ import '../../widgets/family_badge.dart';
 import '../../widgets/site_page_view.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
+import '../feed/ad_campaign_detail_screen.dart';
 import '../feed/affiliates_screen.dart';
 import '../feed/explore_screen.dart';
 import '../feed/forums_screen.dart';
@@ -675,6 +676,9 @@ Future<void> openNotification(
       return;
     case NotifTarget.affiliates:
       _push(context, (_) => const AffiliatesScreen());
+      return;
+    case NotifTarget.adsCampaign:
+      _push(context, (_) => AdCampaignScreen(campaignId: t.id));
       return;
     case NotifTarget.adsCampaigns:
       _push(context, (_) => const MyCampaignsScreen());

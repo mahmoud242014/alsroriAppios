@@ -1,3 +1,4 @@
+import 'ad_campaign_detail_screen.dart';
 import 'ad_campaign_screens.dart';
 import 'explore_screen.dart' show WalletTab;
 import 'package:easy_localization/easy_localization.dart';
@@ -117,7 +118,16 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
               Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('No campaigns yet')))),
             for (final c in list)
               if (c is Map)
-                Container(
+                InkWell(
+                  key: ValueKey('campaign-tap-${c['campaign_id']}'),
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => AdCampaignScreen(
+                            campaignId: '${c['campaign_id']}',
+                            campaign: Map<String, dynamic>.from(c),
+                            loader: widget.loader ?? loadCampaigns,
+                          ))),
+                  child: Container(
                   key: ValueKey('campaign-${c['campaign_id']}'),
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   padding: const EdgeInsets.all(16),
@@ -160,6 +170,7 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
                       }, child: Text(tr('Delete'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
                     ]),
                   ]),
+                ),
                 ),
           ]);
         },

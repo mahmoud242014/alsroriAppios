@@ -15,6 +15,8 @@ enum NotifTarget {
   points,
   affiliates,
   adsCampaigns,
+  /// One campaign, opened on its own native page (GET feed/ads/campaigns answers it).
+  adsCampaign,
   /// The support center list, and one ticket thread. The app has native screens for both, so a
   /// support notification lands there instead of on the site's read-only page.
   support,
@@ -142,7 +144,9 @@ NotificationTarget resolveNotificationTarget(Map n) {
       if (tid.isNotEmpty) return NotificationTarget(NotifTarget.ticket, tid);
       return const NotificationTarget(NotifTarget.support);
     case 'ads':
-      return seg.length == 1 ? const NotificationTarget(NotifTarget.adsCampaigns) : _sitePath(seg);
+      if (seg.length == 1) return const NotificationTarget(NotifTarget.adsCampaigns);
+      if (seg.length == 2 && _numeric(seg[1])) return NotificationTarget(NotifTarget.adsCampaign, seg[1]);
+      return _sitePath(seg);
     case 'events':
       return seg.length >= 2 && _numeric(seg[1]) ? NotificationTarget(NotifTarget.space, seg[1], 'event') : NotificationTarget.none;
     case 'pages':
