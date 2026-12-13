@@ -45,8 +45,15 @@ class LiveGiftSheet extends StatefulWidget {
 }
 
 class LiveGiftSheetState extends State<LiveGiftSheet> {
-  late String _balance = widget.balanceText;
-  double? _balanceRaw = widget.balanceRaw;
+  late String _balance;
+  double? _balanceRaw;
+  @override
+  void initState() {
+    super.initState();
+    _balance = widget.balanceText;
+    _balanceRaw = widget.balanceRaw;
+  }
+
   LiveGift? _picked;
   bool _busy = false;
   bool _locked = false;
