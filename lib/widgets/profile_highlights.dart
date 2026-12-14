@@ -56,7 +56,7 @@ class _ProfileHighlightsState extends State<ProfileHighlights> {
       list = const [];
     }
     if (!mounted || _loadedFor != forUser) return;
-    setState(() => _items = list);
+    setState(() => _items = visibleHighlights(list));
   }
 
   void _notYet() {

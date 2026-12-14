@@ -5,6 +5,8 @@ import 'package:easy_localization/src/localization.dart' show Localization;
 import 'package:easy_localization/src/translations.dart' show Translations;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/utilities/story_highlights.dart';
 import 'package:network_image_mock/network_image_mock.dart';
 
 import 'package:alsrori_app/utilities/story_highlights.dart';
@@ -99,5 +101,18 @@ void main() {
       expect(created, 1);
       expect(find.text('Creating a highlight is not available yet'), findsNothing);
     });
+  });
+}
+
+  test('a highlight with nothing in it never reaches the strip', () {
+    const zeroCount = StoryHighlight(id: 6, title: 'فارغة');
+    const withItems = StoryHighlight(id: 5, title: 'سفر', count: 2);
+    const withStories = StoryHighlight(
+        id: 7,
+        title: 'يوم',
+        stories: [HighlightStory(mediaId: 1, storyId: 2, source: '', isPhoto: true)]);
+    final kept = visibleHighlights(const [zeroCount, withItems, withStories]);
+    expect(kept.map((h) => h.id), [5, 7],
+        reason: 'a highlight that claims nothing is not drawn; the ones with items are');
   });
 }

@@ -146,6 +146,12 @@ String newHighlightEventId() {
   return 'hl_${DateTime.now().millisecondsSinceEpoch}_${List.generate(10, (_) => abc[r.nextInt(abc.length)]).join()}';
 }
 
+/// The highlights worth drawing. A highlight whose item list is empty must not appear: the tile
+/// would claim stories and open onto nothing, and absent from the strip is better than a tile that
+/// lies. A count of zero or no stories at all is that case.
+List<StoryHighlight> visibleHighlights(List<StoryHighlight> all) =>
+    [for (final h in all) if (h.stories.isNotEmpty || h.count > 0) h];
+
 class StoryHighlightsClient {
   /// The highlights on a profile. An empty list means none, a refusal, or an unreadable answer;
   /// the caller shows the empty state in all three cases.
