@@ -21,8 +21,10 @@ class LiveHostScreen extends StatefulWidget {
   final void Function(String postId)? onLive;
 
   /// The channel, token and uid the site answered with, so the media engine can join the room it
-  /// just created. Called once the live exists, before [onLive].
-  final void Function(LiveCredentials credentials)? onStarted;
+  /// just created. Answers true only when the channel is publishing: the screen says "you are live"
+  /// on that answer and not before, because a room that exists on the site with a dead camera is
+  /// not a broadcast.
+  final Future<bool> Function(LiveCredentials credentials)? onStarted;
 
   /// The camera's own width divided by its height, as the media surface reports it. The preview is
   /// shaped to it and letterboxed inside its box, never stretched or cropped to a fixed frame.
@@ -106,17 +108,22 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
       final c = await LiveApi.start(
           title: title, categoryId: _categoryId, tips: _tips, closed: _closed, coverBase64: cover);
       if (!mounted) return;
-      setState(() {
-        _live = true;
-        _credentials = c;
-        _postId = c.postId;
-        _starting = false;
-      });
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _elapsed += const Duration(seconds: 1));
-      });
-      widget.onStarted?.call(c);
-      if (_postId.isNotEmpty) widget.onLive?.call(_postId);
+      _credentials = c;
+      _postId = c.postId;
+      /* The form stays on screen while the camera changes hands. Flipping to the live body here is
+         what unmounted the phone's camera preview, and an unmounted preview closes the camera
+         without waiting: Agora then opened a camera that was still closing, the publish failed, and
+         the screen said "you are live" over a black frame. One state, in order. */
+      final publishing = await (widget.onStarted?.call(c) ?? Future<bool>.value(true));
+      if (!mounted) return;
+      if (!publishing) {
+        setState(() {
+          _starting = false;
+          _error = tr('The room opened on the site but the camera did not start.');
+        });
+        return;
+      }
+      _becomeLive();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -124,6 +131,40 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         _error = tr('The live did not start. Try again.');
       });
     }
+  }
+
+  /// Tries the channel again on the room that already exists, which is what a failed publish needs:
+  /// the site's room is live, the camera is not, and starting a second room would leave the first
+  /// one running with nobody in it.
+  Future<void> _retryPublish() async {
+    final c = _credentials;
+    if (c == null || _starting) return;
+    setState(() {
+      _starting = true;
+      _error = null;
+    });
+    final publishing = await (widget.onStarted?.call(c) ?? Future<bool>.value(true));
+    if (!mounted) return;
+    if (!publishing) {
+      setState(() {
+        _starting = false;
+        _error = tr('The room opened on the site but the camera did not start.');
+      });
+      return;
+    }
+    _becomeLive();
+  }
+
+  void _becomeLive() {
+    setState(() {
+      _live = true;
+      _starting = false;
+      _error = null;
+    });
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _elapsed += const Duration(seconds: 1));
+    });
   }
 
   Future<void> _end() async {
@@ -240,7 +281,31 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            child: Text(_error!, key: const ValueKey('live_host_error'),
+                style: const TextStyle(color: Colors.redAccent)),
+          ),
+        /* the room is open on the site and the camera is not: the two ways out, and no third
+           sentence contradicting them */
+        if (_error != null && _postId.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              Expanded(
+                child: FilledButton(
+                  key: const ValueKey('live_publish_retry'),
+                  onPressed: _starting ? null : _retryPublish,
+                  child: Text(tr('Try the camera again')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('live_publish_end'),
+                  onPressed: _starting ? null : _end,
+                  child: Text(tr('End it')),
+                ),
+              ),
+            ]),
           ),
         FilledButton(
           key: const ValueKey('live_go'),
@@ -302,6 +367,8 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
             _control('live_mic', _micOn ? Icons.mic : Icons.mic_off, () => setState(() => _micOn = !_micOn)),
             _control('live_cam', _cameraOn ? Icons.videocam : Icons.videocam_off, () => setState(() => _cameraOn = !_cameraOn)),
             _control('live_flip', Icons.cameraswitch, () => setState(() => _front = !_front)),
+            _control('live_open_own_room', Icons.open_in_new,
+                () => widget.onLive?.call(_postId)),
             _control('live_end', Icons.call_end, _end, color: Colors.red),
           ]),
         ),

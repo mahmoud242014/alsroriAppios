@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,6 +72,99 @@ void main() {
     expect(find.byKey(const ValueKey('live_host_timer')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_end')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_title')), findsNothing);
+  });
+
+  testWidgets('the screen says you are live only once the channel is publishing', (t) async {
+    /* the room exists on the site the moment start answers; the camera is not up yet. Saying
+       "you are live" then is what put a running timer over a black frame. */
+    final gate = Completer<bool>();
+    var asked = 0;
+    livePost = (p, b) async {
+      if (p == 'live/start') {
+        return wrap({'post_id': '42', 'channel': 'ch', 'uid': '7', 'token': 't', 'app_id': 'a', 'title': 'x'});
+      }
+      return wrap({});
+    };
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
+    liveGet = (p, q) async => wrap({
+          'live_now': [],
+          'top': [],
+          'following': [],
+          'categories': [
+            {'category_id': '3', 'name': 'ألعاب'}
+          ],
+          'total': 0,
+        });
+    await t.pumpWidget(MaterialApp(
+      home: LiveHostScreen(onStarted: (c) {
+        asked++;
+        return gate.future;
+      }),
+    ));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    await t.enterText(find.byKey(const ValueKey('live_title')), 'ليلة');
+    await t.tap(find.byKey(const ValueKey('live_go')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    expect(asked, 1);
+    expect(find.text('You are live'), findsNothing,
+        reason: 'the site said yes and the camera has not; that is not being on air');
+    expect(find.byKey(const ValueKey('live_host_timer')), findsNothing);
+    expect(find.byKey(const ValueKey('live_title')), findsOneWidget,
+        reason: 'the form stays, and with it the phone camera the channel is about to take');
+
+    gate.complete(true);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('You are live'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_host_timer')), findsOneWidget);
+  });
+
+  testWidgets('a camera that never publishes is one state with a retry, not two screens', (t) async {
+    var publishing = false;
+    livePost = (p, b) async {
+      if (p == 'live/start') {
+        return wrap({'post_id': '42', 'channel': 'ch', 'uid': '7', 'token': 't', 'app_id': 'a', 'title': 'x'});
+      }
+      return wrap({});
+    };
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
+    liveGet = (p, q) async => wrap({
+          'live_now': [],
+          'top': [],
+          'following': [],
+          'categories': [
+            {'category_id': '3', 'name': 'ألعاب'}
+          ],
+          'total': 0,
+        });
+    await t.pumpWidget(MaterialApp(
+      home: LiveHostScreen(onStarted: (c) async => publishing),
+    ));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    await t.enterText(find.byKey(const ValueKey('live_title')), 'ليلة');
+    await t.tap(find.byKey(const ValueKey('live_go')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('You are live'), findsNothing);
+    expect(find.byKey(const ValueKey('live_host_error')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_publish_retry')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_publish_end')), findsOneWidget);
+
+    publishing = true;
+    await t.tap(find.byKey(const ValueKey('live_publish_retry')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('You are live'), findsOneWidget,
+        reason: 'the retry re-joins the room that already exists');
   });
 
   testWidgets('ending the live tells the site and returns to the form', (t) async {

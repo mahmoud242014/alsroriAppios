@@ -62,12 +62,18 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     super.dispose();
   }
 
-  Future<void> _started(LiveCredentials c) async {
+  Future<bool> _started(LiveCredentials c) async {
     try {
-      /* the preview lets go of the camera first: one camera, one owner, before the publish */
+      /* the preview lets go of the camera first: one camera, one owner, before the publish. The
+         form is still on screen at this point, so the preview is alive to be asked; when it is not,
+         that is the handover racing the state change and it is worth a line in the log */
+      final preview = _preview.currentState;
+      if (preview == null) {
+        debugPrint('live: the studio preview was gone before the handover room=${c.postId}');
+      }
       late final LiveEngine e;
       await handOverCamera(
-        release: () async => await _preview.currentState?.release(),
+        release: () async => await preview?.release(),
         start: () async {
           e = await createLiveEngine();
           await e.join(credentials: c, host: true);
@@ -75,7 +81,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       );
       if (!mounted) {
         await e.dispose();
-        return;
+        return false;
       }
       e.streamAspect.addListener(_onAspect);
       setState(() {
@@ -87,16 +93,13 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         postId: c.postId,
         onFailure: (what, message) => debugPrint('live: site $what refused: $message'),
       )..start();
+      return true;
     } catch (e, st) {
-      /* the live exists on the site even if the app cannot publish: say it plainly rather than
-         leaving the host believing they are on air, and keep the real reason in the log, because
-         "the camera could not start" is a symptom and the reason is what gets fixed */
-      debugPrint('live: the channel could not publish: $e\n$st');
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..removeCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(tr('The camera could not start. End the live and try again.'))));
-      }
+      /* the room exists on the site even if the app cannot publish. The host screen owns that one
+         state and says it once; the reason belongs in the log, because "the camera could not start"
+         is a symptom and the reason is what gets fixed */
+      debugPrint('live: the channel could not publish room=${c.postId}: $e\n$st');
+      return false;
     }
   }
 
