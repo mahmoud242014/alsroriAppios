@@ -166,11 +166,12 @@ class ProfileHeader extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            /* no explicit colour: the only version of this row that painted in the render was the
+               one that took the theme's own text colour, and an explicit one made it vanish */
+            style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
-                height: 1.4,
-                color: theme.brightness == Brightness.dark ? Colors.white : Colors.black),
+                height: 1.4),
           ),
         ),
         if (verified)
