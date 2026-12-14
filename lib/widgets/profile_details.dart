@@ -112,11 +112,19 @@ class ProfileDetails extends StatelessWidget {
         key: const Key('about_row_contact'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ),
-        ...rows,
-        if (about.friends.isNotEmpty) _friendsGrid(context),
-      ],
-    );
+          for (final line in social)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(line, style: TextStyle(color: color, fontSize: 13)),
+            ),
+        ]),
+      ));
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ...rows,
+      if (about.friends.isNotEmpty) _friendsGrid(context),
+    ]);
   }
 
   Widget _count(BuildContext context, String key, int n, String label) => Text(
