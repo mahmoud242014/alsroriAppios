@@ -67,6 +67,14 @@ Future<MemoryImage> _lightImage() async {
 
 final _about = ProfileAbout(
   userId: 7,
+  visible: const AboutVisibility(
+      gender: true,
+      birthday: true,
+      work: true,
+      education: true,
+      location: true,
+      website: true,
+      social: true),
   userName: 'mahm0ud_3li',
   fullName: 'محمود علي',
   counts: const ProfileCounts(friends: 320, followers: 5700, following: 6200, posts: 13, mutualFriends: 7),
@@ -99,6 +107,7 @@ Widget _screen({required bool mine}) => MaterialApp(
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
+          backgroundColor: const Color(0xFF1C1E21),
           body: RepaintBoundary(
             key: const ValueKey('profile_capture'),
             child: SingleChildScrollView(

@@ -140,9 +140,12 @@ class ProfileHeader extends StatelessWidget {
                     decoration: BoxDecoration(
                         color: theme.scaffoldBackgroundColor,
                         shape: BoxShape.circle,
-                        /* a ring so the circle reads as a circle where it meets the cover, instead
-                           of dissolving into the band behind it */
-                        border: Border.all(color: theme.colorScheme.surface, width: 3)),
+                        /* a gap in the page's own colour, and a hairline edge: the gap is what the
+                           reference has, and the hairline is what stops the circle dissolving into
+                           a cover that is the same tone as the page - the flat cut he saw */
+                        border: Border.all(
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.18),
+                            width: 1.5)),
                     child: CircleAvatar(
                       radius: 52,
                       backgroundColor: theme.colorScheme.surfaceContainerHighest,
