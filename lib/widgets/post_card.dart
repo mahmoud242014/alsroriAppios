@@ -989,8 +989,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                         : null),
               );
             }),
-            action(Icons.rate_review_outlined, tr('Rate'),
-                () => _openReview(context)),
+            /* the site refuses a member rating their own post, so the app does not offer it: a
+               button whose only outcome is a refusal is worse than no button */
+            if (!isTrue(post['manage_post']))
+              action(Icons.rate_review_outlined, tr('Rate'),
+                  () => _openReview(context)),
             action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}',
                 () => _showComments(ctx, ref)),
             action(Icons.share_outlined, '${post['shares'] ?? 0}',
