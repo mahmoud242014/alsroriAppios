@@ -61,6 +61,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
   bool _cameraOn = true;
   bool _front = true;
   Timer? _ticker;
+  Timer? _viewersTimer;
   Duration _elapsed = Duration.zero;
 
   @override
@@ -72,6 +73,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _viewersTimer?.cancel();
     _title.dispose();
     super.dispose();
   }
@@ -165,10 +167,77 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _elapsed += const Duration(seconds: 1));
     });
+    /* the site's count, read from the room the way the viewer side reads it: a host who cannot see
+       who is in the room is hosting blind */
+    _viewersTimer?.cancel();
+    _viewersTimer = Timer.periodic(const Duration(seconds: 10), (_) => _pollViewers());
+    _pollViewers();
+  }
+
+  Future<void> _pollViewers() async {
+    final id = _postId;
+    if (id.isEmpty) return;
+    try {
+      final s = await LiveApi.room(id);
+      if (mounted) setViewers(s.viewers);
+    } catch (_) {/* a failed count is not a reason to disturb the host's screen */}
+  }
+
+  /// Who is in the room, from the site's own list: name, picture and the verified mark it carries.
+  Future<void> _openViewers() async {
+    final id = _postId;
+    if (id.isEmpty) return;
+    List<Map> people;
+    try {
+      people = await LiveApi.viewers(id);
+    } catch (_) {
+      people = const <Map>[];
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Text('${tr('Viewers')} · ${people.length}',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          ),
+          if (people.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Text(tr('Nobody is watching yet.'), key: const ValueKey('live_host_no_viewers')),
+            )
+          else
+            Flexible(
+              child: ListView.builder(
+                key: const ValueKey('live_host_viewers_list'),
+                shrinkWrap: true,
+                itemCount: people.length,
+                itemBuilder: (context, i) {
+                  final v = people[i];
+                  final pic = '${v['picture'] ?? ''}';
+                  final verified = v['verified'] == true || v['verified'] == 1 || v['verified'] == '1';
+                  return ListTile(
+                    key: ValueKey('live_host_viewer_${v['user_id']}'),
+                    leading: CircleAvatar(
+                      backgroundImage: pic.isEmpty ? null : NetworkImage(pic),
+                      child: pic.isEmpty ? const Icon(Icons.person) : null,
+                    ),
+                    title: Text('${v['name'] ?? v['user_name'] ?? ''}'),
+                    trailing: verified ? const Icon(Icons.verified, size: 16) : null,
+                  );
+                },
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 
   Future<void> _end() async {
     _ticker?.cancel();
+    _viewersTimer?.cancel();
     final id = _postId;
     setState(() {
       _live = false;
@@ -348,15 +417,19 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
             Positioned(
               top: 10,
               right: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.visibility, size: 13, color: Colors.white),
-                  const SizedBox(width: 4),
-                  Text('$_viewers', key: const ValueKey('live_host_viewers'),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                ]),
+              child: GestureDetector(
+                key: const ValueKey('live_host_viewers_pill'),
+                onTap: _openViewers,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.visibility, size: 13, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Text('$_viewers', key: const ValueKey('live_host_viewers'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
               ),
             ),
           ]),

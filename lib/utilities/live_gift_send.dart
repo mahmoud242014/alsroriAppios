@@ -34,6 +34,7 @@ class GiftSendResult {
   const GiftSendResult({
     required this.outcome,
     this.message = '',
+    this.giftName = '',
     this.balanceText = '',
     this.chargedText = '',
   });
@@ -42,6 +43,10 @@ class GiftSendResult {
 
   /// The site's own words for a refusal, or a plain sentence when the app has to explain itself.
   final String message;
+
+  /// The gift's own name as the site sent it back, so the confirmation names what he sent rather
+  /// than saying "the gift".
+  final String giftName;
 
   /// The wallet as the site formats it, when the answer carried it.
   final String balanceText;
@@ -151,6 +156,7 @@ class LiveGiftSender implements GiftSendPort {
       }
       return GiftSendResult(
         outcome: GiftSendOutcome.sent,
+        giftName: _giftName(data),
         balanceText: _balanceText(data),
         chargedText: _chargedText(data),
       );
@@ -204,6 +210,13 @@ class LiveGiftSender implements GiftSendPort {
         if (v.isNotEmpty) return v;
       }
     }
+    return '';
+  }
+
+  /// The gift the site says it charged for: the name it sent back in `gift`.
+  static String _giftName(Map<String, dynamic> data) {
+    final gift = data['gift'];
+    if (gift is Map) return gift['name']?.toString().trim() ?? '';
     return '';
   }
 

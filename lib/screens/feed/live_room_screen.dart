@@ -45,6 +45,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   LiveRoomState? _state;
   final List<LiveComment> _comments = [];
   final List<Map> _viewers = [];
+
+  /// Every gift event already drawn or already history, by the event's own id.
+  final Set<String> _seenGiftEvents = <String>{};
   final List<LiveGift> _catalog = [];
   String _lastCommentId = '';
   String _lastGiftId = '';
@@ -104,6 +107,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           final n = int.tryParse(g.id) ?? 0;
           final cursor = int.tryParse(_lastGiftId) ?? 0;
           if (n > cursor) _lastGiftId = g.id;
+          /* The room's gifts list is one entry per send, so the same gift id repeats by design, and
+             a poll that answers with the last few again must not draw them twice. The event's own id
+             is what makes one send one animation. */
+          if (g.id.isEmpty || !_seenGiftEvents.add(g.id)) continue;
           if (!_firstPoll) _gifts.push(g);
         }
         _firstPoll = false;
@@ -641,23 +648,6 @@ class _InviteBoxState extends State<_InviteBox> {
   String _hint = '';
   bool _busy = false;
 
-  /// The site's own friends list, so an invite is a tap on a name rather than a name typed from
-  /// memory. Empty until it answers; the field still works when it cannot.
-  List<Map> _friends = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadFriends();
-  }
-
-  Future<void> _loadFriends() async {
-    try {
-      final f = await LiveApi.friends(widget.postId);
-      if (mounted) setState(() => _friends = f);
-    } catch (_) {/* the typed field is the fallback, so a failed list is not an error here */}
-  }
-
   @override
   void dispose() {
     _name.dispose();
@@ -685,46 +675,9 @@ class _InviteBoxState extends State<_InviteBox> {
 
   @override
   Widget build(BuildContext context) {
-    final friends = _friends;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (friends.isNotEmpty) ...[
-          Text(tr('Invite a friend'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: friends.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final f = friends[i];
-                final who = '${f['user_name'] ?? f['name'] ?? ''}';
-                return ActionChip(
-                  key: ValueKey('live_friend_$who'),
-                  label: Text('${f['name'] ?? who}'),
-                  onPressed: _busy || who.isEmpty
-                      ? null
-                      : () async {
-                          setState(() => _busy = true);
-                          try {
-                            final ok = await LiveApi.invite(widget.postId, who);
-                            if (mounted) {
-                              setState(() => _hint = ok ? tr('Invited') : tr('That did not go through. Try again.'));
-                            }
-                          } catch (_) {
-                            if (mounted) setState(() => _hint = tr('That did not go through. Try again.'));
-                          } finally {
-                            if (mounted) setState(() => _busy = false);
-                          }
-                        },
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
         Row(children: [
         Expanded(
           child: TextField(

@@ -95,9 +95,14 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
           _busy = false;
           _balance = refreshed;
           _notice = '';
-          _sentNote = result.chargedText.isEmpty
-              ? tr('Gift sent')
-              : '${tr('Gift sent')} - ${result.chargedText}';
+          /* the site's own numbers: which gift, what it charged, and the balance it now holds */
+          final parts = <String>[
+            tr('Gift sent'),
+            if (result.giftName.isNotEmpty) result.giftName,
+            if (result.chargedText.isNotEmpty) result.chargedText,
+            if (refreshed.isNotEmpty) '${tr('Your balance')}: $refreshed',
+          ];
+          _sentNote = parts.join(' · ');
         });
         widget.onSent?.call(gift);
         break;
