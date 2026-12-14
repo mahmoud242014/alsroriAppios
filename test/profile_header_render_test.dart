@@ -86,6 +86,18 @@ void main() {
     await expectLater(find.byType(ProfileHeader), matchesGoldenFile(file));
   }
 
+  testWidgets('the name is in the tree, has size, and paints', (t) async {
+    await render(t, 360, 760, _host(mine: true, name: 'محمود علي', bio: 'سطر'), 'goldens/profile_header_360_owner.png');
+    final f = find.byKey(const ValueKey('profile_name'));
+    expect(f, findsOneWidget, reason: 'the name widget has to exist');
+    final size = t.getSize(f);
+    final rect = t.getRect(f);
+    // ignore: avoid_print
+    print('NAME SIZE ${size.width}x${size.height} RECT $rect');
+    expect(size.width, greaterThan(0));
+    expect(size.height, greaterThan(0));
+  });
+
   testWidgets('the owner sees the owner pair at 360', (t) async {
     await render(t, 360, 760, _host(mine: true, name: 'محمود علي', bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا'), 'goldens/profile_header_360_owner.png');
   });
