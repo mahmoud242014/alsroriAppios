@@ -217,7 +217,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           final uid = '${row['user_id'] ?? ''}';
           if (uid.isEmpty) return;
           try {
-            final ok = await LiveApi.removeGuest(widget.postId, uid);
+            final ok = await LiveApi.remove(widget.postId, uid);
             if (ok) setSheet(() => list.removeWhere((r) => '${r['user_id']}' == uid));
           } catch (_) {/* stays on the list until the site says otherwise */}
         }
@@ -634,7 +634,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       );
 }
 
-/// The host's invitation box: a username, and the site sends that person straight in.
+/// The host's invitation box: the site's member search, and a tap to invite.
+///
+/// Inviting is open to any member now, closed room or open, so this is a search by username or
+/// display name against the site's own route rather than a friends list. The site's refusals are
+/// shown in its own words: the minimum of two characters, a blocked member, a duplicate invite, and
+/// the hourly budget.
 class _InviteBox extends StatefulWidget {
   final String postId;
   const _InviteBox({required this.postId});
@@ -644,30 +649,93 @@ class _InviteBox extends StatefulWidget {
 }
 
 class _InviteBoxState extends State<_InviteBox> {
-  final _name = TextEditingController();
+  final _q = TextEditingController();
+  Timer? _debounce;
+  List<Map> _results = const [];
   String _hint = '';
   bool _busy = false;
+  bool _searching = false;
+  int? _invitesLeft;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBudget();
+  }
+
+  Future<void> _loadBudget() async {
+    try {
+      final q = await LiveApi.requests(widget.postId);
+      if (mounted) setState(() => _invitesLeft = q.invitesLeft);
+    } catch (_) {/* the budget is a courtesy line; a failure is not the host's problem here */}
+  }
 
   @override
   void dispose() {
-    _name.dispose();
+    _debounce?.cancel();
+    _q.dispose();
     super.dispose();
   }
 
-  Future<void> _invite() async {
-    final who = _name.text.trim();
-    if (who.isEmpty || _busy) return;
+  void _onChanged(String v) {
+    _debounce?.cancel();
+    final q = v.trim();
+    if (q.length < 2) {
+      setState(() {
+        _results = const [];
+        _hint = '';
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), () => _search(q));
+  }
+
+  Future<void> _search(String q) async {
+    setState(() => _searching = true);
+    try {
+      final r = await LiveApi.memberSearch(widget.postId, q);
+      if (!mounted) return;
+      setState(() {
+        _results = r;
+        _hint = '';
+      });
+    } on LiveRefused catch (e) {
+      /* the site's own sentence: two characters, a block, the hourly budget, a viewer asking */
+      if (!mounted) return;
+      setState(() {
+        _results = const [];
+        _hint = e.message.isNotEmpty ? e.message : tr('The search did not go through. Try again.');
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _results = const [];
+        _hint = tr('The search did not go through. Try again.');
+      });
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _invite(Map m) async {
+    final id = '${m['id'] ?? m['user_id'] ?? ''}';
+    if (id.isEmpty || _busy) return;
     setState(() => _busy = true);
     try {
-      await LiveApi.invite(widget.postId, who);
-      if (mounted) {
-        setState(() {
-          _hint = tr('Invited');
-          _name.clear();
-        });
-      }
+      await LiveApi.invite(widget.postId, id);
+      if (!mounted) return;
+      setState(() {
+        _hint = tr('Invited');
+        _results = _results.where((r) => '${r['id'] ?? r['user_id']}' != id).toList();
+        final left = _invitesLeft;
+        if (left != null && left > 0) _invitesLeft = left - 1;
+      });
+    } on LiveRefused catch (e) {
+      if (!mounted) return;
+      setState(() => _hint = e.message.isNotEmpty ? e.message : tr('That did not go through. Try again.'));
     } catch (_) {
-      if (mounted) setState(() => _hint = tr('That did not go through. Try again.'));
+      if (!mounted) return;
+      setState(() => _hint = tr('That did not go through. Try again.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -675,29 +743,46 @@ class _InviteBoxState extends State<_InviteBox> {
 
   @override
   Widget build(BuildContext context) {
+    final left = _invitesLeft;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-        Expanded(
-          child: TextField(
-            key: const ValueKey('live_invite_name'),
-            controller: _name,
-            decoration: InputDecoration(
-              labelText: tr('Invite by username'),
-              helperText: _hint.isEmpty ? null : _hint,
-              isDense: true,
-            ),
-            onSubmitted: (_) => _invite(),
+        TextField(
+          key: const ValueKey('live_invite_search'),
+          controller: _q,
+          onChanged: _onChanged,
+          decoration: InputDecoration(
+            labelText: tr('Search a member to invite'),
+            helperText: _hint.isEmpty ? null : _hint,
+            isDense: true,
+            suffixIcon: _searching
+                ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)))
+                : null,
           ),
         ),
-        const SizedBox(width: 8),
-        FilledButton(
-          key: const ValueKey('live_invite_send'),
-          onPressed: _busy ? null : _invite,
-          child: Text(tr('Invite')),
-        ),
-        ]),
+        if (left != null && left <= 5)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('${tr('Invites left this hour')}: $left',
+                key: const ValueKey('live_invites_left'),
+                style: const TextStyle(fontSize: 12, color: Colors.white54)),
+          ),
+        for (final m in _results)
+          ListTile(
+            key: ValueKey('live_invite_result_${m['id'] ?? m['user_id']}'),
+            dense: true,
+            leading: CircleAvatar(
+              backgroundImage: '${m['picture'] ?? ''}'.isEmpty ? null : NetworkImage('${m['picture']}'),
+              child: '${m['picture'] ?? ''}'.isEmpty ? const Icon(Icons.person) : null,
+            ),
+            title: Text('${m['name'] ?? m['user_name'] ?? ''}'),
+            subtitle: '${m['user_name'] ?? ''}'.isEmpty ? null : Text('@${m['user_name']}'),
+            trailing: TextButton(
+              key: ValueKey('live_invite_send_${m['id'] ?? m['user_id']}'),
+              onPressed: _busy ? null : () => _invite(m),
+              child: Text(tr('Invite')),
+            ),
+          ),
       ]),
     );
   }

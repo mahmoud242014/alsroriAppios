@@ -436,26 +436,52 @@ class LiveApi {
       })));
 
   /// Asks the host of a closed room to let this person in. The site answers with the state to show:
-  /// pending when the ask landed.
+  /// pending when the ask landed. Someone already admitted gets their existing state back, so this
+  /// is not a refusal route.
   static Future<String> requestAccess(String postId) async {
-    final data = _checked(await livePost('live/request_access', {'post_id': postId}));
+    final data = _checked(await livePost('live/request-access', {'post_id': postId}));
     return _s(data['state']).isEmpty ? 'pending' : _s(data['state']);
+  }
+
+  /// The host's queue, polled on its own: requests, members and how many invites are left this hour.
+  /// The members are also inside the room state; this is for the queue, not a second truth.
+  static Future<({List<Map> requests, List<Map> members, int invitesLeft})> requests(String postId) async {
+    final data = _checked(await liveGet('live/requests', {'post_id': postId}));
+    List<Map> rows(dynamic raw) => raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const <Map>[];
+    return (
+      requests: rows(data['requests']),
+      members: rows(data['members']),
+      invitesLeft: _i(data['invites_left']),
+    );
+  }
+
+  /// The site's own member search for inviting: host only, two characters minimum, and it already
+  /// leaves out the asker, anyone invited or inside, blocks in either direction and anyone banned.
+  static Future<List<Map>> memberSearch(String postId, String q) async {
+    final data = _checked(await liveGet('live/member-search', {'post_id': postId, 'q': q}));
+    final raw = data['members'] ?? data['users'] ?? data['results'];
+    return raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const <Map>[];
   }
 
   /// The host's answer to one person at the door: in as a viewer, in as a guest, or refused.
   /// [mode] is the site's own word (viewer or guest), sent with the accept flag.
   static Future<bool> decideRequest(String postId, String userId,
           {required bool accept, String mode = 'viewer'}) async =>
-      liveOk(await livePost('live/decide_request',
+      liveOk(await livePost('live/decide-request',
           {'post_id': postId, 'user_id': userId, 'accept': accept ? '1' : '0', 'mode': mode}));
 
   /// A member already inside is a viewer or a guest; the host changes that without re-admitting.
   static Future<bool> setMode(String postId, String userId, {required String mode}) async =>
-      liveOk(await livePost('live/set_mode', {'post_id': postId, 'user_id': userId, 'mode': mode}));
+      liveOk(await livePost('live/set-mode', {'post_id': postId, 'user_id': userId, 'mode': mode}));
 
-  /// Taking a guest back out of the room.
-  static Future<bool> removeGuest(String postId, String userId) async =>
-      liveOk(await livePost('live/remove_guest', {'post_id': postId, 'user_id': userId}));
+  /// Taking a guest back out. The site marks a removal as state refused, so a success here is the
+  /// site's answer, not an error.
+  static Future<bool> remove(String postId, String userId) async =>
+      liveOk(await livePost('live/remove', {'post_id': postId, 'user_id': userId}));
 
   /// The people the host can invite: the site's own friends list for this room, not a name typed
   /// from memory.
@@ -467,13 +493,19 @@ class LiveApi {
         : const <Map>[];
   }
 
-  /// The host invites somebody by their username; they are let in without asking.
-  static Future<bool> invite(String postId, String userName) async =>
-      liveOk(await livePost('live/invite', {'post_id': postId, 'user_id': userName}));
+  /// The host invites a member by the site's own id, from the member search. They still have to
+  /// accept, and the site refuses a duplicate with its own sentence.
+  static Future<String> invite(String postId, String userId) async {
+    final data = _checked(await livePost('live/invite', {'post_id': postId, 'user_id': userId}));
+    return _s(data['state']).isEmpty ? 'invited' : _s(data['state']);
+  }
 
-  /// Claiming an invitation: this is what turns it into an entry.
-  static Future<bool> acceptInvite(String postId) async =>
-      liveOk(await livePost('live/accept_invite', {'post_id': postId}));
+  /// Claiming an invitation. The site answers accepted for an invitation that was there, and none
+  /// for someone who was never invited: none is a no-op, not a failure.
+  static Future<String> acceptInvite(String postId) async {
+    final data = _checked(await livePost('live/accept-invite', {'post_id': postId}));
+    return _s(data['state']);
+  }
 
   static Future<bool> end(String postId) async =>
       liveOk(await livePost('live/end', {'post_id': postId}));
