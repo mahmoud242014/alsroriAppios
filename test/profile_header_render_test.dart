@@ -48,6 +48,11 @@ Widget _host({required bool mine, required String name, required String bio}) =>
       child: Builder(
         builder: (context) => MaterialApp(
           debugShowCheckedModeBanner: false,
+          /* without these the widget tree has no EasyLocalization to read, and every tr() falls back
+             to its key - which is why the render still said followers instead of متابع */
+          localizationsDelegates: context.localizationDelegates,
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
           theme: ThemeData.dark(useMaterial3: true).copyWith(
             scaffoldBackgroundColor: const Color(0xFF1C1E21),
             colorScheme: const ColorScheme.dark(

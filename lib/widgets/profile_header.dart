@@ -132,7 +132,11 @@ class ProfileHeader extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                        color: theme.scaffoldBackgroundColor, shape: BoxShape.circle),
+                        color: theme.scaffoldBackgroundColor,
+                        shape: BoxShape.circle,
+                        /* a ring so the circle reads as a circle where it meets the cover, instead
+                           of dissolving into the band behind it */
+                        border: Border.all(color: theme.colorScheme.surface, width: 3)),
                     child: CircleAvatar(
                       radius: 52,
                       backgroundColor: theme.colorScheme.surfaceContainerHighest,
