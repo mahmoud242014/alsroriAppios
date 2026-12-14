@@ -96,9 +96,12 @@ class ProfileHeader extends StatelessWidget {
                     ? Container(
                         key: const ValueKey('profile_cover_placeholder'),
                         color: theme.colorScheme.surfaceContainerHighest,
-                        alignment: Alignment.center,
+                        /* the glyph sits at the start of a thin band, clear of the note pill that
+                           lands in the middle of it */
+                        alignment: AlignmentDirectional.centerStart,
+                        padding: const EdgeInsetsDirectional.only(start: 18),
                         child: Icon(Icons.photo_outlined,
-                            size: 34, color: muted.withValues(alpha: 0.5)),
+                            size: 30, color: muted.withValues(alpha: 0.5)),
                       )
                     : (imageProvider != null
                         ? Image(image: imageProvider!(cover), fit: BoxFit.cover)
