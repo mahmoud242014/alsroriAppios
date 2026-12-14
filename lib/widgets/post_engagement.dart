@@ -1250,6 +1250,14 @@ class _CommentActionsState extends State<CommentActions> {
       if (!ok) {
         _reaction = snapR;
         _count = snapC;
+      } else {
+        /* The site took it. The comment row is rebuilt from the server's map on the next poll, and
+           that map still says he has no reaction, so the button fell back to a blue like while the
+           summary showed the heart he had just given. Writing the answer back into the map is what
+           keeps the two in step. */
+        widget.comment['i_react'] = type != null;
+        widget.comment['i_reaction'] = type;
+        widget.comment['reactions_total_count'] = _count;
       }
     });
     if (!ok) showSnack(context, tr('Could not save your reaction'), retry: () => _send(type));
@@ -1328,7 +1336,12 @@ class CommentReactionSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     var types =
         commentReactionTypes(comment).map((e) => e.key).take(3).toList();
-    if (types.isEmpty) types = ['like'];
+    if (types.isEmpty) {
+      /* no per-type counts from the site: the reaction he actually gave is the honest picture, and
+         only when there is none at all does the like picture stand in for the total */
+      final mine = isTrue(comment['i_react']) ? comment['i_reaction']?.toString() : null;
+      types = [if (mine != null && reactionPngBytes(mine) != null) mine else 'like'];
+    }
     return Semantics(
       label: '$total',
       child: Row(mainAxisSize: MainAxisSize.min, children: [
