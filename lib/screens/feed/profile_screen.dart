@@ -23,6 +23,8 @@ import '../../widgets/profile_highlights.dart';
 import '../../widgets/photo_gallery.dart';
 import '../../widgets/account_switcher.dart';
 import '../../widgets/profile_details.dart';
+import '../../widgets/profile_header.dart';
+import '../conversation/conversation_screen.dart';
 import '../../utilities/profile_about.dart';
 import '../../modals/report_modal.dart';
 import '../../widgets/family_badge.dart';
@@ -573,195 +575,59 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: Text(tr('Load more'))));
               }
               return Column(mainAxisSize: MainAxisSize.min, children: [
-                SizedBox(
-                  height: 190,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: cover.isEmpty
-                            ? Container(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest)
-                            : GestureDetector(
-                                key: const ValueKey('profile-cover-tap'),
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => _openPhoto(
-                                    profileImageFull(p, 'user_cover', cover)),
-                                child: widget.imageProvider != null
-                                    ? Image(
-                                        image: widget.imageProvider!(cover),
-                                        fit: BoxFit.cover)
-                                    : CachedNetworkImage(
-                                        imageUrl: cover, fit: BoxFit.cover),
-                              ),
-                      ),
-                      if (mine)
-                        PositionedDirectional(
-                          end: 12,
-                          top: 12,
-                          child: Material(
-                            color: Colors.black45,
-                            shape: const CircleBorder(),
-                            child: IconButton(
-                              key: const ValueKey('profile-cover-camera'),
-                              tooltip: tr(
-                                  'Editing your profile is not available yet'),
-                              icon: const Icon(Icons.photo_camera_outlined,
-                                  color: Colors.white),
-                              onPressed: null,
-                            ),
-                          ),
-                        ),
-                      PositionedDirectional(
-                        start: 16,
-                        bottom: -44,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            GestureDetector(
-                              key: const ValueKey('profile-avatar-tap'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: pic.isEmpty
-                                  ? null
-                                  : () => _openPhoto(
-                                      profileImageFull(p, 'user_picture', pic)),
-                              child: CircleAvatar(
-                                radius: 48,
-                                backgroundColor:
-                                    Theme.of(context).scaffoldBackgroundColor,
-                                child: CircleAvatar(
-                                  radius: 44,
-                                  backgroundImage: pic.isEmpty
-                                      ? null
-                                      : (widget.imageProvider?.call(pic) ??
-                                          CachedNetworkImageProvider(pic,
-                                              maxWidth: 192)),
-                                ),
-                              ),
-                            ),
-                            if (mine)
-                              PositionedDirectional(
-                                end: -4,
-                                bottom: -4,
-                                child: Material(
-                                  color: Colors.black45,
-                                  shape: const CircleBorder(),
-                                  child: IconButton(
-                                    key:
-                                        const ValueKey('profile-avatar-camera'),
-                                    iconSize: 18,
-                                    visualDensity: VisualDensity.compact,
-                                    tooltip: tr(
-                                        'Editing your profile is not available yet'),
-                                    icon: const Icon(
-                                        Icons.photo_camera_outlined,
-                                        color: Colors.white),
-                                    onPressed: null,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                ProfileHeader(
+                  cover: cover,
+                  avatar: pic,
+                  name: (p['user_fullname'] ?? '').toString(),
+                  handle: (p['user_name'] ?? '').toString(),
+                  verified: isTrue(p['user_verified']) || familyFlagOf(p),
+                  bio: bio,
+                  followers: _about?.counts.followers ?? 0,
+                  following: _about?.counts.following ?? 0,
+                  posts: posts.length,
+                  mine: mine,
+                  imageProvider: widget.imageProvider,
+                  onCoverTap: cover.isEmpty
+                      ? null
+                      : () => _openPhoto(profileImageFull(p, 'user_cover', cover)),
+                  onAvatarTap: pic.isEmpty
+                      ? null
+                      : () => _openPhoto(profileImageFull(p, 'user_picture', pic)),
+                  onChevron: _openAboutSheet,
+                  /* The owner's pair is Edit profile and Create: the app has no dashboard screen
+                     yet, and a Dashboard button that opens nothing would be worse than the honest
+                     label. It becomes Dashboard when that screen exists. */
+                  onPrimary: mine
+                      ? (p['editable'] is Map
+                          ? () async {
+                              await Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => EditProfileScreen(
+                                      editable: Map<String, dynamic>.from(p['editable'] as Map))));
+                              if (mounted) ref.invalidate(profileProvider(widget.username));
+                            }
+                          : null)
+                      : () => _connect(_following == 'following' ? 'unfollow' : 'follow', p),
+                  onSecondary: mine
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const PostComposerScreen()))
+                      : () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => ConversationScreen(
+                              userId: '${p['user_id'] ?? ''}',
+                              user: {
+                                'user_id': p['user_id'],
+                                'name': p['user_fullname'],
+                                'picture': p['user_picture'],
+                                'user_name': p['user_name'],
+                              }))),
+                  details: [
+                    if ('${p['user_work'] ?? ''}'.trim().isNotEmpty)
+                      ProfileHeaderDetail(Icons.work_outline, '${p['user_work']}'.trim()),
+                    if ('${p['user_address'] ?? ''}'.trim().isNotEmpty)
+                      ProfileHeaderDetail(Icons.place_outlined, '${p['user_address']}'.trim()),
+                    if (('${p['user_name'] ?? ''}').isNotEmpty)
+                      ProfileHeaderDetail(Icons.alternate_email, '@${p['user_name']}'),
+                  ],
                 ),
-                const SizedBox(height: 52),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          (p['user_fullname'] ?? '').toString(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 22, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      if (isTrue(p['user_verified']) || familyFlagOf(p))
-                        Padding(
-                          padding: const EdgeInsets.only(left: 6),
-                          child: GestureDetector(
-                            key: const ValueKey('profile_badge_tap'),
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              /* tapping the mark says what it means, instead of leaving him
-                                 to guess what the tick or the A stands for */
-                              final said = badgeExplainer(
-                                  verified: isTrue(p['user_verified']),
-                                  family: familyFlagOf(p));
-                              showDialog<void>(
-                                context: context,
-                                builder: (c) => AlertDialog(
-                                  key: const ValueKey('profile_badge_dialog'),
-                                  title: Text(tr(said.title)),
-                                  content: Text(tr(said.body)),
-                                  actions: [
-                                    TextButton(
-                                        key: const ValueKey('profile_badge_ok'),
-                                        onPressed: () => Navigator.pop(c),
-                                        child: Text(tr('OK'))),
-                                  ],
-                                ),
-                              );
-                            },
-                            child: VerifiedMarks(
-                                verified: isTrue(p['user_verified']),
-                                family: familyFlagOf(p),
-                                size: 20,
-                                color: const Color(0xFF1877F2)),
-                          ),
-                        ),
-                      if (_about != null)
-                        IconButton(
-                          key: const ValueKey('profile-name-menu'),
-                          tooltip: tr('About'),
-                          icon: const Icon(Icons.keyboard_arrow_down),
-                          onPressed: _openAboutSheet,
-                        ),
-                      // On your own profile the name row is where the other signed-in accounts live,
-                      // the way the site puts them under the name. Another profile has nothing to switch.
-                      if (mine)
-                        IconButton(
-                          key: const ValueKey('profile-accounts'),
-                          tooltip: tr('Accounts'),
-                          icon: const Icon(Icons.switch_account_outlined),
-                          onPressed: () => showAccountSwitcher(
-                            context,
-                            onAddAccount: () =>
-                                context.router.push(const SignInRoute()),
-                            onSwitched: (_) => goHome(ref, context: context),
-                            onSignedOut: (left) {
-                              if (left == null)
-                                context.router
-                                    .replaceAll([const SignInRoute()]);
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                /* the username gets its own line under the name: crammed beside it, a long name and
-                   a long handle read as one run of text */
-                if ('${p['user_name'] ?? ''}'.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 16, top: 2),
-                    child: Text(
-                      '@${p['user_name']}',
-                      key: const ValueKey('profile_username'),
-                      style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                if (bio.isNotEmpty)
-                  Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                      child: Text(bio)),
                 if (_about != null)
                   ProfileDetails(
                     about: _about!,

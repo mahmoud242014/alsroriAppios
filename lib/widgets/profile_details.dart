@@ -112,49 +112,6 @@ class ProfileDetails extends StatelessWidget {
         key: const Key('about_row_contact'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(Icons.alternate_email, size: 18, color: color),
-            const SizedBox(width: 8),
-            Text(tr('Contact info'),
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ]),
-          for (final e in a.social.entries)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 26, top: 4),
-              child: _linkTarget(e.value) != null
-                  ? _linkText(context, '${e.key}: ${_shownLink(e.value)}', _linkTarget(e.value)!,
-                      key: 'about_contact_${e.key}')
-                  : Text('${e.key}: ${e.value}', key: Key('about_contact_${e.key}_plain')),
-            ),
-        ]),
-      ));
-    } else if (!v.social) {
-      rows.add(_row(context, Icons.alternate_email, tr('Contact info'), tr('Private'), 'contact', private: true));
-    }
-
-    final c = about.counts;
-    return Column(
-      key: const Key('profile_details'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Wrap(
-            key: const Key('profile_counts'),
-            spacing: 16,
-            runSpacing: 4,
-            children: [
-              _count(context, 'friends', c.friends, tr('friends')),
-              if (c.followers > 0) _count(context, 'followers', c.followers, tr('followers')),
-              if (c.following > 0) _count(context, 'following', c.following, tr('following')),
-              if (c.posts > 0) _count(context, 'posts', c.posts, tr('posts')),
-              if (c.mutualFriends > 0)
-                _count(context, 'mutual', c.mutualFriends, tr('mutual friends')),
-            ],
-          ),
         ),
         ...rows,
         if (about.friends.isNotEmpty) _friendsGrid(context),
