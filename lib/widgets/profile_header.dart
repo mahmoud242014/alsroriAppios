@@ -154,7 +154,9 @@ class ProfileHeader extends StatelessWidget {
       ),
       const SizedBox(height: 64),
       /* name row, centred: the name, the mark, and the chevron that opens the rest */
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Flexible(
           child: Text(
             name,
@@ -166,7 +168,7 @@ class ProfileHeader extends StatelessWidget {
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 height: 1.2,
-                color: theme.colorScheme.onSurface),
+                color: theme.brightness == Brightness.dark ? Colors.white : Colors.black),
           ),
         ),
         if (verified)
@@ -180,7 +182,8 @@ class ProfileHeader extends StatelessWidget {
           visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.keyboard_arrow_down, size: 22),
         ),
-      ]),
+        ]),
+      ),
       /* counts, centred, in the same formatter the dashboard uses */
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
