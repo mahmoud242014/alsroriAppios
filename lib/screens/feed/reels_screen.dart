@@ -850,15 +850,28 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               _saveReel(!_saved);
             },
           ),
-          ListTile(
-            key: const ValueKey('reel-menu-hide'),
-            leading: const Icon(Icons.visibility_off_outlined),
-            title: Text(tr('Hide post')),
-            onTap: () {
-              Navigator.pop(c);
-              _hideReel();
-            },
-          ),
+          /* The owner's own reel: the site's own manage flag decides, and delete goes through the
+             same route the feed's post menu uses rather than a second path of the app's invention. */
+          if (isTrue(post['manage_post'])) ...[
+            ListTile(
+              key: const ValueKey('reel-menu-delete'),
+              leading: const Icon(Icons.delete_outline),
+              title: Text(tr('Delete post')),
+              onTap: () {
+                Navigator.pop(c);
+                _deleteReel(context);
+              },
+            ),
+          ] else
+            ListTile(
+              key: const ValueKey('reel-menu-hide'),
+              leading: const Icon(Icons.visibility_off_outlined),
+              title: Text(tr('Hide post')),
+              onTap: () {
+                Navigator.pop(c);
+                _hideReel();
+              },
+            ),
           ListTile(
             key: const ValueKey('reel-menu-report'),
             leading: const Icon(Icons.flag_outlined),
@@ -882,6 +895,46 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         ]),
       ),
     );
+  }
+
+  /// Deleting the reel he owns: the site's confirm first, then the site's own delete route, and the
+  /// screen closes only when the site said it went. A reel that is still there must not look gone.
+  Future<void> _deleteReel(BuildContext context) async {
+    final id = '${widget.post['post_id'] ?? ''}';
+    if (id.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Delete post')),
+        content: Text(tr('Delete this post? This cannot be undone.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    var ok = false;
+    try {
+      final r = await sendAPIRequest('feed/post/delete', method: 'POST', body: {'id': id});
+      /* the site answers 200 and puts its verdict in the body's status, so a 200 alone is not a
+         delete: the same rule the live screens follow */
+      final body = r['body'];
+      final refused = body is Map && body['status'] != null && '${body['status']}'.toLowerCase() != 'success' && '${body['status']}' != '1' && '${body['status']}' != '200';
+      ok = r['statusCode'] == 200 && !refused;
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    if (ok) {
+      ref.read(feedProvider.notifier).removePost(id);
+      ref.invalidate(profileProvider);
+      if (context.mounted) Navigator.of(context).maybePop();
+    } else {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr('Could not delete the post'))));
+    }
   }
 
   static const String _notConfirmed =
