@@ -927,8 +927,10 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     if (ok) {
-      ref.read(feedProvider.notifier).removePost(id);
-      ref.invalidate(profileProvider);
+      /* this screen is a plain State, so the container is read from the context rather than a ref */
+      final container = ProviderScope.containerOf(context, listen: false);
+      container.read(feedProvider.notifier).removePost(id);
+      container.invalidate(profileProvider);
       if (context.mounted) Navigator.of(context).maybePop();
     } else {
       ScaffoldMessenger.of(context)
