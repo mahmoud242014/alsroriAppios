@@ -1,0 +1,325 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../utilities/arabic_digits.dart';
+import '../utilities/profile_about.dart';
+
+/// A labelled block of the profile: one heading, its rows, and See more when the list continues.
+///
+/// Every section draws through this one widget, so the headings cannot drift apart from each
+/// other, and a section with nothing in it draws nothing at all rather than an empty heading.
+class ProfileSection extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  final VoidCallback? onSeeMore;
+
+  /// The owner's pencil. Null for anyone but the owner, so the control cannot be shown to a
+  /// visitor by a flag going wrong somewhere else.
+  final VoidCallback? onEdit;
+
+  const ProfileSection({
+    super.key,
+    required this.title,
+    required this.children,
+    this.onSeeMore,
+    this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Text(
+              title,
+              key: ValueKey('profile-section-$title'),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (onEdit != null)
+            IconButton(
+              key: ValueKey('profile-section-edit-$title'),
+              onPressed: onEdit,
+              visualDensity: VisualDensity.compact,
+              tooltip: tr('Edit profile'),
+              icon: Icon(Icons.edit_outlined, size: 18, color: muted),
+            ),
+        ]),
+        ...children,
+        if (onSeeMore != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: ValueKey('profile-section-more-$title'),
+              onPressed: onSeeMore,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(tr('See more'), style: const TextStyle(fontSize: 13.5)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// One line inside a section: an icon, a muted label, and the value.
+class ProfileInfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const ProfileInfoRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: 2, end: 10),
+          child: Icon(icon, size: 18, color: muted),
+        ),
+        Expanded(
+          child: Text.rich(
+            TextSpan(children: [
+              if (label.isNotEmpty)
+                TextSpan(text: '$label: ', style: TextStyle(color: muted)),
+              TextSpan(text: value),
+            ]),
+            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.45),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The mutual-friends row: the faces first, then how many friends the two of you share.
+///
+/// It draws only when there are shared friends, because a row that says zero shared friends is
+/// worse than no row: it tells a visitor the profile is empty when the site simply did not say.
+class ProfileMutualFriendsRow extends StatelessWidget {
+  final int count;
+  final List<String> avatars;
+  final ImageProvider Function(String url)? imageProvider;
+  final VoidCallback? onTap;
+
+  const ProfileMutualFriendsRow({
+    super.key,
+    required this.count,
+    this.avatars = const [],
+    this.imageProvider,
+    this.onTap,
+  });
+
+  /// Arabic counts the shared friends by number: one friend, two friends, three to ten friends,
+  /// and eleven or more each take a different form.
+  String _phrase() {
+    if (count == 1) return tr('mutual friend one');
+    if (count == 2) return tr('mutual friend two');
+    if (count <= 10) return tr('mutual friends few');
+    return tr('mutual friends many');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (count <= 0) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
+    final faces = avatars.where((a) => a.isNotEmpty).take(3).toList();
+
+    return InkWell(
+      key: const ValueKey('profile-mutual-row'),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+        child: Row(children: [
+          if (faces.isNotEmpty)
+            SizedBox(
+              height: 28,
+              width: 28.0 + (faces.length - 1) * 18,
+              child: Stack(
+                children: [
+                  for (var i = 0; i < faces.length; i++)
+                    PositionedDirectional(
+                      start: i * 18,
+                      child: Container(
+                        padding: const EdgeInsets.all(1.5),
+                        decoration: BoxDecoration(
+                          color: theme.scaffoldBackgroundColor,
+                          shape: BoxShape.circle,
+                        ),
+                        child: CircleAvatar(
+                          radius: 12,
+                          backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                          backgroundImage: imageProvider?.call(faces[i]),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (faces.isNotEmpty) const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${formatCount(count)} ${_phrase()}',
+              key: const ValueKey('profile-mutual-text'),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(fontSize: 13.5, color: muted),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The bottom of the profile: who can see it, and the owner's way back into editing.
+class ProfileFooter extends StatelessWidget {
+  final bool mine;
+  final VoidCallback? onEdit;
+
+  const ProfileFooter({super.key, required this.mine, this.onEdit});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+      child: Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.lock_outline, size: 14, color: muted),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '${tr('Privacy')}: ${tr('Public')}',
+              key: const ValueKey('profile-footer-privacy'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(fontSize: 12.5, color: muted),
+            ),
+          ),
+        ]),
+        if (mine)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: TextButton(
+              key: const ValueKey('profile-footer-edit'),
+              onPressed: onEdit,
+              child: Text(tr('Edit profile')),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Builds the labelled sections out of the site's own details payload, in his order:
+/// Personal details, Links, Work, Contact info.
+///
+/// A section is built only from fields the site marked visible and actually filled, so a hidden
+/// field can never leak through a section that decided to draw anyway.
+List<Widget> profileDetailSections({
+  required ProfileAbout about,
+  required bool mine,
+  VoidCallback? onSeeMore,
+  VoidCallback? onEditPersonal,
+}) {
+  final a = about.about;
+  final v = about.visible;
+
+  final personal = <Widget>[
+    if (v.gender && a.gender.trim().isNotEmpty)
+      ProfileInfoRow(icon: Icons.wc_outlined, label: tr('Gender'), value: a.gender.trim()),
+    if (v.birthday && a.birthdayDate.trim().isNotEmpty)
+      ProfileInfoRow(
+        icon: Icons.cake_outlined,
+        label: tr('Birthday'),
+        value: a.birthdayAge > 0
+            ? '${a.birthdayDate.trim()} · ${formatCount(a.birthdayAge)}'
+            : a.birthdayDate.trim(),
+      ),
+    if (v.relationship && a.relationshipLabel.trim().isNotEmpty)
+      ProfileInfoRow(
+          icon: Icons.favorite_border,
+          label: tr('Relationship'),
+          value: a.relationshipLabel.trim()),
+    if (v.location && a.locationCity.trim().isNotEmpty)
+      ProfileInfoRow(
+          icon: Icons.place_outlined, label: tr('Location'), value: a.locationCity.trim()),
+    if (v.location && a.locationHometown.trim().isNotEmpty)
+      ProfileInfoRow(
+          icon: Icons.home_outlined,
+          label: tr('Hometown'),
+          value: a.locationHometown.trim()),
+    if (v.education && a.educationSchool.trim().isNotEmpty)
+      ProfileInfoRow(
+        icon: Icons.school_outlined,
+        label: tr('Education'),
+        value: [a.educationSchool.trim(), a.educationMajor.trim()]
+            .where((s) => s.isNotEmpty)
+            .join(' · '),
+      ),
+  ];
+
+  final work = <Widget>[
+    if (v.work && (a.workTitle.trim().isNotEmpty || a.workPlace.trim().isNotEmpty))
+      ProfileInfoRow(
+        icon: Icons.work_outline,
+        label: a.workTitle.trim().isEmpty ? tr('Work') : a.workTitle.trim(),
+        value: a.workPlace.trim(),
+      ),
+  ];
+
+  final links = <Widget>[
+    if (v.website && a.website.trim().isNotEmpty)
+      ProfileInfoRow(icon: Icons.link, label: tr('Website'), value: a.website.trim()),
+    if (v.work && a.workUrl.trim().isNotEmpty && a.workUrl.trim() != a.website.trim())
+      ProfileInfoRow(icon: Icons.link, label: tr('Work'), value: a.workUrl.trim()),
+  ];
+
+  final contact = <Widget>[
+    if (v.social)
+      for (final e in a.social.entries)
+        if (e.value.trim().isNotEmpty)
+          ProfileInfoRow(
+              icon: Icons.alternate_email, label: e.key, value: e.value.trim()),
+  ];
+
+  return [
+    ProfileSection(
+      title: tr('Personal details'),
+      children: personal,
+      onEdit: mine ? onEditPersonal : null,
+      onSeeMore: personal.length > 4 ? onSeeMore : null,
+    ),
+    ProfileSection(title: tr('Links'), children: links, onSeeMore: onSeeMore),
+    ProfileSection(title: tr('Work'), children: work),
+    ProfileSection(
+        title: tr('Contact info'),
+        children: contact,
+        onSeeMore: contact.length > 4 ? onSeeMore : null),
+  ];
+}

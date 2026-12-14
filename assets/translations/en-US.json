@@ -1144,5 +1144,14 @@
   "story_only_visible": "Only {name} will see your message.",
   "to activate your account": "to activate your account",
   "typing": "typing",
-  "views": "views"
+  "views": "views",
+  "See more": "See more",
+  "All posts": "All posts",
+  "Highlights": "Highlights",
+  "Pinned": "Pinned",
+  "More": "More",
+  "mutual friend one": "mutual friend",
+  "mutual friend two": "2 mutual friends",
+  "mutual friends few": "mutual friends",
+  "mutual friends many": "mutual friends"
 }

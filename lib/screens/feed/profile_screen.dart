@@ -23,6 +23,8 @@ import '../../widgets/profile_highlights.dart';
 import '../../widgets/photo_gallery.dart';
 import '../../widgets/account_switcher.dart';
 import '../../widgets/profile_details.dart';
+import '../../widgets/profile_sections.dart';
+import '../../widgets/profile_tab_row.dart';
 import '../../widgets/profile_header.dart';
 import '../conversation/conversation_screen.dart';
 import '../../utilities/profile_about.dart';
@@ -85,19 +87,6 @@ Future<void> Function(BuildContext context, Map profile) profileOpenChat =
 
 /// Another user's (or the viewer's own) profile: cover, avatar, bio, friend
 /// and follow actions, and their posts. Data comes from feed/profile.
-/// The profile's tab row, matching the site's own order: (view, label key).
-/// Friends is the site's friend list route, the rest are /feed/profile/tab views.
-const profileTabs = <(String, String)>[
-  ('all', 'All'),
-  ('friends', 'Friends'),
-  ('photos', 'Photos'),
-  ('videos', 'Videos'),
-  ('blogs', 'Blogs'),
-  ('products', 'Store'),
-  ('pages', 'Pages'),
-  ('groups', 'Groups'),
-  ('events', 'Events'),
-];
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final String username;
@@ -628,58 +617,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ProfileHeaderDetail(Icons.alternate_email, '@${p['user_name']}'),
                   ],
                 ),
-                if (_about != null)
-                  ProfileDetails(
-                    about: _about!,
-                    onOpenFriend: (f) => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                ProfileScreen(username: f.userName))),
-                    onSeeAllFriends: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) => FriendsScreen(
-                                userId: p['user_id'].toString(),
-                                title: (p['user_fullname'] ?? '').toString()))),
-                  ),
-                _actions(p),
-                SizedBox(
-                  height: 44,
-                  /* every chip is built up front so a tab is never a scroll away */
-                  child: SingleChildScrollView(
-                    key: const ValueKey('profile-tabs'),
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        /* the site's own tab row, in its order */
-                        for (final t in profileTabs)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: ActionChip(
-                              key: ValueKey('profile-tab-${t.$1}'),
-                              label: Text(tr(t.$2)),
-                              /* All is this screen; Friends is its own list; the rest
-                             are the site's own read-only views */
-                              onPressed: t.$1 == 'all'
-                                  ? null
-                                  : () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                          builder: (_) => t.$1 == 'friends'
-                                              ? FriendsScreen(
-                                                  userId:
-                                                      '${p['user_id'] ?? ''}',
-                                                  title:
-                                                      (p['user_fullname'] ?? '')
-                                                          .toString())
-                                              : ProfileTabScreen(
-                                                  username: widget.username,
-                                                  view: t.$1))),
-                            ),
-                          ),
-                      ],
+                if (_about != null) ...[
+                  /* the friends the two of you share, under the details line, and only when the
+                     site says there are some */
+                  if (!mine)
+                    ProfileMutualFriendsRow(
+                      count: _about!.counts.mutualFriends,
+                      avatars: [for (final f in _about!.friends) f.picture],
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => FriendsScreen(
+                              userId: p['user_id'].toString(),
+                              title: (p['user_fullname'] ?? '').toString()))),
                     ),
+                  /* the labelled sections, built only from fields the site marked visible */
+                  ...profileDetailSections(
+                    about: _about!,
+                    mine: mine,
+                    onSeeMore: _openAboutSheet,
+                    onEditPersonal: mine ? () => _editProfile(p) : null,
                   ),
+                ],
+                _actions(p),
+                ProfileTabRow(
+                  active: 'all',
+                  onSelect: (view) => _selectProfileTab(p, view),
+                  onMore: () => _moreTabs(p),
                 ),
+                _ProfileHeading(tr('Highlights')),
                 /* highlights, then the composer entry on your own profile, then the posts */
                 ProfileHighlights(
                   userId: mine ? 'me' : (p['user_id'] ?? '').toString(),
@@ -689,18 +653,70 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onNewHighlight: mine ? () => _newHighlight() : null,
                 ),
                 if (mine) _composerRow(p),
+                _ProfileHeading(tr('All posts')),
                 const Divider(height: 24),
                 if (posts.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(32),
                     child: Center(child: Text(tr('No posts yet'))),
                   ),
+                ProfileFooter(
+                  mine: mine,
+                  onEdit: mine ? () => _editProfile(p) : null,
+                ),
               ]);
             },
           );
         },
       ),
     );
+  }
+
+  /// The row's tabs. Memories draws and opens nothing until the site has a route for it: an empty
+  /// screen behind a tab is worse than a tab that is honestly a placeholder.
+  void _selectProfileTab(Map<String, dynamic> p, String view) {
+    if (view == 'all' || view == 'memories') return;
+    if (view == 'friends') {
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => FriendsScreen(
+              userId: '${p['user_id'] ?? ''}',
+              title: (p['user_fullname'] ?? '').toString())));
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ProfileTabScreen(username: widget.username, view: view)));
+  }
+
+  /// The site's other views, which the row no longer shows: they are screens that work today, so
+  /// they stay one tap away instead of being dropped to match the reference.
+  void _moreTabs(Map<String, dynamic> p) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final t in profileTabMore)
+            ListTile(
+              key: ValueKey('profile-tab-more-${t.view}'),
+              title: Text(tr(t.labelKey)),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _selectProfileTab(p, t.view);
+              },
+            ),
+        ]),
+      ),
+    );
+  }
+
+  /// The owner's way into the editor, from the header's button, the personal-details pencil and
+  /// the footer: one path, so the three cannot disagree about where editing lives.
+  Future<void> _editProfile(Map<String, dynamic> p) async {
+    if (p['editable'] is! Map) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) =>
+            EditProfileScreen(editable: Map<String, dynamic>.from(p['editable'] as Map))));
+    if (mounted) ref.invalidate(profileProvider(widget.username));
   }
 
   void _openAboutSheet() {
@@ -811,4 +827,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ],
         ),
       );
+}
+
+/// A section heading on the profile: one size, one weight, one tone, so the headings cannot drift
+/// apart from each other.
+class _ProfileHeading extends StatelessWidget {
+  final String title;
+  const _ProfileHeading(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          title,
+          key: ValueKey('profile-heading-$title'),
+          style: Theme.of(context)
+              .textTheme
+              .titleSmall
+              ?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
 }

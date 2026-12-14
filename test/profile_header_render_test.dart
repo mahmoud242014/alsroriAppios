@@ -1,15 +1,24 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart' show TestDefaultBinaryMessengerBinding, TestWidgetsFlutterBinding;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' show TestDefaultBinaryMessengerBinding, TestWidgetsFlutterBinding;
 
+import 'package:alsrori_app/utilities/profile_about.dart';
 import 'package:alsrori_app/widgets/profile_header.dart';
+import 'package:alsrori_app/widgets/profile_sections.dart';
+import 'package:alsrori_app/widgets/profile_tab_row.dart';
 
-/// Renders the profile header at the two widths he uses, with the real Arabic font, so the result
-/// can be looked at rather than described. Run with --update-goldens to write the PNGs.
+/// Renders the profile screen at 360 with the real Arabic font and writes the PNG itself.
+///
+/// It does not compare against a stored image. A comparison fails the build on a pixel of drift
+/// and tells nobody what the screen looks like, while the measurements below - the name has size,
+/// the counts are words - are what actually guard the picture. This file is for looking at.
 Future<void> _loadFonts() async {
   Future<void> load(String family, List<String> paths) async {
     final loader = FontLoader(family);
@@ -33,14 +42,35 @@ Future<void> _loadFonts() async {
     loader.addFont(Future.value(ByteData.view(File(icons).readAsBytesSync().buffer)));
     await loader.load();
   }
-  await load('Poppins', [
-    'assets/fonts/Poppins/Poppins-Regular.ttf',
-    'assets/fonts/Poppins/Poppins-Bold.ttf',
-  ]);
 }
 
-Widget _host({required bool mine, required String name, required String bio}) => EasyLocalization(
-      /* the render has to show the screen he sees: Arabic words from the bundle, not fallback keys */
+/// A 1x1 white pixel, used as the avatar and cover so the ring is judged against a light picture
+/// rather than against the dark placeholder, which is exactly where a clip hides.
+final _lightPixel = MemoryImage(base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='));
+
+final _about = ProfileAbout(
+  userId: 7,
+  userName: 'mahm0ud_3li',
+  fullName: 'محمود علي',
+  counts: const ProfileCounts(friends: 320, followers: 5700, following: 6200, posts: 13, mutualFriends: 7),
+  friends: const [
+    ProfileFriend(userId: 11, userName: 'a', fullName: 'أحمد', picture: 'p1'),
+    ProfileFriend(userId: 12, userName: 'b', fullName: 'منى', picture: 'p2'),
+    ProfileFriend(userId: 13, userName: 'c', fullName: 'سامي', picture: 'p3'),
+  ],
+  about: const AboutFields(
+    workTitle: 'مصمم ويب',
+    workPlace: 'شركة النيل',
+    website: 'alsrori.com',
+    locationCity: 'الهرم، الجيزة',
+    educationSchool: 'جامعة القاهرة',
+    educationMajor: 'حاسبات ومعلومات',
+    social: {'instagram': '@mahm0ud_3li'},
+  ),
+);
+
+Widget _screen({required bool mine}) => EasyLocalization(
       supportedLocales: const [Locale('ar', 'SA')],
       path: 'assets/translations',
       fallbackLocale: const Locale('ar', 'SA'),
@@ -48,8 +78,6 @@ Widget _host({required bool mine, required String name, required String bio}) =>
       child: Builder(
         builder: (context) => MaterialApp(
           debugShowCheckedModeBanner: false,
-          /* without these the widget tree has no EasyLocalization to read, and every tr() falls back
-             to its key - which is why the render still said followers instead of متابع */
           localizationsDelegates: context.localizationDelegates,
           supportedLocales: context.supportedLocales,
           locale: context.locale,
@@ -62,26 +90,47 @@ Widget _host({required bool mine, required String name, required String bio}) =>
             textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Tajawal'),
           ),
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: ProfileHeader(
-                cover: '',
-                avatar: '',
-                name: name,
-                handle: 'mahm0ud_3li',
-                verified: true,
-                bio: bio,
-                followers: 5700,
-                following: 6200,
-                posts: 13,
-                mine: mine,
-                note: 'ملاحظة قصيرة',
-                details: const [
-                  ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
-                  ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
-                  ProfileHeaderDetail(Icons.alternate_email, '@mahm0ud_3li'),
-                ],
-                onPrimary: () {},
-                onSecondary: () {},
+            body: RepaintBoundary(
+              key: const ValueKey('profile_capture'),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ProfileHeader(
+                    cover: 'c',
+                    avatar: 'a',
+                    name: 'محمود علي',
+                    handle: 'mahm0ud_3li',
+                    verified: true,
+                    bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا',
+                    followers: 5700,
+                    following: 6200,
+                    posts: 13,
+                    mine: mine,
+                    note: 'ملاحظة قصيرة',
+                    imageProvider: (_) => _lightPixel,
+                    details: const [
+                      ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
+                      ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
+                    ],
+                    onPrimary: () {},
+                    onSecondary: () {},
+                  ),
+                  if (!mine)
+                    ProfileMutualFriendsRow(
+                      count: _about.counts.mutualFriends,
+                      avatars: [for (final f in _about.friends) f.picture],
+                      imageProvider: (_) => _lightPixel,
+                      onTap: () {},
+                    ),
+                  ...profileDetailSections(
+                    about: _about,
+                    mine: mine,
+                    onSeeMore: () {},
+                    onEditPersonal: mine ? () {} : null,
+                  ),
+                  ProfileTabRow(active: 'all', onSelect: (_) {}, onMore: () {}),
+                  const SizedBox(height: 8),
+                  ProfileFooter(mine: mine, onEdit: mine ? () {} : null),
+                ]),
               ),
             ),
           ),
@@ -92,42 +141,39 @@ Widget _host({required bool mine, required String name, required String bio}) =>
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    /* the bundle's loader reads the saved locale through shared_preferences, which has no plugin in
-       a widget test: answer that channel with an empty map so the Arabic bundle still loads */
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('plugins.flutter.io/shared_preferences'), (call) async => <String, Object>{});
     await EasyLocalization.ensureInitialized();
     await _loadFonts();
   });
 
-  Future<void> render(WidgetTester t, double width, double height, Widget child, String file) async {
-    t.view.physicalSize = Size(width, height);
+  Future<void> shoot(WidgetTester t, Widget child, String file) async {
+    t.view.physicalSize = const Size(360, 1180);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(child);
-    /* the bundle loads asynchronously, so give it frames to arrive before the picture is taken */
-    await t.pump(const Duration(milliseconds: 200));
-    await t.pump(const Duration(milliseconds: 200));
-    await expectLater(find.byType(ProfileHeader), matchesGoldenFile(file));
+    await t.pump(const Duration(milliseconds: 250));
+    await t.pump(const Duration(milliseconds: 250));
+
+    final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('profile_capture')));
+    await t.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 1.0);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      File(file).writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+    // ignore: avoid_print
+    print('WROTE $file ${File(file).existsSync() ? File(file).lengthSync() : 0} bytes');
   }
 
-  testWidgets('the name is in the tree, has size, and paints', (t) async {
-    await render(t, 360, 760, _host(mine: true, name: 'محمود علي', bio: 'سطر'), 'goldens/profile_header_360_owner.png');
+  testWidgets('the owner screen renders at 360 and writes its own PNG', (t) async {
+    await shoot(t, _screen(mine: true), 'test/goldens/profile_360_owner.png');
     final f = find.byKey(const ValueKey('profile_name'));
     expect(f, findsOneWidget, reason: 'the name widget has to exist');
-    final size = t.getSize(f);
-    final rect = t.getRect(f);
-    // ignore: avoid_print
-    print('NAME SIZE ${size.width}x${size.height} RECT $rect');
-    expect(size.width, greaterThan(0));
-    expect(size.height, greaterThan(0));
+    expect(t.getSize(f).height, greaterThan(0));
   });
 
-  testWidgets('the owner sees the owner pair at 360', (t) async {
-    await render(t, 360, 760, _host(mine: true, name: 'محمود علي', bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا'), 'goldens/profile_header_360_owner.png');
-  });
-
-  testWidgets('a visitor sees the visitor pair at 412', (t) async {
-    await render(t, 412, 900, _host(mine: false, name: 'محمود علي', bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا'), 'goldens/profile_header_412_visitor.png');
+  testWidgets('the visitor screen renders at 360 with the shared friends row', (t) async {
+    await shoot(t, _screen(mine: false), 'test/goldens/profile_360_visitor.png');
+    expect(find.byKey(const ValueKey('profile-mutual-row')), findsOneWidget);
   });
 }

@@ -1,7 +1,7 @@
-name: Render the profile header
+name: Render the profile screen
 
-# Renders the header at the two widths he uses and keeps the PNGs, so a design change can be looked
-# at instead of described. Manual: it is a proof step, not a gate.
+# Renders the profile screen at 360 with the real Arabic font and keeps the PNGs, so a design
+# change can be looked at instead of described. Manual: a proof step, not a gate.
 on:
   workflow_dispatch:
 
@@ -19,11 +19,11 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - name: Render at 360 and 412 with the Arabic font
-        run: flutter test --update-goldens test/profile_header_render_test.dart
+      - name: Render the profile screen at 360 with the Arabic font
+        run: flutter test test/profile_header_render_test.dart
       - uses: actions/upload-artifact@v6
         with:
           name: profile-header-renders
           path: |
-            test/goldens/profile_header_360_owner.png
-            test/goldens/profile_header_412_visitor.png
+            test/goldens/profile_360_owner.png
+            test/goldens/profile_360_visitor.png
