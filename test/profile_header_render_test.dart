@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -44,10 +43,20 @@ Future<void> _loadFonts() async {
   }
 }
 
-/// A 1x1 white pixel, used as the avatar and cover so the ring is judged against a light picture
-/// rather than against the dark placeholder, which is exactly where a clip hides.
-final _lightPixel = MemoryImage(base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='));
+/// A light picture for the avatar and cover, so the ring is judged against a light circle rather
+/// than against the dark placeholder, which is exactly where a clip hides. It is drawn here rather
+/// than decoded from a stored PNG: a hand-written byte string is not an image until a codec agrees.
+late MemoryImage _light;
+
+Future<MemoryImage> _lightImage() async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawRect(const Rect.fromLTWH(0, 0, 8, 8), Paint()..color = const Color(0xFFE9E4EE));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(8, 8);
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  return MemoryImage(bytes!.buffer.asUint8List());
+}
 
 final _about = ProfileAbout(
   userId: 7,
@@ -106,7 +115,7 @@ Widget _screen({required bool mine}) => EasyLocalization(
                     posts: 13,
                     mine: mine,
                     note: 'ملاحظة قصيرة',
-                    imageProvider: (_) => _lightPixel,
+                    imageProvider: (_) => _light,
                     details: const [
                       ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
                       ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
@@ -118,7 +127,7 @@ Widget _screen({required bool mine}) => EasyLocalization(
                     ProfileMutualFriendsRow(
                       count: _about.counts.mutualFriends,
                       avatars: [for (final f in _about.friends) f.picture],
-                      imageProvider: (_) => _lightPixel,
+                      imageProvider: (_) => _light,
                       onTap: () {},
                     ),
                   ...profileDetailSections(
@@ -145,6 +154,7 @@ void main() {
         const MethodChannel('plugins.flutter.io/shared_preferences'), (call) async => <String, Object>{});
     await EasyLocalization.ensureInitialized();
     await _loadFonts();
+    _light = await _lightImage();
   });
 
   Future<void> shoot(WidgetTester t, Widget child, String file) async {

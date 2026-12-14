@@ -43,15 +43,20 @@ class ProfileTabRow extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final VoidCallback? onMore;
 
+  /// The words, resolved by the caller: a widget test passes its own map.
+  final String Function(String)? translate;
+
   const ProfileTabRow({
     super.key,
     this.active = 'all',
     required this.onSelect,
     this.onMore,
+    this.translate,
   });
 
   @override
   Widget build(BuildContext context) {
+    final t = translate ?? tr;
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
@@ -63,10 +68,10 @@ class ProfileTabRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         children: [
-          for (final t in profileTabRow)
+          for (final spec in profileTabRow)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: Center(child: _pill(t, primary, muted)),
+              child: Center(child: _pill(spec, primary, muted)),
             ),
           if (onMore != null)
             Padding(
@@ -76,7 +81,7 @@ class ProfileTabRow extends StatelessWidget {
                   key: const ValueKey('profile-tab-more'),
                   onPressed: onMore,
                   visualDensity: VisualDensity.compact,
-                  tooltip: tr('More'),
+                  tooltip: t('More'),
                   icon: Icon(Icons.more_horiz, size: 20, color: muted),
                 ),
               ),
@@ -86,19 +91,20 @@ class ProfileTabRow extends StatelessWidget {
     );
   }
 
-  Widget _pill(ProfileTabSpec t, Color primary, Color muted) {
-    final selected = t.view == active;
+  Widget _pill(ProfileTabSpec spec, Color primary, Color muted) {
+    final t = translate ?? tr;
+    final selected = spec.view == active;
     return Material(
       color: selected ? primary.withValues(alpha: 0.16) : Colors.transparent,
       shape: const StadiumBorder(),
       child: InkWell(
-        key: ValueKey('profile-tab-${t.view}'),
+        key: ValueKey('profile-tab-${spec.view}'),
         customBorder: const StadiumBorder(),
-        onTap: () => onSelect(t.view),
+        onTap: () => onSelect(spec.view),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Text(
-            tr(t.labelKey),
+            t(spec.labelKey),
             maxLines: 1,
             style: TextStyle(
               fontSize: 14.5,

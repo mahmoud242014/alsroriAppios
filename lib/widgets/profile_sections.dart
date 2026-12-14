@@ -20,6 +20,10 @@ class ProfileSection extends StatelessWidget {
   /// visitor by a flag going wrong somewhere else.
   final VoidCallback? onEdit;
 
+  /// The words, resolved by the caller. A widget test passes its own map, so what it proves does
+  /// not depend on the Arabic bundle having loaded.
+  final String Function(String)? translate;
+
   const ProfileSection({
     super.key,
     required this.id,
@@ -27,11 +31,13 @@ class ProfileSection extends StatelessWidget {
     required this.children,
     this.onSeeMore,
     this.onEdit,
+    this.translate,
   });
 
   @override
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
+    final t = translate ?? tr;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
 
@@ -54,7 +60,7 @@ class ProfileSection extends StatelessWidget {
               key: ValueKey('profile-section-edit-$id'),
               onPressed: onEdit,
               visualDensity: VisualDensity.compact,
-              tooltip: tr('Edit profile'),
+              tooltip: t('Edit profile'),
               icon: Icon(Icons.edit_outlined, size: 18, color: muted),
             ),
         ]),
@@ -71,7 +77,7 @@ class ProfileSection extends StatelessWidget {
                 minimumSize: const Size(0, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: Text(tr('See more'), style: const TextStyle(fontSize: 13.5)),
+              child: Text(t('See more'), style: const TextStyle(fontSize: 13.5)),
             ),
           ),
       ]),
@@ -128,6 +134,7 @@ class ProfileMutualFriendsRow extends StatelessWidget {
   final List<String> avatars;
   final ImageProvider Function(String url)? imageProvider;
   final VoidCallback? onTap;
+  final String Function(String)? translate;
 
   const ProfileMutualFriendsRow({
     super.key,
@@ -135,20 +142,22 @@ class ProfileMutualFriendsRow extends StatelessWidget {
     this.avatars = const [],
     this.imageProvider,
     this.onTap,
+    this.translate,
   });
 
   /// Arabic counts the shared friends by number: one friend, two friends, three to ten friends,
   /// and eleven or more each take a different form.
-  String _phrase() {
-    if (count == 1) return tr('mutual friend one');
-    if (count == 2) return tr('mutual friend two');
-    if (count <= 10) return tr('mutual friends few');
-    return tr('mutual friends many');
+  String _phrase(String Function(String) t) {
+    if (count == 1) return t('mutual friend one');
+    if (count == 2) return t('mutual friend two');
+    if (count <= 10) return t('mutual friends few');
+    return t('mutual friends many');
   }
 
   @override
   Widget build(BuildContext context) {
     if (count <= 0) return const SizedBox.shrink();
+    final t = translate ?? tr;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     final faces = avatars.where((a) => a.isNotEmpty).take(3).toList();
@@ -187,7 +196,7 @@ class ProfileMutualFriendsRow extends StatelessWidget {
           if (faces.isNotEmpty) const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '${formatCount(count)} ${_phrase()}',
+              '${formatCount(count)} ${_phrase(t)}',
               key: const ValueKey('profile-mutual-text'),
               style: theme.textTheme.bodyMedium
                   ?.copyWith(fontSize: 13.5, color: muted),
@@ -204,10 +213,13 @@ class ProfileFooter extends StatelessWidget {
   final bool mine;
   final VoidCallback? onEdit;
 
-  const ProfileFooter({super.key, required this.mine, this.onEdit});
+  final String Function(String)? translate;
+
+  const ProfileFooter({super.key, required this.mine, this.onEdit, this.translate});
 
   @override
   Widget build(BuildContext context) {
+    final t = translate ?? tr;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
 
@@ -219,7 +231,7 @@ class ProfileFooter extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              '${tr('Privacy')}: ${tr('Public')}',
+              '${t('Privacy')}: ${t('Public')}',
               key: const ValueKey('profile-footer-privacy'),
               style: theme.textTheme.bodySmall
                   ?.copyWith(fontSize: 12.5, color: muted),
@@ -232,7 +244,7 @@ class ProfileFooter extends StatelessWidget {
             child: TextButton(
               key: const ValueKey('profile-footer-edit'),
               onPressed: onEdit,
-              child: Text(tr('Edit profile')),
+              child: Text(t('Edit profile')),
             ),
           ),
       ]),
@@ -250,17 +262,19 @@ List<Widget> profileDetailSections({
   required bool mine,
   VoidCallback? onSeeMore,
   VoidCallback? onEditPersonal,
+  String Function(String)? translate,
 }) {
+  final t = translate ?? tr;
   final a = about.about;
   final v = about.visible;
 
   final personal = <Widget>[
     if (v.gender && a.gender.trim().isNotEmpty)
-      ProfileInfoRow(icon: Icons.wc_outlined, label: tr('Gender'), value: a.gender.trim()),
+      ProfileInfoRow(icon: Icons.wc_outlined, label: t('Gender'), value: a.gender.trim()),
     if (v.birthday && a.birthdayDate.trim().isNotEmpty)
       ProfileInfoRow(
         icon: Icons.cake_outlined,
-        label: tr('Birthday'),
+        label: t('Birthday'),
         value: a.birthdayAge > 0
             ? '${a.birthdayDate.trim()} · ${formatCount(a.birthdayAge)}'
             : a.birthdayDate.trim(),
@@ -268,20 +282,20 @@ List<Widget> profileDetailSections({
     if (v.relationship && a.relationshipLabel.trim().isNotEmpty)
       ProfileInfoRow(
           icon: Icons.favorite_border,
-          label: tr('Relationship'),
+          label: t('Relationship'),
           value: a.relationshipLabel.trim()),
     if (v.location && a.locationCity.trim().isNotEmpty)
       ProfileInfoRow(
-          icon: Icons.place_outlined, label: tr('Location'), value: a.locationCity.trim()),
+          icon: Icons.place_outlined, label: t('Location'), value: a.locationCity.trim()),
     if (v.location && a.locationHometown.trim().isNotEmpty)
       ProfileInfoRow(
           icon: Icons.home_outlined,
-          label: tr('Hometown'),
+          label: t('Hometown'),
           value: a.locationHometown.trim()),
     if (v.education && a.educationSchool.trim().isNotEmpty)
       ProfileInfoRow(
         icon: Icons.school_outlined,
-        label: tr('Education'),
+        label: t('Education'),
         value: [a.educationSchool.trim(), a.educationMajor.trim()]
             .where((s) => s.isNotEmpty)
             .join(' · '),
@@ -292,16 +306,16 @@ List<Widget> profileDetailSections({
     if (v.work && (a.workTitle.trim().isNotEmpty || a.workPlace.trim().isNotEmpty))
       ProfileInfoRow(
         icon: Icons.work_outline,
-        label: a.workTitle.trim().isEmpty ? tr('Work') : a.workTitle.trim(),
+        label: a.workTitle.trim().isEmpty ? t('Work') : a.workTitle.trim(),
         value: a.workPlace.trim(),
       ),
   ];
 
   final links = <Widget>[
     if (v.website && a.website.trim().isNotEmpty)
-      ProfileInfoRow(icon: Icons.link, label: tr('Website'), value: a.website.trim()),
+      ProfileInfoRow(icon: Icons.link, label: t('Website'), value: a.website.trim()),
     if (v.work && a.workUrl.trim().isNotEmpty && a.workUrl.trim() != a.website.trim())
-      ProfileInfoRow(icon: Icons.link, label: tr('Work'), value: a.workUrl.trim()),
+      ProfileInfoRow(icon: Icons.link, label: t('Work'), value: a.workUrl.trim()),
   ];
 
   final contact = <Widget>[
@@ -314,17 +328,19 @@ List<Widget> profileDetailSections({
 
   return [
     ProfileSection(
+      translate: translate,
       id: 'personal',
-      title: tr('Personal details'),
+      title: t('Personal details'),
       children: personal,
       onEdit: mine ? onEditPersonal : null,
       onSeeMore: personal.length > 4 ? onSeeMore : null,
     ),
-    ProfileSection(id: 'links', title: tr('Links'), children: links, onSeeMore: onSeeMore),
-    ProfileSection(id: 'work', title: tr('Work'), children: work),
+    ProfileSection(translate: translate, id: 'links', title: t('Links'), children: links, onSeeMore: onSeeMore),
+    ProfileSection(translate: translate, id: 'work', title: t('Work'), children: work),
     ProfileSection(
+        translate: translate,
         id: 'contact',
-        title: tr('Contact info'),
+        title: t('Contact info'),
         children: contact,
         onSeeMore: contact.length > 4 ? onSeeMore : null),
   ];
