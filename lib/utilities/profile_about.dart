@@ -266,3 +266,58 @@ class ProfileAboutClient {
     }
   }
 }
+
+/// The faces the two of you share. The site sends no total here: the count on the profile payload is
+/// the authority for "and N others", and both come from the same intersection, so they cannot
+/// disagree. A failed call returns an empty list and the row keeps its number.
+class ProfileMutualResult {
+  final List<ProfileFriend> faces;
+  final bool hasMore;
+  final String? error;
+  const ProfileMutualResult({this.faces = const [], this.hasMore = false, this.error});
+}
+
+ProfileMutualResult _parseMutual(Map raw) {
+  final faces = <ProfileFriend>[];
+  final list = raw['data'] is List ? raw['data'] as List : const [];
+  for (final f in list) {
+    if (f is! Map) continue;
+    final id = _i(f['user_id']);
+    if (id <= 0) continue;
+    faces.add(ProfileFriend(
+      userId: id,
+      userName: _s(f['user_name']),
+      fullName: _s(f['user_fullname']),
+      picture: _s(f['user_picture']),
+      verified: _b(f['user_verified']),
+    ));
+  }
+  return ProfileMutualResult(faces: faces, hasMore: _b(raw['has_more']));
+}
+
+class ProfileMutualClient {
+  Future<ProfileMutualResult> load({int userId = 0, String username = '', int offset = 0}) async {
+    final query = <String, String>{'offset': '$offset'};
+    if (userId > 0) {
+      query['user_id'] = '$userId';
+    } else if (username.isNotEmpty) {
+      query['username'] = username;
+    } else {
+      return const ProfileMutualResult(error: 'bad');
+    }
+    try {
+      final r =
+          await profileAboutApi('feed/profile/mutual', query: query).timeout(profileAboutTimeout);
+      final b = r['body'];
+      final code = r['statusCode'];
+      if (code == 200 && b is Map && b['status'] == 'success') {
+        return _parseMutual(b);
+      }
+      if (code == 404) return const ProfileMutualResult(error: 'missing');
+      if (code == 400) return const ProfileMutualResult(error: 'bad');
+      return const ProfileMutualResult(error: 'unknown');
+    } catch (_) {
+      return const ProfileMutualResult(error: 'unknown');
+    }
+  }
+}

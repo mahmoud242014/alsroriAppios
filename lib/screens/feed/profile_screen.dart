@@ -109,6 +109,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /* the about route: details, counts and the friends grid; null until it answers */
   String? _aboutFor;
   ProfileAbout? _about;
+  /* the shared faces, from their own route: empty until it answers, and empty if it fails */
+  List<ProfileFriend> _mutualFaces = const [];
+  String? _mutualFor;
   String? _following;
   bool _busy = false;
   bool _poked = false;
@@ -201,6 +204,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  void _loadMutualFaces(Map<String, dynamic> profile) {
+    final count = int.tryParse('${profile['mutual_friends_count'] ?? ''}') ?? 0;
+    if (count <= 0) return;
+    /* one read per profile, so a rebuild cannot turn into a stream of requests at the endpoint */
+    final key = '${profile['user_id'] ?? ''}';
+    if (_mutualFor == key) return;
+    _mutualFor = key;
+    final id = int.tryParse('${profile['user_id'] ?? ''}') ?? 0;
+    ProfileMutualClient()
+        .load(userId: id, username: id > 0 ? '' : widget.username)
+        .then((r) {
+      if (!mounted || r.faces.isEmpty) return;
+      setState(() => _mutualFaces = r.faces);
+    });
+  }
+
   void _loadAbout(Map<String, dynamic> profile) {
     final id = int.tryParse('${profile['user_id'] ?? ''}') ?? 0;
     final key = '$id|${widget.username}';
@@ -217,6 +236,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (_syncedFor == key) return;
     _syncedFor = key;
     _loadAbout(profile);
+    _loadMutualFaces(profile);
     _friendship = profile['friendship']?.toString();
     final mine = isTrue(profile['is_me']) || _friendship == 'me';
     final other = mine ? null : profile;
@@ -630,6 +650,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                          faces rather than three empty circles */
                       count: int.tryParse('${p['mutual_friends_count'] ?? ''}') ??
                           _about!.counts.mutualFriends,
+                      avatars: [for (final f in _mutualFaces) f.picture],
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => FriendsScreen(
                               userId: p['user_id'].toString(),
