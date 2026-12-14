@@ -1,0 +1,88 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/widgets/profile_header.dart';
+
+/// Renders the profile header at the two widths he uses, with the real Arabic font, so the result
+/// can be looked at rather than described. Run with --update-goldens to write the PNGs.
+Future<void> _loadFonts() async {
+  Future<void> load(String family, List<String> paths) async {
+    final loader = FontLoader(family);
+    for (final p in paths) {
+      final f = File(p);
+      if (!f.existsSync()) continue;
+      loader.addFont(Future.value(ByteData.view(f.readAsBytesSync().buffer)));
+    }
+    await loader.load();
+  }
+
+  await load('Tajawal', [
+    'assets/fonts/Tajawal/Tajawal-Regular.ttf',
+    'assets/fonts/Tajawal/Tajawal-Bold.ttf',
+  ]);
+  await load('Poppins', [
+    'assets/fonts/Poppins/Poppins-Regular.ttf',
+    'assets/fonts/Poppins/Poppins-Bold.ttf',
+  ]);
+}
+
+Widget _host({required bool mine, required String name, required String bio}) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(useMaterial3: true).copyWith(
+        scaffoldBackgroundColor: const Color(0xFF1C1E21),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFF1877F2),
+          surface: Color(0xFF1C1E21),
+          onSurfaceVariant: Color(0xFF9AA0A6),
+        ),
+        textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Tajawal'),
+      ),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ProfileHeader(
+            cover: '',
+            avatar: '',
+            name: name,
+            handle: 'mahm0ud_3li',
+            verified: true,
+            bio: bio,
+            followers: 5700,
+            following: 6200,
+            posts: 13,
+            mine: mine,
+            note: 'ملاحظة قصيرة',
+            details: const [
+              ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
+              ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
+              ProfileHeaderDetail(Icons.alternate_email, '@mahm0ud_3li'),
+            ],
+            onPrimary: () {},
+            onSecondary: () {},
+          ),
+        ),
+      ),
+    );
+
+void main() {
+  setUpAll(_loadFonts);
+
+  Future<void> render(WidgetTester t, double width, double height, Widget child, String file) async {
+    t.view.physicalSize = Size(width, height);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(child);
+    await t.pump(const Duration(milliseconds: 50));
+    await expectLater(find.byType(ProfileHeader), matchesGoldenFile(file));
+  }
+
+  testWidgets('the owner sees the owner pair at 360', (t) async {
+    await render(t, 360, 760, _host(mine: true, name: 'محمود علي', bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا'), 'goldens/profile_header_360_owner.png');
+  });
+
+  testWidgets('a visitor sees the visitor pair at 412', (t) async {
+    await render(t, 412, 900, _host(mine: false, name: 'محمود علي', bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا'), 'goldens/profile_header_412_visitor.png');
+  });
+}

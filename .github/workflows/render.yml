@@ -1,0 +1,29 @@
+name: Render the profile header
+
+# Renders the header at the two widths he uses and keeps the PNGs, so a design change can be looked
+# at instead of described. Manual: it is a proof step, not a gate.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.35.7
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Render at 360 and 412 with the Arabic font
+        run: flutter test --update-goldens test/profile_header_render_test.dart
+      - uses: actions/upload-artifact@v6
+        with:
+          name: profile-header-renders
+          path: |
+            test/goldens/profile_header_360_owner.png
+            test/goldens/profile_header_412_visitor.png
