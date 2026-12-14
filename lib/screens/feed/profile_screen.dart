@@ -608,6 +608,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 'picture': p['user_picture'],
                                 'user_name': p['user_name'],
                               }))),
+                  /* the note the site will carry as user_note: a plain short string, and an empty
+                     one draws no pill, so the field can land on the site without an app release */
+                  note: '${p['user_note'] ?? ''}'.trim(),
                   details: [
                     if ('${p['user_work'] ?? ''}'.trim().isNotEmpty)
                       ProfileHeaderDetail(Icons.work_outline, '${p['user_work']}'.trim()),
