@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart' show TestDefaultBinaryMessengerBinding, TestWidgetsFlutterBinding;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/widgets/profile_header.dart';
@@ -85,6 +86,11 @@ Widget _host({required bool mine, required String name, required String bio}) =>
 
 void main() {
   setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    /* the bundle's loader reads the saved locale through shared_preferences, which has no plugin in
+       a widget test: answer that channel with an empty map so the Arabic bundle still loads */
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/shared_preferences'), (call) async => <String, Object>{});
     await EasyLocalization.ensureInitialized();
     await _loadFonts();
   });
