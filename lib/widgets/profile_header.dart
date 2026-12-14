@@ -154,8 +154,10 @@ class ProfileHeader extends StatelessWidget {
       ),
       const SizedBox(height: 64),
       /* name row, centred: the name, the mark, and the chevron that opens the rest */
+      /* the row gets the height its line height needs: a 24px w800 line at height 1.2 clipped its
+         ascenders, which read as the name not painting at all */
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 2),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Flexible(
           child: Text(
@@ -167,7 +169,7 @@ class ProfileHeader extends StatelessWidget {
             style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
-                height: 1.2,
+                height: 1.4,
                 color: theme.brightness == Brightness.dark ? Colors.white : Colors.black),
           ),
         ),
