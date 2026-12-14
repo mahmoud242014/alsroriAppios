@@ -112,7 +112,7 @@ void main() {
         title: 'يوم',
         stories: [HighlightStory(mediaId: 1, storyId: 2, source: '', isPhoto: true)]);
     final kept = visibleHighlights(const [zeroCount, withItems, withStories]);
-    expect(kept.map((h) => h.id), [5, 7],
-        reason: 'a highlight that claims nothing is not drawn; the ones with items are');
+    expect(kept.map((h) => h.id), [7],
+        reason: 'only a highlight with items draws: a count with nothing behind it is the tile that lies');
   });
 }

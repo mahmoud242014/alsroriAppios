@@ -148,9 +148,13 @@ String newHighlightEventId() {
 
 /// The highlights worth drawing. A highlight whose item list is empty must not appear: the tile
 /// would claim stories and open onto nothing, and absent from the strip is better than a tile that
-/// lies. A count of zero or no stories at all is that case.
+/// lies.
+///
+/// The items are the test, not the count: the site builds each tile's stories in one query for the
+/// whole list and drops items whose media is gone, so an empty array means there is nothing to open
+/// even when a count says otherwise.
 List<StoryHighlight> visibleHighlights(List<StoryHighlight> all) =>
-    [for (final h in all) if (h.stories.isNotEmpty || h.count > 0) h];
+    [for (final h in all) if (h.stories.isNotEmpty) h];
 
 class StoryHighlightsClient {
   /// The highlights on a profile. An empty list means none, a refusal, or an unreadable answer;
