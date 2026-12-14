@@ -65,7 +65,9 @@ class ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    /* secondary text at a tone that stays legible at arm's length, rather than the theme's
+       palest grey: the reference keeps its secondary text readable */
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     ImageProvider? pic(String url) {
       if (url.isEmpty) return null;
       return imageProvider?.call(url) ?? CachedNetworkImageProvider(url, maxWidth: 400);
@@ -74,7 +76,7 @@ class ProfileHeader extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       /* cover with the avatar overlapping it, the way the reference stacks them */
       SizedBox(
-        height: 200,
+        height: cover.isEmpty ? 140 : 200,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
@@ -85,7 +87,13 @@ class ProfileHeader extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: onCoverTap,
                 child: cover.isEmpty
-                    ? Container(color: theme.colorScheme.surfaceContainerHighest)
+                    ? Container(
+                        key: const ValueKey('profile_cover_placeholder'),
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        alignment: Alignment.center,
+                        child: Icon(Icons.photo_outlined,
+                            size: 34, color: muted.withValues(alpha: 0.5)),
+                      )
                     : (imageProvider != null
                         ? Image(image: imageProvider!(cover), fit: BoxFit.cover)
                         : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover)),
@@ -104,7 +112,7 @@ class ProfileHeader extends StatelessWidget {
               ),
             if (note.isNotEmpty)
               Positioned(
-                bottom: 96,
+                bottom: 74,
                 child: Container(
                   key: const ValueKey('profile-note-pill'),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

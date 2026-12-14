@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +38,14 @@ Future<void> _loadFonts() async {
   ]);
 }
 
-Widget _host({required bool mine, required String name, required String bio}) => MaterialApp(
+Widget _host({required bool mine, required String name, required String bio}) => EasyLocalization(
+      /* the render has to show the screen he sees: Arabic words from the bundle, not fallback keys */
+      supportedLocales: const [Locale('ar', 'SA')],
+      path: 'assets/translations',
+      fallbackLocale: const Locale('ar', 'SA'),
+      startLocale: const Locale('ar', 'SA'),
+      child: Builder(
+        builder: (context) => MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: const Color(0xFF1C1E21),
@@ -72,17 +80,23 @@ Widget _host({required bool mine, required String name, required String bio}) =>
           ),
         ),
       ),
+      ),
     );
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await EasyLocalization.ensureInitialized();
+    await _loadFonts();
+  });
 
   Future<void> render(WidgetTester t, double width, double height, Widget child, String file) async {
     t.view.physicalSize = Size(width, height);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(child);
-    await t.pump(const Duration(milliseconds: 50));
+    /* the bundle loads asynchronously, so give it frames to arrive before the picture is taken */
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 200));
     await expectLater(find.byType(ProfileHeader), matchesGoldenFile(file));
   }
 
