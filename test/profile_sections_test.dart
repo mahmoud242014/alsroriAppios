@@ -23,6 +23,7 @@ Widget _host(Widget child) => MaterialApp(
 
 const _workOnly = ProfileAbout(
   userId: 7,
+  visible: AboutVisibility(work: true),
   about: AboutFields(workTitle: 'مصمم ويب', workPlace: 'شركة النيل'),
 );
 

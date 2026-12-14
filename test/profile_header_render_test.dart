@@ -1,17 +1,24 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_test/flutter_test.dart' show TestDefaultBinaryMessengerBinding, TestWidgetsFlutterBinding;
 
 import 'package:alsrori_app/utilities/profile_about.dart';
 import 'package:alsrori_app/widgets/profile_header.dart';
 import 'package:alsrori_app/widgets/profile_sections.dart';
 import 'package:alsrori_app/widgets/profile_tab_row.dart';
+
+/// The bundle's own words, read from the file. EasyLocalization loads asynchronously and a widget
+/// test cannot wait for it: the tree is a placeholder until it arrives, which is why earlier renders
+/// showed fallback keys and why the capture boundary sometimes was not there at all. Reading the
+/// map here removes the loader from the picture.
+final _ar = jsonDecode(File('assets/translations/ar-SA.json').readAsStringSync())
+    as Map<String, dynamic>;
+String _arT(String key) => (_ar[key] as String?) ?? key;
 
 /// Renders the profile screen at 360 with the real Arabic font and writes the PNG itself.
 ///
@@ -79,68 +86,63 @@ final _about = ProfileAbout(
   ),
 );
 
-Widget _screen({required bool mine}) => EasyLocalization(
-      supportedLocales: const [Locale('ar', 'SA')],
-      path: 'assets/translations',
-      fallbackLocale: const Locale('ar', 'SA'),
-      startLocale: const Locale('ar', 'SA'),
-      child: Builder(
-        builder: (context) => MaterialApp(
-          debugShowCheckedModeBanner: false,
-          localizationsDelegates: context.localizationDelegates,
-          supportedLocales: context.supportedLocales,
-          locale: context.locale,
-          theme: ThemeData.dark(useMaterial3: true).copyWith(
-            scaffoldBackgroundColor: const Color(0xFF1C1E21),
-            colorScheme: const ColorScheme.dark(
-              primary: Color(0xFF1877F2),
-              surface: Color(0xFF1C1E21),
-            ),
-            textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Tajawal'),
-          ),
-          home: Scaffold(
-            body: RepaintBoundary(
-              key: const ValueKey('profile_capture'),
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  ProfileHeader(
-                    cover: 'c',
-                    avatar: 'a',
-                    name: 'محمود علي',
-                    handle: 'mahm0ud_3li',
-                    verified: true,
-                    bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا',
-                    followers: 5700,
-                    following: 6200,
-                    posts: 13,
-                    mine: mine,
-                    note: 'ملاحظة قصيرة',
+Widget _screen({required bool mine}) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(useMaterial3: true).copyWith(
+        scaffoldBackgroundColor: const Color(0xFF1C1E21),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xFF1877F2),
+          surface: Color(0xFF1C1E21),
+        ),
+        textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Tajawal'),
+      ),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: RepaintBoundary(
+            key: const ValueKey('profile_capture'),
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ProfileHeader(
+                  cover: 'c',
+                  avatar: 'a',
+                  name: 'محمود علي',
+                  handle: 'mahm0ud_3li',
+                  verified: true,
+                  bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا',
+                  followers: 5700,
+                  following: 6200,
+                  posts: 13,
+                  mine: mine,
+                  note: 'ملاحظة قصيرة',
+                  translate: _arT,
+                  imageProvider: (_) => _light,
+                  details: const [
+                    ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
+                    ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
+                  ],
+                  onPrimary: () {},
+                  onSecondary: () {},
+                ),
+                if (!mine)
+                  ProfileMutualFriendsRow(
+                    count: _about.counts.mutualFriends,
+                    avatars: [for (final f in _about.friends) f.picture],
                     imageProvider: (_) => _light,
-                    details: const [
-                      ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
-                      ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
-                    ],
-                    onPrimary: () {},
-                    onSecondary: () {},
+                    translate: _arT,
+                    onTap: () {},
                   ),
-                  if (!mine)
-                    ProfileMutualFriendsRow(
-                      count: _about.counts.mutualFriends,
-                      avatars: [for (final f in _about.friends) f.picture],
-                      imageProvider: (_) => _light,
-                      onTap: () {},
-                    ),
-                  ...profileDetailSections(
-                    about: _about,
-                    mine: mine,
-                    onSeeMore: () {},
-                    onEditPersonal: mine ? () {} : null,
-                  ),
-                  ProfileTabRow(active: 'all', onSelect: (_) {}, onMore: () {}),
-                  const SizedBox(height: 8),
-                  ProfileFooter(mine: mine, onEdit: mine ? () {} : null),
-                ]),
-              ),
+                ...profileDetailSections(
+                  about: _about,
+                  mine: mine,
+                  translate: _arT,
+                  onSeeMore: () {},
+                  onEditPersonal: mine ? () {} : null,
+                ),
+                ProfileTabRow(active: 'all', onSelect: (_) {}, onMore: () {}, translate: _arT),
+                const SizedBox(height: 8),
+                ProfileFooter(mine: mine, onEdit: mine ? () {} : null, translate: _arT),
+              ]),
             ),
           ),
         ),
@@ -150,9 +152,6 @@ Widget _screen({required bool mine}) => EasyLocalization(
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/shared_preferences'), (call) async => <String, Object>{});
-    await EasyLocalization.ensureInitialized();
     await _loadFonts();
     _light = await _lightImage();
   });
@@ -162,13 +161,7 @@ void main() {
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(child);
-    /* the Arabic bundle loads through the real asset bundle, which needs real time: pumping alone
-       leaves the tree showing fallback keys and, worse, an EasyLocalization placeholder with no
-       capture boundary in it at all */
-    for (var i = 0; i < 6; i++) {
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
-      await t.pump(const Duration(milliseconds: 120));
-    }
+    await t.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const ValueKey('profile_capture')), findsOneWidget,
         reason: 'the capture boundary has to exist before the picture is taken');
 

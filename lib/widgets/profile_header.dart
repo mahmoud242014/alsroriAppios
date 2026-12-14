@@ -40,6 +40,10 @@ class ProfileHeader extends StatelessWidget {
   /// given, so an empty pill never sits on the header.
   final String note;
 
+  /// The words, resolved by the caller. A render or a test passes the bundle's own map, so what it
+  /// draws does not depend on an async loader having finished.
+  final String Function(String)? translate;
+
   const ProfileHeader({
     super.key,
     required this.cover,
@@ -60,11 +64,13 @@ class ProfileHeader extends StatelessWidget {
     this.onPrimary,
     this.onSecondary,
     this.note = '',
+    this.translate,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = translate ?? tr;
     /* secondary text at a tone that stays legible at arm's length, rather than the theme's
        palest grey: the reference keeps its secondary text readable */
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
@@ -107,7 +113,7 @@ class ProfileHeader extends StatelessWidget {
                   key: const ValueKey('profile-cover-camera'),
                   icon: Icons.photo_camera_outlined,
                   onTap: null,
-                  tooltip: tr('Editing your profile is not available yet'),
+                  tooltip: t('Editing your profile is not available yet'),
                 ),
               ),
             if (note.isNotEmpty)
@@ -156,7 +162,7 @@ class ProfileHeader extends StatelessWidget {
                       icon: Icons.photo_camera_outlined,
                       size: 30,
                       onTap: null,
-                      tooltip: tr('Editing your profile is not available yet'),
+                      tooltip: t('Editing your profile is not available yet'),
                     ),
                   ),
               ]),
@@ -205,13 +211,13 @@ class ProfileHeader extends StatelessWidget {
         child: Text.rich(
           TextSpan(children: [
             TextSpan(text: formatCount(followers), style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: ' ${tr('followers')}', style: TextStyle(color: muted)),
+            TextSpan(text: ' ${t('followers')}', style: TextStyle(color: muted)),
             const TextSpan(text: '  ·  '),
             TextSpan(text: formatCount(following), style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: ' ${tr('following')}', style: TextStyle(color: muted)),
+            TextSpan(text: ' ${t('following')}', style: TextStyle(color: muted)),
             const TextSpan(text: '  ·  '),
             TextSpan(text: formatCount(posts), style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: ' ${tr('posts')}', style: TextStyle(color: muted)),
+            TextSpan(text: ' ${t('posts')}', style: TextStyle(color: muted)),
           ]),
           key: const ValueKey('profile_header_counts'),
           textAlign: TextAlign.center,
@@ -261,7 +267,7 @@ class ProfileHeader extends StatelessWidget {
                 key: const ValueKey('profile_primary_action'),
                 onPressed: onPrimary,
                 icon: Icon(mine ? Icons.dashboard_outlined : Icons.person_add_alt_1, size: 18),
-                label: Text(tr(mine ? 'Dashboard' : 'Follow'),
+                label: Text(t(mine ? 'Dashboard' : 'Follow'),
                     maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
@@ -280,7 +286,7 @@ class ProfileHeader extends StatelessWidget {
                 ),
                 onPressed: onSecondary,
                 icon: Icon(mine ? Icons.add : Icons.chat_bubble_outline, size: 18),
-                label: Text(tr(mine ? 'Create' : 'Message'),
+                label: Text(t(mine ? 'Create' : 'Message'),
                     maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
