@@ -181,6 +181,18 @@ class _ReviewSheetState extends State<ReviewSheet> {
           if (!_loading && _enabled) ...[
             Text('$count ${tr('reviews')}${rate.isEmpty ? '' : ' · $rate'}',
                 key: const Key('review_summary'), style: const TextStyle(color: Colors.grey)),
+            /* the site's own empty state for the list, not a blank */
+            if (count == '0')
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(tr('No reviews yet'), key: const Key('review_empty')),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(tr('Post reviews'),
+                  key: const Key('review_heading'),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
             if (_canReview) ...[
               const SizedBox(height: 6),
               _stars(),
@@ -190,7 +202,8 @@ class _ReviewSheetState extends State<ReviewSheet> {
                 maxLines: 4,
                 maxLength: 999,
                 decoration: InputDecoration(
-                  labelText: tr('Your review'),
+                  /* the site's own words, and its own placeholder */
+                  labelText: tr('Write your review'),
                   hintText: tr('Say what you thought (optional)'),
                   border: const OutlineInputBorder(),
                 ),
@@ -203,7 +216,11 @@ class _ReviewSheetState extends State<ReviewSheet> {
               FilledButton(
                 key: const Key('review_submit'),
                 onPressed: _busy ? null : _submit,
-                child: Text(_busy ? tr('Saving...') : tr('Save review')),
+                /* replacement is on at the site: a second rating overwrites, so the action is an
+                   edit when he already has one rather than a fresh rating */
+                child: Text(_busy
+                    ? tr('Saving...')
+                    : (_mine.isNotEmpty ? tr('Edit review') : tr('Publish review'))),
               ),
             ] else
               Padding(

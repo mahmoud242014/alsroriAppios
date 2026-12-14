@@ -989,9 +989,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                         : null),
               );
             }),
-            /* the site refuses a member rating their own post, so the app does not offer it: a
-               button whose only outcome is a refusal is worse than no button */
-            if (!isTrue(post['manage_post']))
+            /* The site's own rule: the review control is not drawn on your own post at all, and a
+               node whose reviews are off does not offer it either. The API's own answer is honoured
+               when the payload carries it, so the refusal sheet is a backstop and not a route. */
+            if (!isTrue(post['manage_post']) &&
+                (post['can_review'] == null || isTrue(post['can_review'])))
               action(Icons.rate_review_outlined, tr('Rate'),
                   () => _openReview(context)),
             action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}',
