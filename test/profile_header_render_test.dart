@@ -23,6 +23,14 @@ Future<void> _loadFonts() async {
     'assets/fonts/Tajawal/Tajawal-Regular.ttf',
     'assets/fonts/Tajawal/Tajawal-Bold.ttf',
   ]);
+  /* the Material icon font, so a glyph draws as a glyph instead of an empty box */
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
+  final icons = '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  if (File(icons).existsSync()) {
+    final loader = FontLoader('MaterialIcons');
+    loader.addFont(Future.value(ByteData.view(File(icons).readAsBytesSync().buffer)));
+    await loader.load();
+  }
   await load('Poppins', [
     'assets/fonts/Poppins/Poppins-Regular.ttf',
     'assets/fonts/Poppins/Poppins-Bold.ttf',

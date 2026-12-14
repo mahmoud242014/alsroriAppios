@@ -162,7 +162,11 @@ class ProfileHeader extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2),
+            style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                height: 1.2,
+                color: theme.colorScheme.onSurface),
           ),
         ),
         if (verified)
@@ -248,8 +252,14 @@ class ProfileHeader extends StatelessWidget {
           Expanded(
             child: SizedBox(
               height: 44,
-              child: FilledButton.tonalIcon(
+              child: FilledButton.icon(
                 key: const ValueKey('profile_secondary_action'),
+                /* the reference's second button is the same shape as the first in a muted grey,
+                   not the theme's accent: a tonal button picked a colour of its own */
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  foregroundColor: theme.colorScheme.onSurface,
+                ),
                 onPressed: onSecondary,
                 icon: Icon(mine ? Icons.add : Icons.chat_bubble_outline, size: 18),
                 label: Text(tr(mine ? 'Create' : 'Message'),
