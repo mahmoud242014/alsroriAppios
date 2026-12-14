@@ -625,8 +625,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                      site says there are some */
                   if (!mine)
                     ProfileMutualFriendsRow(
-                      count: _about!.counts.mutualFriends,
-                      avatars: [for (final f in _about!.friends) f.picture],
+                      /* the site sends the count on the profile itself; there is no route that
+                         returns the shared friends, so the row prints the number and draws no
+                         faces rather than three empty circles */
+                      count: int.tryParse('${p['mutual_friends_count'] ?? ''}') ??
+                          _about!.counts.mutualFriends,
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => FriendsScreen(
                               userId: p['user_id'].toString(),
