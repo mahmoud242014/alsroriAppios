@@ -113,7 +113,9 @@ Widget _screen({required bool mine}) => MaterialApp(
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ProfileHeader(
-                  cover: 'c',
+                  /* no cover on the owner, so the picture shows the thin band and its glyph
+                     instead of a photograph standing in for the empty case */
+                  cover: mine ? '' : 'c',
                   avatar: 'a',
                   name: 'محمود علي',
                   handle: 'mahm0ud_3li',
@@ -170,6 +172,10 @@ void main() {
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(child);
+    /* the avatar is an image, and an image decodes on real time: without this the circle paints
+       empty, which is exactly the hole he saw */
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
+    await t.pump(const Duration(milliseconds: 200));
     await t.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const ValueKey('profile_capture')), findsOneWidget,
         reason: 'the capture boundary has to exist before the picture is taken');

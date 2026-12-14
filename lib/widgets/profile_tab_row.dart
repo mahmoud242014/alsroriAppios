@@ -6,19 +6,15 @@ class ProfileTabSpec {
   final String view;
   final String labelKey;
 
-  /// A tab the site has no route for yet: it draws in the row and opens nothing, rather than
-  /// opening an empty screen that looks broken.
-  final bool placeholder;
-
-  const ProfileTabSpec(this.view, this.labelKey, {this.placeholder = false});
+  const ProfileTabSpec(this.view, this.labelKey);
 }
 
-/// The row, in his order. Memories is a placeholder until the site has a memories route.
+/// The row, in his order. Memories is not here: the site has no route behind it, and a tab that
+/// opens nothing is the dead button again. It comes back when the route does.
 const profileTabRow = <ProfileTabSpec>[
   ProfileTabSpec('all', 'All'),
   ProfileTabSpec('reels', 'Reels'),
   ProfileTabSpec('photos', 'Photos'),
-  ProfileTabSpec('memories', 'Memories', placeholder: true),
   ProfileTabSpec('events', 'Events'),
 ];
 
@@ -33,12 +29,12 @@ const profileTabMore = <ProfileTabSpec>[
   ProfileTabSpec('groups', 'Groups'),
 ];
 
-/// The profile's tab row: one scrolling line, the active tab in a filled pill.
+/// The profile's tab row: one line, the active tab in a filled pill.
 ///
-/// Every tab is built up front, so a tab is never a scroll away, and the row scrolls instead of
-/// wrapping: a wrapped row changes height as the labels change length, which moves the whole
-/// screen under the thumb.
-class ProfileTabRow extends StatelessWidget {
+/// The row scrolls rather than wrapping, so its height never changes as the labels change length,
+/// and the active tab is scrolled into view when the row settles: a row that opens showing الكل and
+/// hides الفعاليات off the edge is the same defect as a clipped label.
+class ProfileTabRow extends StatefulWidget {
   final String active;
   final ValueChanged<String> onSelect;
   final VoidCallback? onMore;
@@ -55,8 +51,40 @@ class ProfileTabRow extends StatelessWidget {
   });
 
   @override
+  State<ProfileTabRow> createState() => _ProfileTabRowState();
+}
+
+class _ProfileTabRowState extends State<ProfileTabRow> {
+  final _keys = <String, GlobalKey>{};
+
+  GlobalKey _keyFor(String view) => _keys.putIfAbsent(view, () => GlobalKey());
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollActiveIntoView();
+  }
+
+  @override
+  void didUpdateWidget(ProfileTabRow old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) _scrollActiveIntoView();
+  }
+
+  /// After the frame, bring the active pill fully into view without animation: the row should open
+  /// already showing it.
+  void _scrollActiveIntoView() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _keys[widget.active]?.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(ctx,
+          alignment: 0.5, duration: Duration.zero, alignmentPolicy: ScrollPositionAlignmentPolicy.explicit);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final t = translate ?? tr;
+    final t = widget.translate ?? tr;
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
@@ -66,20 +94,21 @@ class ProfileTabRow extends StatelessWidget {
       child: ListView(
         key: const ValueKey('profile-tabs'),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsetsDirectional.only(start: 8, end: 8),
         children: [
           for (final spec in profileTabRow)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: Center(child: _pill(spec, primary, muted)),
+              key: _keyFor(spec.view),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Center(child: _pill(spec, primary, muted, t)),
             ),
-          if (onMore != null)
+          if (widget.onMore != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Center(
                 child: IconButton(
                   key: const ValueKey('profile-tab-more'),
-                  onPressed: onMore,
+                  onPressed: widget.onMore,
                   visualDensity: VisualDensity.compact,
                   tooltip: t('More'),
                   icon: Icon(Icons.more_horiz, size: 20, color: muted),
@@ -91,18 +120,18 @@ class ProfileTabRow extends StatelessWidget {
     );
   }
 
-  Widget _pill(ProfileTabSpec spec, Color primary, Color muted) {
-    final t = translate ?? tr;
-    final selected = spec.view == active;
+  Widget _pill(ProfileTabSpec spec, Color primary, Color muted, String Function(String) t) {
+    final selected = spec.view == widget.active;
     return Material(
       color: selected ? primary.withValues(alpha: 0.16) : Colors.transparent,
       shape: const StadiumBorder(),
       child: InkWell(
         key: ValueKey('profile-tab-${spec.view}'),
         customBorder: const StadiumBorder(),
-        onTap: () => onSelect(spec.view),
+        onTap: () => widget.onSelect(spec.view),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          /* 12, not 16: five labels have to fit a 360 screen without shrinking the text */
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Text(
             t(spec.labelKey),
             maxLines: 1,

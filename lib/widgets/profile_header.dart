@@ -82,7 +82,7 @@ class ProfileHeader extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       /* cover with the avatar overlapping it, the way the reference stacks them */
       SizedBox(
-        height: cover.isEmpty ? 140 : 200,
+        height: cover.isEmpty ? 96 : 200,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.bottomCenter,
@@ -107,8 +107,9 @@ class ProfileHeader extends StatelessWidget {
             ),
             if (mine)
               PositionedDirectional(
-                end: 12,
-                bottom: 12,
+                /* the corner his reference uses: in a right-to-left layout start is the right */
+                start: 10,
+                top: 10,
                 child: _Badge(
                   key: const ValueKey('profile-cover-camera'),
                   icon: Icons.photo_camera_outlined,
@@ -118,7 +119,7 @@ class ProfileHeader extends StatelessWidget {
               ),
             if (note.isNotEmpty)
               Positioned(
-                bottom: 74,
+                bottom: cover.isEmpty ? 42 : 70,
                 child: Container(
                   key: const ValueKey('profile-note-pill'),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),

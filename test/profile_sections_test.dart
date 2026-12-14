@@ -96,19 +96,63 @@ void main() {
     expect(find.byKey(const ValueKey('profile-footer-edit')), findsOneWidget);
   });
 
-  testWidgets('the tab row carries his five tabs and reports Memories without opening anything',
-      (t) async {
+  testWidgets('the tab row carries his tabs, and no tab that opens nothing', (t) async {
     final tapped = <String>[];
     await t.pumpWidget(_host(ProfileTabRow(active: 'all', onSelect: tapped.add, translate: _t)));
 
-    for (final v in ['all', 'reels', 'photos', 'memories', 'events']) {
+    for (final v in ['all', 'reels', 'photos', 'events']) {
       expect(find.byKey(ValueKey('profile-tab-$v')), findsOneWidget, reason: 'tab $v');
     }
-    await t.tap(find.byKey(const ValueKey('profile-tab-memories')));
+    expect(find.byKey(const ValueKey('profile-tab-memories')), findsNothing,
+        reason: 'the site has no memories route, so the tab is not drawn');
+    await t.tap(find.byKey(const ValueKey('profile-tab-photos')));
     await t.pump();
-    expect(tapped, ['memories']);
+    expect(tapped, ['photos']);
     expect(find.byType(Navigator), findsOneWidget,
         reason: 'the row itself opens nothing; the screen decides');
+  });
+
+  testWidgets('the shared-friends row draws the faces it is given, and only them', (t) async {
+    await t.pumpWidget(_host(const ProfileMutualFriendsRow(
+        count: 9, avatars: ['a', 'b', 'c', 'd'], translate: _t)));
+    expect(find.byType(CircleAvatar), findsNWidgets(3),
+        reason: 'three faces at most, the count carries the rest');
+
+    await t.pumpWidget(_host(const ProfileMutualFriendsRow(count: 9, translate: _t)));
+    expect(find.byType(CircleAvatar), findsNothing,
+        reason: 'a failed faces call leaves the number alone, not empty circles');
+    expect(find.byKey(const ValueKey('profile-mutual-text')), findsOneWidget);
+  });
+
+  test('the faces route parses the shared friends, and a refusal gives none', () async {
+    final original = profileAboutApi;
+    addTearDown(() => profileAboutApi = original);
+
+    profileAboutApi = (path, {query}) async {
+      expect(path, 'feed/profile/mutual');
+      expect(query?['user_id'], '7');
+      return <String, dynamic>{
+        'statusCode': 200,
+        'body': {
+          'status': 'success',
+          'has_more': true,
+          'data': [
+            {'user_id': 11, 'user_name': 'a', 'user_fullname': 'أحمد', 'user_picture': 'p1', 'user_verified': true},
+            {'user_id': 12, 'user_name': 'b', 'user_fullname': 'منى', 'user_picture': 'p2'},
+          ],
+        },
+      };
+    };
+    final ok = await ProfileMutualClient().load(userId: 7);
+    expect(ok.faces.length, 2);
+    expect(ok.faces.first.picture, 'p1');
+    expect(ok.faces.first.verified, isTrue);
+    expect(ok.hasMore, isTrue);
+
+    profileAboutApi = (path, {query}) async => <String, dynamic>{'statusCode': 500, 'body': null};
+    final refused = await ProfileMutualClient().load(userId: 7);
+    expect(refused.faces, isEmpty);
+    expect(refused.error, 'unknown');
   });
 
   test('the words these rows ask for are Arabic in the bundle', () {
