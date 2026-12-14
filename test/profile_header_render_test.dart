@@ -152,8 +152,15 @@ void main() {
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(child);
-    await t.pump(const Duration(milliseconds: 250));
-    await t.pump(const Duration(milliseconds: 250));
+    /* the Arabic bundle loads through the real asset bundle, which needs real time: pumping alone
+       leaves the tree showing fallback keys and, worse, an EasyLocalization placeholder with no
+       capture boundary in it at all */
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pump(const Duration(milliseconds: 120));
+    }
+    expect(find.byKey(const ValueKey('profile_capture')), findsOneWidget,
+        reason: 'the capture boundary has to exist before the picture is taken');
 
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('profile_capture')));
     await t.runAsync(() async {

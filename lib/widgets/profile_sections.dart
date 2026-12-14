@@ -9,6 +9,9 @@ import '../utilities/profile_about.dart';
 /// Every section draws through this one widget, so the headings cannot drift apart from each
 /// other, and a section with nothing in it draws nothing at all rather than an empty heading.
 class ProfileSection extends StatelessWidget {
+  /// A stable name for the keys, so a test can find the section without depending on the Arabic
+  /// heading or on the bundle having loaded.
+  final String id;
   final String title;
   final List<Widget> children;
   final VoidCallback? onSeeMore;
@@ -19,6 +22,7 @@ class ProfileSection extends StatelessWidget {
 
   const ProfileSection({
     super.key,
+    required this.id,
     required this.title,
     required this.children,
     this.onSeeMore,
@@ -38,7 +42,7 @@ class ProfileSection extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              key: ValueKey('profile-section-$title'),
+              key: ValueKey('profile-section-$id'),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
@@ -47,7 +51,7 @@ class ProfileSection extends StatelessWidget {
           ),
           if (onEdit != null)
             IconButton(
-              key: ValueKey('profile-section-edit-$title'),
+              key: ValueKey('profile-section-edit-$id'),
               onPressed: onEdit,
               visualDensity: VisualDensity.compact,
               tooltip: tr('Edit profile'),
@@ -59,7 +63,7 @@ class ProfileSection extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              key: ValueKey('profile-section-more-$title'),
+              key: ValueKey('profile-section-more-$id'),
               onPressed: onSeeMore,
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
@@ -310,14 +314,16 @@ List<Widget> profileDetailSections({
 
   return [
     ProfileSection(
+      id: 'personal',
       title: tr('Personal details'),
       children: personal,
       onEdit: mine ? onEditPersonal : null,
       onSeeMore: personal.length > 4 ? onSeeMore : null,
     ),
-    ProfileSection(title: tr('Links'), children: links, onSeeMore: onSeeMore),
-    ProfileSection(title: tr('Work'), children: work),
+    ProfileSection(id: 'links', title: tr('Links'), children: links, onSeeMore: onSeeMore),
+    ProfileSection(id: 'work', title: tr('Work'), children: work),
     ProfileSection(
+        id: 'contact',
         title: tr('Contact info'),
         children: contact,
         onSeeMore: contact.length > 4 ? onSeeMore : null),
