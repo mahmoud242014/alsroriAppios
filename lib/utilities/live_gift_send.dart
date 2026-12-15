@@ -12,6 +12,7 @@
 /// * the balance shown is the site's formatted string, not a number the app worked out.
 library;
 
+import 'gift_pin.dart';
 import 'live_api.dart';
 
 /// What happened to one attempt.
@@ -37,6 +38,7 @@ class GiftSendResult {
     this.giftName = '',
     this.balanceText = '',
     this.chargedText = '',
+    this.pinChallenge,
   });
 
   final GiftSendOutcome outcome;
@@ -53,6 +55,9 @@ class GiftSendResult {
 
   /// The amount the site says it charged, formatted, when the answer carried it.
   final String chargedText;
+
+  /// Set when the site refused this gift only because this room or call still needs the wallet PIN.
+  final GiftPinChallenge? pinChallenge;
 
   bool get isSent => outcome == GiftSendOutcome.sent;
   bool get canTryAgain =>
@@ -77,6 +82,7 @@ class LiveGiftSender implements GiftSendPort {
     required this.postId,
     required this.giftId,
     this.eventId = '',
+    this.walletPin = '',
     GiftTransport? transport,
     WalletReader? wallet,
   })  : _transport = transport ?? _defaultTransport,
@@ -89,6 +95,11 @@ class LiveGiftSender implements GiftSendPort {
   /// Same field name as the in-call path's event_id, generated on the first attempt and reused only
   /// on an explicit retry of the same gift.
   final String eventId;
+
+  /// The PIN the site asked for, sent only on the attempt it asked about. It is never kept: the
+  /// caller holds it for the one retry and drops it, and the next gift in the same room is sent
+  /// without it, because the site is what remembers that this room is authorised.
+  final String walletPin;
   final GiftTransport _transport;
   final WalletReader _wallet;
 
@@ -110,7 +121,10 @@ class LiveGiftSender implements GiftSendPort {
             '')
         .toString()
         .trim();
-    return (raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0, text: text);
+    return (
+      raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0,
+      text: text
+    );
   }
 
   /// Sends once. Never throws: an unanswered send is resolved by reading the wallet, and only then
@@ -129,6 +143,7 @@ class LiveGiftSender implements GiftSendPort {
           'post_id': postId,
           'gift_id': giftId,
           if (eventId.isNotEmpty) 'event_id': eventId,
+          if (walletPin.isNotEmpty) 'wallet_pin': walletPin,
         });
       } catch (_) {
         return _resolveUnknown(balanceBefore);
@@ -144,6 +159,17 @@ class LiveGiftSender implements GiftSendPort {
          read as a verdict, and a refusal that carries a sentence is never reported as "unknown". */
       final verdict = liveVerdict(answer);
       if (!verdict.ok) {
+        /* the site wants the wallet PIN for this room or call: that is not a refusal to act on,
+           it is a question to answer, and the caller asks it once */
+        final challenge = giftPinChallengeOf(answer);
+        if (challenge != null) {
+          return GiftSendResult(
+            outcome: GiftSendOutcome.refused,
+            message: challenge.message,
+            pinChallenge: challenge,
+            balanceText: _balanceText(data),
+          );
+        }
         if (verdict.message.isNotEmpty) {
           return GiftSendResult(
             outcome: GiftSendOutcome.refused,
@@ -173,7 +199,8 @@ class LiveGiftSender implements GiftSendPort {
     if (balanceBefore == null) {
       return const GiftSendResult(
         outcome: GiftSendOutcome.unknown,
-        message: 'The site did not answer. Check your balance before sending again.',
+        message:
+            'The site did not answer. Check your balance before sending again.',
       );
     }
     ({double raw, String text}) now;
@@ -182,7 +209,8 @@ class LiveGiftSender implements GiftSendPort {
     } catch (_) {
       return const GiftSendResult(
         outcome: GiftSendOutcome.unknown,
-        message: 'The site did not answer. Check your balance before sending again.',
+        message:
+            'The site did not answer. Check your balance before sending again.',
       );
     }
     if (now.raw < balanceBefore) {
@@ -199,13 +227,20 @@ class LiveGiftSender implements GiftSendPort {
   }
 
   static String _balanceText(Map<String, dynamic> data) {
-    for (final key in <String>['balance_formatted', 'wallet_balance_formatted', 'balance_text']) {
+    for (final key in <String>[
+      'balance_formatted',
+      'wallet_balance_formatted',
+      'balance_text'
+    ]) {
       final v = data[key]?.toString().trim() ?? '';
       if (v.isNotEmpty) return v;
     }
     final wallet = data['wallet'];
     if (wallet is Map) {
-      for (final key in <String>['balance_formatted', 'wallet_balance_formatted']) {
+      for (final key in <String>[
+        'balance_formatted',
+        'wallet_balance_formatted'
+      ]) {
         final v = wallet[key]?.toString().trim() ?? '';
         if (v.isNotEmpty) return v;
       }
@@ -221,7 +256,11 @@ class LiveGiftSender implements GiftSendPort {
   }
 
   static String _chargedText(Map<String, dynamic> data) {
-    for (final key in <String>['price_formatted', 'amount_formatted', 'charged_formatted']) {
+    for (final key in <String>[
+      'price_formatted',
+      'amount_formatted',
+      'charged_formatted'
+    ]) {
       final v = data[key]?.toString().trim() ?? '';
       if (v.isNotEmpty) return v;
     }

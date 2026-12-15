@@ -51,7 +51,7 @@ void main() {
         gifts: const [_gift],
         balanceText: '20 ج.م',
         balanceRaw: 20,
-        senderFor: (_, __) => sender,
+        senderFor: (_, __, ___) => sender,
       ),
     );
 
@@ -80,7 +80,7 @@ void main() {
         gifts: const [_gift],
         balanceText: '1000 ج.م',
         balanceRaw: 1000,
-        senderFor: (_, __) => sender,
+        senderFor: (_, __, ___) => sender,
         walletRefresh: () async => (raw: 850.0, text: '850 ج.م'),
       ),
     );
@@ -107,7 +107,7 @@ void main() {
         gifts: const [_gift],
         balanceText: '1000 ج.م',
         balanceRaw: 1000,
-        senderFor: (_, __) => sender,
+        senderFor: (_, __, ___) => sender,
       ),
     );
 
@@ -134,7 +134,7 @@ void main() {
         gifts: const [_gift, LiveGift(id: '2', name: 'Crown', image: '', price: 300, priceFormatted: '300 ج.م')],
         balanceText: '20 ج.م',
         balanceRaw: 20,
-        senderFor: (gift, eventId) {
+        senderFor: (gift, eventId, pin) {
           ids.add('${gift.id}:$eventId');
           return sender;
         },
