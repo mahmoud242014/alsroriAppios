@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/screens/conversation/call_screen.dart';
+import 'package:alsrori_app/utilities/call_filters.dart';
 import 'package:alsrori_app/widgets/family_badge.dart' show VerifiedMarks;
 
 Widget wrap(Widget child) => MaterialApp(home: child);
@@ -213,5 +215,75 @@ void main() {
       expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
     }
     expect(t.takeException(), isNull, reason: 'six round buttons fit one row');
+  });
+
+  Widget filterCall({
+    required ValueListenable<bool> ready,
+    ValueChanged<CallLook>? onLook,
+    CallKind kind = CallKind.video,
+    bool cameraOn = true,
+  }) =>
+      CallScreen(
+        peerName: 'Sara',
+        peerAvatar: '',
+        kind: kind,
+        stage: CallStage.connected,
+        initialCameraOn: cameraOn,
+        filterReady: ready,
+        onLook: onLook,
+        remoteBuilder: () => Container(color: const Color(0xFF123456)),
+        localBuilder: () => Container(color: const Color(0xFF654321)),
+      );
+
+  testWidgets('no filter row without both a ready picture and a look to pick',
+      (t) async {
+    phone(t);
+    /* a preview that reports frames, but nobody to tell about a choice */
+    final ready = ValueNotifier<bool>(true);
+    addTearDown(ready.dispose);
+    await t.pumpWidget(wrap(filterCall(ready: ready)));
+    await t.pump();
+    expect(find.byKey(const ValueKey('call_filters')), findsNothing,
+        reason: 'no chip without a look to pick');
+    await t.pumpWidget(const SizedBox.shrink());
+
+    /* a choice, but the pipeline has not put a frame on the wire yet */
+    final cold = ValueNotifier<bool>(false);
+    addTearDown(cold.dispose);
+    await t.pumpWidget(wrap(filterCall(ready: cold, onLook: (_) {})));
+    await t.pump();
+    expect(find.byKey(const ValueKey('call_filters')), findsNothing,
+        reason: 'no chips until a filtered frame has gone out');
+    await t.pumpWidget(const SizedBox.shrink());
+
+    /* a voice call has no picture to filter */
+    final voice = ValueNotifier<bool>(true);
+    addTearDown(voice.dispose);
+    var picked = 0;
+    await t.pumpWidget(wrap(filterCall(
+        ready: voice, onLook: (_) => picked++, kind: CallKind.audio)));
+    await t.pump();
+    expect(find.byKey(const ValueKey('call_filters')), findsNothing);
+    expect(picked, 0);
+  });
+
+  testWidgets('the chips follow the camera: gone with it, back with it',
+      (t) async {
+    phone(t);
+    final ready = ValueNotifier<bool>(true);
+    addTearDown(ready.dispose);
+    await t.pumpWidget(wrap(filterCall(ready: ready, onLook: (_) {})));
+    await t.pump();
+    expect(find.byKey(const ValueKey('call_filters')), findsOneWidget);
+
+    await t.tap(find.byKey(const ValueKey('call_camera')));
+    await t.pump();
+    expect(find.byKey(const ValueKey('call_filters')), findsNothing,
+        reason: 'no camera, no chips');
+
+    await t.tap(find.byKey(const ValueKey('call_camera')));
+    await t.pump();
+    expect(find.byKey(const ValueKey('call_filters')), findsOneWidget,
+        reason: 'the chips come back with the camera');
   });
 }
