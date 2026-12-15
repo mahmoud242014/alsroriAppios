@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application
         android:label="Alsrori"
         android:name="${applicationName}"
@@ -32,11 +33,14 @@
                 <data android:scheme="alsrori" android:host="*" />
             </intent-filter>
         </activity>
-        <!-- the upload service: dataSync, because it moves the person's own files to the site -->
+        <!-- The upload service is gone from this build. Play wants a recorded demo of every
+             foreground service an app declares, and that demo will not be made, so the service the
+             flutter_background_service plugin brings in is removed from the merged manifest along
+             with its permissions below. The Dart side never starts it either: the upload hand-off is
+             behind BACKGROUND_UPLOAD, which the Play build passes as false. -->
         <service
             android:name="id.flutter.flutter_background_service.BackgroundService"
-            android:foregroundServiceType="dataSync"
-            android:stopWithTask="false" />
+            tools:node="remove" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -82,8 +86,8 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
-    <!-- a file upload keeps going while the screen is off or another app is in front -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- removed, not declared: with no foreground service in the build there is nothing to run one -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 </manifest>

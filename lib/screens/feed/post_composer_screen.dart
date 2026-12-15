@@ -598,6 +598,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       return;
     }
     if (state != AppLifecycleState.paused && state != AppLifecycleState.hidden) return;
+    /* a build with no foreground service leaves the upload where it is: it pauses with the app and
+       the person finishes it when they come back */
+    if (!kBackgroundUploadEnabled) return;
     if (!_busy || _handedOff) return;
     final left = _uploads.items.where((i) => i.isActive).toList();
     if (left.isEmpty) return;

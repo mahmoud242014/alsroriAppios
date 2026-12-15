@@ -17,6 +17,16 @@ import 'direct_upload.dart' show uploadDirect;
 ///
 /// The job is written to a file first, so a service that the system restarts hours later still
 /// knows what to do, and the outcome is written back to a file the app reads when it comes back.
+/// Whether this build hands a running upload to an Android foreground service when the person
+/// leaves the app. Google Play asks for a recorded demo of every foreground service an app
+/// declares, and this one will not be recorded, so the Play build ships without a foreground
+/// service at all: it passes --dart-define=BACKGROUND_UPLOAD=false, the hand-off never happens and
+/// no service is ever started. The manifest removes the service and its permissions to match.
+///
+/// The default is true, so any build without the define keeps the behaviour it had.
+const bool kBackgroundUploadEnabled =
+    bool.fromEnvironment('BACKGROUND_UPLOAD', defaultValue: true);
+
 const String kUploadChannelId = 'alsrori_uploads';
 const int kUploadNotificationId = 8911;
 
