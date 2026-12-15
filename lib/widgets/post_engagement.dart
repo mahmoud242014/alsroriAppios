@@ -1271,7 +1271,10 @@ class _CommentActionsState extends State<CommentActions> {
       TextButton.icon(
         key: ValueKey('cl-${widget.comment['comment_id']}'),
         onPressed: _busy ? null : _openPicker,
-        icon: Icon(look.$1, size: 15, color: look.$3),
+        icon: _reaction == null
+            ? Icon(look.$1, size: 15, color: look.$3)
+            : reactionFace(_reaction!, 15,
+                fallback: Icon(look.$1, size: 15, color: look.$3)),
         style: TextButton.styleFrom(
             minimumSize: const Size(0, 28),
             padding: const EdgeInsets.symmetric(horizontal: 8)),

@@ -12,6 +12,7 @@ import '../../providers/user_provider.dart';
 
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
+import '../../widgets/reaction_strip.dart' show reactionFace;
 import 'profile_screen.dart';
 import 'reels_screen.dart';
 import '../../widgets/family_badge.dart';
@@ -374,7 +375,10 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           TextButton.icon(
             key: const ValueKey('watch-like'),
             onPressed: _like,
-            icon: Icon(_reacted ? Icons.thumb_up : Icons.thumb_up_outlined, size: 18),
+            icon: _reacted
+                ? reactionFace('like', 18,
+                    fallback: const Icon(Icons.thumb_up, size: 18))
+                : const Icon(Icons.thumb_up_outlined, size: 18),
             label: Text('$_count'),
           ),
           TextButton.icon(
