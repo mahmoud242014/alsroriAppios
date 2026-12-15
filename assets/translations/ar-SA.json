@@ -1282,5 +1282,12 @@
   "mutual friends many": "صديقًا مشتركًا",
   "Tries left": "محاولات متبقية",
   "Send the gift": "ابعت الهدية",
-  "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.": "الموقع بيطلب رمز المحفظة مرة واحدة في البث أو المكالمة. بعد أول هدية، باقي الهدايا في نفس البث أو المكالمة بتتبعت من غير رمز."
+  "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.": "الموقع بيطلب رمز المحفظة مرة واحدة في البث أو المكالمة. بعد أول هدية، باقي الهدايا في نفس البث أو المكالمة بتتبعت من غير رمز.",
+  "React:like": "إعجاب",
+  "React:love": "أحببته",
+  "React:haha": "هاهاها",
+  "React:wow": "واو",
+  "React:sad": "حزين",
+  "React:angry": "غاضب",
+  "React:yay": "يااه"
 }

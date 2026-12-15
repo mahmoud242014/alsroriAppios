@@ -20,7 +20,8 @@ import '../utilities/dock_metrics.dart' show kDockBarHeight;
 import 'photo_grid.dart';
 import '../screens/feed/review_sheet.dart';
 import 'post_engagement.dart';
-import 'reaction_strip.dart' show ReactionStripController, reactionFace;
+import 'reaction_strip.dart'
+    show ReactionStripController, reactionFace, reactionLabel;
 import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
 import 'family_badge.dart';
@@ -1227,25 +1228,25 @@ List<String> postReactionTypes(Map post, String? mine) {
 (IconData, String, Color) _reactionVisuals(String? reaction) {
   switch (reaction) {
     case 'love':
-      return (Icons.favorite, tr('Love'), const Color(0xFFF3425F));
+      return (Icons.favorite, reactionLabel('love'), const Color(0xFFF3425F));
     case 'haha':
-      return (Icons.emoji_emotions, tr('Haha'), const Color(0xFFF7B125));
+      return (Icons.emoji_emotions, reactionLabel('haha'), const Color(0xFFF7B125));
     case 'yay':
       return (
         Icons.sentiment_very_satisfied,
-        tr('Yay'),
+        reactionLabel('yay'),
         const Color(0xFFF7B125)
       );
     case 'wow':
       return (
         Icons.sentiment_very_satisfied_outlined,
-        tr('Wow'),
+        reactionLabel('wow'),
         const Color(0xFFF7B125)
       );
     case 'sad':
-      return (Icons.sentiment_dissatisfied, tr('Sad'), const Color(0xFFF7B125));
+      return (Icons.sentiment_dissatisfied, reactionLabel('sad'), const Color(0xFFF7B125));
     case 'angry':
-      return (Icons.mood_bad, tr('Angry'), const Color(0xFFE9710F));
+      return (Icons.mood_bad, reactionLabel('angry'), const Color(0xFFE9710F));
     case 'like':
       return (Icons.thumb_up, tr('Like'), const Color(0xFF1877F2));
     default:

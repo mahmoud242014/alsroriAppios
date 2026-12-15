@@ -1181,17 +1181,17 @@ class _CommentActionsState extends State<CommentActions> {
   (IconData, String, Color) _look(String? reaction) {
     switch (reaction) {
       case 'love':
-        return (Icons.favorite, tr('Love'), const Color(0xFFF3425F));
+        return (Icons.favorite, reactionLabel('love'), const Color(0xFFF3425F));
       case 'haha':
-        return (Icons.emoji_emotions, tr('Haha'), const Color(0xFFF7B125));
+        return (Icons.emoji_emotions, reactionLabel('haha'), const Color(0xFFF7B125));
       case 'yay':
-        return (Icons.sentiment_very_satisfied, tr('Yay'), const Color(0xFFF7B125));
+        return (Icons.sentiment_very_satisfied, reactionLabel('yay'), const Color(0xFFF7B125));
       case 'wow':
-        return (Icons.sentiment_very_satisfied_outlined, tr('Wow'), const Color(0xFFF7B125));
+        return (Icons.sentiment_very_satisfied_outlined, reactionLabel('wow'), const Color(0xFFF7B125));
       case 'sad':
-        return (Icons.sentiment_dissatisfied, tr('Sad'), const Color(0xFFF7B125));
+        return (Icons.sentiment_dissatisfied, reactionLabel('sad'), const Color(0xFFF7B125));
       case 'angry':
-        return (Icons.sentiment_very_dissatisfied, tr('Angry'), const Color(0xFFE9710F));
+        return (Icons.sentiment_very_dissatisfied, reactionLabel('angry'), const Color(0xFFE9710F));
       case 'like':
         return (Icons.thumb_up, tr('Like'), const Color(0xFF1877F2));
       default:

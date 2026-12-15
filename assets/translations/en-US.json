@@ -1156,5 +1156,12 @@
   "mutual friends many": "mutual friends",
   "Tries left": "Tries left",
   "Send the gift": "Send the gift",
-  "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.": "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it."
+  "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.": "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.",
+  "React:like": "Like",
+  "React:love": "Love",
+  "React:haha": "Haha",
+  "React:wow": "Wow",
+  "React:sad": "Sad",
+  "React:angry": "Angry",
+  "React:yay": "Yay"
 }

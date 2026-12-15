@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:flutter/material.dart';
 import 'like_sphere.dart';
 import 'reaction_art.dart';
@@ -208,4 +209,25 @@ Widget reactionFace(String type, double size,
     errorBuilder: (_, __, ___) =>
         fallback ?? SizedBox(width: size, height: size),
   );
+}
+
+/// The site's own words for each reaction, exactly as its picker prints them.
+///
+/// These are separate keys from the app's button words on purpose: the site says إعجاب on the
+/// reaction while the app's action row says something else, and rewriting the app's own wording
+/// everywhere is a different decision from matching the picker. A bundle without the new key falls
+/// back to the word the app already used, so no locale ever shows a raw key.
+String reactionLabel(String? type) {
+  final key = 'React:$type';
+  final said = tr(key);
+  if (said != key) return said;
+  return switch (type) {
+    'love' => tr('Love'),
+    'haha' => tr('Haha'),
+    'wow' => tr('Wow'),
+    'sad' => tr('Sad'),
+    'angry' => tr('Angry'),
+    'yay' => tr('Yay'),
+    _ => tr('Like'),
+  };
 }
