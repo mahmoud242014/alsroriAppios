@@ -102,7 +102,6 @@ void main() {
       expect(find.text('Creating a highlight is not available yet'), findsNothing);
     });
   });
-}
 
   test('a highlight with nothing in it never reaches the strip', () {
     const zeroCount = StoryHighlight(id: 6, title: 'فارغة');
