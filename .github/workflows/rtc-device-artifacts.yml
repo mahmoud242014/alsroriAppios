@@ -1,7 +1,11 @@
 name: Private RTC device artifacts
 
 # Compile only. Do not install, launch, test against RTC, create a tag, or publish a release.
-# Before dispatch, confirm the existing private repository has included capacity on both runners.
+#
+# This runs on the repository as it actually is: public. Runner minutes on a public repository are
+# free, but every artifact a run uploads is downloadable by anyone who has the run's link, so treat
+# the APK and the IPA as public the moment this is dispatched. The Android debug APK installs on a
+# phone as it is; the iOS IPA is unsigned and cannot be installed without signing it first.
 on:
   workflow_dispatch:
 
@@ -10,7 +14,6 @@ permissions:
 
 jobs:
   android:
-    if: github.event.repository.private == true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -52,7 +55,6 @@ jobs:
           if-no-files-found: error
 
   ios:
-    if: github.event.repository.private == true
     runs-on: macos-15
     timeout-minutes: 30
     steps:
