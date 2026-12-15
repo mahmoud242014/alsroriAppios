@@ -77,16 +77,16 @@ final _about = ProfileAbout(
       social: true),
   userName: 'mahm0ud_3li',
   fullName: 'محمود علي',
-  counts: const ProfileCounts(friends: 320, followers: 5700, following: 6200, posts: 13, mutualFriends: 7, photos: 4, videos: 1),
+  counts: const ProfileCounts(friends: 9, followers: 2, following: 9, posts: 13, mutualFriends: 7, photos: 4, videos: 1),
   friends: const [
     ProfileFriend(userId: 11, userName: 'a', fullName: 'أحمد', picture: 'p1'),
     ProfileFriend(userId: 12, userName: 'b', fullName: 'منى', picture: 'p2'),
     ProfileFriend(userId: 13, userName: 'c', fullName: 'سامي', picture: 'p3'),
   ],
   about: const AboutFields(
-    workTitle: 'مصمم ويب',
-    workPlace: 'شركة النيل',
-    website: 'alsrori.com',
+    workTitle: 'Web development',
+    workPlace: 'CEO & Lead Architect — Mahmoud Ali',
+    website: 'https://mahmoudali.site/',
     locationCity: 'الهرم، الجيزة',
     educationSchool: 'جامعة القاهرة',
     educationMajor: 'حاسبات ومعلومات',
@@ -121,8 +121,8 @@ Widget _screen({required bool mine}) => MaterialApp(
                   handle: 'mahm0ud_3li',
                   verified: true,
                   bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا',
-                  followers: 5700,
-                  following: 6200,
+                  followers: 2,
+                  following: 9,
                   posts: 13,
                   mine: mine,
                   note: 'ملاحظة قصيرة',
@@ -167,8 +167,9 @@ void main() {
     _light = await _lightImage();
   });
 
-  Future<void> shoot(WidgetTester t, Widget child, String file) async {
-    t.view.physicalSize = const Size(360, 1180);
+  Future<void> shoot(WidgetTester t, Widget child, String file,
+      {Size size = const Size(360, 1180)}) async {
+    t.view.physicalSize = size;
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(child);
@@ -195,6 +196,12 @@ void main() {
     final f = find.byKey(const ValueKey('profile_name'));
     expect(f, findsOneWidget, reason: 'the name widget has to exist');
     expect(t.getSize(f).height, greaterThan(0));
+  });
+
+  /* the phone the site's own 390 shot was taken at, so the two can sit beside each other */
+  testWidgets('the owner screen renders at 390', (t) async {
+    await shoot(t, _screen(mine: true), 'test/goldens/profile_390_owner.png',
+        size: const Size(390, 1400));
   });
 
   testWidgets('the visitor screen renders at 360 with the shared friends row', (t) async {

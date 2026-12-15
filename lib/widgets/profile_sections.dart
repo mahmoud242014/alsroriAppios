@@ -87,6 +87,15 @@ class ProfileSection extends StatelessWidget {
   }
 }
 
+/// True for a value the Arabic paragraph direction would reorder: a URL, an email, or a handle.
+bool _isLatinValue(String value) {
+  final v = value.trim();
+  if (v.isEmpty) return false;
+  final url = v.contains('://') || v.startsWith('www.') || v.startsWith('@');
+  final email = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.]+$').hasMatch(v);
+  return url || email;
+}
+
 /// One line inside a section: an icon, a muted label, and the value.
 class ProfileInfoRow extends StatelessWidget {
   final IconData icon;
@@ -143,7 +152,11 @@ class ProfileInfoRow extends StatelessWidget {
                 ),
               const SizedBox(height: 2),
               Text(
-                value,
+                /* a URL, a handle or an address is laid out by the Arabic paragraph direction and
+                   comes out with its slashes thrown to the wrong end ("/https://…"). Wrapping it
+                   in a left-to-right isolate keeps the value exactly as typed while the row stays
+                   RTL. Only those values: isolating Arabic prose would be pointless. */
+                _isLatinValue(value) ? '\u2066$value\u2069' : value,
                 style: theme.textTheme.bodyMedium?.copyWith(
                     fontSize: 14,
                     height: 1.35,
@@ -300,6 +313,23 @@ List<Widget> profileDetailSections({
   final a = about.about;
   final v = about.visible;
 
+  /* One value prints once on the whole card. His own profile had العمل and الدراسة printing the
+     same line one above the other, and a work line repeating the end of the bio: the site's card
+     compares every value with the ones already printed above it, and this does the same, across
+     the sections rather than inside one of them. */
+  final seen = <String>{};
+  bool fresh(String value) {
+    final key = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (key.isEmpty) return false;
+    return seen.add(key);
+  }
+
+  String squash(String v) => v.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  /* the bio is the first thing on the card, so anything it already says is already printed */
+  final bio = squash(a.biography);
+  bool saidInBio(String value) => bio.isNotEmpty && bio.contains(squash(value));
+
   /// النشاط: the three totals the site's own activity card prints. Photos and videos draw only
   /// when the payload carried a number for them, so a missing count is an absent row rather than
   /// a zero this client invented.
@@ -344,7 +374,12 @@ List<Widget> profileDetailSections({
           icon: Icons.home_outlined,
           label: t('Hometown'),
           value: a.locationHometown.trim()),
-    if (v.education && a.educationSchool.trim().isNotEmpty)
+    if (v.education &&
+        a.educationSchool.trim().isNotEmpty &&
+        fresh([a.educationSchool.trim(), a.educationMajor.trim()]
+            .where((s) => s.isNotEmpty)
+            .join(' · ')) &&
+        !saidInBio(a.educationSchool))
       ProfileInfoRow(
         icon: Icons.school_outlined,
         label: t('Education'),
@@ -355,7 +390,11 @@ List<Widget> profileDetailSections({
   ];
 
   final work = <Widget>[
-    if (v.work && (a.workTitle.trim().isNotEmpty || a.workPlace.trim().isNotEmpty))
+    if (v.work &&
+        (a.workTitle.trim().isNotEmpty || a.workPlace.trim().isNotEmpty) &&
+        !saidInBio(a.workTitle) &&
+        !saidInBio(a.workPlace) &&
+        fresh('${a.workTitle}|${a.workPlace}'))
       ProfileInfoRow(
         icon: Icons.work_outline,
         label: a.workTitle.trim().isEmpty ? t('Work') : a.workTitle.trim(),

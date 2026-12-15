@@ -270,7 +270,9 @@ class ProfileHeader extends StatelessWidget {
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.82)),
           ),
         ),
-      if (details.isNotEmpty)
+      /* a detail the bio already says is not printed again under it: his own profile read the
+         bio, then the same phrase again on its own line, then the work line */
+      if (details.any((d) => !bio.contains(d.text.trim())))
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
           child: Wrap(
@@ -279,6 +281,7 @@ class ProfileHeader extends StatelessWidget {
             runSpacing: 6,
             children: [
               for (final d in details)
+                if (!bio.contains(d.text.trim()))
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(d.icon, size: 14, color: muted.withValues(alpha: 0.55)),
                   const SizedBox(width: 5),
