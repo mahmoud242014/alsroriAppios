@@ -6,7 +6,13 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
+}
+
+// The isolated APK has a different Android application identity and uses no production FCM config.
+val rtcTestApk = System.getenv("ALSRORI_RTC_TEST_APK") == "1"
+if (!rtcTestApk) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 // A release build signs with the project keystore when one is present, and falls back to the
@@ -14,7 +20,7 @@ plugins {
 // the build and deletes it afterwards, so no key material is ever in the repository.
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
-if (keystorePropertiesFile.exists()) {
+if (!rtcTestApk && keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
@@ -51,7 +57,7 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (!rtcTestApk && keystorePropertiesFile.exists()) {
             create("release") {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
@@ -62,8 +68,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (rtcTestApk) applicationIdSuffix = ".rtctest"
+        }
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            require(!rtcTestApk || gradle.startParameter.taskNames.none { it.contains("Release", ignoreCase = true) }) {
+                "The isolated RTC APK is debug-only"
+            }
+            signingConfig = if (!rtcTestApk && keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

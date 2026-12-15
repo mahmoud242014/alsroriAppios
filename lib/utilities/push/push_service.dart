@@ -80,7 +80,8 @@ class OneSignalPushService implements PushService {
   bool _started = false;
 
   @override
-  bool get isConfigured => appId.isNotEmpty;
+  bool get isConfigured =>
+      !const bool.fromEnvironment('RTC_TEST_ARTIFACT') && appId.isNotEmpty;
 
   @override
   bool get isStarted => _started;

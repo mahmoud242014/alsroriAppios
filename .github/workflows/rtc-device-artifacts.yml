@@ -1,0 +1,85 @@
+name: Private RTC device artifacts
+
+# Compile only. Do not install, launch, test against RTC, create a tag, or publish a release.
+# Before dispatch, confirm the existing private repository has included capacity on both runners.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ALSRORI_RTC_TEST_APK: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+      - name: Prepare bundled brand assets
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rtc-build"
+          "$RUNNER_TEMP/rtc-build/bin/pip" install pillow==11.3.0
+          "$RUNNER_TEMP/rtc-build/bin/python" tool/generate_brand_assets.py
+      - run: flutter pub get
+      - name: Build debug APK without production signing
+        run: |
+          set -euo pipefail
+          test ! -f android/key.properties
+          flutter build apk --debug --dart-define=CALL_FILTERS_EXPERIMENT=true --dart-define=RTC_TEST_ARTIFACT=true --dart-define=ADS_LIVE=false --dart-define=LIVE_DOOR=false --dart-define=WALLET_BANK_TOPUP=false
+          mkdir -p local-out
+          cp build/app/outputs/flutter-apk/app-debug.apk local-out/Alsrori-RTC-Test-debug.apk
+          bt=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt2" dump packagename local-out/Alsrori-RTC-Test-debug.apk | grep -Fx 'site.alsrori.app.rtctest'
+          "$bt/apksigner" verify local-out/Alsrori-RTC-Test-debug.apk
+          sha256sum local-out/Alsrori-RTC-Test-debug.apk > local-out/sha256.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alsrori-rtc-test-android-debug
+          path: local-out/
+          retention-days: 2
+          if-no-files-found: error
+
+  ios:
+    if: github.event.repository.private == true
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+      - name: Prepare bundled brand assets
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rtc-build"
+          "$RUNNER_TEMP/rtc-build/bin/pip" install pillow==11.3.0
+          "$RUNNER_TEMP/rtc-build/bin/python" tool/generate_brand_assets.py
+      - run: flutter pub get
+      - name: Build unsigned IPA, never install it
+        run: |
+          set -euo pipefail
+          flutter build ios --release --no-codesign --dart-define=CALL_FILTERS_EXPERIMENT=true --dart-define=RTC_TEST_ARTIFACT=true --dart-define=ADS_LIVE=false --dart-define=LIVE_DOOR=false --dart-define=WALLET_BANK_TOPUP=false
+          mkdir -p Payload local-out
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry local-out/Alsrori-RTC-Test-unsigned.ipa Payload
+          shasum -a 256 local-out/Alsrori-RTC-Test-unsigned.ipa > local-out/sha256.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alsrori-rtc-test-ios-unsigned
+          path: local-out/
+          retention-days: 2
+          if-no-files-found: error
