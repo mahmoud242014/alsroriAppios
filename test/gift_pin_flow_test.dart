@@ -195,7 +195,8 @@ void main() {
     expect(requests, hasLength(3));
     expect(requests.last.containsKey('wallet_pin'), isFalse);
     expect(requests.last['event_id'], requests.first['event_id'],
-        reason: 'the same gift pressed again is the same attempt, so a replay cannot charge twice');
+        reason:
+            'the same gift pressed again is the same attempt, so a replay cannot charge twice');
     expect(sent, ['2', '2']);
 
     final prefs = await SharedPreferences.getInstance();
