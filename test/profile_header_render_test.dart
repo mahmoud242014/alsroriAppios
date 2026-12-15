@@ -139,6 +139,8 @@ Widget _screen({required bool mine}) => MaterialApp(
                   onPrimary: () {},
                   onSecondary: () {},
                 ),
+                const SizedBox(height: 10),
+                ProfileTabRow(active: 'all', onSelect: (_) {}, onMore: () {}, translate: _arT),
                 if (!mine)
                   ProfileMutualFriendsRow(
                     count: _about.counts.mutualFriends,
@@ -154,7 +156,6 @@ Widget _screen({required bool mine}) => MaterialApp(
                   onSeeMore: () {},
                   onEditPersonal: mine ? () {} : null,
                 ),
-                ProfileTabRow(active: 'all', onSelect: (_) {}, onMore: () {}, translate: _arT),
                 const SizedBox(height: 8),
                 ProfileFooter(mine: mine, onEdit: mine ? () {} : null, translate: _arT),
               ]),

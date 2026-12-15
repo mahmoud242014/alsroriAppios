@@ -647,6 +647,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                        already prints properly in معلومات التواصل */
                   ],
                 ),
+                /* the tabs come right after the identity block, before the sections: he reads
+                   the profile as name, chips, bio, actions, tabs, and everything else under them */
+                const SizedBox(height: 10),
+                ProfileTabRow(
+                  active: 'all',
+                  onSelect: (view) => _selectProfileTab(p, view),
+                  onMore: () => _moreTabs(p),
+                ),
                 if (_about != null) ...[
                   /* the friends the two of you share, under the details line, and only when the
                      site says there are some */
@@ -673,11 +681,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
                 _actions(p),
-                ProfileTabRow(
-                  active: 'all',
-                  onSelect: (view) => _selectProfileTab(p, view),
-                  onMore: () => _moreTabs(p),
-                ),
                 _ProfileHeading(tr('Highlights')),
                 /* highlights, then the composer entry on your own profile, then the posts */
                 ProfileHighlights(
