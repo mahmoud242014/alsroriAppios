@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../utilities/arabic_digits.dart';
+import 'family_badge.dart';
 
 /// The top of a profile, built to his reference: the cover, the avatar over it, and one centred
 /// column underneath.
@@ -16,7 +17,12 @@ class ProfileHeader extends StatelessWidget {
   final String avatar;
   final String name;
   final String handle;
+  /// The blue tick, from the same payload the post cards read.
   final bool verified;
+
+  /// The separate family mark. One implementation for both: VerifiedMarks draws the pair here
+  /// exactly as it does on a post, so a member cannot show one mark on a post and another here.
+  final bool family;
   final String bio;
 
   /// One line of details under the bio, already assembled by the caller (work, place, handle).
@@ -51,6 +57,7 @@ class ProfileHeader extends StatelessWidget {
     required this.name,
     this.handle = '',
     this.verified = false,
+    this.family = false,
     this.bio = '',
     this.details = const [],
     this.followers = 0,
@@ -199,10 +206,10 @@ class ProfileHeader extends StatelessWidget {
                 height: 1.4),
           ),
         ),
-        if (verified)
-          const Padding(
-            padding: EdgeInsetsDirectional.only(start: 6),
-            child: Icon(Icons.verified, size: 20, color: Color(0xFF1877F2)),
+        if (verified || family)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: VerifiedMarks(verified: verified, family: family, size: 18, badgeSize: 22),
           ),
         IconButton(
           key: const ValueKey('profile-name-chevron'),

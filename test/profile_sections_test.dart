@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/utilities/profile_about.dart';
+import 'package:alsrori_app/widgets/family_badge.dart';
+import 'package:alsrori_app/widgets/profile_header.dart';
 import 'package:alsrori_app/widgets/profile_sections.dart';
 import 'package:alsrori_app/widgets/profile_tab_row.dart';
 
@@ -153,6 +155,31 @@ void main() {
     final refused = await ProfileMutualClient().load(userId: 7);
     expect(refused.faces, isEmpty);
     expect(refused.error, 'unknown');
+  });
+
+  testWidgets('the header carries the tick and the family mark as two separate marks', (t) async {
+    Widget header({required bool verified, required bool family}) => _host(ProfileHeader(
+          cover: '',
+          avatar: '',
+          name: 'محمود علي',
+          verified: verified,
+          family: family,
+          translate: _t,
+        ));
+
+    await t.pumpWidget(header(verified: true, family: false));
+    expect(find.byType(FamilyBadge), findsNothing);
+    expect(find.byIcon(Icons.verified), findsOneWidget);
+
+    await t.pumpWidget(header(verified: false, family: true));
+    expect(find.byType(FamilyBadge), findsOneWidget,
+        reason: 'a family member wears the family mark');
+    expect(find.byIcon(Icons.verified), findsNothing,
+        reason: 'and not the blue tick, which is a different verification');
+
+    await t.pumpWidget(header(verified: true, family: true));
+    expect(find.byType(FamilyBadge), findsOneWidget);
+    expect(find.byIcon(Icons.verified), findsOneWidget);
   });
 
   test('the words these rows ask for are Arabic in the bundle', () {

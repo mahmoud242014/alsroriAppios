@@ -589,7 +589,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   avatar: pic,
                   name: (p['user_fullname'] ?? '').toString(),
                   handle: (p['user_name'] ?? '').toString(),
-                  verified: isTrue(p['user_verified']) || familyFlagOf(p),
+                  /* the tick is the tick, and the family mark is its own: folding the family
+                     flag into verified is how a family member ended up wearing the blue tick */
+                  verified: isTrue(p['user_verified']),
+                  family: familyFlagOf(p),
                   bio: bio,
                   followers: _about?.counts.followers ?? 0,
                   following: _about?.counts.following ?? 0,
