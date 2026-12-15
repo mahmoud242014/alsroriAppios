@@ -267,7 +267,9 @@ class ProfileHeader extends StatelessWidget {
           child: Text(
             bio,
             key: const ValueKey('profile_bio'),
-            maxLines: 3,
+            /* the room the site gives it: his own bio runs to five lines on a phone, and three
+               cut it mid-word with no ellipsis, which reads as broken rather than shortened */
+            maxLines: 5,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(

@@ -642,9 +642,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ProfileHeaderDetail(
                             Icons.place_outlined, '${p['user_address']}'.trim()),
                     ],
-                    if (('${p['user_name'] ?? ''}').isNotEmpty)
-                      ProfileHeaderDetail(
-                          Icons.alternate_email, '@${p['user_name']}'),
+                    /* no bare @handle here: it printed as mahmoud_3li@ under the bio, the @
+                       thrown to the wrong end by the Arabic direction, and the same handle
+                       already prints properly in معلومات التواصل */
                   ],
                 ),
                 if (_about != null) ...[

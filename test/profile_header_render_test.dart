@@ -135,9 +135,7 @@ Widget _screen({required bool mine}) => MaterialApp(
                   imageProvider: (_) => _light,
                   /* the same rule the screen follows: with the about payload in hand, the sections
                      own work and address and the header carries only the handle */
-                  details: const [
-                    ProfileHeaderDetail(Icons.alternate_email, '@mahm0ud_3li'),
-                  ],
+                  details: const [],
                   onPrimary: () {},
                   onSecondary: () {},
                 ),
