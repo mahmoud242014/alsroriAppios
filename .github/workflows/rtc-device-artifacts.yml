@@ -8,6 +8,12 @@ name: Private RTC device artifacts
 # phone as it is; the iOS IPA is unsigned and cannot be installed without signing it first.
 on:
   workflow_dispatch:
+  # GitHub only dispatches a workflow that is registered from the default branch, and this one is
+  # deliberately not on main. A push trigger runs from any branch, so the branch that carries the
+  # filters is also what starts its own build.
+  push:
+    branches:
+      - test/call-filters-artifact
 
 permissions:
   contents: read
