@@ -78,6 +78,12 @@ Future<bool> Function(String userId) profileBlockApi = (id) async {
   }
 };
 
+/// The friend/follow action call. Replaceable in tests, so the header's pair can be asserted
+/// without a network.
+Future<Map<String, dynamic>> Function(String action, String userId)
+    profileConnect = (action, userId) => sendAPIRequest('feed/connect',
+        method: 'POST', body: {'do': action, 'id': userId});
+
 /// Opens the one-to-one chat with this profile. Replaceable in tests.
 Future<void> Function(BuildContext context, Map profile) profileOpenChat =
     (context, p) async {
@@ -95,8 +101,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
   /// Production passes nothing and the cached network providers are used.
   final ImageProvider Function(String url)? imageProvider;
 
-  const ProfileScreen(
-      {super.key, required this.username, this.imageProvider});
+  const ProfileScreen({super.key, required this.username, this.imageProvider});
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -294,9 +299,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() => _busy = true);
     var ok = false;
     try {
-      final response = await sendAPIRequest('feed/connect',
-          method: 'POST',
-          body: {'do': action, 'id': profile['user_id'].toString()});
+      final response = await profileConnect(action, '${profile['user_id']}');
       ok = response['statusCode'] == 200;
       if (ok) {
         final data = response['body']?['data'];
@@ -431,12 +434,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         icon: const Icon(Icons.edit_note, size: 18),
         label: Text(tr('Write on wall')),
       ));
-    buttons.add(OutlinedButton.icon(
-      key: const ValueKey('profile-message'),
-      onPressed: _busy ? null : () => profileOpenChat(context, profile),
-      icon: const Icon(Icons.chat_bubble_outline, size: 18),
-      label: Text(tr('Message')),
-    ));
+    /* Message and follow live in the header above, as the profile's primary pair. They used to be
+       added here as well, so an other-user profile showed Follow and Message twice in two rows. */
     switch (_friendship) {
       case 'remove':
         buttons.add(OutlinedButton.icon(
@@ -467,17 +466,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           icon: const Icon(Icons.person_add_alt_1, size: 18),
           label: Text(tr('Add friend')),
         ));
-    }
-    if (_following == 'unfollow') {
-      buttons.add(OutlinedButton(
-        onPressed: _busy ? null : () => _connect('unfollow', profile),
-        child: Text(tr('Following')),
-      ));
-    } else if (_following == 'follow') {
-      buttons.add(OutlinedButton(
-        onPressed: _busy ? null : () => _connect('follow', profile),
-        child: Text(tr('Follow')),
-      ));
     }
     /* One row that scrolls sideways. They used to wrap, and with six or seven of them that was
        two or three rows of buttons pushing the name, the details and the tabs down the screen. */
@@ -601,46 +589,53 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   imageProvider: widget.imageProvider,
                   onCoverTap: cover.isEmpty
                       ? null
-                      : () => _openPhoto(profileImageFull(p, 'user_cover', cover)),
+                      : () =>
+                          _openPhoto(profileImageFull(p, 'user_cover', cover)),
                   onAvatarTap: pic.isEmpty
                       ? null
-                      : () => _openPhoto(profileImageFull(p, 'user_picture', pic)),
+                      : () =>
+                          _openPhoto(profileImageFull(p, 'user_picture', pic)),
                   onChevron: _openAboutSheet,
                   /* The owner's pair is Edit profile and Create: the app has no dashboard screen
                      yet, and a Dashboard button that opens nothing would be worse than the honest
                      label. It becomes Dashboard when that screen exists. */
+                  primaryLabel: _following == 'following'
+                      ? tr('Following')
+                      : tr('Follow'),
                   onPrimary: mine
                       ? (p['editable'] is Map
                           ? () async {
-                              await Navigator.of(context).push(MaterialPageRoute(
-                                  builder: (_) => EditProfileScreen(
-                                      editable: Map<String, dynamic>.from(p['editable'] as Map))));
-                              if (mounted) ref.invalidate(profileProvider(widget.username));
+                              await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) => EditProfileScreen(
+                                          editable: Map<String, dynamic>.from(
+                                              p['editable'] as Map))));
+                              if (mounted)
+                                ref.invalidate(
+                                    profileProvider(widget.username));
                             }
                           : null)
-                      : () => _connect(_following == 'following' ? 'unfollow' : 'follow', p),
+                      : () => _connect(
+                          _following == 'following' ? 'unfollow' : 'follow', p),
                   onSecondary: mine
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const PostComposerScreen()))
-                      : () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => ConversationScreen(
-                              userId: '${p['user_id'] ?? ''}',
-                              user: {
-                                'user_id': p['user_id'],
-                                'name': p['user_fullname'],
-                                'picture': p['user_picture'],
-                                'user_name': p['user_name'],
-                              }))),
+                      ? () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const PostComposerScreen()))
+                      /* the same opener the removed duplicate button used, so the message action
+                         is one action, not two that look alike */
+                      : () => profileOpenChat(context, p),
                   /* the note the site will carry as user_note: a plain short string, and an empty
                      one draws no pill, so the field can land on the site without an app release */
                   note: '${p['user_note'] ?? ''}'.trim(),
                   details: [
                     if ('${p['user_work'] ?? ''}'.trim().isNotEmpty)
-                      ProfileHeaderDetail(Icons.work_outline, '${p['user_work']}'.trim()),
+                      ProfileHeaderDetail(
+                          Icons.work_outline, '${p['user_work']}'.trim()),
                     if ('${p['user_address'] ?? ''}'.trim().isNotEmpty)
-                      ProfileHeaderDetail(Icons.place_outlined, '${p['user_address']}'.trim()),
+                      ProfileHeaderDetail(
+                          Icons.place_outlined, '${p['user_address']}'.trim()),
                     if (('${p['user_name'] ?? ''}').isNotEmpty)
-                      ProfileHeaderDetail(Icons.alternate_email, '@${p['user_name']}'),
+                      ProfileHeaderDetail(
+                          Icons.alternate_email, '@${p['user_name']}'),
                   ],
                 ),
                 if (_about != null) ...[
@@ -651,8 +646,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       /* the site sends the count on the profile itself; there is no route that
                          returns the shared friends, so the row prints the number and draws no
                          faces rather than three empty circles */
-                      count: int.tryParse('${p['mutual_friends_count'] ?? ''}') ??
-                          _about!.counts.mutualFriends,
+                      count:
+                          int.tryParse('${p['mutual_friends_count'] ?? ''}') ??
+                              _about!.counts.mutualFriends,
                       avatars: [for (final f in _mutualFaces) f.picture],
                       onTap: () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => FriendsScreen(
@@ -714,7 +710,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return;
     }
     Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ProfileTabScreen(username: widget.username, view: view)));
+        builder: (_) =>
+            ProfileTabScreen(username: widget.username, view: view)));
   }
 
   /// The site's other views, which the row no longer shows: they are screens that work today, so
@@ -744,8 +741,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _editProfile(Map<String, dynamic> p) async {
     if (p['editable'] is! Map) return;
     await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) =>
-            EditProfileScreen(editable: Map<String, dynamic>.from(p['editable'] as Map))));
+        builder: (_) => EditProfileScreen(
+            editable: Map<String, dynamic>.from(p['editable'] as Map))));
     if (mounted) ref.invalidate(profileProvider(widget.username));
   }
 

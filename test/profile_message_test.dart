@@ -48,8 +48,8 @@ void main() {
         'friendship': friendship,
         'following': 'follow'
       });
-      expect(find.byKey(const ValueKey('profile-message')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('profile-message')));
+      expect(find.byKey(const ValueKey('profile_secondary_action')), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('profile_secondary_action')));
       await t.pump();
       expect(opened.length, 1);
       expect(opened.single['user_id'], 9);
@@ -66,7 +66,9 @@ void main() {
       'is_me': true,
       'editable': {}
     });
-    expect(find.byKey(const ValueKey('profile-message')), findsNothing);
+    /* the second header button is Create on your own profile: the key is the same control, the
+       label is what differs, and Message is what must not be offered */
+    expect(find.text('Message'), findsNothing);
     expect(find.byKey(const ValueKey('profile-menu')), findsNothing,
         reason: 'no block menu on your own profile');
   });
