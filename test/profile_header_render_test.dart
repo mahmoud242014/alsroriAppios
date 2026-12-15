@@ -36,6 +36,10 @@ Future<void> _loadFonts() async {
     await loader.load();
   }
 
+  /* the app's icons come from the Material Icons font the build bundles; without it every Icon
+     paints as an empty square, which reads as a broken button in a render and is not one */
+  await load('MaterialIcons', ['build/unit_test_assets/fonts/MaterialIcons-Regular.otf']);
+
   await load('Tajawal', [
     'assets/fonts/Tajawal/Tajawal-Regular.ttf',
     'assets/fonts/Tajawal/Tajawal-Bold.ttf',
@@ -77,16 +81,16 @@ final _about = ProfileAbout(
       social: true),
   userName: 'mahm0ud_3li',
   fullName: 'محمود علي',
-  counts: const ProfileCounts(friends: 320, followers: 5700, following: 6200, posts: 13, mutualFriends: 7),
+  counts: const ProfileCounts(friends: 9, followers: 2, following: 9, posts: 13, mutualFriends: 7, photos: 4, videos: 1),
   friends: const [
     ProfileFriend(userId: 11, userName: 'a', fullName: 'أحمد', picture: 'p1'),
     ProfileFriend(userId: 12, userName: 'b', fullName: 'منى', picture: 'p2'),
     ProfileFriend(userId: 13, userName: 'c', fullName: 'سامي', picture: 'p3'),
   ],
   about: const AboutFields(
-    workTitle: 'مصمم ويب',
-    workPlace: 'شركة النيل',
-    website: 'alsrori.com',
+    workTitle: 'Web development',
+    workPlace: 'CEO & Lead Architect — Mahmoud Ali',
+    website: 'https://mahmoudali.site/',
     locationCity: 'الهرم، الجيزة',
     educationSchool: 'جامعة القاهرة',
     educationMajor: 'حاسبات ومعلومات',
@@ -120,21 +124,23 @@ Widget _screen({required bool mine}) => MaterialApp(
                   name: 'محمود علي',
                   handle: 'mahm0ud_3li',
                   verified: true,
-                  bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا',
-                  followers: 5700,
-                  following: 6200,
+                  bio: "I'm Mahmoud Ali, the CEO and lead developer at THE MA Designs. With over 10 years of experience in web development, I specialize in creating innovative digital solutions that drive business growth.",
+                  friends: 9,
+                  followers: 9,
+                  following: 2,
                   posts: 13,
                   mine: mine,
                   note: 'ملاحظة قصيرة',
                   translate: _arT,
                   imageProvider: (_) => _light,
-                  details: const [
-                    ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
-                    ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
-                  ],
+                  /* the same rule the screen follows: with the about payload in hand, the sections
+                     own work and address and the header carries only the handle */
+                  details: const [],
                   onPrimary: () {},
                   onSecondary: () {},
                 ),
+                const SizedBox(height: 10),
+                ProfileTabRow(active: 'all', onSelect: (_) {}, onMore: () {}, translate: _arT),
                 if (!mine)
                   ProfileMutualFriendsRow(
                     count: _about.counts.mutualFriends,
@@ -150,7 +156,6 @@ Widget _screen({required bool mine}) => MaterialApp(
                   onSeeMore: () {},
                   onEditPersonal: mine ? () {} : null,
                 ),
-                ProfileTabRow(active: 'all', onSelect: (_) {}, onMore: () {}, translate: _arT),
                 const SizedBox(height: 8),
                 ProfileFooter(mine: mine, onEdit: mine ? () {} : null, translate: _arT),
               ]),
@@ -167,8 +172,9 @@ void main() {
     _light = await _lightImage();
   });
 
-  Future<void> shoot(WidgetTester t, Widget child, String file) async {
-    t.view.physicalSize = const Size(360, 1180);
+  Future<void> shoot(WidgetTester t, Widget child, String file,
+      {Size size = const Size(360, 1180)}) async {
+    t.view.physicalSize = size;
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(child);
@@ -195,6 +201,12 @@ void main() {
     final f = find.byKey(const ValueKey('profile_name'));
     expect(f, findsOneWidget, reason: 'the name widget has to exist');
     expect(t.getSize(f).height, greaterThan(0));
+  });
+
+  /* the phone the site's own 390 shot was taken at, so the two can sit beside each other */
+  testWidgets('the owner screen renders at 390', (t) async {
+    await shoot(t, _screen(mine: true), 'test/goldens/profile_390_owner.png',
+        size: const Size(390, 1400));
   });
 
   testWidgets('the visitor screen renders at 360 with the shared friends row', (t) async {

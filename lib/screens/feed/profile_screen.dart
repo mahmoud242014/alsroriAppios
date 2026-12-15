@@ -582,9 +582,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   verified: isTrue(p['user_verified']),
                   family: familyFlagOf(p),
                   bio: bio,
+                  /* every count comes from the site's own counts object: the posts chip used to
+                     read the number of posts this screen had loaded, which is the same number only
+                     while the whole history fits in one page */
+                  friends: _about?.counts.friends ?? 0,
                   followers: _about?.counts.followers ?? 0,
                   following: _about?.counts.following ?? 0,
-                  posts: posts.length,
+                  posts: _about?.counts.posts ?? posts.length,
                   mine: mine,
                   imageProvider: widget.imageProvider,
                   onCoverTap: cover.isEmpty
@@ -627,16 +631,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                      one draws no pill, so the field can land on the site without an app release */
                   note: '${p['user_note'] ?? ''}'.trim(),
                   details: [
-                    if ('${p['user_work'] ?? ''}'.trim().isNotEmpty)
-                      ProfileHeaderDetail(
-                          Icons.work_outline, '${p['user_work']}'.trim()),
-                    if ('${p['user_address'] ?? ''}'.trim().isNotEmpty)
-                      ProfileHeaderDetail(
-                          Icons.place_outlined, '${p['user_address']}'.trim()),
-                    if (('${p['user_name'] ?? ''}').isNotEmpty)
-                      ProfileHeaderDetail(
-                          Icons.alternate_email, '@${p['user_name']}'),
+                    /* work and address are the same two values the details sections print from the
+                       about payload, so they draw in the header only until that payload lands:
+                       after that the card would say each of them twice */
+                    if (_about == null) ...[
+                      if ('${p['user_work'] ?? ''}'.trim().isNotEmpty)
+                        ProfileHeaderDetail(
+                            Icons.work_outline, '${p['user_work']}'.trim()),
+                      if ('${p['user_address'] ?? ''}'.trim().isNotEmpty)
+                        ProfileHeaderDetail(
+                            Icons.place_outlined, '${p['user_address']}'.trim()),
+                    ],
+                    /* no bare @handle here: it printed as mahmoud_3li@ under the bio, the @
+                       thrown to the wrong end by the Arabic direction, and the same handle
+                       already prints properly in معلومات التواصل */
                   ],
+                ),
+                /* the tabs come right after the identity block, before the sections: he reads
+                   the profile as name, chips, bio, actions, tabs, and everything else under them */
+                const SizedBox(height: 10),
+                ProfileTabRow(
+                  active: 'all',
+                  onSelect: (view) => _selectProfileTab(p, view),
+                  onMore: () => _moreTabs(p),
                 ),
                 if (_about != null) ...[
                   /* the friends the two of you share, under the details line, and only when the
@@ -664,11 +681,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
                 _actions(p),
-                ProfileTabRow(
-                  active: 'all',
-                  onSelect: (view) => _selectProfileTab(p, view),
-                  onMore: () => _moreTabs(p),
-                ),
                 _ProfileHeading(tr('Highlights')),
                 /* highlights, then the composer entry on your own profile, then the posts */
                 ProfileHighlights(

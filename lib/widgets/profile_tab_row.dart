@@ -122,23 +122,34 @@ class _ProfileTabRowState extends State<ProfileTabRow> {
 
   Widget _pill(ProfileTabSpec spec, Color primary, Color muted, String Function(String) t) {
     final selected = spec.view == widget.active;
+    /* the tile is a decorated box, not a Material's colour: a Material given a translucent colour
+       here painted it opaque, which turned the active tab into a solid block with its own label
+       the same colour on top of it, so the tab read as an empty pill */
     return Material(
-      color: selected ? primary.withValues(alpha: 0.16) : Colors.transparent,
+      color: Colors.transparent,
       shape: const StadiumBorder(),
-      child: InkWell(
+      child: Ink(
+        decoration: BoxDecoration(
+          color: selected ? primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: InkWell(
         key: ValueKey('profile-tab-${spec.view}'),
-        customBorder: const StadiumBorder(),
-        onTap: () => widget.onSelect(spec.view),
-        child: Padding(
-          /* 12, not 16: five labels have to fit a 360 screen without shrinking the text */
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Text(
-            t(spec.labelKey),
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? primary : muted,
+          customBorder: const StadiumBorder(),
+          onTap: () => widget.onSelect(spec.view),
+          child: Padding(
+            /* 12, not 16: five labels have to fit a 360 screen without shrinking the text */
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+            child: Text(
+              t(spec.labelKey),
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : muted,
+              ),
             ),
           ),
         ),

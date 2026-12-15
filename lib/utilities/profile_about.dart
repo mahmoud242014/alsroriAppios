@@ -92,12 +92,20 @@ class AboutFields {
 
 class ProfileCounts {
   final int friends, followers, following, posts, mutualFriends;
+
+  /// The two the site's activity card also prints. Null, not zero, when the payload does not
+  /// carry them: a zero would put "0 صور" on a profile that simply has no answer yet, which is a
+  /// number this client made up. The row draws only when the site actually sent one.
+  final int? photos, videos;
+
   const ProfileCounts({
     this.friends = 0,
     this.followers = 0,
     this.following = 0,
     this.posts = 0,
     this.mutualFriends = 0,
+    this.photos,
+    this.videos,
   });
 }
 
@@ -233,6 +241,8 @@ ProfileAbout _parseAbout(Map raw) {
       following: _i(counts['following']),
       posts: _i(counts['posts']),
       mutualFriends: _i(counts['mutual_friends']),
+      photos: counts['photos'] == null ? null : _i(counts['photos']),
+      videos: counts['videos'] == null ? null : _i(counts['videos']),
     ),
     friends: friends,
     friendsHasMore: _b(raw['friends_has_more']),

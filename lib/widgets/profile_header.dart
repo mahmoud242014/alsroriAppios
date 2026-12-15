@@ -29,6 +29,7 @@ class ProfileHeader extends StatelessWidget {
   /// One line of details under the bio, already assembled by the caller (work, place, handle).
   final List<ProfileHeaderDetail> details;
 
+  final int friends;
   final int followers;
   final int following;
   final int posts;
@@ -65,6 +66,7 @@ class ProfileHeader extends StatelessWidget {
     this.family = false,
     this.bio = '',
     this.details = const [],
+    this.friends = 0,
     this.followers = 0,
     this.following = 0,
     this.posts = 0,
@@ -212,8 +214,11 @@ class ProfileHeader extends StatelessWidget {
               textAlign: TextAlign.center,
               /* no explicit colour: the only version of this row that painted in the render was the
                one that took the theme's own text colour, and an explicit one made it vanish */
+              /* 21 at 1.25, not 24 at 1.4: the old line set the name as the heaviest thing on the
+                 page and then left a band of air above and below it, so the identity read as a
+                 headline with two gaps instead of one block */
               style: const TextStyle(
-                  fontSize: 24, fontWeight: FontWeight.w800, height: 1.4),
+                  fontSize: 21, fontWeight: FontWeight.w700, height: 1.25),
             ),
           ),
           if (verified || family)
@@ -222,67 +227,74 @@ class ProfileHeader extends StatelessWidget {
               child: VerifiedMarks(
                   verified: verified, family: family, size: 18, badgeSize: 22),
             ),
-          IconButton(
-            key: const ValueKey('profile-name-chevron'),
-            onPressed: onChevron,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.keyboard_arrow_down, size: 22),
+          /* a 32 box the eye reads as a control, not a stray glyph beside the name */
+          SizedBox(
+            width: 32,
+            height: 32,
+            child: IconButton(
+              key: const ValueKey('profile-name-chevron'),
+              onPressed: onChevron,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.keyboard_arrow_down, size: 20, color: muted),
+            ),
           ),
         ]),
       ),
-      /* counts, centred, in the same formatter the dashboard uses */
+      /* counts as chips, centred, in the same formatter the dashboard uses: three numbers in one
+         muted sentence read as prose, and the eye could not tell where one count stopped */
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text.rich(
-          TextSpan(children: [
-            TextSpan(
-                text: formatCount(followers),
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(
-                text: ' ${t('followers')}', style: TextStyle(color: muted)),
-            const TextSpan(text: '  ·  '),
-            TextSpan(
-                text: formatCount(following),
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(
-                text: ' ${t('following')}', style: TextStyle(color: muted)),
-            const TextSpan(text: '  ·  '),
-            TextSpan(
-                text: formatCount(posts),
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: ' ${t('posts')}', style: TextStyle(color: muted)),
-          ]),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: Wrap(
           key: const ValueKey('profile_header_counts'),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: muted, height: 1.4),
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            /* his site shows four, in this order, and the app had three: a visitor comparing the
+               two screens should not find a count missing on one of them */
+            if (friends > 0)
+              _CountChip(count: formatCount(friends), label: t('Friends')),
+            _CountChip(count: formatCount(followers), label: t('followers')),
+            _CountChip(count: formatCount(following), label: t('following')),
+            _CountChip(count: formatCount(posts), label: t('posts')),
+          ],
         ),
       ),
       if (bio.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(28, 10, 28, 0),
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
           child: Text(
             bio,
             key: const ValueKey('profile_bio'),
-            maxLines: 2,
+            /* the room the site gives it: his own bio runs to five lines on a phone, and three
+               cut it mid-word with no ellipsis, which reads as broken rather than shortened */
+            maxLines: 5,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, height: 1.45),
+            style: TextStyle(
+                fontSize: 13.5,
+                height: 1.5,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.82)),
           ),
         ),
-      if (details.isNotEmpty)
+      /* a detail the bio already says is not printed again under it: his own profile read the
+         bio, then the same phrase again on its own line, then the work line */
+      if (details.any((d) => !bio.contains(d.text.trim())))
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
           child: Wrap(
             alignment: WrapAlignment.center,
-            spacing: 10,
-            runSpacing: 4,
+            spacing: 14,
+            runSpacing: 6,
             children: [
               for (final d in details)
+                if (!bio.contains(d.text.trim()))
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(d.icon, size: 15, color: muted),
-                  const SizedBox(width: 4),
+                  Icon(d.icon, size: 14, color: muted.withValues(alpha: 0.55)),
+                  const SizedBox(width: 5),
                   Text(d.text,
-                      style: TextStyle(fontSize: 13, color: muted),
+                      style: TextStyle(fontSize: 12.5, color: muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                 ]),
@@ -295,26 +307,40 @@ class ProfileHeader extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: SizedBox(
-              height: 44,
+              height: 42,
               child: FilledButton.icon(
                 key: const ValueKey('profile_primary_action'),
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  /* the size and weight come from the theme's own label style, not a bare
+                     TextStyle: a bare one drops the font family, and the Arabic label then paints
+                     in the fallback font, which has no Arabic glyphs at all */
+                  textStyle: theme.textTheme.labelLarge
+                      ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
                 onPressed: onPrimary,
                 icon: Icon(
-                    mine ? Icons.dashboard_outlined : Icons.person_add_alt_1,
+                    mine ? Icons.edit_outlined : Icons.person_add_alt_1,
                     size: 18),
+                /* the owner's button opens Edit profile, so it says Edit profile: it said
+                   Dashboard, which is a different screen that does not exist in the app yet, and a
+                   label that names the wrong destination is worse than a plain one */
                 label: Text(
+                    /* half of a 360 screen does not hold تعديل الملف الشخصي beside an icon:
+                       the short word is the same action and it fits */
                     mine
-                        ? t('Dashboard')
+                        ? t('Edit')
                         : (primaryLabel.isEmpty ? t('Follow') : primaryLabel),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: SizedBox(
-              height: 44,
+              height: 42,
               child: FilledButton.icon(
                 key: const ValueKey('profile_secondary_action'),
                 /* the reference's second button is the same shape as the first in a muted grey,
@@ -322,6 +348,10 @@ class ProfileHeader extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: theme.colorScheme.surfaceContainerHighest,
                   foregroundColor: theme.colorScheme.onSurface,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  textStyle: theme.textTheme.labelLarge
+                      ?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
                 onPressed: onSecondary,
                 icon: Icon(mine ? Icons.add : Icons.chat_bubble_outline,
@@ -334,6 +364,36 @@ class ProfileHeader extends StatelessWidget {
         ]),
       ),
     ]);
+  }
+}
+
+/// One count: the number at full strength over its own soft tile, the word beside it muted.
+class _CountChip extends StatelessWidget {
+  final String count;
+  final String label;
+  const _CountChip({required this.count, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(
+              text: count,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          TextSpan(text: ' $label', style: TextStyle(color: muted, fontSize: 12.5)),
+        ]),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
   }
 }
 

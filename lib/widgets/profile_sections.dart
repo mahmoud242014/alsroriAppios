@@ -44,14 +44,16 @@ class ProfileSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 6),
         Row(children: [
           Expanded(
             child: Text(
               title,
               key: ValueKey('profile-section-$id'),
               style: theme.textTheme.titleSmall?.copyWith(
-                fontSize: 15.5,
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
+                letterSpacing: 0,
               ),
             ),
           ),
@@ -85,6 +87,15 @@ class ProfileSection extends StatelessWidget {
   }
 }
 
+/// True for a value the Arabic paragraph direction would reorder: a URL, an email, or a handle.
+bool _isLatinValue(String value) {
+  final v = value.trim();
+  if (v.isEmpty) return false;
+  final url = v.contains('://') || v.startsWith('www.') || v.startsWith('@');
+  final email = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.]+$').hasMatch(v);
+  return url || email;
+}
+
 /// One line inside a section: an icon, a muted label, and the value.
 class ProfileInfoRow extends StatelessWidget {
   final IconData icon;
@@ -103,21 +114,55 @@ class ProfileInfoRow extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(top: 2, end: 10),
-          child: Icon(icon, size: 18, color: muted),
+    /* the label sits over its value instead of running into it: "الموقع: الهرم، الجيزة" as one
+       sentence makes the eye read a paragraph where there is a field and an answer, and a long
+       value wraps back under its own label */
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.06)),
         ),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color:
+                theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, size: 17, color: muted),
+        ),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text.rich(
-            TextSpan(children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
               if (label.isNotEmpty)
-                TextSpan(text: '$label: ', style: TextStyle(color: muted)),
-              TextSpan(text: value),
-            ]),
-            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.45),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12, height: 1.2, color: muted),
+                ),
+              const SizedBox(height: 2),
+              Text(
+                /* a URL, a handle or an address is laid out by the Arabic paragraph direction and
+                   comes out with its slashes thrown to the wrong end ("/https://…"). Wrapping it
+                   in a left-to-right isolate keeps the value exactly as typed while the row stays
+                   RTL. Only those values: isolating Arabic prose would be pointless. */
+                _isLatinValue(value) ? '\u2066$value\u2069' : value,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 14,
+                    height: 1.35,
+                    fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ),
       ]),
@@ -268,6 +313,43 @@ List<Widget> profileDetailSections({
   final a = about.about;
   final v = about.visible;
 
+  /* One value prints once on the whole card. His own profile had العمل and الدراسة printing the
+     same line one above the other, and a work line repeating the end of the bio: the site's card
+     compares every value with the ones already printed above it, and this does the same, across
+     the sections rather than inside one of them. */
+  final seen = <String>{};
+  bool fresh(String value) {
+    final key = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (key.isEmpty) return false;
+    return seen.add(key);
+  }
+
+  String squash(String v) => v.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  /* the bio is the first thing on the card, so anything it already says is already printed */
+  final bio = squash(a.biography);
+  bool saidInBio(String value) => bio.isNotEmpty && bio.contains(squash(value));
+
+  /// النشاط: the three totals the site's own activity card prints. Photos and videos draw only
+  /// when the payload carried a number for them, so a missing count is an absent row rather than
+  /// a zero this client invented.
+  final activity = <Widget>[
+    ProfileInfoRow(
+        icon: Icons.article_outlined,
+        label: t('Posts'),
+        value: formatCount(about.counts.posts)),
+    if (about.counts.photos != null)
+      ProfileInfoRow(
+          icon: Icons.photo_library_outlined,
+          label: t('Photos'),
+          value: formatCount(about.counts.photos!)),
+    if (about.counts.videos != null)
+      ProfileInfoRow(
+          icon: Icons.videocam_outlined,
+          label: t('Videos'),
+          value: formatCount(about.counts.videos!)),
+  ];
+
   final personal = <Widget>[
     if (v.gender && a.gender.trim().isNotEmpty)
       ProfileInfoRow(icon: Icons.wc_outlined, label: t('Gender'), value: a.gender.trim()),
@@ -292,7 +374,12 @@ List<Widget> profileDetailSections({
           icon: Icons.home_outlined,
           label: t('Hometown'),
           value: a.locationHometown.trim()),
-    if (v.education && a.educationSchool.trim().isNotEmpty)
+    if (v.education &&
+        a.educationSchool.trim().isNotEmpty &&
+        fresh([a.educationSchool.trim(), a.educationMajor.trim()]
+            .where((s) => s.isNotEmpty)
+            .join(' · ')) &&
+        !saidInBio(a.educationSchool))
       ProfileInfoRow(
         icon: Icons.school_outlined,
         label: t('Education'),
@@ -303,7 +390,11 @@ List<Widget> profileDetailSections({
   ];
 
   final work = <Widget>[
-    if (v.work && (a.workTitle.trim().isNotEmpty || a.workPlace.trim().isNotEmpty))
+    if (v.work &&
+        (a.workTitle.trim().isNotEmpty || a.workPlace.trim().isNotEmpty) &&
+        !saidInBio(a.workTitle) &&
+        !saidInBio(a.workPlace) &&
+        fresh('${a.workTitle}|${a.workPlace}'))
       ProfileInfoRow(
         icon: Icons.work_outline,
         label: a.workTitle.trim().isEmpty ? t('Work') : a.workTitle.trim(),
@@ -327,6 +418,8 @@ List<Widget> profileDetailSections({
   ];
 
   return [
+    ProfileSection(
+        translate: translate, id: 'activity', title: t('Activity'), children: activity),
     ProfileSection(
       translate: translate,
       id: 'personal',
