@@ -5,11 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/call_api.dart';
+import '../../utilities/call_gift_route.dart';
 import '../../utilities/frame_probe.dart';
 import '../../utilities/call_engine.dart';
 import '../feed/money_gifts.dart' show SendGiftSheet;
 import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController;
 import '../../utilities/live_gifts.dart' show LiveGiftEvent;
+import 'call_gift_sheet.dart';
 import 'call_screen.dart';
 
 /// A call that is actually happening: it asks the site to create the call, joins the room the site
@@ -57,6 +59,9 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   CallStage _stage = CallStage.outgoing;
   CallSession? _session;
   CallTicket? _ticket;
+
+  /// True only when the server answered that it has the dedicated call gift route.
+  bool _callGiftRoute = false;
   Timer? _poll;
   /// The peer arriving is the one event nothing else reports: without this the screen keeps the
   /// placeholder it drew before the other side was in the room, for the whole call.
@@ -69,6 +74,11 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     super.initState();
     _video = widget.video;
     _ticket = widget.ticket;
+    /* The dedicated call gift route is used only when the server says it has it. Until that answer
+       lands - or if it never does - the gift button keeps exactly the sheet it has today. */
+    unawaited(CallGiftRoute.dedicated().then((has) {
+      if (mounted && has) setState(() => _callGiftRoute = true);
+    }));
     if (widget.incoming) {
       /* being called: ring, and wait for the accept before touching the engine */
       _stage = CallStage.incoming;
@@ -244,6 +254,20 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   void _openGifts() {
     final id = _peerUserId;
     if (id.isEmpty) return;
+    final callId = _ticket?.callId ?? '';
+    if (callGiftEntryFor(dedicated: _callGiftRoute, callId: callId) ==
+        CallGiftEntry.dedicated) {
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => CallGiftSheet(
+          callId: callId,
+          peerName: widget.peerName,
+          onSent: _showGift,
+        ),
+      );
+      return;
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

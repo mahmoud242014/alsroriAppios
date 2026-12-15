@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart' show getGUID;
 import '../../utilities/live_api.dart';
 import '../../utilities/live_gift_send.dart';
+import '../../utilities/gift_attempt_store.dart';
+import '../../utilities/gift_pin.dart';
+import '../../widgets/gift_pin_prompt.dart';
 
 /// The gift sheet inside a live room.
 ///
@@ -25,6 +28,8 @@ class LiveGiftSheet extends StatefulWidget {
     this.onSent,
     this.senderFor,
     this.walletRefresh,
+    this.attemptStore,
+    this.accountMarker,
   });
 
   final String postId;
@@ -39,8 +44,14 @@ class LiveGiftSheet extends StatefulWidget {
 
   /// Test seams: one sender per gift (handed the event id it must send), and a way to re-read the
   /// wallet.
-  final GiftSendPort Function(LiveGift gift, String eventId)? senderFor;
+  final GiftSendPort Function(LiveGift gift, String eventId, String walletPin)?
+      senderFor;
   final Future<({double raw, String text})> Function()? walletRefresh;
+
+  /// Where an unsettled attempt's key is kept, and the account/session marker it is kept under. Both
+  /// are seams: the default is the app's own store and whoever is signed in.
+  final GiftAttemptStore? attemptStore;
+  final Future<String> Function()? accountMarker;
 
   @override
   State<LiveGiftSheet> createState() => LiveGiftSheetState();
@@ -58,6 +69,8 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
 
   LiveGift? _picked;
 
+  String get _scope => 'live:${widget.postId}';
+
   /// One key per gift per action: generated on the first attempt, reused only when he presses the
   /// same gift again, so the site can claim it and refuse to charge twice.
   String _eventId = '';
@@ -69,7 +82,7 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   bool _noticeIsError = false;
   String _sentNote = '';
 
-  Future<void> _send(LiveGift gift) async {
+  Future<void> _send(LiveGift gift, {String pin = ''}) async {
     if (_busy || _locked) return;
     setState(() {
       _busy = true;
@@ -78,17 +91,96 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
       _noticeIsError = false;
       _sentNote = '';
     });
+    /* An attempt that was never settled keeps its key, even across a closed and reopened sheet: a
+       fresh key would be a second charge for the same tap. */
+    final store = widget.attemptStore ?? giftAttemptStore;
+    /* A paid send needs a recovery slot before it goes out: if the account or the storage cannot be
+       resolved, the honest answer is that nothing was sent, not a gift that may have charged twice. */
+    String marker = '';
+    try {
+      marker = await (widget.accountMarker ?? giftAttemptAccountMarker)()
+          .timeout(const Duration(seconds: 3), onTimeout: () => '');
+    } catch (_) {
+      marker = '';
+    }
+    if (marker.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice =
+            tr('Sign in again before sending a gift. Nothing was charged.');
+        _noticeIsError = true;
+      });
+      return;
+    }
+    final slot =
+        giftAttemptSlot(account: marker, scope: _scope, giftId: gift.id);
+    Map<String, String> unresolved;
+    try {
+      unresolved = await store.unresolved(marker, _scope);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = tr(
+            'Could not check the unconfirmed gifts in this room. Nothing was charged.');
+        _noticeIsError = true;
+      });
+      return;
+    }
+    final other = unresolved.keys.where((g) => g != gift.id).toList();
+    if (other.isNotEmpty) {
+      /* another gift here is still unconfirmed: it is never silently replaced by a new attempt */
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = tr(
+            'Another gift here is still unconfirmed. Send that one again or check your wallet first. Nothing was charged for this one.');
+        _noticeIsError = true;
+      });
+      return;
+    }
     if (_eventId.isEmpty || _eventKey != gift.id) {
-      _eventId = getGUID();
+      _eventId = unresolved[gift.id] ?? getGUID();
       _eventKey = gift.id;
     }
-    final sender = widget.senderFor?.call(gift, _eventId) ??
-        LiveGiftSender(postId: widget.postId, giftId: gift.id, eventId: _eventId);
+    try {
+      if (!await store.remember(slot, _eventId)) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _notice = tr(
+              'Another gift here is still unconfirmed. Check your wallet first. Nothing was charged for this one.');
+          _noticeIsError = true;
+        });
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = tr(
+            'Could not save the recovery key for this gift. Nothing was charged.');
+        _noticeIsError = true;
+      });
+      return;
+    }
+    final sender = widget.senderFor?.call(gift, _eventId, pin) ??
+        LiveGiftSender(
+            postId: widget.postId,
+            giftId: gift.id,
+            eventId: _eventId,
+            walletPin: pin);
     final result = await sender.send(balanceBefore: _balanceRaw);
     if (!mounted) return;
 
     switch (result.outcome) {
       case GiftSendOutcome.sent:
+        try {
+          await store.forget(slot);
+        } catch (_) {
+          /* the gift is sent; a key that cannot be cleared is not worth a second message */
+        }
         final refreshed = await _refreshWallet(fallback: result.balanceText);
         if (!mounted) return;
         setState(() {
@@ -106,11 +198,56 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
         });
         widget.onSent?.call(gift);
         break;
+      case GiftSendOutcome.inFlight:
+        /* the key stays: this attempt is not settled, and nothing is resent on its own */
+        setState(() {
+          _busy = false;
+          _notice = result.message.isEmpty
+              ? tr(
+                  'The site is still processing this gift. Check your wallet before trying again.')
+              : result.message;
+          _noticeIsError = true;
+        });
+        break;
       case GiftSendOutcome.refused:
+        final challenge = result.pinChallenge;
+        if (challenge == null && result.definitive) {
+          try {
+            await store.forget(slot);
+          } catch (_) {
+            /* keep it: a key is only released when the site said nothing was debited */
+          }
+        }
+        if (challenge != null && challenge.kind == GiftPinKind.noPin) {
+          /* the account has no wallet PIN at all: a retry sheet would be a lie */
+          setState(() {
+            _busy = false;
+            _notice = challenge.message.isEmpty
+                ? tr('Set a wallet PIN in wallet settings first.')
+                : challenge.message;
+            _noticeIsError = true;
+          });
+          break;
+        }
+        if (challenge != null) {
+          await _askPinAndRetry(gift, challenge);
+          return;
+        }
+        setState(() {
+          _busy = false;
+          _notice = result.message.isEmpty
+              ? tr('The gift was not sent.')
+              : result.message;
+          _noticeIsError = true;
+          if (result.balanceText.isNotEmpty) _balance = result.balanceText;
+        });
+        break;
       case GiftSendOutcome.notSent:
         setState(() {
           _busy = false;
-          _notice = result.message.isEmpty ? tr('The gift was not sent.') : result.message;
+          _notice = result.message.isEmpty
+              ? tr('The gift was not sent.')
+              : result.message;
           _noticeIsError = true;
           if (result.balanceText.isNotEmpty) _balance = result.balanceText;
         });
@@ -120,12 +257,27 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
           _busy = false;
           _locked = true;
           _notice = result.message.isEmpty
-              ? tr('The site did not answer. Check your balance before sending again.')
+              ? tr(
+                  'The site did not answer. Check your balance before sending again.')
               : result.message;
           _noticeIsError = true;
         });
         break;
     }
+  }
+
+  /// The site asked for the wallet PIN for this room. Ask once, then send the same attempt again
+  /// with it: same event id, so a room can never be charged twice for one gift.
+  Future<void> _askPinAndRetry(
+      LiveGift gift, GiftPinChallenge challenge) async {
+    setState(() {
+      _busy = false;
+      _notice = '';
+      _noticeIsError = false;
+    });
+    final pin = await showGiftPinPrompt(context, challenge: challenge);
+    if (!mounted || pin == null) return;
+    await _send(gift, pin: pin);
   }
 
   /// The balance after a send comes from the site, not from arithmetic here.
@@ -144,9 +296,15 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   static Future<({double raw, String text})> _siteWallet() async {
     final (_, wallet, _) = await LiveApi.gifts();
     final raw = wallet['balance'] ?? wallet['wallet_balance'];
-    final text =
-        (wallet['balance_formatted'] ?? wallet['wallet_balance_formatted'] ?? raw ?? '').toString();
-    return (raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0, text: text);
+    final text = (wallet['balance_formatted'] ??
+            wallet['wallet_balance_formatted'] ??
+            raw ??
+            '')
+        .toString();
+    return (
+      raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0,
+      text: text
+    );
   }
 
   @override
@@ -162,7 +320,8 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(tr('Gifts'),
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 16)),
                 Text(
                   '${tr('Balance')}: ${_balance.isEmpty ? '-' : _balance}',
                   key: const ValueKey('live_gift_balance'),
@@ -176,7 +335,10 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
               child: Text(
                 _notice,
                 key: const ValueKey('live_gift_notice'),
-                style: TextStyle(color: _noticeIsError ? theme.colorScheme.error : theme.colorScheme.primary),
+                style: TextStyle(
+                    color: _noticeIsError
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.primary),
               ),
             ),
           if (_sentNote.isNotEmpty)
@@ -193,17 +355,26 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
               selected: _picked?.id == g.id,
               leading: g.image.isEmpty
                   ? const Icon(Icons.card_giftcard)
-                  : Image.network(g.image, width: 32, height: 32,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard)),
+                  : Image.network(g.image,
+                      width: 32,
+                      height: 32,
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.card_giftcard)),
               title: Text(g.name),
               /* the site's own formatting, so the price he reads is the price he pays */
-              trailing: Text(g.priceFormatted.isNotEmpty ? g.priceFormatted : '${g.price}'),
+              trailing: Text(g.priceFormatted.isNotEmpty
+                  ? g.priceFormatted
+                  : '${g.price}'),
               onTap: () => _send(g),
             ),
           if (_busy)
             const Padding(
               padding: EdgeInsets.all(12),
-              child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+              child: Center(
+                  child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))),
             ),
         ],
       ),

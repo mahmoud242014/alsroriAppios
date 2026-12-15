@@ -1153,5 +1153,8 @@
   "mutual friend one": "mutual friend",
   "mutual friend two": "2 mutual friends",
   "mutual friends few": "mutual friends",
-  "mutual friends many": "mutual friends"
+  "mutual friends many": "mutual friends",
+  "Tries left": "Tries left",
+  "Send the gift": "Send the gift",
+  "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.": "The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it."
 }
