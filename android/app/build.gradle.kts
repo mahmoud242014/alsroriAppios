@@ -15,7 +15,11 @@ val rtcTestApk = System.getenv("ALSRORI_RTC_TEST_APK") == "1"
 // the looks hold at real speed, and a debug build is the slowest possible way to ask it. It carries
 // its own package id, so it installs beside the real app and can never be taken for it.
 val filtersTestApk = System.getenv("ALSRORI_FILTERS_TEST_APK") == "1"
-if (!rtcTestApk) {
+// Neither test build carries the production Firebase config: its google-services.json names one
+// package, the real one, so a suffixed package has no client and the release build stops at
+// processReleaseGoogleServices. The test APKs therefore have no push, which is what the debug one
+// has always had.
+if (!rtcTestApk && !filtersTestApk) {
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -24,7 +28,7 @@ if (!rtcTestApk) {
 // the build and deletes it afterwards, so no key material is ever in the repository.
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
-if (!rtcTestApk && keystorePropertiesFile.exists()) {
+if (!rtcTestApk && !filtersTestApk && keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
