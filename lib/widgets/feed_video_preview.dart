@@ -27,6 +27,11 @@ class FeedVideoPreview extends StatefulWidget {
   /// Test seam: how a missing poster is produced. The real one downloads the video and pulls a
   /// frame, so it is only run once the card is actually on screen (see _onVisibility).
   @visibleForTesting
+  /// Test seam: how the poster is drawn. Null keeps the network/file image, so the app itself
+  /// is unchanged; the store screenshots set it to hand in an offline picture.
+  @visibleForTesting
+  static Widget Function(String url)? debugPosterBuilder;
+
   static Future<String?> Function(String url) posterLoader = (url) =>
       VideoThumbnail.thumbnailFile(video: url, imageFormat: ImageFormat.JPEG, quality: 60);
 
@@ -176,7 +181,9 @@ class _FeedVideoPreviewState extends State<FeedVideoPreview> {
         onTap: widget.onTap,
         child: Stack(fit: StackFit.expand, children: [
           Container(color: Colors.black),
-          if ((widget.posterUrl ?? '').isNotEmpty)
+          if (FeedVideoPreview.debugPosterBuilder != null)
+            FeedVideoPreview.debugPosterBuilder!(widget.posterUrl ?? '')
+          else if ((widget.posterUrl ?? '').isNotEmpty)
             CachedNetworkImage(imageUrl: widget.posterUrl!, memCacheWidth: 1080, fit: BoxFit.cover)
           else if (_posterFile != null)
             Image.file(File(_posterFile!), fit: BoxFit.cover,

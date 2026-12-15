@@ -55,6 +55,11 @@ class PostCard extends ConsumerStatefulWidget {
   const PostCard(
       {super.key, required this.post, this.photoBuilder, this.galleryProvider});
 
+  /// Test seam: how the author's avatar is drawn. Null keeps the network provider, so the app
+  /// itself is unchanged; the store screenshots set it to hand in an offline picture.
+  @visibleForTesting
+  static Widget Function(String url)? debugAvatarBuilder;
+
   /// Sends the wanted reaction (null removes it). Returns 200 only for HTTP 200 with status "success",
   /// the API's own rejection code (400/401/403/404 with status "error"), or 0 for anything else
   /// (5xx, malformed or non-API body): then the server's state is UNKNOWN. Tests replace it.
@@ -317,13 +322,16 @@ class _PostCardState extends ConsumerState<PostCard> {
                 : () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) =>
                         ProfileScreen(username: _authorUsername()!))),
-            leading: CircleAvatar(
-              radius: 20,
-              backgroundImage: CachedNetworkImageProvider(
-                  post['post_author_picture']?.toString() ?? '',
-                  maxWidth:
-                      192), /* decode at avatar size, not at the photo's full size */
-            ),
+            leading: PostCard.debugAvatarBuilder != null
+                ? PostCard.debugAvatarBuilder!(
+                    post['post_author_picture']?.toString() ?? '')
+                : CircleAvatar(
+                    radius: 20,
+                    backgroundImage: CachedNetworkImageProvider(
+                        post['post_author_picture']?.toString() ?? '',
+                        maxWidth:
+                            192), /* decode at avatar size, not at the photo's full size */
+                  ),
             /* the site's order: the A badge, then the name, then the blue check */
             title: AuthorLine(
               name: post['post_author_name']?.toString() ?? '',
@@ -602,10 +610,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                             fallback: Icon(visuals.$1, size: 20),
                             play: reaction == 'like')
                         : Icon(visuals.$1, size: 20),
-                    label: Text(visuals.$2),
+                    /* one line: at 360dp "تفاعل" used to break after "تفاع" and leave a bare "ل" */
+                    label: Text(visuals.$2,
+                        maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
                     style: TextButton.styleFrom(
                       foregroundColor:
                           reacted ? visuals.$3 : Colors.grey.shade600,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 );

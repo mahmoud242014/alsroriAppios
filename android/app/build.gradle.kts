@@ -72,6 +72,15 @@ android {
     }
 }
 
+// Agora's full-screen-sharing artifact carries a MediaProjection service and the
+// FOREGROUND_SERVICE_MEDIA_PROJECTION permission, which lands in the merged manifest and makes Play
+// ask for a demo video of a feature this app does not have: the live room and calls publish camera
+// and microphone only, and nothing in lib/ ever asks for a screen capture. Excluding the artifact
+// keeps the permission and the service out of the build.
+configurations.all {
+    exclude(group = "io.agora.rtc", module = "full-screen-sharing")
+}
+
 flutter {
     source = "../.."
 }
