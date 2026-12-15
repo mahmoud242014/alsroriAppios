@@ -1093,40 +1093,42 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                   end: Alignment.bottomCenter,
                   colors: [Colors.black54, Colors.transparent])),
           child: Row(children: [
-            GestureDetector(
-              onTap: username == null || username.isEmpty
-                  ? null
-                  : () => _openProfile(username),
-              child: Row(children: [
-                CircleAvatar(
-                    radius: 16,
-                    backgroundImage: CachedNetworkImageProvider(
-                        post['post_author_picture']?.toString() ?? '',
-                        maxWidth: 192)),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: AuthorLine(
-                    name: author,
-                    verified: isTrue(post['post_author_verified']),
-                    family: familyFlagOf(post),
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15),
-                    badgeSize: 16,
-                    tickSize: 15,
+            Expanded(
+              child: GestureDetector(
+                onTap: username == null || username.isEmpty
+                    ? null
+                    : () => _openProfile(username),
+                child: Row(children: [
+                  CircleAvatar(
+                      radius: 16,
+                      backgroundImage: CachedNetworkImageProvider(
+                          post['post_author_picture']?.toString() ?? '',
+                          maxWidth: 192)),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: AuthorLine(
+                      name: author,
+                      verified: isTrue(post['post_author_verified']),
+                      family: familyFlagOf(post),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15),
+                      badgeSize: 16,
+                      tickSize: 15,
+                    ),
                   ),
-                ),
-                if (ago.isNotEmpty) ...[
-                  const SizedBox(width: 6),
-                  Text(ago,
-                      key: const ValueKey('reel_ago'),
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 12)),
-                ],
-              ]),
+                  if (ago.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Text(ago,
+                        key: const ValueKey('reel_ago'),
+                        style:
+                            const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ],
+                ]),
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             IconButton(
               key: const ValueKey('reel_menu'),
               tooltip: tr('More'),
