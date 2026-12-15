@@ -1193,7 +1193,7 @@ class _CommentActionsState extends State<CommentActions> {
       case 'angry':
         return (Icons.sentiment_very_dissatisfied, reactionLabel('angry'), const Color(0xFFE9710F));
       case 'like':
-        return (Icons.thumb_up, tr('Like'), const Color(0xFF1877F2));
+        return (Icons.thumb_up, reactionLabel('like'), const Color(0xFF1877F2));
       default:
         return (Icons.thumb_up_outlined, tr('Like'), Colors.grey);
     }

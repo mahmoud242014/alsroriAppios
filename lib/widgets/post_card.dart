@@ -1248,7 +1248,7 @@ List<String> postReactionTypes(Map post, String? mine) {
     case 'angry':
       return (Icons.mood_bad, reactionLabel('angry'), const Color(0xFFE9710F));
     case 'like':
-      return (Icons.thumb_up, tr('Like'), const Color(0xFF1877F2));
+      return (Icons.thumb_up, reactionLabel('like'), const Color(0xFF1877F2));
     default:
       return (Icons.thumb_up_outlined, tr('Like'), const Color(0xFF1877F2));
   }
