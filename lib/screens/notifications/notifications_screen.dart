@@ -17,6 +17,7 @@ import '../../utilities/story_from_notification.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/family_badge.dart';
+import '../../widgets/like_sphere.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
 import '../feed/ad_campaign_detail_screen.dart';
@@ -41,7 +42,11 @@ import '../../widgets/gallery_post_footer.dart'
 class NotifStyle {
   final IconData icon;
   final Color color;
-  const NotifStyle(this.icon, this.color);
+
+  /// True when the mark for this notification is the like sphere rather than a flat icon. The sphere
+  /// is the like's own artwork, so it draws itself instead of sitting inside a coloured circle.
+  final bool likeMark;
+  const NotifStyle(this.icon, this.color, {this.likeMark = false});
 }
 
 NotifStyle notificationStyle(Map n) {
@@ -66,7 +71,8 @@ NotifStyle notificationStyle(Map n) {
       case 'yay':
         return const NotifStyle(Icons.volunteer_activism, Color(0xFFF7B125));
       default:
-        return const NotifStyle(Icons.thumb_up, Color(0xFF2078F4));
+        return const NotifStyle(Icons.thumb_up, Color(0xFF2078F4),
+            likeMark: true);
     }
   }
   switch (a) {
@@ -442,12 +448,14 @@ class _NotificationRow extends StatelessWidget {
                     width: 26,
                     height: 26,
                     decoration: BoxDecoration(
-                      color: style.color,
+                      color: style.likeMark ? Colors.transparent : style.color,
                       shape: BoxShape.circle,
                       border: Border.all(
                           color: theme.scaffoldBackgroundColor, width: 2),
                     ),
-                    child: Icon(style.icon, size: 14, color: Colors.white),
+                    child: style.likeMark
+                        ? const Center(child: LikeSphere(size: 20))
+                        : Icon(style.icon, size: 14, color: Colors.white),
                   ),
                 ),
               ]),

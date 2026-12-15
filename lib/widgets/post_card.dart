@@ -598,7 +598,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                     onPressed: () => _react(reaction ?? 'like'),
                     icon: reacted
                         ? reactionFace(reaction ?? 'like', 22,
-                            fallback: Icon(visuals.$1, size: 20))
+                            fallback: Icon(visuals.$1, size: 20),
+                            play: reaction == 'like')
                         : Icon(visuals.$1, size: 20),
                     label: Text(visuals.$2),
                     style: TextButton.styleFrom(

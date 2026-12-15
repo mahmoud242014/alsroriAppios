@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'like_sphere.dart';
 import 'reaction_art.dart';
 
 /// What one reaction looks like in the strip.
@@ -186,7 +187,16 @@ class _Item extends StatelessWidget {
 
 /// The site's own reaction picture for [type] (bundled copy of content/uploads/reactions), with a
 /// colored icon if the file is missing.
-Widget reactionFace(String type, double size, {Widget? fallback, Key? key}) {
+///
+/// The like is the exception, and deliberately so: its artwork on the site is now the drawn sphere,
+/// not a picture, so the app draws the site's own SVG at whatever size the caller asks for. [play]
+/// is what makes the pop and the shine happen, and only the button that just became liked asks for
+/// it; everywhere else the mark sits still.
+Widget reactionFace(String type, double size,
+    {Widget? fallback, Key? key, bool play = false}) {
+  if (type == 'like') {
+    return LikeSphere(key: key, size: size, play: play);
+  }
   final bytes = reactionPngBytes(type);
   if (bytes == null) return fallback ?? SizedBox(key: key, width: size, height: size);
   return Image.memory(

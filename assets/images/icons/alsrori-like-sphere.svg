@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Like">
+  <defs>
+    <radialGradient id="sph" cx="34%" cy="24%" r="82%">
+      <stop offset="0" stop-color="#7fb2ff"/>
+      <stop offset="34%" stop-color="#3d6df2"/>
+      <stop offset="70%" stop-color="#5537ef"/>
+      <stop offset="100%" stop-color="#8a2bf2"/>
+    </radialGradient>
+    <radialGradient id="rim" cx="50%" cy="52%" r="50%">
+      <stop offset="78%" stop-color="#2a1065" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#2a1065" stop-opacity=".42"/>
+    </radialGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".62"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e8ecff"/>
+    </linearGradient>
+  </defs>
+  <circle cx="48" cy="48" r="45" fill="url(#sph)"/>
+  <circle cx="48" cy="48" r="45" fill="url(#rim)"/>
+  <ellipse cx="35" cy="22" rx="23" ry="14" fill="url(#gloss)"/>
+  <path fill="url(#glyph)" d="M30.5 44.5h6.2a1.8 1.8 0 0 1 1.8 1.8v23.9a1.8 1.8 0 0 1-1.8 1.8h-6.2a3.5 3.5 0 0 1-3.5-3.5V48a3.5 3.5 0 0 1 3.5-3.5zm9.6 26.6V47.9c0-1.5.6-2.9 1.7-4l7.3-7c1-1 2.5-1.2 3.8-.6 1.6.7 2.5 2.4 2.1 4.1l-1.5 6.8h8.9c2.8 0 4.9 2.6 4.2 5.3l-3 12.5a6.4 6.4 0 0 1-6.2 4.9H46.6a6.4 6.4 0 0 1-6.5-6.4z"/>
+</svg>
