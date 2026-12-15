@@ -195,4 +195,14 @@ void _routeTests() {
     expect(requests, 1);
     expect(CallGiftRoute.pinAsked(result)!.kind, GiftPinKind.required);
   });
+
+  test('the old sheet is kept unless the server said it has the route', () {
+    expect(callGiftEntryFor(dedicated: false, callId: '9188'),
+        CallGiftEntry.existing);
+    expect(callGiftEntryFor(dedicated: true, callId: ''),
+        CallGiftEntry.existing,
+        reason: 'a call the site gave no id cannot be scoped on that route');
+    expect(callGiftEntryFor(dedicated: true, callId: '9188'),
+        CallGiftEntry.dedicated);
+  });
 }

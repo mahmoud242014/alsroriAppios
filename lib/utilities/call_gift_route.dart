@@ -14,6 +14,21 @@ library;
 import 'call_gift_send.dart';
 import 'gift_pin.dart';
 
+/// Which sheet the call's gift button opens.
+///
+/// The dedicated one is chosen only when the server said it has that route *and* the site gave this
+/// call an id to scope it by. Anything else keeps the sheet the call screen already has, so a call
+/// with no id and no capability is untouched.
+enum CallGiftEntry { dedicated, existing }
+
+CallGiftEntry callGiftEntryFor({
+  required bool dedicated,
+  required String callId,
+}) =>
+    dedicated && callId.isNotEmpty
+        ? CallGiftEntry.dedicated
+        : CallGiftEntry.existing;
+
 /// Asks the server whether it has the dedicated call gift route. Replaceable in tests; false means
 /// "use the path the app already has".
 Future<bool> Function() callGiftCapability = () async => false;

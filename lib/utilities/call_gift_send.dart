@@ -34,6 +34,10 @@ enum CallGiftOutcome {
   /// The site answered that nothing was charged and the attempt did not land.
   notSent,
 
+  /// The site says this same key is still being processed. Not a refusal and not a success: the
+  /// key stays, and nothing is resent.
+  inFlight,
+
   /// No usable answer. Nothing may be retried automatically, and a retry reuses the same key.
   unknown,
 }
@@ -47,6 +51,7 @@ class CallGiftResult {
     this.balanceText = '',
     this.chargedText = '',
     this.pinChallenge,
+    this.definitive = false,
   });
 
   final CallGiftOutcome outcome;
@@ -61,6 +66,10 @@ class CallGiftResult {
 
   /// Set when the site sent the gift back to the PIN sheet for this call.
   final GiftPinChallenge? pinChallenge;
+
+  /// True when the refusal is one of the site's typed pre-debit denials: nothing was charged, so
+  /// the key may be released. Any other refusal keeps the key, because it may still have charged.
+  final bool definitive;
 
   bool get isSent => outcome == CallGiftOutcome.sent;
 
@@ -134,6 +143,16 @@ class CallGiftSender implements CallGiftPort {
         (body['status'] == null ||
             body['status'].toString().toLowerCase() != 'error');
     if (!ok) {
+      /* the site says this same key is still being processed: not a refusal, not a success, and
+         the key stays exactly as it is */
+      if (giftInFlightOf(answer)) {
+        return CallGiftResult(
+          outcome: CallGiftOutcome.inFlight,
+          idempotencyKey: idempotencyKey,
+          message: _inFlight(answer),
+        );
+      }
+      final definitive = isDefinitiveGiftDenial(answer);
       final challenge = giftPinChallengeOf(answer);
       if (challenge != null) {
         return CallGiftResult(
@@ -141,6 +160,7 @@ class CallGiftSender implements CallGiftPort {
           idempotencyKey: idempotencyKey,
           message: challenge.message,
           pinChallenge: challenge,
+          definitive: definitive,
         );
       }
       final said = (body['message'] ?? data['message'] ?? '').toString().trim();
@@ -151,6 +171,7 @@ class CallGiftSender implements CallGiftPort {
         message: said.isEmpty
             ? 'The site did not answer. Check your wallet before sending again.'
             : giftPinSentence(said),
+        definitive: said.isNotEmpty && definitive,
       );
     }
     return CallGiftResult(
@@ -161,6 +182,15 @@ class CallGiftSender implements CallGiftPort {
           _money(data, const ['balance_formatted', 'wallet_balance_formatted']),
       chargedText: _money(data, const ['price_formatted', 'charged_formatted']),
     );
+  }
+
+  static String _inFlight(Map<String, dynamic> answer) {
+    final body = answer['body'];
+    final said =
+        body is Map ? giftPinSentence((body['message'] ?? '').toString()) : '';
+    return said.isEmpty
+        ? 'The site is still processing this gift. Check your wallet before trying again.'
+        : said;
   }
 
   static String _money(Map<String, dynamic> data, List<String> keys) {
