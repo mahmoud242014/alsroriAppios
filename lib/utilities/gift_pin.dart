@@ -47,6 +47,23 @@ const Set<String> giftPinCodes = {
   'no_pin',
 };
 
+/// True when the site says this same event is still being processed, in either spelling it uses:
+/// a code field, or the `||GIFT_IN_FLIGHT` suffix on the sentence.
+bool giftInFlightOf(Map<String, dynamic> answer) {
+  final body = answer['body'];
+  if (body is! Map) return false;
+  final map = Map<String, dynamic>.from(body);
+  final data = map['data'] is Map
+      ? Map<String, dynamic>.from(map['data'] as Map)
+      : const <String, dynamic>{};
+  final code =
+      (map['code'] ?? data['code'] ?? '').toString().trim().toLowerCase();
+  if (code == 'gift_in_flight') return true;
+  final said =
+      (map['message'] ?? data['message'] ?? '').toString().toLowerCase();
+  return said.contains('||gift_in_flight');
+}
+
 /// The site appends its machine code to a sentence as `||CODE`. The person must not read that.
 String giftPinSentence(String raw) {
   final cut = raw.indexOf('||');

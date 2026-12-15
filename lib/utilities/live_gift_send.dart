@@ -29,6 +29,10 @@ enum GiftSendOutcome {
   /// The answer never arrived and the outcome is not settled. Nothing else may be attempted until
   /// this resolves.
   unknown,
+
+  /// The site says this same event is still being processed. Not a refusal, not a success: the key
+  /// stays, and nothing is resent on its own.
+  inFlight,
 }
 
 class GiftSendResult {
@@ -39,6 +43,7 @@ class GiftSendResult {
     this.balanceText = '',
     this.chargedText = '',
     this.pinChallenge,
+    this.eventId = '',
   });
 
   final GiftSendOutcome outcome;
@@ -58,6 +63,11 @@ class GiftSendResult {
 
   /// Set when the site refused this gift only because this room or call still needs the wallet PIN.
   final GiftPinChallenge? pinChallenge;
+
+  /// The key this attempt used. An unsettled attempt must be retried with this same value.
+  final String eventId;
+
+  bool get isInFlight => outcome == GiftSendOutcome.inFlight;
 
   bool get isSent => outcome == GiftSendOutcome.sent;
   bool get canTryAgain =>
@@ -157,6 +167,15 @@ class LiveGiftSender implements GiftSendPort {
       /* The site's verdict is in the body, on whatever code it chose: 400 for a business refusal
          now, 500 before the server was changed, and 200 on the site's own page route. No code is
          read as a verdict, and a refusal that carries a sentence is never reported as "unknown". */
+      /* the site says this event is still in flight: not a refusal, not a success, and the key
+         stays exactly as it is */
+      if (giftInFlightOf(answer)) {
+        return GiftSendResult(
+          outcome: GiftSendOutcome.inFlight,
+          eventId: eventId,
+          message: _inFlightSentence(answer),
+        );
+      }
       final verdict = liveVerdict(answer);
       if (!verdict.ok) {
         /* the site wants the wallet PIN for this room or call: that is not a refusal to act on,
@@ -182,6 +201,7 @@ class LiveGiftSender implements GiftSendPort {
       }
       return GiftSendResult(
         outcome: GiftSendOutcome.sent,
+        eventId: eventId,
         giftName: _giftName(data),
         balanceText: _balanceText(data),
         chargedText: _chargedText(data),
@@ -216,14 +236,27 @@ class LiveGiftSender implements GiftSendPort {
     if (now.raw < balanceBefore) {
       return GiftSendResult(
         outcome: GiftSendOutcome.sent,
+        eventId: eventId,
         balanceText: now.text,
       );
     }
     return GiftSendResult(
       outcome: GiftSendOutcome.notSent,
+      eventId: eventId,
       message: 'The gift did not reach the site. Nothing was charged.',
       balanceText: now.text,
     );
+  }
+
+  /// The site's own sentence for an in-flight gift, with its `||CODE` suffix stripped, or a plain
+  /// one when it did not phrase it.
+  static String _inFlightSentence(Map<String, dynamic> answer) {
+    final body = answer['body'];
+    final said =
+        body is Map ? giftPinSentence((body['message'] ?? '').toString()) : '';
+    return said.isEmpty
+        ? 'The site is still processing this gift. Check your wallet before trying again.'
+        : said;
   }
 
   static String _balanceText(Map<String, dynamic> data) {

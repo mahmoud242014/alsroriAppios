@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart' show getGUID;
 import '../../utilities/live_api.dart';
 import '../../utilities/live_gift_send.dart';
+import '../../utilities/gift_attempt_store.dart';
 import '../../utilities/gift_pin.dart';
 import '../../widgets/gift_pin_prompt.dart';
 
@@ -27,6 +28,8 @@ class LiveGiftSheet extends StatefulWidget {
     this.onSent,
     this.senderFor,
     this.walletRefresh,
+    this.attemptStore,
+    this.accountMarker,
   });
 
   final String postId;
@@ -45,6 +48,11 @@ class LiveGiftSheet extends StatefulWidget {
       senderFor;
   final Future<({double raw, String text})> Function()? walletRefresh;
 
+  /// Where an unsettled attempt's key is kept, and the account/session marker it is kept under. Both
+  /// are seams: the default is the app's own store and whoever is signed in.
+  final GiftAttemptStore? attemptStore;
+  final Future<String> Function()? accountMarker;
+
   @override
   State<LiveGiftSheet> createState() => LiveGiftSheetState();
 }
@@ -60,6 +68,8 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   }
 
   LiveGift? _picked;
+
+  String get _scope => 'live:${widget.postId}';
 
   /// One key per gift per action: generated on the first attempt, reused only when he presses the
   /// same gift again, so the site can claim it and refuse to charge twice.
@@ -81,9 +91,36 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
       _noticeIsError = false;
       _sentNote = '';
     });
+    /* An attempt that was never settled keeps its key, even across a closed and reopened sheet: a
+       fresh key would be a second charge for the same tap. */
+    final store = widget.attemptStore ?? giftAttemptStore;
+    var marker = '';
+    try {
+      marker = await (widget.accountMarker ?? giftAttemptAccountMarker)()
+          .timeout(const Duration(seconds: 2), onTimeout: () => '');
+    } catch (_) {
+      marker = '';
+    }
+    /* without an account marker there is no scope to key an attempt to, and the send must not wait
+       on storage to find that out */
+    final keep = marker.isNotEmpty || widget.attemptStore != null;
+    final slot =
+        giftAttemptSlot(account: marker, scope: _scope, giftId: gift.id);
     if (_eventId.isEmpty || _eventKey != gift.id) {
-      _eventId = getGUID();
+      final kept = keep ? await store.pending(slot) : '';
+      _eventId = kept.isEmpty ? getGUID() : kept;
       _eventKey = gift.id;
+    }
+    if (keep && !await store.remember(slot, _eventId)) {
+      /* another unsettled attempt already holds this slot: it is not silently replaced */
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = tr(
+            'Another gift here is still unconfirmed. Check your wallet before sending again.');
+        _noticeIsError = true;
+      });
+      return;
     }
     final sender = widget.senderFor?.call(gift, _eventId, pin) ??
         LiveGiftSender(
@@ -96,6 +133,7 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
 
     switch (result.outcome) {
       case GiftSendOutcome.sent:
+        if (keep) await store.forget(slot);
         final refreshed = await _refreshWallet(fallback: result.balanceText);
         if (!mounted) return;
         setState(() {
@@ -113,8 +151,20 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
         });
         widget.onSent?.call(gift);
         break;
+      case GiftSendOutcome.inFlight:
+        /* the key stays: this attempt is not settled, and nothing is resent on its own */
+        setState(() {
+          _busy = false;
+          _notice = result.message.isEmpty
+              ? tr(
+                  'The site is still processing this gift. Check your wallet before trying again.')
+              : result.message;
+          _noticeIsError = true;
+        });
+        break;
       case GiftSendOutcome.refused:
         final challenge = result.pinChallenge;
+        if (challenge == null && keep) await store.forget(slot);
         if (challenge != null && challenge.kind == GiftPinKind.noPin) {
           /* the account has no wallet PIN at all: a retry sheet would be a lie */
           setState(() {
