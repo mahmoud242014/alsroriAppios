@@ -11,6 +11,10 @@ plugins {
 
 // The isolated APK has a different Android application identity and uses no production FCM config.
 val rtcTestApk = System.getenv("ALSRORI_RTC_TEST_APK") == "1"
+// The filter test build has to be a release build: the only question it exists to answer is whether
+// the looks hold at real speed, and a debug build is the slowest possible way to ask it. It carries
+// its own package id, so it installs beside the real app and can never be taken for it.
+val filtersTestApk = System.getenv("ALSRORI_FILTERS_TEST_APK") == "1"
 if (!rtcTestApk) {
     apply(plugin = "com.google.gms.google-services")
 }
@@ -72,6 +76,7 @@ android {
             if (rtcTestApk) applicationIdSuffix = ".rtctest"
         }
         release {
+            if (filtersTestApk) applicationIdSuffix = ".filterstest"
             require(!rtcTestApk || gradle.startParameter.taskNames.none { it.contains("Release", ignoreCase = true) }) {
                 "The isolated RTC APK is debug-only"
             }

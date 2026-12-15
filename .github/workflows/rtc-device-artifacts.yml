@@ -20,6 +20,7 @@ permissions:
 
 jobs:
   android:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -61,6 +62,7 @@ jobs:
           if-no-files-found: error
 
   ios:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -90,4 +92,48 @@ jobs:
           name: alsrori-rtc-test-ios-unsigned
           path: local-out/
           retention-days: 2
+          if-no-files-found: error
+
+  # The one he actually installs: release mode, arm64 only, so it is small enough to take on a phone
+  # and fast enough to judge the looks by. Separate package id, so it sits beside 2.2.27.
+  filters-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ALSRORI_FILTERS_TEST_APK: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+      - name: Prepare bundled brand assets
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rtc-build"
+          "$RUNNER_TEMP/rtc-build/bin/pip" install pillow==11.3.0
+          "$RUNNER_TEMP/rtc-build/bin/python" tool/generate_brand_assets.py
+      - run: flutter pub get
+      - name: Build the release filter test APK, arm64 only
+        run: |
+          set -euo pipefail
+          test ! -f android/key.properties
+          flutter build apk --release --target-platform android-arm64 --dart-define=CALL_FILTERS_EXPERIMENT=true --dart-define=RTC_TEST_ARTIFACT=true --dart-define=ADS_LIVE=false --dart-define=LIVE_DOOR=false --dart-define=WALLET_BANK_TOPUP=false
+          mkdir -p local-out
+          cp build/app/outputs/flutter-apk/app-release.apk local-out/Alsrori-Filters-Test-arm64.apk
+          bt=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt2" dump packagename local-out/Alsrori-Filters-Test-arm64.apk | grep -Fx 'site.alsrori.app.filterstest'
+          "$bt/apksigner" verify local-out/Alsrori-Filters-Test-arm64.apk
+          sha256sum local-out/Alsrori-Filters-Test-arm64.apk > local-out/sha256.txt
+          ls -l local-out
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alsrori-filters-test-arm64-apk
+          path: local-out/
+          retention-days: 3
           if-no-files-found: error
