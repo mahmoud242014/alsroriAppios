@@ -125,4 +125,20 @@ void main() {
     expect(drained, isTrue);
     expect(pushed, [500]);
   });
+  test(
+      'front iOS input is unmirrored in luma and both chroma planes before publish',
+      () {
+    final frame = packCallCameraPlanes(
+        4,
+        2,
+        [
+          _y,
+          _plane([90, 180, 130, 110], 4, 2)
+        ],
+        interleavedUv: true,
+        mirrorInput: true)!;
+    expect(frame.y, [132, 89, 66, 34, 235, 89, 53, 45]);
+    expect(frame.u, [130, 90]);
+    expect(frame.v, [110, 180]);
+  });
 }

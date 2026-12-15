@@ -7,6 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'call_api.dart';
+import 'call_filter_camera.dart';
+import 'call_filters.dart';
+
+const _callFiltersExperiment = bool.fromEnvironment('CALL_FILTERS_EXPERIMENT');
 
 /// What the call screen needs from a real-time engine, and nothing else.
 ///
@@ -52,6 +56,42 @@ class AgoraCallEngine implements CallEngine {
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   bool _video = false;
   String _channel = '';
+  int? _customTrack;
+  CallFilterCamera? _filtered;
+  Future<void> _cameraChanges = Future<void>.value();
+  bool _leaving = false;
+
+  ValueListenable<bool>? get filteredPreviewReady => _filtered?.ready;
+  CallLook? get chosenLook => _filtered?.look;
+
+  void chooseLook(CallLook look) {
+    if (kOfferedLookKeys.contains(look.key)) _filtered?.look = look;
+  }
+
+  Future<void> _cameraChange(Future<void> Function() operation) {
+    final result = _cameraChanges.then((_) => operation());
+    _cameraChanges =
+        result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  Future<void> _stopExternal() => _cameraChange(() async {
+        final camera = _filtered;
+        final track = _customTrack;
+        final engine = _engine;
+        _customTrack = null;
+        if (camera == null || engine == null) return;
+        try {
+          await camera.stop();
+        } finally {
+          try {
+            await engine.stopPreview(
+                sourceType: VideoSourceType.videoSourceCustom);
+          } finally {
+            if (track != null) await engine.destroyCustomVideoTrack(track);
+          }
+        }
+      });
 
   @override
   ValueListenable<bool> get remotePresent => _remote;
@@ -90,32 +130,58 @@ class AgoraCallEngine implements CallEngine {
         }
       },
       onUserJoined: (RtcConnection connection, int uid, int elapsed) {
+        if (_leaving) return;
         debugPrint('call: remote uid=$uid joined room=$channel');
         _remoteUid = uid;
         _remote.value = true;
       },
-      onUserOffline: (RtcConnection connection, int uid, UserOfflineReasonType reason) {
-        if (uid == _remoteUid) {
+      onUserOffline:
+          (RtcConnection connection, int uid, UserOfflineReasonType reason) {
+        if (!_leaving && uid == _remoteUid) {
           _remoteUid = 0;
           _remote.value = false;
         }
       },
     ));
-    await engine.setChannelProfile(ChannelProfileType.channelProfileCommunication);
+    await engine
+        .setChannelProfile(ChannelProfileType.channelProfileCommunication);
     if (video) {
       await engine.enableVideo();
       /* the picture a person sends must be the right way round for the person receiving it. The
          selfie preview is mirrored so it feels like a mirror; the published stream never is. Both
          are stated rather than left to the SDK's default, which is what put a flipped picture on
          the far end. */
-      await engine.setLocalVideoMirrorMode(VideoMirrorModeType.videoMirrorModeDisabled);
-      await engine.startPreview();
+      await engine
+          .setLocalVideoMirrorMode(VideoMirrorModeType.videoMirrorModeDisabled);
+      final experimental = _callFiltersExperiment &&
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS);
+      if (!experimental) {
+        await engine.startPreview();
+      } else {
+        await _cameraChange(() async {
+          if (_leaving) return;
+          final track = await engine.createCustomVideoTrack();
+          if (track < 0 || track == 0xffffffff) {
+            throw StateError('Agora did not create a custom video track');
+          }
+          _customTrack = track;
+          final camera = _filtered = CallFilterCamera(engine, track);
+          if (_leaving) return;
+          await engine
+              .getMediaEngine()
+              .setExternalVideoSource(enabled: true, useTexture: false);
+          await engine.startPreview(
+              sourceType: VideoSourceType.videoSourceCustom);
+          if (!_leaving) await camera.start();
+        });
+      }
     }
-    /* One line per device: the room, the uid this side joined as, and a short token prefix. A call
-       that joins but never carries media is otherwise indistinguishable from a working one. */
-    final shortToken = token.length <= 12 ? token : token.substring(0, 12);
     _localUid = int.tryParse(uid) ?? 0;
-    debugPrint('call: joining room=$channel uid=$_localUid video=$video token=$shortToken...');
+    debugPrint('call: joining room=$channel uid=$_localUid video=$video');
+    if (_leaving) throw StateError('Call ended while opening the camera');
+    final track = _customTrack;
     await engine.joinChannel(
       token: token,
       channelId: channel,
@@ -123,7 +189,9 @@ class AgoraCallEngine implements CallEngine {
       options: ChannelMediaOptions(
         channelProfile: ChannelProfileType.channelProfileCommunication,
         clientRoleType: ClientRoleType.clientRoleBroadcaster,
-        publishCameraTrack: video,
+        publishCameraTrack: video && track == null,
+        publishCustomVideoTrack: track == null ? null : true,
+        customVideoTrackId: track,
         publishMicrophoneTrack: true,
         autoSubscribeAudio: true,
         autoSubscribeVideo: video,
@@ -131,13 +199,14 @@ class AgoraCallEngine implements CallEngine {
     );
     await joined.future.timeout(
       const Duration(seconds: 12),
-      onTimeout: () => throw StateError('the call did not join within 12 seconds'),
+      onTimeout: () =>
+          throw StateError('the call did not join within 12 seconds'),
     );
     if (firstError != null) {
       throw StateError('agora refused the join: $firstError');
     }
     /* Probe builds only: put the native frame hook on this engine and say whether it took. */
-    if (frameProbeBuild && video) {
+    if (frameProbeBuild && video && track == null) {
       final handle = engine.getApiEngineHandle();
       final installed = await installFrameProbe(handle);
       debugPrint('call: frame probe handle=$handle install=$installed');
@@ -146,6 +215,12 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   Future<void> leave() async {
+    _leaving = true;
+    try {
+      await _stopExternal();
+    } catch (_) {
+      debugPrint('call: external video teardown needed engine release');
+    }
     try {
       await _engine?.leaveChannel();
     } catch (_) {
@@ -156,25 +231,72 @@ class AgoraCallEngine implements CallEngine {
   }
 
   @override
-  Future<void> setMuted(bool muted) async => _engine?.muteLocalAudioStream(muted);
+  Future<void> setMuted(bool muted) async =>
+      _engine?.muteLocalAudioStream(muted);
 
   @override
   Future<void> setSpeaker(bool on) async => _engine?.setEnableSpeakerphone(on);
 
   @override
-  Future<void> setCameraEnabled(bool on) async => _engine?.muteLocalVideoStream(!on);
+  Future<void> setCameraEnabled(bool on) async {
+    final camera = _filtered;
+    final engine = _engine;
+    if (camera == null || engine == null) {
+      await engine?.muteLocalVideoStream(!on);
+      return;
+    }
+    await _cameraChange(() async {
+      final track = _customTrack;
+      if (_leaving || track == null) return;
+      if (!on) {
+        try {
+          await engine.updateChannelMediaOptions(
+              const ChannelMediaOptions(publishCustomVideoTrack: false));
+        } finally {
+          await camera.stop();
+        }
+      } else {
+        await camera.start();
+        try {
+          await engine.updateChannelMediaOptions(ChannelMediaOptions(
+              publishCameraTrack: false,
+              publishCustomVideoTrack: true,
+              customVideoTrackId: track));
+        } catch (_) {
+          await camera.stop();
+          rethrow;
+        }
+      }
+    });
+  }
 
   @override
-  Future<void> switchCamera() async => _engine?.switchCamera();
+  Future<void> switchCamera() async {
+    final camera = _filtered;
+    if (camera == null) {
+      await _engine?.switchCamera();
+      return;
+    }
+    await _cameraChange(() async {
+      if (!_leaving) await camera.flip();
+    });
+  }
 
   /// The other person's picture: never mirrored.
-  VideoCanvas remoteCanvas(int uid) =>
-      VideoCanvas(uid: uid, mirrorMode: VideoMirrorModeType.videoMirrorModeDisabled);
+  VideoCanvas remoteCanvas(int uid) => VideoCanvas(
+      uid: uid, mirrorMode: VideoMirrorModeType.videoMirrorModeDisabled);
 
   /// The person's own preview: mirrored, and only here. This is a rendering choice on this device,
   /// so it can never reach the other side.
-  VideoCanvas localCanvas() =>
-      const VideoCanvas(uid: 0, mirrorMode: VideoMirrorModeType.videoMirrorModeEnabled);
+  VideoCanvas localCanvas() {
+    final camera = _filtered;
+    return VideoCanvas(
+        uid: 0,
+        sourceType: camera == null ? null : VideoSourceType.videoSourceCustom,
+        mirrorMode: camera?.front == false
+            ? VideoMirrorModeType.videoMirrorModeDisabled
+            : VideoMirrorModeType.videoMirrorModeEnabled);
+  }
 
   @override
   Widget? remoteView({Key? key}) {
@@ -204,14 +326,19 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   Future<void> dispose() async {
+    _leaving = true;
+    if (_customTrack != null) await leave();
+    _filtered?.ready.dispose();
+    _filtered = null;
     _remote.dispose();
     final e = _engine;
     _engine = null;
     try {
       await e?.leaveChannel();
-      await e?.release();
     } catch (_) {
-      /* a released engine throwing on the way out changes nothing */
+      // Release the engine even if it had already left.
+    } finally {
+      await e?.release();
     }
   }
 }
@@ -230,7 +357,8 @@ class CallSession {
   bool _cameraOn = true;
   bool _ended = false;
 
-  CallSession({required this.ticket, required this.selfUid}) : _speaker = ticket.isVideo;
+  CallSession({required this.ticket, required this.selfUid})
+      : _speaker = ticket.isVideo;
 
   CallEngine? get engine => _engine;
   bool get muted => _muted;
@@ -353,10 +481,12 @@ class FakeCallEngine implements CallEngine {
   Future<void> switchCamera() async => calls.add('flip');
 
   @override
-  Widget? remoteView({Key? key}) => _remote.value ? const SizedBox(key: Key('fake-remote')) : null;
+  Widget? remoteView({Key? key}) =>
+      _remote.value ? const SizedBox(key: Key('fake-remote')) : null;
 
   @override
-  Widget? localView({Key? key}) => video ? const SizedBox(key: Key('fake-local')) : null;
+  Widget? localView({Key? key}) =>
+      video ? const SizedBox(key: Key('fake-local')) : null;
 
   @override
   Future<void> dispose() async => calls.add('dispose');

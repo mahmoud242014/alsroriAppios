@@ -8,7 +8,8 @@ import '../../utilities/call_api.dart';
 import '../../utilities/frame_probe.dart';
 import '../../utilities/call_engine.dart';
 import '../feed/money_gifts.dart' show SendGiftSheet;
-import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController;
+import '../../widgets/gift_overlay.dart'
+    show GiftOverlay, GiftOverlayController;
 import '../../utilities/live_gifts.dart' show LiveGiftEvent;
 import 'call_screen.dart';
 
@@ -58,6 +59,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   CallSession? _session;
   CallTicket? _ticket;
   Timer? _poll;
+
   /// The peer arriving is the one event nothing else reports: without this the screen keeps the
   /// placeholder it drew before the other side was in the room, for the whole call.
   ValueListenable<bool>? _remoteWatch;
@@ -123,7 +125,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       _watchForAnswer();
     } on CallRefused catch (e) {
       /* the site's own words: caller_busy and the balance refusal both arrive this way */
-      if (mounted) setState(() => _error = e.message.isEmpty ? tr('Could not start the call') : e.message);
+      if (mounted) {
+        setState(() => _error =
+            e.message.isEmpty ? tr('Could not start the call') : e.message);
+      }
     } catch (_) {
       if (mounted) setState(() => _error = tr('Could not start the call'));
     }
@@ -198,7 +203,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       await _join();
       if (mounted) setState(() => _stage = CallStage.connected);
     } on CallRefused catch (e) {
-      if (mounted) setState(() => _error = e.message.isEmpty ? tr('Could not answer the call') : e.message);
+      if (mounted) {
+        setState(() => _error =
+            e.message.isEmpty ? tr('Could not answer the call') : e.message);
+      }
     } catch (_) {
       if (mounted) setState(() => _error = tr('Could not answer the call'));
     }
@@ -248,7 +256,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       context: context,
       isScrollControlled: true,
       builder: (_) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: SendGiftSheet(
           to: {
             'user_id': id,
@@ -288,7 +297,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
                 TextButton(
                   key: const Key('call_error_close'),
                   onPressed: () => Navigator.of(context).maybePop(),
-                  child: Text(tr('Close'), style: const TextStyle(color: Colors.white70)),
+                  child: Text(tr('Close'),
+                      style: const TextStyle(color: Colors.white70)),
                 ),
               ]),
             ),
@@ -297,6 +307,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       );
     }
     final engine = _session?.engine;
+    final agora = engine is AgoraCallEngine ? engine : null;
     final screen = PopScope(
       /* a back gesture ends the call the same way the red button does, instead of leaving it
          running behind the chat screen */
@@ -307,26 +318,33 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       },
       child: Stack(children: [
         CallScreen(
-      peerName: widget.peerName,
-      peerAvatar: widget.peerAvatar,
-      peerVerified: widget.peerVerified,
-      kind: _video ? CallKind.video : CallKind.audio,
-      stage: _stage,
-      onHangUp: _hangUp,
-      onDecline: widget.incoming ? _decline : _hangUp,
-      onAccept: widget.incoming ? _accept : () {},
-      onMute: (v) => _session?.setMuted(v),
-      onSpeaker: (v) => _session?.setSpeaker(v),
-      onCamera: (on) {
-        if (on && !_video) setState(() => _video = true);
-        _session?.setCameraOn(on);
-      },
-      onFlipCamera: () => _session?.flipCamera(),
-      onGift: _peerUserId.isEmpty ? null : _openGifts,
-      initialSpeaker: _session?.speaker ?? _video,
-      initialCameraOn: _video,
-      remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),
-      localBuilder: engine == null ? null : () => engine.localView() ?? const SizedBox.shrink(),
+          peerName: widget.peerName,
+          peerAvatar: widget.peerAvatar,
+          peerVerified: widget.peerVerified,
+          kind: _video ? CallKind.video : CallKind.audio,
+          stage: _stage,
+          onHangUp: _hangUp,
+          onDecline: widget.incoming ? _decline : _hangUp,
+          onAccept: widget.incoming ? _accept : () {},
+          onMute: (v) => _session?.setMuted(v),
+          onSpeaker: (v) => _session?.setSpeaker(v),
+          onCamera: (on) {
+            if (on && !_video) setState(() => _video = true);
+            _session?.setCameraOn(on);
+          },
+          onFlipCamera: () => _session?.flipCamera(),
+          onGift: _peerUserId.isEmpty ? null : _openGifts,
+          initialSpeaker: _session?.speaker ?? _video,
+          initialCameraOn: _video,
+          filterReady: agora?.filteredPreviewReady,
+          onLook: agora?.chooseLook,
+          initialLookKey: agora?.chosenLook?.key ?? 'none',
+          remoteBuilder: engine == null
+              ? null
+              : () => engine.remoteView() ?? const SizedBox.shrink(),
+          localBuilder: engine == null
+              ? null
+              : () => engine.localView() ?? const SizedBox.shrink(),
         ),
         /* the gift plays over the picture and never takes a tap: the controls underneath stay
            reachable while it is on screen */
@@ -411,10 +429,12 @@ Future<void> startChatCall(
   bool peerVerified = false,
 }) async {
   try {
-    final t = await createCall(userId: peerUserId, video: video, uidFallback: selfUid);
+    final t = await createCall(
+        userId: peerUserId, video: video, uidFallback: selfUid);
     if (!context.mounted) return;
     if (t == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not start the call'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Could not start the call'))));
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute(
@@ -429,10 +449,12 @@ Future<void> startChatCall(
     ));
   } on CallRefused catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message.isEmpty ? tr('Could not start the call') : e.message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            e.message.isEmpty ? tr('Could not start the call') : e.message)));
   } catch (_) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not start the call'))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr('Could not start the call'))));
   }
 }

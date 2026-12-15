@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+
+import '../../utilities/call_filters.dart';
 
 import '../../utilities/functions.dart' show absoluteImageUrl;
 import '../../widgets/family_badge.dart' show VerifiedMarks;
@@ -57,6 +59,9 @@ class CallScreen extends StatefulWidget {
 
   /// The local preview, drawn as a small draggable corner picture inside the call surface.
   final Widget Function()? localBuilder;
+  final ValueListenable<bool>? filterReady;
+  final ValueChanged<CallLook>? onLook;
+  final String initialLookKey;
 
   /// The state the engine actually starts in, so the buttons tell the truth from the first frame:
   /// a video call comes up with the speaker and the camera on, a voice call with neither.
@@ -81,6 +86,9 @@ class CallScreen extends StatefulWidget {
     this.onGift,
     this.remoteBuilder,
     this.localBuilder,
+    this.filterReady,
+    this.onLook,
+    this.initialLookKey = 'none',
     this.initialSpeaker = false,
     this.initialCameraOn = false,
   });
@@ -103,6 +111,7 @@ class _CallScreenState extends State<CallScreen> {
   bool _speaker = false;
   bool _cameraOn = false;
   bool _controlsShown = true;
+  late String _lookKey = widget.initialLookKey;
 
   /// Which picture is big. False is the other person filling the screen, true is the person's own.
   bool _swapped = false;
@@ -160,7 +169,8 @@ class _CallScreenState extends State<CallScreen> {
     return '$m:$s';
   }
 
-  String get _kindLabel => _kind == CallKind.video ? tr('Video call') : tr('Voice call');
+  String get _kindLabel =>
+      _kind == CallKind.video ? tr('Video call') : tr('Voice call');
 
   String get _statusLine => switch (_stage) {
         CallStage.incoming => '$_kindLabel · ${tr('Incoming')}',
@@ -188,16 +198,20 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   Offset _cornerAt(int corner, Size area, Size pip) {
-    final maxX = (area.width - pip.width - _margin).clamp(_margin, double.infinity);
-    final maxY = (area.height - pip.height - _margin).clamp(_margin, double.infinity);
+    final maxX =
+        (area.width - pip.width - _margin).clamp(_margin, double.infinity);
+    final maxY =
+        (area.height - pip.height - _margin).clamp(_margin, double.infinity);
     final left = corner == 0 || corner == 2 ? _margin : maxX;
     final top = corner < 2 ? _margin : maxY;
     return Offset(left, top);
   }
 
   Offset _clampPip(Offset at, Size area, Size pip) {
-    final maxX = (area.width - pip.width - _margin).clamp(_margin, double.infinity);
-    final maxY = (area.height - pip.height - _margin).clamp(_margin, double.infinity);
+    final maxX =
+        (area.width - pip.width - _margin).clamp(_margin, double.infinity);
+    final maxY =
+        (area.height - pip.height - _margin).clamp(_margin, double.infinity);
     return Offset(at.dx.clamp(_margin, maxX), at.dy.clamp(_margin, maxY));
   }
 
@@ -216,6 +230,15 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final ready = widget.filterReady;
+    if (ready == null) return _buildCall(filtersReady: false);
+    return ValueListenableBuilder<bool>(
+      valueListenable: ready,
+      builder: (_, hasFrames, __) => _buildCall(filtersReady: hasFrames),
+    );
+  }
+
+  Widget _buildCall({required bool filtersReady}) {
     final showVideo = _kind == CallKind.video && _stage == CallStage.connected;
     final remote = showVideo ? widget.remoteBuilder?.call() : null;
     final local = showVideo ? widget.localBuilder?.call() : null;
@@ -231,6 +254,37 @@ class _CallScreenState extends State<CallScreen> {
                 ? _videoArea(remote, local)
                 : _person(showIdent: _stage != CallStage.connected),
           ),
+          if (showVideo &&
+              _controlsShown &&
+              _cameraOn &&
+              filtersReady &&
+              widget.onLook != null)
+            SizedBox(
+              height: 48,
+              child: ListView(
+                key: const ValueKey('call_filters'),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                children: [
+                  for (final look in kOfferedLooks)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Center(
+                          child: ChoiceChip(
+                        key: ValueKey('call_filter_${look.key}'),
+                        label: Text(look.label),
+                        selected: _lookKey == look.key,
+                        showCheckmark: false,
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        onSelected: (_) {
+                          widget.onLook?.call(look);
+                          setState(() => _lookKey = look.key);
+                        },
+                      )),
+                    ),
+                ],
+              ),
+            ),
           if (_controlsShown || _stage != CallStage.connected) _bottomStack(),
         ]),
       ),
@@ -256,14 +310,14 @@ class _CallScreenState extends State<CallScreen> {
             child: Container(
               key: const ValueKey('call_remote'),
               color: Colors.black,
-              child: big == null
-                  ? _avatar(size: 96)
-                  : SizedBox.expand(child: big),
+              child:
+                  big == null ? _avatar(size: 96) : SizedBox.expand(child: big),
             ),
           ),
           if (small != null)
             AnimatedPositioned(
-              duration: _dragging ? Duration.zero : const Duration(milliseconds: 220),
+              duration:
+                  _dragging ? Duration.zero : const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               left: at.dx,
               top: at.dy,
@@ -327,7 +381,9 @@ class _CallScreenState extends State<CallScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700)),
           ),
           const SizedBox(height: 6),
           Text(_statusLine,
@@ -342,10 +398,17 @@ class _CallScreenState extends State<CallScreen> {
   /// is made absolute here; when there is no picture at all the initials say who it is rather than a
   /// grey stranger, because a call is the one screen where the name has to be visible.
   Widget _avatar({double size = 56}) {
-    final url = widget.peerAvatar.trim().isEmpty ? '' : absoluteImageUrl(widget.peerAvatar);
+    final url = widget.peerAvatar.trim().isEmpty
+        ? ''
+        : absoluteImageUrl(widget.peerAvatar);
     final initials = widget.peerName.trim().isEmpty
         ? ''
-        : widget.peerName.trim().split(RegExp(r'\s+')).take(2).map((w) => w.characters.first).join();
+        : widget.peerName
+            .trim()
+            .split(RegExp(r'\s+'))
+            .take(2)
+            .map((w) => w.characters.first)
+            .join();
     return CircleAvatar(
       key: const ValueKey('call_avatar'),
       radius: size / 2,
@@ -388,7 +451,9 @@ class _CallScreenState extends State<CallScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700)),
             ),
             if (widget.peerVerified) ...[
               const SizedBox(width: 6),
@@ -477,7 +542,8 @@ class _CallScreenState extends State<CallScreen> {
             child: TextButton(
               key: const ValueKey('call_minimise'),
               onPressed: widget.onMinimise,
-              child: Text(tr('Minimise'), style: const TextStyle(color: Colors.white70)),
+              child: Text(tr('Minimise'),
+                  style: const TextStyle(color: Colors.white70)),
             ),
           ),
         if (_stage == CallStage.ended)
@@ -542,7 +608,9 @@ class _CallScreenState extends State<CallScreen> {
               key: ValueKey(key),
               customBorder: const CircleBorder(),
               onTap: onTap,
-              child: Icon(icon, color: active ? Colors.black : Colors.white, size: size * 0.46),
+              child: Icon(icon,
+                  color: active ? Colors.black : Colors.white,
+                  size: size * 0.46),
             ),
           ),
         ),

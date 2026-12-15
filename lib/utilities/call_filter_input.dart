@@ -20,6 +20,7 @@ YuvFrame? packCallCameraPlanes(
   int height,
   List<CallCameraPlane> planes, {
   required bool interleavedUv,
+  bool mirrorInput = false,
 }) {
   if (width <= 0 ||
       height <= 0 ||
@@ -45,11 +46,12 @@ YuvFrame? packCallCameraPlanes(
     final out = Uint8List(w * h);
     for (var y = 0; y < h; y++) {
       final start = y * plane.rowStride + offset;
-      if (plane.pixelStride == 1) {
+      if (plane.pixelStride == 1 && !mirrorInput) {
         out.setRange(y * w, (y + 1) * w, plane.bytes, start);
       } else {
         for (var x = 0; x < w; x++) {
-          out[y * w + x] = plane.bytes[start + x * plane.pixelStride];
+          final sourceX = mirrorInput ? w - 1 - x : x;
+          out[y * w + x] = plane.bytes[start + sourceX * plane.pixelStride];
         }
       }
     }
@@ -65,7 +67,7 @@ YuvFrame? packCallCameraPlanes(
   );
 }
 
-YuvFrame? packCallCameraImage(CameraImage image) {
+YuvFrame? packCallCameraImage(CameraImage image, {required bool front}) {
   if (image.format.group != ImageFormatGroup.yuv420) return null;
   // CoreVideo 420v is specifically UV interleaved, not Android NV21 (VU).
   final interleaved = image.format.raw == 875704438;
@@ -122,7 +124,7 @@ class CallFilterFramePump {
   Future<void>? _inFlight;
   bool _closed = false;
 
-  Future<bool> offer(YuvFrame Function() capture, CallLook look,
+  Future<bool> offer(YuvFrame? Function() capture, CallLook look,
       {required int rotation}) async {
     if (_closed || _inFlight != null) return false;
     final now = nowUs();
@@ -131,6 +133,7 @@ class CallFilterFramePump {
     _lastAcceptedUs = now;
     // Own the bytes before the camera callback returns. The camera may reuse its buffer.
     final frame = capture();
+    if (frame == null) return false;
     final completion = _send(frame, look, rotation);
     _inFlight = completion;
     try {
