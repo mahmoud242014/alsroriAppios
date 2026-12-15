@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:alsrori_app/utilities/call_gift_route.dart';
 import 'package:alsrori_app/utilities/call_gift_send.dart';
 import 'package:alsrori_app/utilities/gift_pin.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +22,8 @@ Map<String, dynamic> _asked(String code,
     };
 
 void main() {
+  group('the capability gate', _routeTests);
+
   test('the first in-call gift goes bare, with its own key and the call id',
       () async {
     final sent = <Map<String, dynamic>>[];
@@ -131,5 +135,64 @@ void main() {
     final result = await sender.send();
     expect(result.outcome, CallGiftOutcome.unknown);
     expect(result.isSent, isFalse);
+  });
+}
+
+void _routeTests() {
+  final original = callGiftCapability;
+  tearDown(() => callGiftCapability = original);
+
+  test('the dedicated route is used only when the server says it has it',
+      () async {
+    callGiftCapability = () async => false;
+    expect(await CallGiftRoute.dedicated(), isFalse);
+    callGiftCapability = () async => true;
+    expect(await CallGiftRoute.dedicated(), isTrue);
+    /* a capability that never answers is not a yes either, and the gate must not hang on it */
+    callGiftCapability = () => Completer<bool>().future;
+    expect(await CallGiftRoute.dedicated(), isFalse,
+        reason: 'a capability that does not answer is not a yes');
+  });
+
+  test('an unknown answer on the dedicated route is never retried or re-routed',
+      () async {
+    var requests = 0;
+    final result = await CallGiftRoute.send(
+      callId: '9188',
+      giftId: '7',
+      eventId: 'k-9',
+      transport: (path, body) async {
+        requests++;
+        throw Exception('offline');
+      },
+    );
+    expect(result.outcome, CallGiftOutcome.unknown);
+    expect(result.idempotencyKey, 'k-9');
+    expect(requests, 1,
+        reason: 'no second request, on this route or any other');
+  });
+
+  test(
+      'a PIN question on the dedicated route is handed back, not retried blindly',
+      () async {
+    var requests = 0;
+    final result = await CallGiftRoute.send(
+      callId: '9188',
+      giftId: '7',
+      eventId: 'k-10',
+      transport: (path, body) async {
+        requests++;
+        return {
+          'statusCode': 400,
+          'body': {
+            'status': 'error',
+            'code': 'GIFT_PIN_REQUIRED',
+            'message': 'ادخل رمز المحفظة||GIFT_PIN_REQUIRED'
+          },
+        };
+      },
+    );
+    expect(requests, 1);
+    expect(CallGiftRoute.pinAsked(result)!.kind, GiftPinKind.required);
   });
 }
