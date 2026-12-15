@@ -16,6 +16,7 @@ import '../../../widgets/snackbar.dart';
 import '../../../widgets/stickers.dart';
 import '../../../widgets/timer.dart';
 import '../../feed/wallet_actions.dart' show openSendMoneyTo, transferClosed;
+import '../../../utilities/pay_route.dart';
 
 /// POST chat/message. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
@@ -613,7 +614,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                 /* Send money to the person in this conversation. It opens the app's
                    existing transfer flow with the recipient already chosen; the flow
                    keeps its own PIN, amount and closed-transfer checks. */
-                if (widget.moneyRecipient != null && _moneyOn)
+                if (kWalletTransferEnabled && widget.moneyRecipient != null && _moneyOn)
                   IconButton(
                     key: const Key('chat_money'),
                     tooltip: tr('Send money'),

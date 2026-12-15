@@ -9,6 +9,7 @@ import 'explore_screen.dart' show walletProvider, walletLocalTime;
 import 'ad_campaign_screens.dart' show defaultAdsPost, capBlocked;
 import 'wallet_money_screens.dart' show WithdrawScreen;
 import 'wallet_actions.dart' show convertToWallet, fmtMoney;
+import '../../utilities/pay_route.dart';
 
 /// The site's settings/points page, from GET feed/points.
 final pointsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
@@ -135,7 +136,7 @@ class PointsBody extends ConsumerWidget {
             },
           ),
         ),
-      if (_on(wd['enabled']))
+      if (kWalletTransferEnabled && _on(wd['enabled']))
         ListTile(
           key: const Key('points_withdraw_note'),
           leading: const Icon(Icons.info_outline),

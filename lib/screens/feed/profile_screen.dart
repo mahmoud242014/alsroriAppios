@@ -30,6 +30,7 @@ import '../conversation/conversation_screen.dart';
 import '../../utilities/profile_about.dart';
 import '../../modals/report_modal.dart';
 import '../../widgets/family_badge.dart';
+import '../../utilities/pay_route.dart';
 
 /// The original address behind a possibly resized profile image. The site's own `<key>_full`
 /// wins when it sent one; otherwise the thumb -> original map filled by [useThumbs] is asked, so
@@ -377,7 +378,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
     }
     final buttons = <Widget>[];
-    if (money.transfers)
+    if (kWalletTransferEnabled && money.transfers)
       buttons.add(OutlinedButton.icon(
         key: const ValueKey('profile-send-money'),
         onPressed: _busy ? null : () => openSendMoneyTo(context, profile),

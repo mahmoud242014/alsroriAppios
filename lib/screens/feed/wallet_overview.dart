@@ -72,10 +72,10 @@ class WalletOverview extends StatelessWidget {
               Text(tr('A PIN reset request is waiting for review.'),
                   key: const Key('pin_reset_pending'),
                   style: const TextStyle(color: Colors.grey)),
-            if (wd.isNotEmpty)
+            if (kWalletTransferEnabled && wd.isNotEmpty)
               row(tr('Min Withdrawal:'), _s(wd['min_formatted']),
                   key: const Key('wallet_min_withdraw')),
-            if (transfer.isNotEmpty)
+            if (kWalletTransferEnabled && transfer.isNotEmpty)
               row(tr('Max Transfer:'),
                   maxT > 0 ? _s(transfer['max_formatted']) : tr('Unlimited'),
                   key: const Key('wallet_max_transfer')),
@@ -125,7 +125,7 @@ class WalletOverview extends StatelessWidget {
                       : const {},
                   balanceLabel: _s(data['balance_formatted'])))),
         ),
-      if (_on(wd['enabled']) && !capBlocked('withdraw'))
+      if (kWalletTransferEnabled && _on(wd['enabled']) && !capBlocked('withdraw'))
         ListTile(
           key: const Key('svc_withdraw'),
           leading: const Icon(Icons.payments_outlined),

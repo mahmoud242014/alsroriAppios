@@ -14,6 +14,7 @@ import 'ad_campaign_screens.dart'
         capBlockedRefreshing,
         showUnavailable;
 import 'wallet_actions.dart' show normalizePin, parseWalletAmount;
+import '../../utilities/pay_route.dart';
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 String _plainNum(double v) => (v - v.roundToDouble()).abs() < 1e-9
@@ -378,6 +379,8 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
 
   @override
   Widget build(BuildContext context) {
+    /* withdrawal is absent from the Play build: Play counts paying out to a bank as a financial service */
+    if (!kWalletTransferEnabled) return const Scaffold(body: SizedBox.shrink());
     final enabled = widget.withdraw['enabled'] == true && _methods.isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Withdraw Funds'))),

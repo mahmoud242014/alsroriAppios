@@ -10,6 +10,7 @@ import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 import '../../utilities/money_sound.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/money_sound.dart' show showAlsroriWait, hideAlsroriWait;
+import '../../utilities/pay_route.dart';
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -70,7 +71,7 @@ class WalletActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final transfer = data['transfer'] is Map ? data['transfer'] as Map : const {};
     final sources = ((data['convert_sources'] as List?) ?? const []).whereType<Map>().toList();
-    final canSend = isTrue(transfer['enabled']) && transfersAppEnabled;
+    final canSend = kWalletTransferEnabled && isTrue(transfer['enabled']) && transfersAppEnabled;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (canSend)
@@ -312,7 +313,9 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => !kWalletTransferEnabled
+      ? const Scaffold(body: SizedBox.shrink())
+      : Scaffold(
         appBar: AppBar(title: Text(tr('Send money'))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Text('${tr('Wallet balance')}: ${widget.balanceLabel}'),
@@ -366,6 +369,8 @@ Future<Map<String, dynamic>> Function(String path) walletGet =
 /// recipient already chosen.
 Future<void> openSendMoneyTo(BuildContext context, Map to,
     {AdsPost post = defaultAdsPost}) async {
+  /* the Play build has no peer-to-peer transfer at all, so this route goes nowhere */
+  if (!kWalletTransferEnabled) return;
   void say(String m) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)

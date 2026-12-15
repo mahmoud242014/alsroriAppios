@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../utilities/functions.dart';
 import 'wallet_actions.dart' show WalletPinScreen;
+import '../../utilities/pay_route.dart';
 
 /// The wallet's own numbers, read from GET wallet/summary.
 ///
@@ -210,7 +211,7 @@ class _WalletSummaryScreenState extends State<WalletSummaryScreen> {
               if (ok == true && mounted) _load();
             },
           ),
-          if (summary.withdrawTypes.isNotEmpty) ...[
+          if (kWalletTransferEnabled && summary.withdrawTypes.isNotEmpty) ...[
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
