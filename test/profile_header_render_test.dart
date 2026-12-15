@@ -36,6 +36,10 @@ Future<void> _loadFonts() async {
     await loader.load();
   }
 
+  /* the app's icons come from the Material Icons font the build bundles; without it every Icon
+     paints as an empty square, which reads as a broken button in a render and is not one */
+  await load('MaterialIcons', ['build/unit_test_assets/fonts/MaterialIcons-Regular.otf']);
+
   await load('Tajawal', [
     'assets/fonts/Tajawal/Tajawal-Regular.ttf',
     'assets/fonts/Tajawal/Tajawal-Bold.ttf',
@@ -120,17 +124,19 @@ Widget _screen({required bool mine}) => MaterialApp(
                   name: 'محمود علي',
                   handle: 'mahm0ud_3li',
                   verified: true,
-                  bio: 'مصمم ويب ومطور ومحاسب ومصمم إعلانات على السوشيال ميديا',
-                  followers: 2,
-                  following: 9,
+                  bio: "I'm Mahmoud Ali, the CEO and lead developer at THE MA Designs. With over 10 years of experience in web development, I specialize in creating innovative digital solutions that drive business growth.",
+                  friends: 9,
+                  followers: 9,
+                  following: 2,
                   posts: 13,
                   mine: mine,
                   note: 'ملاحظة قصيرة',
                   translate: _arT,
                   imageProvider: (_) => _light,
+                  /* the same rule the screen follows: with the about payload in hand, the sections
+                     own work and address and the header carries only the handle */
                   details: const [
-                    ProfileHeaderDetail(Icons.work_outline, 'مصمم ويب ومطور'),
-                    ProfileHeaderDetail(Icons.place_outlined, 'الهرم، الجيزة'),
+                    ProfileHeaderDetail(Icons.alternate_email, '@mahm0ud_3li'),
                   ],
                   onPrimary: () {},
                   onSecondary: () {},

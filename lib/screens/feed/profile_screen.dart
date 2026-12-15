@@ -582,9 +582,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   verified: isTrue(p['user_verified']),
                   family: familyFlagOf(p),
                   bio: bio,
+                  /* every count comes from the site's own counts object: the posts chip used to
+                     read the number of posts this screen had loaded, which is the same number only
+                     while the whole history fits in one page */
+                  friends: _about?.counts.friends ?? 0,
                   followers: _about?.counts.followers ?? 0,
                   following: _about?.counts.following ?? 0,
-                  posts: posts.length,
+                  posts: _about?.counts.posts ?? posts.length,
                   mine: mine,
                   imageProvider: widget.imageProvider,
                   onCoverTap: cover.isEmpty
@@ -627,12 +631,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                      one draws no pill, so the field can land on the site without an app release */
                   note: '${p['user_note'] ?? ''}'.trim(),
                   details: [
-                    if ('${p['user_work'] ?? ''}'.trim().isNotEmpty)
-                      ProfileHeaderDetail(
-                          Icons.work_outline, '${p['user_work']}'.trim()),
-                    if ('${p['user_address'] ?? ''}'.trim().isNotEmpty)
-                      ProfileHeaderDetail(
-                          Icons.place_outlined, '${p['user_address']}'.trim()),
+                    /* work and address are the same two values the details sections print from the
+                       about payload, so they draw in the header only until that payload lands:
+                       after that the card would say each of them twice */
+                    if (_about == null) ...[
+                      if ('${p['user_work'] ?? ''}'.trim().isNotEmpty)
+                        ProfileHeaderDetail(
+                            Icons.work_outline, '${p['user_work']}'.trim()),
+                      if ('${p['user_address'] ?? ''}'.trim().isNotEmpty)
+                        ProfileHeaderDetail(
+                            Icons.place_outlined, '${p['user_address']}'.trim()),
+                    ],
                     if (('${p['user_name'] ?? ''}').isNotEmpty)
                       ProfileHeaderDetail(
                           Icons.alternate_email, '@${p['user_name']}'),

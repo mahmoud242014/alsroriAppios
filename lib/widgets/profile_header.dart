@@ -29,6 +29,7 @@ class ProfileHeader extends StatelessWidget {
   /// One line of details under the bio, already assembled by the caller (work, place, handle).
   final List<ProfileHeaderDetail> details;
 
+  final int friends;
   final int followers;
   final int following;
   final int posts;
@@ -65,6 +66,7 @@ class ProfileHeader extends StatelessWidget {
     this.family = false,
     this.bio = '',
     this.details = const [],
+    this.friends = 0,
     this.followers = 0,
     this.following = 0,
     this.posts = 0,
@@ -249,6 +251,10 @@ class ProfileHeader extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
+            /* his site shows four, in this order, and the app had three: a visitor comparing the
+               two screens should not find a count missing on one of them */
+            if (friends > 0)
+              _CountChip(count: formatCount(friends), label: t('Friends')),
             _CountChip(count: formatCount(followers), label: t('followers')),
             _CountChip(count: formatCount(following), label: t('following')),
             _CountChip(count: formatCount(posts), label: t('posts')),
