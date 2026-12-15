@@ -57,12 +57,22 @@ class LikeSphere extends StatefulWidget {
 /// cubic-bezier(.2, 1.5, .4, 1), the site's own curve, overshoot and all.
 const Cubic likePopCurve = Cubic(0.2, 1.5, 0.4, 1);
 
-/// The site's shine: how visible the band is at [t], 0 to 1. Nothing at the ends, full at 15%.
-double likeShineOpacityAt(double t) {
-  if (t <= 0 || t >= 1) return 0;
-  if (t < 0.15) return t / 0.15;
-  return 1 - (t - 0.15) / 0.85;
+/// The site's shine at [t], the animation's raw progress.
+///
+/// Two things move at once and they are not the same movement. The band travels from 175% to -75% on
+/// `ease-out` across the whole 620ms; its visibility has its own keyframes, nothing at the start, full
+/// at 15%, gone at the end. CSS eases each keyframe interval separately, which is what this does.
+({double travel, double opacity}) likeShineAt(double t) {
+  final raw = t.clamp(0.0, 1.0);
+  final travel = Curves.easeOut.transform(raw);
+  final opacity = raw < 0.15
+      ? Curves.easeOut.transform(raw / 0.15)
+      : 1 - Curves.easeOut.transform((raw - 0.15) / 0.85);
+  return (travel: travel, opacity: opacity.clamp(0.0, 1.0));
 }
+
+/// How visible the band is at [t], 0 to 1. Nothing at the ends, full at 15%.
+double likeShineOpacityAt(double t) => likeShineAt(t).opacity;
 
 class _LikeSphereState extends State<LikeSphere> with TickerProviderStateMixin {
   static const Duration _pop = Duration(milliseconds: 420);
@@ -110,11 +120,14 @@ class _LikeSphereState extends State<LikeSphere> with TickerProviderStateMixin {
         ),
         AnimatedBuilder(
           animation: _shineController,
-          builder: (_, __) => IgnorePointer(
-            child: CustomPaint(
-              painter: _LikeShinePainter(_shineController.value),
-            ),
-          ),
+          builder: (_, __) {
+            final at = likeShineAt(_shineController.value);
+            return IgnorePointer(
+              child: CustomPaint(
+                painter: _LikeShinePainter(at.travel, at.opacity),
+              ),
+            );
+          },
         ),
       ]),
     );
@@ -141,13 +154,16 @@ class _LikeSphereState extends State<LikeSphere> with TickerProviderStateMixin {
 /// A 115° white band travelling across the sphere, clipped to the sphere's circle so it can never
 /// paint outside the mark.
 class _LikeShinePainter extends CustomPainter {
-  _LikeShinePainter(this.progress);
+  _LikeShinePainter(this.travel, this.opacity);
 
-  final double progress;
+  /// Where the band is, 0 at the start of its run and 1 at the end.
+  final double travel;
+
+  /// How visible it is at that moment.
+  final double opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final opacity = likeShineOpacityAt(progress);
     if (opacity <= 0) return;
     final centre = size.center(Offset.zero);
     final radius = size.shortestSide / 2;
@@ -156,7 +172,7 @@ class _LikeShinePainter extends CustomPainter {
     canvas.translate(centre.dx, centre.dy);
     canvas.rotate(115 * math.pi / 180);
     final band = size.width * 0.42;
-    final x = size.width * (1.75 - 2.5 * progress);
+    final x = size.width * (1.75 - 2.5 * travel);
     final rect = Rect.fromLTWH(x - band, -size.height, band * 2, size.height * 2);
     final paint = Paint()
       ..shader = LinearGradient(
@@ -172,5 +188,6 @@ class _LikeShinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LikeShinePainter old) => old.progress != progress;
+  bool shouldRepaint(_LikeShinePainter old) =>
+      old.travel != travel || old.opacity != opacity;
 }
