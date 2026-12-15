@@ -18,9 +18,10 @@ library;
 
 import 'gift_pin.dart';
 
-/// The field name for the charge-retry key. The final contract still has to name this field, so the
-/// name lives in one place: when it is confirmed, this is the single line to change.
-const String callGiftIdempotencyField = 'idempotency_key';
+/// The field name for the charge-retry key. The staged contract names it `event_id`, the same field
+/// the live gift already uses; the independent backend review is still pending, so the name lives in
+/// one place and this is the single line to change if that review renames it.
+const String callGiftIdempotencyField = 'event_id';
 
 /// What happened to one attempt.
 enum CallGiftOutcome {
