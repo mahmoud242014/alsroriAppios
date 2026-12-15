@@ -78,6 +78,12 @@ Future<bool> Function(String userId) profileBlockApi = (id) async {
   }
 };
 
+/// The friend/follow action call. Replaceable in tests, so the header's pair can be asserted
+/// without a network.
+Future<Map<String, dynamic>> Function(String action, String userId)
+    profileConnect = (action, userId) => sendAPIRequest('feed/connect',
+        method: 'POST', body: {'do': action, 'id': userId});
+
 /// Opens the one-to-one chat with this profile. Replaceable in tests.
 Future<void> Function(BuildContext context, Map profile) profileOpenChat =
     (context, p) async {
@@ -293,9 +299,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() => _busy = true);
     var ok = false;
     try {
-      final response = await sendAPIRequest('feed/connect',
-          method: 'POST',
-          body: {'do': action, 'id': profile['user_id'].toString()});
+      final response = await profileConnect(action, '${profile['user_id']}');
       ok = response['statusCode'] == 200;
       if (ok) {
         final data = response['body']?['data'];
@@ -595,6 +599,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   /* The owner's pair is Edit profile and Create: the app has no dashboard screen
                      yet, and a Dashboard button that opens nothing would be worse than the honest
                      label. It becomes Dashboard when that screen exists. */
+                  primaryLabel: _following == 'following'
+                      ? tr('Following')
+                      : tr('Follow'),
                   onPrimary: mine
                       ? (p['editable'] is Map
                           ? () async {
@@ -613,15 +620,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onSecondary: mine
                       ? () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => const PostComposerScreen()))
-                      : () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => ConversationScreen(
-                                  userId: '${p['user_id'] ?? ''}',
-                                  user: {
-                                    'user_id': p['user_id'],
-                                    'name': p['user_fullname'],
-                                    'picture': p['user_picture'],
-                                    'user_name': p['user_name'],
-                                  }))),
+                      /* the same opener the removed duplicate button used, so the message action
+                         is one action, not two that look alike */
+                      : () => profileOpenChat(context, p),
                   /* the note the site will carry as user_note: a plain short string, and an empty
                      one draws no pill, so the field can land on the site without an app release */
                   note: '${p['user_note'] ?? ''}'.trim(),

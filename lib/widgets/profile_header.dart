@@ -17,6 +17,7 @@ class ProfileHeader extends StatelessWidget {
   final String avatar;
   final String name;
   final String handle;
+
   /// The blue tick, from the same payload the post cards read.
   final bool verified;
 
@@ -40,6 +41,10 @@ class ProfileHeader extends StatelessWidget {
   final VoidCallback? onAvatarTap;
   final VoidCallback? onChevron;
   final VoidCallback? onPrimary;
+
+  /// What the primary button says for a visitor. Follow and Following are different states and the
+  /// button has to say which one it is in.
+  final String primaryLabel;
   final VoidCallback? onSecondary;
 
   /// The note pill is a placeholder until the site has a note route: it draws only when a note is
@@ -69,6 +74,7 @@ class ProfileHeader extends StatelessWidget {
     this.onAvatarTap,
     this.onChevron,
     this.onPrimary,
+    this.primaryLabel = '',
     this.onSecondary,
     this.note = '',
     this.translate,
@@ -83,7 +89,8 @@ class ProfileHeader extends StatelessWidget {
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
     ImageProvider? pic(String url) {
       if (url.isEmpty) return null;
-      return imageProvider?.call(url) ?? CachedNetworkImageProvider(url, maxWidth: 400);
+      return imageProvider?.call(url) ??
+          CachedNetworkImageProvider(url, maxWidth: 400);
     }
 
     return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -112,7 +119,8 @@ class ProfileHeader extends StatelessWidget {
                       )
                     : (imageProvider != null
                         ? Image(image: imageProvider!(cover), fit: BoxFit.cover)
-                        : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover)),
+                        : CachedNetworkImage(
+                            imageUrl: cover, fit: BoxFit.cover)),
               ),
             ),
             if (mine)
@@ -132,12 +140,14 @@ class ProfileHeader extends StatelessWidget {
                 bottom: cover.isEmpty ? 42 : 70,
                 child: Container(
                   key: const ValueKey('profile-note-pill'),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.55),
                       borderRadius: BorderRadius.circular(20)),
                   child: Text(note,
-                      style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      style:
+                          const TextStyle(color: Colors.white, fontSize: 13)),
                 ),
               ),
             Positioned(
@@ -155,11 +165,13 @@ class ProfileHeader extends StatelessWidget {
                            reference has, and the hairline is what stops the circle dissolving into
                            a cover that is the same tone as the page - the flat cut he saw */
                         border: Border.all(
-                            color: theme.colorScheme.onSurface.withValues(alpha: 0.18),
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.18),
                             width: 1.5)),
                     child: CircleAvatar(
                       radius: 52,
-                      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                      backgroundColor:
+                          theme.colorScheme.surfaceContainerHighest,
                       backgroundImage: pic(avatar),
                       child: avatar.isEmpty
                           ? const Icon(Icons.person, size: 48)
@@ -191,32 +203,31 @@ class ProfileHeader extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 6, 24, 2),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Flexible(
-          child: Text(
-            name,
-            key: const ValueKey('profile_name'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            /* no explicit colour: the only version of this row that painted in the render was the
+          Flexible(
+            child: Text(
+              name,
+              key: const ValueKey('profile_name'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              /* no explicit colour: the only version of this row that painted in the render was the
                one that took the theme's own text colour, and an explicit one made it vanish */
-            style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                height: 1.4),
+              style: const TextStyle(
+                  fontSize: 24, fontWeight: FontWeight.w800, height: 1.4),
+            ),
           ),
-        ),
-        if (verified || family)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 6),
-            child: VerifiedMarks(verified: verified, family: family, size: 18, badgeSize: 22),
+          if (verified || family)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 6),
+              child: VerifiedMarks(
+                  verified: verified, family: family, size: 18, badgeSize: 22),
+            ),
+          IconButton(
+            key: const ValueKey('profile-name-chevron'),
+            onPressed: onChevron,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.keyboard_arrow_down, size: 22),
           ),
-        IconButton(
-          key: const ValueKey('profile-name-chevron'),
-          onPressed: onChevron,
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.keyboard_arrow_down, size: 22),
-        ),
         ]),
       ),
       /* counts, centred, in the same formatter the dashboard uses */
@@ -224,13 +235,21 @@ class ProfileHeader extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Text.rich(
           TextSpan(children: [
-            TextSpan(text: formatCount(followers), style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: ' ${t('followers')}', style: TextStyle(color: muted)),
+            TextSpan(
+                text: formatCount(followers),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(
+                text: ' ${t('followers')}', style: TextStyle(color: muted)),
             const TextSpan(text: '  ·  '),
-            TextSpan(text: formatCount(following), style: const TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: ' ${t('following')}', style: TextStyle(color: muted)),
+            TextSpan(
+                text: formatCount(following),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(
+                text: ' ${t('following')}', style: TextStyle(color: muted)),
             const TextSpan(text: '  ·  '),
-            TextSpan(text: formatCount(posts), style: const TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(
+                text: formatCount(posts),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
             TextSpan(text: ' ${t('posts')}', style: TextStyle(color: muted)),
           ]),
           key: const ValueKey('profile_header_counts'),
@@ -280,9 +299,15 @@ class ProfileHeader extends StatelessWidget {
               child: FilledButton.icon(
                 key: const ValueKey('profile_primary_action'),
                 onPressed: onPrimary,
-                icon: Icon(mine ? Icons.dashboard_outlined : Icons.person_add_alt_1, size: 18),
-                label: Text(t(mine ? 'Dashboard' : 'Follow'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                icon: Icon(
+                    mine ? Icons.dashboard_outlined : Icons.person_add_alt_1,
+                    size: 18),
+                label: Text(
+                    mine
+                        ? t('Dashboard')
+                        : (primaryLabel.isEmpty ? t('Follow') : primaryLabel),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
               ),
             ),
           ),
@@ -299,7 +324,8 @@ class ProfileHeader extends StatelessWidget {
                   foregroundColor: theme.colorScheme.onSurface,
                 ),
                 onPressed: onSecondary,
-                icon: Icon(mine ? Icons.add : Icons.chat_bubble_outline, size: 18),
+                icon: Icon(mine ? Icons.add : Icons.chat_bubble_outline,
+                    size: 18),
                 label: Text(t(mine ? 'Create' : 'Message'),
                     maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
@@ -323,7 +349,12 @@ class _Badge extends StatelessWidget {
   final double size;
   final VoidCallback? onTap;
   final String tooltip;
-  const _Badge({super.key, required this.icon, this.size = 36, this.onTap, this.tooltip = ''});
+  const _Badge(
+      {super.key,
+      required this.icon,
+      this.size = 36,
+      this.onTap,
+      this.tooltip = ''});
 
   @override
   Widget build(BuildContext context) {

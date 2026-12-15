@@ -42,7 +42,7 @@ void main() {
       child: MaterialApp.router(routerConfig: r.config()),
     ));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('profile-message')));
+    await t.tap(find.byKey(const ValueKey('profile_secondary_action')));
     await t.pumpAndSettle();
     expect(find.text('chat-standin'), findsOneWidget);
     expect(seen, isNotNull);
