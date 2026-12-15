@@ -268,6 +268,26 @@ List<Widget> profileDetailSections({
   final a = about.about;
   final v = about.visible;
 
+  /// النشاط: the three totals the site's own activity card prints. Photos and videos draw only
+  /// when the payload carried a number for them, so a missing count is an absent row rather than
+  /// a zero this client invented.
+  final activity = <Widget>[
+    ProfileInfoRow(
+        icon: Icons.article_outlined,
+        label: t('Posts'),
+        value: formatCount(about.counts.posts)),
+    if (about.counts.photos != null)
+      ProfileInfoRow(
+          icon: Icons.photo_library_outlined,
+          label: t('Photos'),
+          value: formatCount(about.counts.photos!)),
+    if (about.counts.videos != null)
+      ProfileInfoRow(
+          icon: Icons.videocam_outlined,
+          label: t('Videos'),
+          value: formatCount(about.counts.videos!)),
+  ];
+
   final personal = <Widget>[
     if (v.gender && a.gender.trim().isNotEmpty)
       ProfileInfoRow(icon: Icons.wc_outlined, label: t('Gender'), value: a.gender.trim()),
@@ -327,6 +347,8 @@ List<Widget> profileDetailSections({
   ];
 
   return [
+    ProfileSection(
+        translate: translate, id: 'activity', title: t('Activity'), children: activity),
     ProfileSection(
       translate: translate,
       id: 'personal',
