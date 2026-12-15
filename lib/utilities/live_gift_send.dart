@@ -44,6 +44,7 @@ class GiftSendResult {
     this.chargedText = '',
     this.pinChallenge,
     this.eventId = '',
+    this.definitive = false,
   });
 
   final GiftSendOutcome outcome;
@@ -68,6 +69,10 @@ class GiftSendResult {
   final String eventId;
 
   bool get isInFlight => outcome == GiftSendOutcome.inFlight;
+
+  /// True only when the site refused with one of its typed pre-debit codes: nothing was debited and
+  /// the client's key is spent. An uncoded refusal leaves the key where it is.
+  final bool definitive;
 
   bool get isSent => outcome == GiftSendOutcome.sent;
   bool get canTryAgain =>
@@ -180,6 +185,7 @@ class LiveGiftSender implements GiftSendPort {
       if (!verdict.ok) {
         /* the site wants the wallet PIN for this room or call: that is not a refusal to act on,
            it is a question to answer, and the caller asks it once */
+        final definitive = isDefinitiveGiftDenial(answer);
         final challenge = giftPinChallengeOf(answer);
         if (challenge != null) {
           return GiftSendResult(
@@ -187,6 +193,8 @@ class LiveGiftSender implements GiftSendPort {
             message: challenge.message,
             pinChallenge: challenge,
             balanceText: _balanceText(data),
+            eventId: eventId,
+            definitive: definitive,
           );
         }
         if (verdict.message.isNotEmpty) {
@@ -194,6 +202,8 @@ class LiveGiftSender implements GiftSendPort {
             outcome: GiftSendOutcome.refused,
             message: verdict.message,
             balanceText: _balanceText(data),
+            eventId: eventId,
+            definitive: definitive,
           );
         }
         /* an HTTP failure the site did not phrase: it may or may not have reached the server */

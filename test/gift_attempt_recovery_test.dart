@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:alsrori_app/screens/feed/live_gift_sheet.dart';
 import 'package:alsrori_app/utilities/gift_attempt_store.dart';
+import 'package:alsrori_app/utilities/gift_pin.dart';
 import 'package:alsrori_app/utilities/live_api.dart';
 import 'package:alsrori_app/utilities/live_gift_send.dart';
 import 'package:easy_localization/src/localization.dart' show Localization;
@@ -14,6 +15,7 @@ import 'support/app_fonts.dart';
 
 const _gift = LiveGift(
     id: '2', name: 'Crown', image: '', price: 12, priceFormatted: '12 ج.م');
+const _acct = 'acct-fingerprint';
 
 void _loadArabic() => Localization.load(
       const Locale('ar', 'SA'),
@@ -28,6 +30,7 @@ Widget _sheet({
   required Future<Map<String, dynamic>> Function(String, Map<String, dynamic>)
       transport,
   String postId = '42',
+  String marker = _acct,
 }) =>
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -41,7 +44,7 @@ Widget _sheet({
           balanceText: '70.00',
           balanceRaw: 70,
           attemptStore: store,
-          accountMarker: () async => 'acct-fingerprint',
+          accountMarker: () async => marker,
           senderFor: (gift, eventId, pin) {
             keys.add(eventId);
             return LiveGiftSender(
@@ -65,7 +68,7 @@ Future<void> _tapGift(WidgetTester t) async {
     await t.pump(const Duration(milliseconds: 50));
   }
   await t.tap(find.byKey(const ValueKey('live_gift_2')));
-  for (var i = 0; i < 10; i++) {
+  for (var i = 0; i < 12; i++) {
     await t.pump(const Duration(milliseconds: 60));
   }
 }
@@ -74,9 +77,7 @@ void main() {
   setUpAll(loadAppFonts);
 
   group('the recovery store', () {
-    test(
-        'a slot is the account marker, the scope and the gift, and nothing else',
-        () {
+    test('a slot is the account, the scope and the gift, and nothing else', () {
       final slot =
           giftAttemptSlot(account: 'fp1', scope: 'live:42', giftId: '2');
       expect(slot, 'fp1|live:42|2');
@@ -85,14 +86,16 @@ void main() {
           reason: 'a room and a call with the same id are different scopes');
     });
 
-    test('the account marker is a fingerprint, so no credential is ever stored',
+    test(
+        'the account marker survives a new login and is invisible to another account',
         () {
-      final marker = accountMarker('7', 'token-abc');
-      expect(marker.contains('token-abc'), isFalse);
-      expect(marker, accountMarker('7', 'token-abc'));
-      expect(marker, isNot(accountMarker('7', 'token-xyz')),
+      expect(accountFingerprint('7'), accountFingerprint('7'),
           reason:
-              'a new login is a new marker, so an old attempt cannot be reused');
+              'the same account finds its own attempt after signing in again');
+      expect(accountFingerprint('7'), isNot(accountFingerprint('8')),
+          reason: 'another account cannot see this one\'s attempt');
+      expect(accountFingerprint('7').length, 32,
+          reason: 'the marker is a fixed-width fingerprint, not the id itself');
     });
 
     test('an unresolved attempt is never silently replaced by another key',
@@ -100,9 +103,29 @@ void main() {
       final store = MemoryGiftAttemptStore();
       expect(await store.remember('slot', 'k-1'), isTrue);
       expect(await store.remember('slot', 'k-2'), isFalse);
-      expect(await store.pending('slot'), 'k-1');
+      expect((await store.unresolved('', 'slot')).length, 0);
       await store.forget('slot');
       expect(await store.remember('slot', 'k-2'), isTrue);
+    });
+  });
+
+  group('what counts as settled', () {
+    Map<String, dynamic> coded(String code) => {
+          'statusCode': 400,
+          'body': {'status': 'error', 'code': code, 'message': 'x||$code'},
+        };
+    test('a typed denial spends the key, and nothing else does', () {
+      expect(isDefinitiveGiftDenial(coded('INSUFFICIENT_BALANCE')), isTrue);
+      expect(isDefinitiveGiftDenial(coded('GIFT_NOT_RECORDED')), isTrue);
+      expect(isDefinitiveGiftDenial(coded('GIFT_IN_FLIGHT')), isFalse);
+      expect(isDefinitiveGiftDenial(coded('SOMETHING_NEW')), isFalse);
+      expect(
+          isDefinitiveGiftDenial({
+            'statusCode': 400,
+            'body': {'status': 'error', 'message': 'رصيدك مش كافي'}
+          }),
+          isFalse,
+          reason: 'an uncoded refusal leaves the key where it is');
     });
   });
 
@@ -135,8 +158,7 @@ void main() {
     expect(calls, 1, reason: 'an in-flight gift is never resent on its own');
     expect(find.text('الهدية قيد التنفيذ'), findsOneWidget);
     expect(find.textContaining('||'), findsNothing);
-    expect(await store.pending('acct-fingerprint|live:42|2'), keys.first,
-        reason: 'the key stays written down while the attempt is unsettled');
+    expect((await store.unresolved(_acct, 'live:42'))['2'], keys.first);
 
     await _tapGift(t);
     expect(keys.length, 2);
@@ -163,7 +185,6 @@ void main() {
     expect(keys.length, 1);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump();
-    /* the person comes back: a new sheet, the same room, the same gift */
     await t.pumpWidget(_sheet(store: store, keys: keys, transport: offline));
     await _tapGift(t);
     expect(keys.length, 2);
@@ -173,7 +194,7 @@ void main() {
     await t.pump();
   });
 
-  testWidgets('a different room is a different attempt, even for the same gift',
+  testWidgets('a typed denial settles the attempt and releases the slot',
       (t) async {
     _loadArabic();
     t.view.physicalSize = const Size(360, 780);
@@ -181,33 +202,87 @@ void main() {
     addTearDown(t.view.reset);
     final store = MemoryGiftAttemptStore();
     final keys = <String>[];
-    Future<Map<String, dynamic>> offline(
-            String p, Map<String, dynamic> b) async =>
-        throw Exception('offline');
-
-    await t.pumpWidget(
-        _sheet(store: store, keys: keys, transport: offline, postId: '42'));
+    await t.pumpWidget(_sheet(
+      store: store,
+      keys: keys,
+      transport: (p, b) async => {
+        'statusCode': 400,
+        'body': {
+          'status': 'error',
+          'code': 'INSUFFICIENT_BALANCE',
+          'message': 'الرصيد لا يكفي||INSUFFICIENT_BALANCE'
+        },
+      },
+    ));
     await _tapGift(t);
-    await t.pumpWidget(const SizedBox.shrink());
-    await t.pump();
-    await t.pumpWidget(
-        _sheet(store: store, keys: keys, transport: offline, postId: '43'));
-    await _tapGift(t);
-    expect(keys.length, 2);
-    expect(keys.last, isNot(keys.first),
-        reason: 'another room is another scope, so it gets its own attempt');
+    expect(keys.length, 1);
+    expect(await store.unresolved(_acct, 'live:42'), isEmpty,
+        reason:
+            'a pre-debit denial means nothing was charged and the key is spent');
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump();
   });
 
-  testWidgets('an unsettled attempt already on record is resumed with its own key',
+  testWidgets(
+      'storage that cannot be read blocks the send, with no charge and a clear reason',
+      (t) async {
+    _loadArabic();
+    t.view.physicalSize = const Size(360, 780);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final store = MemoryGiftAttemptStore()..broken = true;
+    final keys = <String>[];
+    await t.pumpWidget(_sheet(
+      store: store,
+      keys: keys,
+      transport: (p, b) async => {
+        'statusCode': 200,
+        'body': {'status': 'success', 'data': {}}
+      },
+    ));
+    await _tapGift(t);
+    expect(keys, isEmpty,
+        reason: 'a paid send never goes out without a recovery slot');
+    expect(find.textContaining('Nothing was charged'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
+
+  testWidgets('no account marker blocks the send rather than sending unkeyed',
       (t) async {
     _loadArabic();
     t.view.physicalSize = const Size(360, 780);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final store = MemoryGiftAttemptStore();
-    await store.remember('acct-fingerprint|live:42|2', 'someone-elses-key');
+    final keys = <String>[];
+    await t.pumpWidget(_sheet(
+      store: store,
+      keys: keys,
+      marker: '',
+      transport: (p, b) async => {
+        'statusCode': 200,
+        'body': {'status': 'success', 'data': {}}
+      },
+    ));
+    await _tapGift(t);
+    expect(keys, isEmpty);
+    expect(find.textContaining('Sign in again'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
+
+  testWidgets(
+      'an unsettled attempt on another gift blocks this one instead of replacing it',
+      (t) async {
+    _loadArabic();
+    t.view.physicalSize = const Size(360, 780);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final store = MemoryGiftAttemptStore();
+    await store.remember(
+        giftAttemptSlot(account: _acct, scope: 'live:42', giftId: '1'),
+        'k-other');
     final keys = <String>[];
     var calls = 0;
     await t.pumpWidget(_sheet(
@@ -222,12 +297,11 @@ void main() {
       },
     ));
     await _tapGift(t);
-    /* resuming the attempt is the protection: the same key cannot charge twice, while a fresh key
-       would be a second charge for a tap that may already have gone through */
-    expect(calls, 1);
-    expect(keys.single, 'someone-elses-key');
-    expect(await store.pending('acct-fingerprint|live:42|2'), '',
-        reason: 'a success settles the attempt and releases the slot');
+    expect(calls, 0,
+        reason: 'the other attempt is not overridden by a new charge');
+    expect(find.textContaining('still unconfirmed'), findsOneWidget);
+    expect(
+        await store.unresolved(_acct, 'live:42'), containsPair('1', 'k-other'));
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump();
   });

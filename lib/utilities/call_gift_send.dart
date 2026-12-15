@@ -109,7 +109,7 @@ class CallGiftSender implements CallGiftPort {
     final pin = walletPin.isNotEmpty ? walletPin : this.walletPin;
     Map<String, dynamic> answer;
     try {
-      answer = await _transport('call/gift', <String, dynamic>{
+      answer = await _transport('chat/calls/gift', <String, dynamic>{
         'call_id': callId,
         'gift_id': giftId,
         callGiftIdempotencyField: idempotencyKey,

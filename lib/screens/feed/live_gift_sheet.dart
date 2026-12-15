@@ -94,30 +94,73 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
     /* An attempt that was never settled keeps its key, even across a closed and reopened sheet: a
        fresh key would be a second charge for the same tap. */
     final store = widget.attemptStore ?? giftAttemptStore;
-    var marker = '';
+    /* A paid send needs a recovery slot before it goes out: if the account or the storage cannot be
+       resolved, the honest answer is that nothing was sent, not a gift that may have charged twice. */
+    String marker = '';
     try {
       marker = await (widget.accountMarker ?? giftAttemptAccountMarker)()
-          .timeout(const Duration(seconds: 2), onTimeout: () => '');
+          .timeout(const Duration(seconds: 3), onTimeout: () => '');
     } catch (_) {
       marker = '';
     }
-    /* without an account marker there is no scope to key an attempt to, and the send must not wait
-       on storage to find that out */
-    final keep = marker.isNotEmpty || widget.attemptStore != null;
+    if (marker.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice =
+            tr('Sign in again before sending a gift. Nothing was charged.');
+        _noticeIsError = true;
+      });
+      return;
+    }
     final slot =
         giftAttemptSlot(account: marker, scope: _scope, giftId: gift.id);
-    if (_eventId.isEmpty || _eventKey != gift.id) {
-      final kept = keep ? await store.pending(slot) : '';
-      _eventId = kept.isEmpty ? getGUID() : kept;
-      _eventKey = gift.id;
-    }
-    if (keep && !await store.remember(slot, _eventId)) {
-      /* another unsettled attempt already holds this slot: it is not silently replaced */
+    Map<String, String> unresolved;
+    try {
+      unresolved = await store.unresolved(marker, _scope);
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
         _notice = tr(
-            'Another gift here is still unconfirmed. Check your wallet before sending again.');
+            'Could not check the unconfirmed gifts in this room. Nothing was charged.');
+        _noticeIsError = true;
+      });
+      return;
+    }
+    final other = unresolved.keys.where((g) => g != gift.id).toList();
+    if (other.isNotEmpty) {
+      /* another gift here is still unconfirmed: it is never silently replaced by a new attempt */
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = tr(
+            'Another gift here is still unconfirmed. Send that one again or check your wallet first. Nothing was charged for this one.');
+        _noticeIsError = true;
+      });
+      return;
+    }
+    if (_eventId.isEmpty || _eventKey != gift.id) {
+      _eventId = unresolved[gift.id] ?? getGUID();
+      _eventKey = gift.id;
+    }
+    try {
+      if (!await store.remember(slot, _eventId)) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _notice = tr(
+              'Another gift here is still unconfirmed. Check your wallet first. Nothing was charged for this one.');
+          _noticeIsError = true;
+        });
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _notice = tr(
+            'Could not save the recovery key for this gift. Nothing was charged.');
         _noticeIsError = true;
       });
       return;
@@ -133,7 +176,11 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
 
     switch (result.outcome) {
       case GiftSendOutcome.sent:
-        if (keep) await store.forget(slot);
+        try {
+          await store.forget(slot);
+        } catch (_) {
+          /* the gift is sent; a key that cannot be cleared is not worth a second message */
+        }
         final refreshed = await _refreshWallet(fallback: result.balanceText);
         if (!mounted) return;
         setState(() {
@@ -164,7 +211,13 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
         break;
       case GiftSendOutcome.refused:
         final challenge = result.pinChallenge;
-        if (challenge == null && keep) await store.forget(slot);
+        if (challenge == null && result.definitive) {
+          try {
+            await store.forget(slot);
+          } catch (_) {
+            /* keep it: a key is only released when the site said nothing was debited */
+          }
+        }
         if (challenge != null && challenge.kind == GiftPinKind.noPin) {
           /* the account has no wallet PIN at all: a retry sheet would be a lie */
           setState(() {

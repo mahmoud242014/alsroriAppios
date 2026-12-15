@@ -47,6 +47,51 @@ const Set<String> giftPinCodes = {
   'no_pin',
 };
 
+/// Every refusal the site can send on a gift path, from the staged contract. Each one is raised
+/// before the claim is taken or after a rollback, so a coded answer means nothing was debited and
+/// the client's key is spent. Anything not on this list is not a denial the app may act on: an
+/// uncoded answer, an unknown code or a dropped connection leaves the key exactly where it is.
+const Set<String> giftDenialCodes = {
+  'gift_pin_required',
+  'gift_pin_invalid',
+  'no_pin',
+  'pin_locked',
+  'gifts_off',
+  'demo_not_allowed',
+  'not_permitted',
+  'banned',
+  'room_missing',
+  'room_ended',
+  'call_missing',
+  'call_not_answered',
+  'call_ended',
+  'not_a_party',
+  'self_gift',
+  'recipient_no_gifts',
+  'gift_unavailable',
+  'gift_no_price',
+  'insufficient_balance',
+  'invalid_request',
+  'gift_not_recorded',
+  'service_busy',
+};
+
+/// The code the site put on this answer, lowercased, or an empty string.
+String giftAnswerCode(Map<String, dynamic> answer) {
+  final body = answer['body'];
+  if (body is! Map) return '';
+  final map = Map<String, dynamic>.from(body);
+  final data = map['data'] is Map
+      ? Map<String, dynamic>.from(map['data'] as Map)
+      : const <String, dynamic>{};
+  return (map['code'] ?? data['code'] ?? '').toString().trim().toLowerCase();
+}
+
+/// True only when this answer is one of the site's typed pre-debit denials. A success, an uncoded
+/// refusal, an unknown code and a dropped connection are all false.
+bool isDefinitiveGiftDenial(Map<String, dynamic> answer) =>
+    giftDenialCodes.contains(giftAnswerCode(answer));
+
 /// True when the site says this same event is still being processed, in either spelling it uses:
 /// a code field, or the `||GIFT_IN_FLIGHT` suffix on the sentence.
 bool giftInFlightOf(Map<String, dynamic> answer) {

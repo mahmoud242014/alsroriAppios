@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:alsrori_app/screens/feed/live_gift_sheet.dart';
+import 'package:alsrori_app/utilities/gift_attempt_store.dart';
 import 'package:alsrori_app/utilities/gift_pin.dart';
 import 'package:alsrori_app/utilities/live_gift_send.dart';
 import 'package:alsrori_app/utilities/live_api.dart';
@@ -123,6 +124,8 @@ void main() {
         home: Scaffold(
           body: LiveGiftSheet(
             postId: '42',
+            attemptStore: MemoryGiftAttemptStore(),
+            accountMarker: () async => 'acct',
             gifts: const [_gift],
             balanceText: '70.00',
             balanceRaw: 70,
@@ -225,6 +228,8 @@ void main() {
       home: Scaffold(
         body: LiveGiftSheet(
           postId: '42',
+          attemptStore: MemoryGiftAttemptStore(),
+          accountMarker: () async => 'acct',
           gifts: const [_gift],
           balanceText: '70.00',
           balanceRaw: 70,
@@ -289,6 +294,8 @@ void main() {
       home: Scaffold(
         body: LiveGiftSheet(
           postId: '42',
+          attemptStore: MemoryGiftAttemptStore(),
+          accountMarker: () async => 'acct',
           gifts: const [_gift],
           balanceText: '70.00',
           balanceRaw: 70,
