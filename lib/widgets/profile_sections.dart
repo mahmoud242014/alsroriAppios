@@ -44,14 +44,16 @@ class ProfileSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 6),
         Row(children: [
           Expanded(
             child: Text(
               title,
               key: ValueKey('profile-section-$id'),
               style: theme.textTheme.titleSmall?.copyWith(
-                fontSize: 15.5,
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
+                letterSpacing: 0,
               ),
             ),
           ),
@@ -103,21 +105,51 @@ class ProfileInfoRow extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(top: 2, end: 10),
-          child: Icon(icon, size: 18, color: muted),
+    /* the label sits over its value instead of running into it: "الموقع: الهرم، الجيزة" as one
+       sentence makes the eye read a paragraph where there is a field and an answer, and a long
+       value wraps back under its own label */
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.06)),
         ),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color:
+                theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, size: 17, color: muted),
+        ),
+        const SizedBox(width: 12),
         Expanded(
-          child: Text.rich(
-            TextSpan(children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
               if (label.isNotEmpty)
-                TextSpan(text: '$label: ', style: TextStyle(color: muted)),
-              TextSpan(text: value),
-            ]),
-            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 14, height: 1.45),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12, height: 1.2, color: muted),
+                ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 14,
+                    height: 1.35,
+                    fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ),
       ]),

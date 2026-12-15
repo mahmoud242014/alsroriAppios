@@ -77,7 +77,7 @@ final _about = ProfileAbout(
       social: true),
   userName: 'mahm0ud_3li',
   fullName: 'محمود علي',
-  counts: const ProfileCounts(friends: 320, followers: 5700, following: 6200, posts: 13, mutualFriends: 7),
+  counts: const ProfileCounts(friends: 320, followers: 5700, following: 6200, posts: 13, mutualFriends: 7, photos: 4, videos: 1),
   friends: const [
     ProfileFriend(userId: 11, userName: 'a', fullName: 'أحمد', picture: 'p1'),
     ProfileFriend(userId: 12, userName: 'b', fullName: 'منى', picture: 'p2'),
