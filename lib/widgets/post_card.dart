@@ -21,7 +21,11 @@ import 'photo_grid.dart';
 import '../screens/feed/review_sheet.dart';
 import 'post_engagement.dart';
 import 'reaction_strip.dart'
-    show ReactionStripController, reactionFace, reactionLabel;
+    show
+        ReactionCountBadges,
+        ReactionStripController,
+        reactionFace,
+        reactionLabel;
 import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
 import 'family_badge.dart';
@@ -549,17 +553,21 @@ class _PostCardState extends ConsumerState<PostCard> {
                     for (final r in postReactionTypes(post, _reaction))
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 2),
-                        child: SizedBox(
+                        child: KeyedSubtree(
                           key: Key('post_reaction_badge_$r'),
-                          width: 18,
-                          height: 18,
-                          child: reactionFace(r, 18,
-                              fallback: Container(
-                                  decoration: BoxDecoration(
-                                      color: _reactionVisuals(r).$3,
-                                      shape: BoxShape.circle),
-                                  child: Icon(_reactionVisuals(r).$1,
-                                      size: 10, color: Colors.white))),
+                          child: ReactionCountBadges(
+                            payload: post,
+                            type: r,
+                            size: 18,
+                            countStyle: const TextStyle(
+                                fontSize: 11, color: Colors.grey),
+                            fallback: Container(
+                                decoration: BoxDecoration(
+                                    color: _reactionVisuals(r).$3,
+                                    shape: BoxShape.circle),
+                                child: Icon(_reactionVisuals(r).$1,
+                                    size: 10, color: Colors.white)),
+                          ),
                         ),
                       ),
                     const SizedBox(width: 4),
@@ -970,9 +978,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                   for (final r in postReactionTypes(post, _reaction))
                     Padding(
                         padding: const EdgeInsetsDirectional.only(end: 2),
-                        child: reactionFace(r, 18,
-                            fallback: Icon(_reactionVisuals(r).$1,
-                                size: 16, color: _reactionVisuals(r).$3))),
+                        child: ReactionCountBadges(
+                          payload: post,
+                          type: r,
+                          size: 18,
+                          countStyle: const TextStyle(
+                              color: Colors.white70, fontSize: 11),
+                          fallback: Icon(_reactionVisuals(r).$1,
+                              size: 16, color: _reactionVisuals(r).$3),
+                        )),
                   const SizedBox(width: 4),
                   Text('$_count',
                       style:

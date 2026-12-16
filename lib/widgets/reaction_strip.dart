@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:flutter/material.dart';
+import 'crystal_heart.dart';
 import 'like_sphere.dart';
 import 'reaction_art.dart';
 
@@ -193,10 +194,18 @@ class _Item extends StatelessWidget {
 /// not a picture, so the app draws the site's own SVG at whatever size the caller asks for. [play]
 /// is what makes the pop and the shine happen, and only the button that just became liked asks for
 /// it; everywhere else the mark sits still.
+/// One reaction face, drawn with the skin of the member who reacted.
+///
+/// A verified member's like is the glossy sphere and their love is the crystal heart; everybody
+/// else keeps the site's classic pictures. The rule belongs to the reacting member, not to the
+/// viewer: [verified] is that member's flag, so the same post shows both skins to everybody.
 Widget reactionFace(String type, double size,
-    {Widget? fallback, Key? key, bool play = false}) {
-  if (type == 'like') {
+    {Widget? fallback, Key? key, bool play = false, bool verified = false}) {
+  if (verified && type == 'like') {
     return LikeSphere(key: key, size: size, play: play);
+  }
+  if (verified && type == 'love') {
+    return CrystalHeart(key: key, size: size, play: play);
   }
   final bytes = reactionPngBytes(type);
   if (bytes == null) return fallback ?? SizedBox(key: key, width: size, height: size);
@@ -230,4 +239,109 @@ String reactionLabel(String? type) {
     'yay' => tr('Yay'),
     _ => tr('Like'),
   };
+}
+
+
+/// The verified and ordinary counts behind one reaction type, when the payload carries them.
+///
+/// The site sends the breakdown with the counts it already sends, so a count row can draw the two
+/// skins side by side and still add up to the same total. Two shapes are accepted, because the site
+/// is still settling which one it emits: a nested map
+///   "reactions_split": {"like": {"verified": 6, "ordinary": 18}}
+/// and flat keys
+///   "reaction_like_verified_count": 6, "reaction_like_ordinary_count": 18
+/// With neither, this returns null and the row draws the single face it draws today, which is what
+/// keeps an old app safe against a new server and a new app safe against an old one.
+({int verified, int ordinary})? reactionSplitOf(Map payload, String type) {
+  final split = payload['reactions_split'];
+  if (split is Map) {
+    final entry = split[type];
+    if (entry is Map) {
+      int pick(List<String> names) {
+        for (final n in names) {
+          final v = entry[n];
+          final parsed = v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+          if (parsed != null) return parsed;
+        }
+        return 0;
+      }
+
+      final verified = pick(['verified', 'v']);
+      final ordinary = pick(['ordinary', 'normal', 'classic', 'unverified', 'o']);
+      if (verified + ordinary > 0) {
+        return (verified: verified, ordinary: ordinary);
+      }
+    }
+  }
+  int? flat(String suffix) {
+    final v = payload['reaction_${type}_$suffix'];
+    return v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+  }
+
+  final v = flat('verified_count');
+  final o = flat('ordinary_count');
+  if (v != null || o != null) {
+    return (verified: v ?? 0, ordinary: o ?? 0);
+  }
+  return null;
+}
+
+
+/// The faces and numbers a count row draws for one reaction type.
+///
+/// With a split in the payload, a type used by both kinds of member shows two: the verified skin
+/// with the verified count, the classic skin with the ordinary count, in that order. With one kind
+/// only, it shows that one skin alone. With no split at all it shows the single face the app has
+/// always drawn, so a server that does not send the breakdown changes nothing.
+class ReactionCountBadges extends StatelessWidget {
+  const ReactionCountBadges({
+    super.key,
+    required this.payload,
+    required this.type,
+    required this.size,
+    this.fallback,
+    this.showCounts = true,
+    this.countStyle,
+    this.gap = 2,
+  });
+
+  final Map payload;
+  final String type;
+  final double size;
+  final Widget? fallback;
+  final bool showCounts;
+  final TextStyle? countStyle;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final split = reactionSplitOf(payload, type);
+    final parts = <({bool verified, int? count})>[];
+    if (split != null && split.verified > 0 && split.ordinary > 0) {
+      parts
+        ..add((verified: true, count: split.verified))
+        ..add((verified: false, count: split.ordinary));
+    } else if (split != null) {
+      parts.add((verified: split.verified > 0, count: null));
+    } else {
+      parts.add((verified: false, count: null));
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final p in parts) ...[
+        Padding(
+          padding: EdgeInsetsDirectional.only(end: gap),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: reactionFace(type, size, verified: p.verified, fallback: fallback),
+          ),
+        ),
+        if (showCounts && p.count != null)
+          Padding(
+            padding: EdgeInsetsDirectional.only(end: gap + 2),
+            child: Text('${p.count}', style: countStyle),
+          ),
+      ],
+    ]);
+  }
 }

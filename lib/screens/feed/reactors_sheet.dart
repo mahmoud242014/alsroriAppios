@@ -214,7 +214,13 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                                   key: Key('reactor_badge_${u['user_id']}_$r'),
                                   decoration: const BoxDecoration(color: Color(0xFF242526), shape: BoxShape.circle),
                                   padding: const EdgeInsets.all(1.5),
-                                  child: reactionFace(r, 18, fallback: Icon(reactionVisuals(r).$1, size: 16, color: reactionVisuals(r).$3)))),
+                                  /* the skin belongs to the member who reacted, so this list is
+                                     where the rule is most literally true: a verified member's
+                                     like is the glossy sphere, an ordinary member's is the old
+                                     one, in the same list */
+                                  child: reactionFace(r, 18,
+                                      verified: isTrue(u['user_verified']),
+                                      fallback: Icon(reactionVisuals(r).$1, size: 16, color: reactionVisuals(r).$3)))),
                         ]),
                       ),
                       title: Text(name.isEmpty ? '${u['user_name'] ?? ''}' : name,
