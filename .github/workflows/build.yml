@@ -64,14 +64,14 @@ jobs:
       # WALLET_BANK_TOPUP=false is what keeps every non-Play way of buying balance out of the
       # Android binary: with the constant false the branch is dead and the compiler drops it, so
       # the screen, its route and its wording are not in the build at all.
-      - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=WALLET_TRANSFER=false --dart-define=BACKGROUND_UPLOAD=false --dart-define=LIVE_DOOR=true
+      - run: flutter build apk --release --split-per-abi --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=WALLET_TRANSFER=false --dart-define=BACKGROUND_UPLOAD=false --dart-define=GOOGLE_WEB_CLIENT_ID=814933263679-cgchm2kg3hjq0duqvn7admi8t71n3q8c.apps.googleusercontent.com --dart-define=LIVE_DOOR=true
       # One universal APK as well, so there is a single file that installs on any phone
       # with one tap instead of a zip of three split APKs.
-      - run: flutter build apk --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=WALLET_TRANSFER=false --dart-define=BACKGROUND_UPLOAD=false --dart-define=LIVE_DOOR=true
+      - run: flutter build apk --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=WALLET_TRANSFER=false --dart-define=BACKGROUND_UPLOAD=false --dart-define=GOOGLE_WEB_CLIENT_ID=814933263679-cgchm2kg3hjq0duqvn7admi8t71n3q8c.apps.googleusercontent.com --dart-define=LIVE_DOOR=true
       # The bundle Google Play takes. It is signed with the same release keystore as the APKs,
       # which is the upload key Play wants; the identity step below prints its signer so the run
       # itself proves which key signed it.
-      - run: flutter build appbundle --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=WALLET_TRANSFER=false --dart-define=BACKGROUND_UPLOAD=false --dart-define=LIVE_DOOR=true
+      - run: flutter build appbundle --release --dart-define=ADS_LIVE=true --dart-define=WALLET_BANK_TOPUP=false --dart-define=WALLET_TRANSFER=false --dart-define=BACKGROUND_UPLOAD=false --dart-define=GOOGLE_WEB_CLIENT_ID=814933263679-cgchm2kg3hjq0duqvn7admi8t71n3q8c.apps.googleusercontent.com --dart-define=LIVE_DOOR=true
       # Does this runner already carry a debug keystore, or does the build create one? An image-baked
       # keystore is the same on every run; one created during the build is a new key every time.
       - name: Note the debug keystore before the build
