@@ -76,6 +76,43 @@ void main() {
     );
   });
 
+  testWidgets('all seven', (t) async {
+    const types = ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+    await _shoot(
+      t,
+      Container(
+        color: const Color(0xFF1A1A1D),
+        padding: const EdgeInsets.all(20),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final ty in types)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: reactionFace(ty, 96, verified: true, play: false),
+              ),
+          ]),
+          const SizedBox(height: 28),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final ty in types)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: reactionFace(ty, 18, verified: true, play: false),
+              ),
+          ]),
+          const SizedBox(height: 28),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final ty in types)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: reactionFace(ty, 96, verified: false),
+              ),
+          ]),
+        ]),
+      ),
+      '/downloads/skins-all-seven.png',
+    );
+  });
+
   testWidgets('count rows', (t) async {
     final flagged = <String, dynamic>{
       'reactions_verified': {'like': 1, 'love': 1},

@@ -157,7 +157,7 @@ List<CrystalFacet> crystalFacets() {
     var poly = stone;
     for (final other in _seeds) {
       if (identical(other, seed)) continue;
-      poly = _clipHalfPlane(poly, seed, other);
+      poly = clipHalfPlane(poly, seed, other);
       if (poly.isEmpty) break;
     }
     if (poly.length < 3) continue;
@@ -172,7 +172,8 @@ List<CrystalFacet> crystalFacets() {
 }
 
 /// Keeps the side of the perpendicular bisector between [a] and [b] that is nearer [a].
-List<Offset> _clipHalfPlane(List<Offset> poly, Offset a, Offset b) {
+/// Keeps the side of the perpendicular bisector between [a] and [b] that is nearer [a].
+List<Offset> clipHalfPlane(List<Offset> poly, Offset a, Offset b) {
   final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
   final n = Offset(b.dx - a.dx, b.dy - a.dy); // points away from a
   bool inside(Offset p) =>

@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:flutter/material.dart';
+import 'crystal_face.dart';
 import 'crystal_heart.dart';
 import 'like_sphere.dart';
 import 'reaction_art.dart';
@@ -206,6 +207,9 @@ Widget reactionFace(String type, double size,
   }
   if (verified && type == 'love') {
     return CrystalHeart(key: key, size: size, play: play);
+  }
+  if (verified && const {'haha', 'wow', 'sad', 'angry', 'yay'}.contains(type)) {
+    return CrystalFace(key: key, type: type, size: size, play: play);
   }
   final bytes = reactionPngBytes(type);
   if (bytes == null) return fallback ?? SizedBox(key: key, width: size, height: size);
