@@ -248,20 +248,14 @@ String reactionLabel(String? type) {
 
 /// Whether any verified member used this reaction type on this payload.
 ///
-/// The count row draws one face per type, and that face is the premium skin when at least one
-/// verified member used the type and the classic skin when none did. The site sends that as one
-/// flag per type; two shapes are read, because the site is still settling which it emits:
-///   "reactions_verified": {"like": 1, "love": 0}
-///   "reaction_like_verified": 1
-/// Absent means false, so an old server never breaks a new build and a type nobody verified
-/// touched looks exactly as it does today.
+/// The server sends one flag per type, all seven keys always present:
+///   "reactions_verified": {"like": 1, "love": 0, "haha": 0, "yay": 0, "wow": 0, "sad": 0, "angry": 0}
+/// Absent or unreadable means classic, which is the safe reading: an old server, or a surface that
+/// carries no flags (stories carry no per-type counts at all), draws the classic pictures.
 bool anyVerifiedReaction(Map payload, String type) {
   final map = payload['reactions_verified'];
-  if (map is Map) {
-    final v = map[type];
-    if (v == true || v == 1 || v == '1' || v == 'true') return true;
-    if (v == false || v == 0 || v == '0' || v == 'false') return false;
-  }
-  final flat = payload['reaction_${type}_verified'];
-  return flat == true || flat == 1 || flat == '1' || flat == 'true';
+  if (map is! Map) return false;
+  final v = map[type];
+  return v == 1 || v == '1' || v == true || v == 'true';
 }
+
