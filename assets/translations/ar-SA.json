@@ -1300,5 +1300,8 @@
   "Google sign-in is not available in this build": "تسجيل الدخول بحساب Google غير متاح في هذا الإصدار.",
   "Google sign-in did not complete. Try again.": "لم يكتمل تسجيل الدخول بحساب Google. حاول مرة أخرى.",
   "The email on this Google account is not verified. Use another account.": "البريد الإلكتروني لهذا الحساب على Google غير موثّق. استخدم حسابًا آخر.",
-  "Google sign-in is turned off right now. Try again later.": "تسجيل الدخول بحساب Google متوقف حاليًا. حاول مرة أخرى لاحقًا."
+  "Google sign-in is turned off right now. Try again later.": "تسجيل الدخول بحساب Google متوقف حاليًا. حاول مرة أخرى لاحقًا.",
+  "The password or the phone number is incorrect. Check both and try again.": "كلمة المرور أو رقم الهاتف غير صحيح. تحقق من الاثنين ثم حاول مرة أخرى.",
+  "The password, or the email or username, is incorrect. Check both and try again.": "كلمة المرور أو البريد أو اسم المستخدم غير صحيح. تحقق منها ثم حاول مرة أخرى.",
+  "Could not sign you in. Check your connection and try again.": "تعذر تسجيل الدخول. تحقق من الاتصال ثم حاول مرة أخرى."
 }

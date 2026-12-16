@@ -54,6 +54,16 @@ class _SignInFormState extends ConsumerState<SignInForm> {
   // the site counts wrong passwords and locks the account after the fifth one; this only mirrors
   // that count to warn before it happens, and a successful sign-in clears it
   int wrongAttempts = 0;
+  /* The site answers a bad credential in English, and a snackbar is gone before it is read. This is
+     the same refusal in the app's own Arabic, kept on the screen until the next attempt. */
+  String? inlineError;
+
+  String get _wrongCredentialMessage {
+    if (byPhone) {
+      return tr('The password or the phone number is incorrect. Check both and try again.');
+    }
+    return tr('The password, or the email or username, is incorrect. Check both and try again.');
+  }
 
   @override
   void dispose() {
@@ -177,6 +187,28 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                 if (mounted) setState(() => lockout = null);
               },
             ),
+          // The refusal, in Arabic, where it stays until the next attempt
+          if (inlineError != null)
+            Container(
+              key: const Key('signin_inline_error'),
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.errorContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(children: [
+                Icon(Icons.error_outline,
+                    size: 18, color: Theme.of(context).colorScheme.onErrorContainer),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(inlineError!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onErrorContainer)),
+                ),
+              ]),
+            ),
           // Submit
           ElevatedButton(
             key: const Key('signin_submit'),
@@ -187,6 +219,7 @@ class _SignInFormState extends ConsumerState<SignInForm> {
               if (formKey.currentState!.validate()) {
                 setState(() {
                   isSubmitLoading = true;
+                  inlineError = null;
                 });
                 // connect to the server
                 final deviceInfo = await signInDeviceInfo();
@@ -248,19 +281,14 @@ class _SignInFormState extends ConsumerState<SignInForm> {
                     break;
                   case SignInKind.invalidCredentials:
                     // the site counts these; the fifth one starts the lockout, so warn before it
-                    setState(() => wrongAttempts += 1);
-                    ScaffoldMessenger.of(context)
-                      ..removeCurrentSnackBar()
-                      ..showSnackBar(
-                        snackBarError(outcome.message),
-                      );
+                    setState(() {
+                      wrongAttempts += 1;
+                      inlineError = _wrongCredentialMessage;
+                    });
                     break;
                   case SignInKind.other:
-                    ScaffoldMessenger.of(context)
-                      ..removeCurrentSnackBar()
-                      ..showSnackBar(
-                        snackBarError(outcome.message),
-                      );
+                    setState(() => inlineError = tr(
+                        'Could not sign you in. Check your connection and try again.'));
                     break;
                 }
               }
