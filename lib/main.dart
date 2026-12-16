@@ -149,7 +149,12 @@ class MyApp extends ConsumerWidget {
                 );
                 /* A push that lands while the app is open shows the app's own
                    banner, and tapping it opens what it is about. */
-                return PushBannerHost(
+                /* The app paints its own surface behind everything. iOS can expose part of the
+                   window to the app - an in-call layout, a resize - and anything the widgets do not
+                   cover then shows the platform's background instead of ours. */
+                return ColoredBox(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  child: PushBannerHost(
                   onTap: (message) {
                     final target = routeForPush(
                         launchUrl: message.launchUrl, data: message.data);
@@ -169,6 +174,7 @@ class MyApp extends ConsumerWidget {
                         ? IncomingCallWatcher(
                             selfUid: '${$user['user_id'] ?? ''}', child: shell)
                         : shell,
+                  ),
                   ),
                 );
               },
