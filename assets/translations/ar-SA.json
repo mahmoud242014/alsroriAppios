@@ -1298,5 +1298,7 @@
   "Could not reach the server. Check your connection and try again.": "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى.",
   "This Google account is already used by an account with a password. Sign in with your password.": "حساب Google هذا مستخدم بالفعل في حساب له كلمة مرور. سجّل الدخول بكلمة المرور.",
   "Google sign-in is not available in this build": "تسجيل الدخول بحساب Google غير متاح في هذا الإصدار.",
-  "Google sign-in did not complete. Try again.": "لم يكتمل تسجيل الدخول بحساب Google. حاول مرة أخرى."
+  "Google sign-in did not complete. Try again.": "لم يكتمل تسجيل الدخول بحساب Google. حاول مرة أخرى.",
+  "The email on this Google account is not verified. Use another account.": "البريد الإلكتروني لهذا الحساب على Google غير موثّق. استخدم حسابًا آخر.",
+  "Google sign-in is turned off right now. Try again later.": "تسجيل الدخول بحساب Google متوقف حاليًا. حاول مرة أخرى لاحقًا."
 }

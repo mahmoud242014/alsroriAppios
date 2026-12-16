@@ -47,6 +47,12 @@ enum GoogleSignInProblem {
   /// Google says this account already belongs to an account that has a password.
   linkedToPassword,
 
+  /// Google says the address on this account is not verified.
+  unverifiedEmail,
+
+  /// The site has Google sign-in switched off.
+  disabled,
+
   /// This build has no client ID, or the platform cannot show the flow.
   unavailable,
 
@@ -176,15 +182,24 @@ GoogleSignInOutcome sessionOutcomeFromResponse(Map<String, dynamic> response) {
     return GoogleSignInOutcome.session(data);
   }
 
+  /* The site answers a refusal with {status: error, message: <Arabic>}. Its own words are kept and
+     shown, because it knows more about the account than the app does; the status only decides
+     which shape of problem this is, so a screen can add a hint where a hint helps. */
   final said = (map['message'] ?? map['error'])?.toString();
   final lower = (said ?? '').toLowerCase();
-  /* the site says in words that this Google address already belongs to an account with a
-     password; 409 is the status a refusal of that shape would carry, so both are read */
   if (code == 409 ||
       lower.contains('password') ||
       lower.contains('كلمة المرور') ||
       lower.contains('كلمة مرور')) {
     return GoogleSignInOutcome.problem(GoogleSignInProblem.linkedToPassword, message: said);
   }
+  if (code == 403) {
+    return GoogleSignInOutcome.problem(GoogleSignInProblem.unverifiedEmail, message: said);
+  }
+  if (code == 503) {
+    return GoogleSignInOutcome.problem(GoogleSignInProblem.disabled, message: said);
+  }
+  /* 400 missing token and 401 bad token both mean the app's own hand-off failed rather than the
+     person doing anything wrong, so they fall through to the generic line with the site's words */
   return GoogleSignInOutcome.problem(GoogleSignInProblem.other, message: said);
 }

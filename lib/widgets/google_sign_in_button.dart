@@ -49,8 +49,14 @@ class _GoogleSignInButtonState extends ConsumerState<GoogleSignInButton> {
           'No Google account on this device. Add one in the phone settings and try again.'),
       GoogleSignInProblem.network =>
         tr('Could not reach the server. Check your connection and try again.'),
-      GoogleSignInProblem.linkedToPassword => tr(
-          'This Google account is already used by an account with a password. Sign in with your password.'),
+      /* the site's own Arabic line says more than a generic one here: it names the account */
+      GoogleSignInProblem.linkedToPassword =>
+        outcome.message ?? tr(
+            'This Google account is already used by an account with a password. Sign in with your password.'),
+      GoogleSignInProblem.unverifiedEmail =>
+        outcome.message ?? tr('The email on this Google account is not verified. Use another account.'),
+      GoogleSignInProblem.disabled =>
+        outcome.message ?? tr('Google sign-in is turned off right now. Try again later.'),
       GoogleSignInProblem.unavailable =>
         tr('Google sign-in is not available in this build'),
       GoogleSignInProblem.other || null =>

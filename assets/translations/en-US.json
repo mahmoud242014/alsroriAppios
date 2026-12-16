@@ -1172,5 +1172,7 @@
   "Could not reach the server. Check your connection and try again.": "Could not reach the server. Check your connection and try again.",
   "This Google account is already used by an account with a password. Sign in with your password.": "This Google account is already used by an account with a password. Sign in with your password.",
   "Google sign-in is not available in this build": "Google sign-in is not available in this build",
-  "Google sign-in did not complete. Try again.": "Google sign-in did not complete. Try again."
+  "Google sign-in did not complete. Try again.": "Google sign-in did not complete. Try again.",
+  "The email on this Google account is not verified. Use another account.": "The email on this Google account is not verified. Use another account.",
+  "Google sign-in is turned off right now. Try again later.": "Google sign-in is turned off right now. Try again later."
 }

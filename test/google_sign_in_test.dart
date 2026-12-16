@@ -39,6 +39,39 @@ void main() {
       expect(outcome.problem, GoogleSignInProblem.linkedToPassword);
     });
 
+    test('the 409 keeps the site\'s own Arabic line for the screen', () {
+      final outcome = sessionOutcomeFromResponse(_answer(409, {
+        'status': 'error',
+        'message': 'هذا البريد مرتبط بحساب له كلمة مرور. سجّل الدخول بكلمة المرور.',
+      }));
+      expect(outcome.problem, GoogleSignInProblem.linkedToPassword);
+      expect(outcome.message, contains('كلمة مرور'));
+    });
+
+    test('an unverified email is its own problem, with the site words kept', () {
+      final outcome = sessionOutcomeFromResponse(_answer(403, {
+        'status': 'error',
+        'message': 'البريد الإلكتروني غير موثّق',
+      }));
+      expect(outcome.problem, GoogleSignInProblem.unverifiedEmail);
+      expect(outcome.message, 'البريد الإلكتروني غير موثّق');
+    });
+
+    test('a switched-off Google door is its own problem', () {
+      final outcome = sessionOutcomeFromResponse(_answer(503, {
+        'status': 'error',
+        'message': 'تسجيل الدخول بجوجل متوقف',
+      }));
+      expect(outcome.problem, GoogleSignInProblem.disabled);
+    });
+
+    test('a missing or bad token is a generic failure, not a person\'s mistake', () {
+      expect(sessionOutcomeFromResponse(_answer(400, {'status': 'error'})).problem,
+          GoogleSignInProblem.other);
+      expect(sessionOutcomeFromResponse(_answer(401, {'status': 'error'})).problem,
+          GoogleSignInProblem.other);
+    });
+
     test('a 200 with no token is not treated as a signed-in session', () {
       final outcome = sessionOutcomeFromResponse(_answer(200, {
         'status': 'success',
