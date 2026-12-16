@@ -7,6 +7,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 // Import App Files
 import '../../../common/themes.dart';
 import '../../../utilities/functions.dart';
+import '../../../utilities/presence.dart';
 import '../../../utilities/timeago_locale/timeago_locale.dart';
 import '../../../widgets/profile_avatar.dart';
 
@@ -24,7 +25,7 @@ class CallItem extends StatelessWidget {
     return ListTile(
       leading: ProfileAvatar(
         imageUrl: call['caller_receiver']['user_picture'],
-        isOnline: (isTrue(call['caller_receiver']['user_is_online'])) ? true : false,
+        isOnline: isOnlineNow(call['caller_receiver']),
       ),
       title: Text(
         decodeHtmlEntities(call['caller_receiver']['user_fullname']),

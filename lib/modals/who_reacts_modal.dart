@@ -7,6 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 
 // Import App Files
 import '../utilities/functions.dart';
+import '../utilities/presence.dart';
 import '../widgets/profile_avatar.dart';
 
 class WhoReactsModal extends ConsumerStatefulWidget {
@@ -147,7 +148,7 @@ class _WhoReactsModalState extends ConsumerState<WhoReactsModal> {
                     return ListTile(
                       leading: ProfileAvatar(
                         imageUrl: usersReactions[index]['user_picture'],
-                        isOnline: isTrue(usersReactions[index]['user_is_online']),
+                        isOnline: isOnlineNow(usersReactions[index]),
                       ),
                       title: Text(decodeHtmlEntities(usersReactions[index]['user_fullname'])),
                       trailing: CachedNetworkImage(

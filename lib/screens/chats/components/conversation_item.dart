@@ -9,6 +9,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 // Import App Files
 import '../../../common/themes.dart';
 import '../../../utilities/functions.dart';
+import '../../../utilities/presence.dart';
 import '../../../utilities/timeago_locale/timeago_locale.dart';
 import '../../../routes/router.gr.dart';
 import '../../../widgets/profile_avatar.dart';
@@ -144,7 +145,7 @@ class ConversationItem extends StatelessWidget {
                 )
               : ProfileAvatar(
                   imageUrl: conversation['picture']!,
-                  isOnline: isTrue(conversation['user_is_online']),
+                  isOnline: isOnlineNow(conversation),
                 ),
           title: Row(
             children: [

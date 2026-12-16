@@ -18,6 +18,7 @@ import '../../common/themes.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/presence.dart';
 import 'reaction_action.dart';
 import 'chat_reaction_state.dart' show applyChatReaction;
 import '../../utilities/load_state.dart';
@@ -243,10 +244,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               }
             }
             /* check single user's chat status (online|offline) */
-            if (!isTrue(conversation['multiple_recipients']) &&
-                userIsOnline != null) {
-              if (conversation['user_is_online'] != userIsOnline) {
+            /* presence is decided from the last activity (utilities/presence.dart), so the
+               last seen has to move on every poll, not only when the online flag flips: the
+               server's flag sticks at 1, and a stale last seen would read as offline */
+            if (!isTrue(conversation['multiple_recipients'])) {
+              if (userIsOnline != null) {
                 conversation['user_is_online'] = userIsOnline;
+              }
+              if (userLastSeen != null) {
                 conversation['user_last_seen'] = userLastSeen;
               }
             }
@@ -563,7 +568,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                       children: [
                         ProfileAvatar(
                           imageUrl: widget.user!['user_picture']!,
-                          isOnline: isTrue(widget.user!['user_is_online']),
+                          isOnline: isOnlineNow(widget.user!),
                         ),
                         SizedBox(width: 10),
                         Column(
@@ -596,7 +601,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                               ],
                             ),
                             Text(
-                              (isTrue(widget.user!['user_is_online']))
+                              (isOnlineNow(widget.user!))
                                   ? context.tr("Online")
                                   : ('${widget.user!['user_last_seen'] ?? ''}'.isEmpty
                                       ? '' /* opened from a profile that has no last-seen: show nothing, not a made-up time */
@@ -622,8 +627,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                               )
                             : ProfileAvatar(
                                 imageUrl: conversation['picture']!,
-                                isOnline:
-                                    isTrue(conversation['user_is_online']),
+                                isOnline: isOnlineNow(conversation),
                               ),
                         SizedBox(width: 10),
                         Column(
@@ -657,7 +661,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                             ),
                             (!isTrue(conversation['multiple_recipients']))
                                 ? Text(
-                                    (isTrue(conversation['user_is_online']))
+                                    (isOnlineNow(conversation))
                                         ? context.tr("Online")
                                         : ('${conversation['user_last_seen'] ?? ''}'.isEmpty
                                             ? '' /* no last-seen from the server: show nothing */

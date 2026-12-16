@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 // Import App Files
 import '../../../utilities/functions.dart';
+import '../../../utilities/presence.dart';
 import '../../../widgets/profile_avatar.dart';
 import '../../../widgets/snackbar.dart';
 import '../../feed/profile_screen.dart' show connectSucceeded;
@@ -63,7 +64,7 @@ class _BlockedUserItemState extends State<BlockedUserItem> {
     return ListTile(
       leading: ProfileAvatar(
         imageUrl: widget.user['user_picture'],
-        isOnline: widget.user['user_is_online'] == '1',
+        isOnline: isOnlineNow(widget.user),
       ),
       title: Text(decodeHtmlEntities(widget.user['user_fullname'])),
       trailing: ElevatedButton(

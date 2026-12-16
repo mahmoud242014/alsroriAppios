@@ -6,6 +6,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import '../../../utilities/functions.dart';
+import '../../../utilities/presence.dart';
 import '../../../utilities/timeago_locale/timeago_locale.dart';
 import '../../../routes/router.gr.dart';
 import '../../../widgets/profile_avatar.dart';
@@ -44,6 +45,7 @@ class ContactItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final languageCode = Localizations.localeOf(context).languageCode;
     setLocaleMessagesForLocale(languageCode);
+    final online = isOnlineNow(user);
     return InkWell(
       onTap: () {
         if (onContactSelected != null) {
@@ -52,21 +54,23 @@ class ContactItem extends StatelessWidget {
           context.router.push(ConversationRoute(userId: user['user_id'], user: user));
         }
       },
-      child: (user['user_is_online'] == '1')
+      child: online
           ? ListTile(
               leading: ProfileAvatar(
                 imageUrl: user['user_picture'],
-                isOnline: (user['user_is_online'] == '1') ? true : false,
+                isOnline: online,
               ),
               title: _name(),
             )
           : ListTile(
               leading: ProfileAvatar(
                 imageUrl: user['user_picture'],
-                isOnline: (user['user_is_online'] == '1') ? true : false,
+                isOnline: online,
               ),
               title: _name(),
-              subtitle: Text(timeago.format(convertedTime(user['user_last_seen']), locale: languageCode)),
+              subtitle: (parseLastSeen(user['user_last_seen']) == null)
+                  ? const SizedBox.shrink()
+                  : Text(timeago.format(parseLastSeen(user['user_last_seen'])!, locale: languageCode)),
             ),
     );
   }
