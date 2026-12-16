@@ -38,6 +38,29 @@ import '../../widgets/voice_note.dart';
 
 /// A message is a repeat only when it has a valid id (non-empty, not "null") that is already in the
 /// list. Messages with a missing/empty id are never collapsed; same text with different ids stays.
+/// The drawn message with the highest id, which is what the poll advances from.
+///
+/// Never simply the last row: a reaction or a status write can reorder the list, and asking the
+/// site past an id the thread never showed would skip messages for good.
+Map<String, dynamic>? highestIdMessage(dynamic raw) {
+  if (raw is! List || raw.isEmpty) return null;
+  Map<String, dynamic>? best;
+  int bestId = -1;
+  for (final row in raw) {
+    if (row is! Map) continue;
+    final id = int.tryParse('${row['message_id'] ?? ''}'.trim());
+    if (id == null) {
+      best ??= Map<String, dynamic>.from(row);
+      continue;
+    }
+    if (id > bestId) {
+      bestId = id;
+      best = Map<String, dynamic>.from(row);
+    }
+  }
+  return best;
+}
+
 bool chatHasMessage(List messages, dynamic m) {
   if (m is! Map) return false;
   final raw = m['message_id'];
@@ -47,6 +70,11 @@ bool chatHasMessage(List messages, dynamic m) {
 }
 
 @RoutePage()
+
+/// How often an open thread asks the site for what changed. The site's chat poll runs at 0.7s
+/// against an endpoint that takes the highest message id and returns only what is newer, so the
+/// app asks on the same tick: new messages, typing and read state all land without a refresh.
+const Duration kChatPollEvery = Duration(milliseconds: 700);
 
 /// Test seam for the two reads this screen makes (conversation load and the guarded poll).
 typedef ChatScreenApi = Future<Map<String, dynamic>> Function(String endpoint,
@@ -322,12 +350,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// Newest message, or null when the conversation has none yet (a brand-new chat, or every
   /// message deleted). Reading `.last` directly on an empty list threw and took the screen down.
-  Map<String, dynamic>? get lastMessage {
-    final raw = conversation['messages'];
-    if (raw is! List || raw.isEmpty) return null;
-    final newest = raw.last;
-    return newest is Map ? Map<String, dynamic>.from(newest) : null;
-  }
+  Map<String, dynamic>? get lastMessage =>
+      highestIdMessage(conversation['messages']);
 
   // API Call: deleteMessage
   Future<void> deleteMessage(String messageId) async {
@@ -403,14 +427,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   // Heartbeat: initHeartbeat
   void initHeartbeat() {
-    final $system = ref.read(systemProvider);
-    final heartbeatSeconds = ($system['chat_heartbeat'] != null)
-        ? int.parse($system['chat_heartbeat'])
-        : 10;
-    heartbeatTimer =
-        Timer.periodic(Duration(seconds: heartbeatSeconds), (timer) {
-      chatHeartbeat();
-    });
+    heartbeatTimer?.cancel();
+    heartbeatTimer = Timer.periodic(kChatPollEvery, (_) => chatHeartbeat());
   }
 
   /// Tells the site this phone has the thread, for a thread opened without a fetch (a push, or a
@@ -494,7 +512,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) _refreshGate.request();
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refreshGate.request();
+      /* the poll is 0.7s: nothing should run it while the phone is in a pocket */
+      if (heartbeatTimer == null || !heartbeatTimer!.isActive) {
+        chatHeartbeat();
+        initHeartbeat();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      heartbeatTimer?.cancel();
+    }
   }
 
   @override
