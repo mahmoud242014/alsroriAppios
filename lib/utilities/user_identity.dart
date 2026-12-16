@@ -60,17 +60,16 @@ String? atHandleOf(Map? user) {
 
 /// The query for a profile lookup.
 ///
-/// The deployed server reads `username`; the staged one also reads `user_id`. Both are sent when
-/// the payload has them, so the same call works against either server and the id survives a handle
-/// change once the newer server is live.
+/// The site's own precedence is username first, so that is what the app sends and all it sends. A
+/// second parameter that the server may or may not read is not a fallback; it is a second way for
+/// the same request to be wrong.
 Map<String, String> profileLookup(Map? user) {
-  final out = <String, String>{};
   final name = _s(user?['user_name']);
-  if (name.isNotEmpty) out['username'] = name;
-  final id = _s(user?['user_id']);
-  if (id.isNotEmpty) out['user_id'] = id;
-  return out;
+  return name.isEmpty ? const {} : {'username': name};
 }
+
+/// Whether the handle request screens exist in this build. Off unless the build turns it on.
+const bool handlesEnabled = bool.fromEnvironment('ALSRORI_HANDLES', defaultValue: false);
 
 /// The member's handle state, as the site's user/handle read returns it.
 ///

@@ -25,9 +25,8 @@ void main() {
   });
 
   test('a profile lookup prefers the id', () {
-    expect(profileLookup({'user_id': '26', 'user_name': 'abxqzt'}),
-        {'username': 'abxqzt', 'user_id': '26'},
-        reason: 'the deployed server needs username; the staged one can use the id');
+    expect(profileLookup({'user_id': '26', 'user_name': 'abxqzt'}), {'username': 'abxqzt'},
+        reason: 'username is the server precedence; nothing else is sent');
     expect(profileLookup({'user_name': 'mahmoud'}), {'username': 'mahmoud'});
   });
 
