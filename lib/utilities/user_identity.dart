@@ -73,35 +73,54 @@ Map<String, String> profileLookup(Map? user) {
 }
 
 /// The member's handle state, as the site's user/handle read returns it.
+///
+/// The contract: verified, handle_approved, handle, display_name, and either no pending request or
+/// a pending object with `requested` and `time`. After a rejection the pending object is gone and a
+/// member may ask again; while a new request is under review an already approved handle stays
+/// visible, so the two are read separately and never overwrite each other.
 class HandleState {
   const HandleState({
-    required this.eligible,
-    this.current,
+    this.verified = false,
+    this.handleApproved = false,
+    this.handle,
     this.displayName = '',
     this.pendingHandle,
-    this.pendingStatus = '',
+    this.pendingTime,
   });
 
-  final bool eligible;
-  final String? current;
+  final bool verified;
+  final bool handleApproved;
+  final String? handle;
   final String displayName;
   final String? pendingHandle;
-  final String pendingStatus;
+  final String? pendingTime;
 
   bool get hasPending => pendingHandle != null && pendingHandle!.isNotEmpty;
 
+  /// What to draw as the member's public handle: the approved one, even while a new request is
+  /// under review, and never a pending one that has not been approved.
+  String? get visibleHandle => handleApproved ? handle : null;
+
+  /// A request can be made by a verified member with nothing under review. A rejection clears the
+  /// pending object server-side, which is what re-opens this.
+  bool get canRequest => verified && !hasPending;
+
   static HandleState parse(Map? data) {
-    if (data == null) return const HandleState(eligible: false);
-    final eligible = data['eligible'] == true || '${data['eligible']}' == '1';
-    final current = _s(data['user_handle'] ?? data['handle']);
-    final pending = _s(data['pending_handle'] ?? (data['pending'] is Map ? data['pending']['handle'] : ''));
-    final status = _s(data['pending_status'] ?? (data['pending'] is Map ? data['pending']['status'] : ''));
+    if (data == null) return const HandleState();
+    bool flag(dynamic v) => v == true || '${v ?? ''}'.trim() == '1' || '${v ?? ''}'.trim().toLowerCase() == 'true';
+    String text(dynamic v) => v == null ? '' : '$v'.trim();
+    final pending = data['pending'];
+    final pendingMap = pending is Map ? pending : const {};
+    final pendingHandle = text(pendingMap['requested'] ?? data['pending_handle']);
+    final pendingTime = text(pendingMap['time'] ?? data['pending_time']);
+    final handle = text(data['handle'] ?? data['user_handle']);
     return HandleState(
-      eligible: eligible,
-      current: current.isEmpty ? null : current,
-      displayName: _s(data['user_fullname']),
-      pendingHandle: pending.isEmpty ? null : pending,
-      pendingStatus: status,
+      verified: flag(data['verified']),
+      handleApproved: flag(data['handle_approved']),
+      handle: handle.isEmpty ? null : handle,
+      displayName: text(data['display_name'] ?? data['user_fullname']),
+      pendingHandle: pendingHandle.isEmpty ? null : pendingHandle,
+      pendingTime: pendingTime.isEmpty ? null : pendingTime,
     );
   }
 }
