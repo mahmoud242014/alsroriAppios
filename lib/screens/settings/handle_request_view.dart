@@ -87,8 +87,14 @@ class _HandleRequestViewState extends State<HandleRequestView> {
                 controller: _controller,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
-                  prefixText: '@',
-                  hintText: 'اسم_علني',
+                  /* the @ is part of the field, not a hint: it is always visible, and it is
+                     isolated so it keeps its place beside a right-to-left label */
+                  prefixIcon: const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 14, end: 4),
+                    child: Text('\u2066@\u2069', style: TextStyle(fontSize: 16)),
+                  ),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 32),
+                  hintText: 'mahmoud_ali',
                   border: const OutlineInputBorder(),
                   errorText: _localError ?? widget.error,
                 ),
