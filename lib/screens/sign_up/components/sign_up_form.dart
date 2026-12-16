@@ -39,6 +39,9 @@ class SignUpForm extends ConsumerStatefulWidget {
 }
 
 class _SignUpFormState extends ConsumerState<SignUpForm> {
+  /* The site's refusal, in Arabic, kept above the button until the next attempt. */
+  String? inlineError;
+
   final formKey = GlobalKey<FormState>();
   final invitationCodeController = TextEditingController();
   final firstNameController = TextEditingController();
@@ -535,6 +538,28 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                       )
                     : const SizedBox(height: 0),
                 // Submit
+                if (inlineError != null)
+                  Container(
+                    key: const Key('signup_inline_error'),
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(children: [
+                      Icon(Icons.error_outline,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.onErrorContainer),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(inlineError!,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.onErrorContainer)),
+                      ),
+                    ]),
+                  ),
                 ElevatedButton(
                   onPressed: () async {
                     if (isSubmitLoading) return;
@@ -606,11 +631,11 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                         if (context.mounted) goHome(ref, context: context);
                       } else {
                         final message = '${response['body']['message'] ?? ''}';
-                        ScaffoldMessenger.of(context)
-                          ..removeCurrentSnackBar()
-                          ..showSnackBar(
-                            snackBarError(message),
-                          );
+                        /* the same refusal the sign-in screen shows: Arabic, on the screen, until
+                           the next attempt, instead of a snackbar that is gone before it is read */
+                        setState(() => inlineError = message.trim().isEmpty
+                            ? tr('Could not create your account. Check your details and try again.')
+                            : message);
                         /* the site refused the name itself: offer the next one instead of
                            leaving the person to guess, and only when the name is ours */
                         if (!usernameTypedByPerson && usernameTakenMessage(message)) {

@@ -1177,5 +1177,6 @@
   "Google sign-in is turned off right now. Try again later.": "Google sign-in is turned off right now. Try again later.",
   "The password or the phone number is incorrect. Check both and try again.": "The password or the phone number is incorrect. Check both and try again.",
   "The password, or the email or username, is incorrect. Check both and try again.": "The password, or the email or username, is incorrect. Check both and try again.",
-  "Could not sign you in. Check your connection and try again.": "Could not sign you in. Check your connection and try again."
+  "Could not sign you in. Check your connection and try again.": "Could not sign you in. Check your connection and try again.",
+  "Could not create your account. Check your details and try again.": "Could not create your account. Check your details and try again."
 }
