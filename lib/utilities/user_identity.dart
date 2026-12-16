@@ -23,18 +23,22 @@ String displayNameOf(Map? user, {String fallback = ''}) {
       : _s(user['last_name']);
   final parts = [first, last].where((p) => p.isNotEmpty).join(' ');
   if (parts.isNotEmpty) return parts;
+  /* Never guess from the letters: a legacy account can look exactly like a generated one, and
+     hiding a real handle would be worse than showing an odd one. Only an explicit marker from the
+     server, or the absence of any name, sends us to the neutral fallback. */
+  if (identifierIsGenerated(user)) return fallback;
   final name = _s(user['user_name']);
-  return looksGenerated(name) ? fallback : (name.isEmpty ? fallback : name);
+  return name.isEmpty ? fallback : name;
 }
 
-/// A generated identifier is a run of lower-case letters and digits with nothing word-like in it.
-/// Kept deliberately narrow: an ordinary handle someone chose must still be shown.
-bool looksGenerated(String handle) {
-  if (handle.isEmpty) return false;
-  if (!RegExp(r'^[a-z0-9._]+$').hasMatch(handle)) return false;
-  if (RegExp(r'[._]').hasMatch(handle)) return false;
-  return RegExp(r'^[a-z]{6,}$').hasMatch(handle) ||
-      RegExp(r'^[a-z0-9]{8,}$').hasMatch(handle);
+/// True only when the payload says so. Any of these markers counts; nothing is inferred.
+bool identifierIsGenerated(Map? user) {
+  if (user == null) return false;
+  for (final key in const ['user_name_generated', 'is_generated_username', 'generated_username', 'username_generated']) {
+    final v = user[key];
+    if (v == true || '${v ?? ''}'.trim() == '1' || '${v ?? ''}'.trim().toLowerCase() == 'true') return true;
+  }
+  return false;
 }
 
 /// The approved public alias, or null when there is none. Never falls back to the identifier.
@@ -54,13 +58,18 @@ String? atHandleOf(Map? user) {
   return handle == null ? null : '@$handle';
 }
 
-/// The query value for a profile lookup: the id when the payload carries one, else the identifier.
-/// The site accepts both; the id survives a handle change.
+/// The query for a profile lookup.
+///
+/// The deployed server reads `username`; the staged one also reads `user_id`. Both are sent when
+/// the payload has them, so the same call works against either server and the id survives a handle
+/// change once the newer server is live.
 Map<String, String> profileLookup(Map? user) {
-  final id = _s(user?['user_id']);
-  if (id.isNotEmpty) return {'user_id': id};
+  final out = <String, String>{};
   final name = _s(user?['user_name']);
-  return name.isEmpty ? const {} : {'username': name};
+  if (name.isNotEmpty) out['username'] = name;
+  final id = _s(user?['user_id']);
+  if (id.isNotEmpty) out['user_id'] = id;
+  return out;
 }
 
 /// The member's handle state, as the site's user/handle read returns it.
