@@ -1,0 +1,190 @@
+import 'dart:io' show Platform;
+
+import 'package:google_sign_in/google_sign_in.dart';
+
+import 'functions.dart' show getDeviceInfo, sendAPIRequest;
+
+/// Sign in and sign up with Google: the app half.
+///
+/// The client ID is deliberately not in the source. It arrives as a build define, so pointing the
+/// app at a different OAuth client, or rotating one, is a line in the build command and never a
+/// code change:
+///
+///     flutter build appbundle --dart-define=GOOGLE_WEB_CLIENT_ID=<id>.apps.googleusercontent.com
+///
+/// On Android this is the *web* client ID, passed to the plugin as serverClientId, because the ID
+/// token the app sends to the site is issued to that client. With the define empty the button does
+/// not render at all, so no build can offer a Google path it cannot finish.
+const String kGoogleWebClientId =
+    String.fromEnvironment('GOOGLE_WEB_CLIENT_ID', defaultValue: '');
+
+/// Where the ID token is posted. One line to change when the site's route is settled.
+/// The site answers with the same session payload a password sign-in returns: data.user and
+/// data.token.
+const String kGoogleSignInPath = 'auth/google';
+
+/// iOS needs its own OAuth client, and its ID lives in Info.plist rather than in a define the
+/// build can inject, so the iOS side is off until that client is created and wired: the button
+/// simply does not render there, instead of opening a flow that would fail.
+const String kGoogleIosClientId =
+    String.fromEnvironment('GOOGLE_IOS_CLIENT_ID', defaultValue: '');
+
+/// True when this build carries the client ID its platform needs.
+bool get googleSignInReady =>
+    Platform.isIOS ? kGoogleIosClientId.isNotEmpty : kGoogleWebClientId.isNotEmpty;
+
+/// What went wrong, in the terms the screens have to explain.
+enum GoogleSignInProblem {
+  /// The person closed the Google sheet.
+  cancelled,
+
+  /// The phone has no Google account to sign in with.
+  noAccount,
+
+  /// The site could not be reached, or did not answer.
+  network,
+
+  /// Google says this account already belongs to an account that has a password.
+  linkedToPassword,
+
+  /// This build has no client ID, or the platform cannot show the flow.
+  unavailable,
+
+  /// Anything else, including a refusal from the site that it did not put in words.
+  other,
+}
+
+class GoogleSignInOutcome {
+  /// data.user and data.token, exactly what auth/signin returns on success.
+  final Map<String, dynamic>? session;
+  final GoogleSignInProblem? problem;
+
+  /// The site's own words when it refused in words; shown instead of a generic line.
+  final String? message;
+
+  const GoogleSignInOutcome.session(this.session)
+      : problem = null,
+        message = null;
+
+  const GoogleSignInOutcome.problem(this.problem, {this.message})
+      : session = null;
+
+  bool get ok => session != null;
+}
+
+/// Replaceable in tests: the POST to the site.
+Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body)
+    googleTokenExchange = (path, body) =>
+        sendAPIRequest(path, method: 'POST', body: body, isAuth: false);
+
+/// Replaceable in tests: the device details the site records with a session.
+Future<Map<String, dynamic>> Function() googleDeviceInfo = getDeviceInfo;
+
+/// Replaceable in tests: the native flow itself.
+Future<GoogleSignInAccount> Function()? googleAuthenticateOverride;
+
+Future<void>? _initialising;
+
+Future<void> _ensureInitialised() => _initialising ??=
+    GoogleSignIn.instance.initialize(
+      clientId: Platform.isIOS ? kGoogleIosClientId : null,
+      serverClientId: Platform.isIOS ? null : kGoogleWebClientId,
+    );
+
+GoogleSignInOutcome _fromException(GoogleSignInException e) {
+  final said = (e.description ?? '').toLowerCase();
+  switch (e.code) {
+    case GoogleSignInExceptionCode.canceled:
+    case GoogleSignInExceptionCode.interrupted:
+      return const GoogleSignInOutcome.problem(GoogleSignInProblem.cancelled);
+    case GoogleSignInExceptionCode.clientConfigurationError:
+    case GoogleSignInExceptionCode.providerConfigurationError:
+      /* Android reports "there is no Google account on this phone" through the provider, so the
+         description is the only thing that separates it from a misconfigured client */
+      if (said.contains('no credential') ||
+          said.contains('no account') ||
+          said.contains('nocredential')) {
+        return const GoogleSignInOutcome.problem(GoogleSignInProblem.noAccount);
+      }
+      return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
+    case GoogleSignInExceptionCode.uiUnavailable:
+      return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
+    case GoogleSignInExceptionCode.userMismatch:
+    case GoogleSignInExceptionCode.unknownError:
+      return const GoogleSignInOutcome.problem(GoogleSignInProblem.other);
+  }
+}
+
+/// The whole path: native Google sheet, ID token, the site, a session.
+///
+/// Nothing here decides what a screen shows; it says what happened and the caller says it in
+/// Arabic.
+Future<GoogleSignInOutcome> continueWithGoogle() async {
+  if (!googleSignInReady) {
+    return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
+  }
+  try {
+    await _ensureInitialised();
+  } on GoogleSignInException catch (e) {
+    return _fromException(e);
+  } catch (_) {
+    return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
+  }
+
+  GoogleSignInAccount account;
+  try {
+    account = await (googleAuthenticateOverride ?? GoogleSignIn.instance.authenticate)();
+  } on GoogleSignInException catch (e) {
+    return _fromException(e);
+  } on UnsupportedError {
+    return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
+  } catch (_) {
+    return const GoogleSignInOutcome.problem(GoogleSignInProblem.other);
+  }
+
+  final token = account.authentication.idToken;
+  if (token == null || token.isEmpty) {
+    return const GoogleSignInOutcome.problem(GoogleSignInProblem.other);
+  }
+
+  Map<String, dynamic> response;
+  try {
+    final device = await googleDeviceInfo();
+    response = await googleTokenExchange(kGoogleSignInPath, {
+      'id_token': token,
+      /* the same details auth/signin records, so a Google session is not a session without a
+         device behind it */
+      'device_name': '${device['name'] ?? ''}',
+      'device_type': Platform.isAndroid ? 'A' : 'I',
+      'device_os_version': '${device['systemVersion'] ?? ''}',
+    });
+  } catch (_) {
+    return const GoogleSignInOutcome.problem(GoogleSignInProblem.network);
+  }
+
+  return sessionOutcomeFromResponse(response);
+}
+
+/// Reads the site's answer to the ID token. Pure, so the shapes the site can answer with are
+/// tested without a phone, a Google account or a network.
+GoogleSignInOutcome sessionOutcomeFromResponse(Map<String, dynamic> response) {
+  final code = response['statusCode'];
+  final body = response['body'];
+  final map = body is Map ? Map<String, dynamic>.from(body) : const <String, dynamic>{};
+  final data = map['data'] is Map ? Map<String, dynamic>.from(map['data'] as Map) : null;
+  if (code == 200 && data != null && data['token'] != null && data['user'] is Map) {
+    return GoogleSignInOutcome.session(data);
+  }
+
+  final said = (map['message'] ?? map['error'])?.toString();
+  final lower = (said ?? '').toLowerCase();
+  /* the site says in words that this Google address already belongs to an account with a
+     password; 409 is the status a refusal of that shape would carry, so both are read */
+  if (code == 409 ||
+      lower.contains('password') ||
+      lower.contains('كلمة المرور') ||
+      lower.contains('كلمة مرور')) {
+    return GoogleSignInOutcome.problem(GoogleSignInProblem.linkedToPassword, message: said);
+  }
+  return GoogleSignInOutcome.problem(GoogleSignInProblem.other, message: said);
+}

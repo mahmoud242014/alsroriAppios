@@ -14,7 +14,9 @@ import '../../widgets/language_selection_dialog.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/auth_field.dart';
 import '../../widgets/brand_logo.dart';
+import '../../widgets/google_sign_in_button.dart';
 import '../../widgets/social_login_button.dart';
+import '../../utilities/google_auth.dart' show googleSignInReady;
 import 'components/sign_in_form.dart';
 
 @RoutePage()
@@ -102,7 +104,14 @@ class _Body extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            (socialLoginEnabled && isTrue($system['social_login_enabled']))
+            (socialLoginEnabled &&
+                    isTrue($system['social_login_enabled']) &&
+                    (isTrue($system['facebook_login_enabled']) ||
+                        (isTrue($system['google_login_enabled']) && googleSignInReady) ||
+                        isTrue($system['twitter_login_enabled']) ||
+                        isTrue($system['linkedin_login_enabled']) ||
+                        isTrue($system['vk_login_enabled']) ||
+                        isTrue($system['wordpress_login_enabled'])))
                 ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -123,15 +132,12 @@ class _Body extends ConsumerWidget {
                                   ],
                                 )
                               : const SizedBox(height: 0),
-                          // Google login
-                          (isTrue($system['google_login_enabled']))
+                          /* Google login: the native flow itself, shown only when the site
+                             enables it and this build carries a client ID */
+                          (isTrue($system['google_login_enabled']) && googleSignInReady)
                               ? Column(
                                   children: [
-                                    SocialLoginButton(
-                                      text: tr('Sign in with Google'),
-                                      image: 'assets/images/icons/social/google.svg',
-                                      onTap: () {},
-                                    ),
+                                    const GoogleSignInButton(),
                                     SizedBox(height: 15),
                                   ],
                                 )

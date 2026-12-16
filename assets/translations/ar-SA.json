@@ -1290,5 +1290,13 @@
   "React:sad": "حزين",
   "React:angry": "غاضب",
   "React:yay": "يااه",
-  "Activity": "النشاط"
+  "Activity": "النشاط",
+  "Continue with Google": "المتابعة بحساب Google",
+  "Signing in with Google…": "جارٍ تسجيل الدخول بحساب Google…",
+  "Google sign-in was cancelled": "تم إلغاء تسجيل الدخول بحساب Google.",
+  "No Google account on this device. Add one in the phone settings and try again.": "لا يوجد حساب Google على هذا الجهاز. أضف حسابًا من إعدادات الهاتف ثم حاول مرة أخرى.",
+  "Could not reach the server. Check your connection and try again.": "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى.",
+  "This Google account is already used by an account with a password. Sign in with your password.": "حساب Google هذا مستخدم بالفعل في حساب له كلمة مرور. سجّل الدخول بكلمة المرور.",
+  "Google sign-in is not available in this build": "تسجيل الدخول بحساب Google غير متاح في هذا الإصدار.",
+  "Google sign-in did not complete. Try again.": "لم يكتمل تسجيل الدخول بحساب Google. حاول مرة أخرى."
 }

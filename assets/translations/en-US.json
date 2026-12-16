@@ -1164,5 +1164,13 @@
   "React:sad": "Sad",
   "React:angry": "Angry",
   "React:yay": "Yay",
-  "Activity": "Activity"
+  "Activity": "Activity",
+  "Continue with Google": "Continue with Google",
+  "Signing in with Google…": "Signing in with Google…",
+  "Google sign-in was cancelled": "Google sign-in was cancelled",
+  "No Google account on this device. Add one in the phone settings and try again.": "No Google account on this device. Add one in the phone settings and try again.",
+  "Could not reach the server. Check your connection and try again.": "Could not reach the server. Check your connection and try again.",
+  "This Google account is already used by an account with a password. Sign in with your password.": "This Google account is already used by an account with a password. Sign in with your password.",
+  "Google sign-in is not available in this build": "Google sign-in is not available in this build",
+  "Google sign-in did not complete. Try again.": "Google sign-in did not complete. Try again."
 }
