@@ -148,9 +148,35 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
                 );
               }
               if (feed.posts.isEmpty && feed.error != null) {
+                /* the route's own text is never shown: it can be a server error page, and a
+                   person should read a sentence in their language with a way forward */
                 return Padding(
+                  key: const Key('feed_error'),
                   padding: const EdgeInsets.all(32),
-                  child: Center(child: Text(feed.error.toString())),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          context.tr("There is something that went wrong!"),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          context.tr("Check your connection and try again"),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          key: const Key('feed_retry'),
+                          onPressed: () =>
+                              ref.read(feedProvider.notifier).refresh(),
+                          child: Text(context.tr("Retry")),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               }
               /* first load: show a spinner instead of a blank page under the composer */
