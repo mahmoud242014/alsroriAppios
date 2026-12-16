@@ -10,8 +10,8 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 // Import App Files
 import '../../common/themes.dart';
 import '../../providers/chats_provider.dart';
-import '../../providers/system_provider.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/chat_live.dart';
 import 'components/conversation_item.dart';
 import 'components/new_message_modal.dart';
 
@@ -25,7 +25,8 @@ class ChatsScreen extends ConsumerStatefulWidget {
   ConsumerState<ChatsScreen> createState() => _ChatsScreenState();
 }
 
-class _ChatsScreenState extends ConsumerState<ChatsScreen> {
+class _ChatsScreenState extends ConsumerState<ChatsScreen>
+    with WidgetsBindingObserver {
   final scrollController = ScrollController();
   final refreshKey = GlobalKey<RefreshIndicatorState>();
   Timer? heartbeatTimer;
@@ -35,6 +36,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   bool initialLoadDone = false;
   bool hasMore = true;
   bool isUpdating = false;
+  bool _tickBusy = false;
+  late final ChatLive _live = chatLive;
 
   // API Call: getConversations
   Future<void> getConversations({bool replace = false}) async {
@@ -139,17 +142,49 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     });
   }
 
-  // Heartbeat: initHeartbeat
+  /// The list's tick. Cheap rather than fast: it sends the newest message id and the unread count
+  /// the list is already holding for every conversation, and merges back only the rows that moved,
+  /// so a quiet second redraws nothing and a busy one redraws a row or two.
+  static const Duration kChatListEvery = Duration(seconds: 1);
+
   void initHeartbeat() {
-    final $system = ref.read(systemProvider);
-    final heartbeatSeconds = ($system['chat_heartbeat'] != null) ? int.parse($system['chat_heartbeat']) : 5;
-    heartbeatTimer = Timer.periodic(Duration(seconds: heartbeatSeconds), (timer) {
-      if (mounted) {
-        refreshConversations();
-      } else {
-        timer.cancel();
+    heartbeatTimer?.cancel();
+    heartbeatTimer = Timer.periodic(kChatListEvery, (_) => pollList());
+  }
+
+  Future<void> pollList() async {
+    if (_tickBusy || !mounted || conversations.isEmpty) return;
+    _tickBusy = true;
+    try {
+      final newest = <String, String?>{};
+      final unread = <String, int>{};
+      for (final row in conversations) {
+        if (row is! Map) continue;
+        final id = '${row['conversation_id'] ?? ''}'.trim();
+        if (id.isEmpty) continue;
+        newest[id] = conversationMessageId(row);
+        unread[id] = conversationUnread(row);
       }
-    });
+      final rows = await _live.list(newestIds: newest, unread: unread);
+      if (!mounted || rows.isEmpty) return;
+      if (mergeConversations(conversations, rows) > 0) setState(() {});
+    } catch (_) {
+      /* a tick the site did not answer is not something to show the person; the next one asks
+         again */
+    } finally {
+      _tickBusy = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      pollList();
+      initHeartbeat();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      heartbeatTimer?.cancel();
+    }
   }
 
   // Scroll Listener
@@ -164,6 +199,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     getConversations();
     initHeartbeat();
     scrollController.addListener(onScroll);
@@ -171,6 +207,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
     scrollController.removeListener(onScroll);
     scrollController.dispose();

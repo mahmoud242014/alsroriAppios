@@ -18,6 +18,7 @@ import '../../common/themes.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/chat_live.dart';
 import '../../utilities/presence.dart';
 import 'reaction_action.dart';
 import 'chat_reaction_state.dart' show applyChatReaction;
@@ -247,22 +248,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     try {
       final newest = lastMessage;
       if (newest == null) return;
-      final response = await chatScreenApi(
-        'chat/messages',
-        queryParameters: {
-          'conversation_id': conversation['conversation_id'],
-          'last_message_id': newest['message_id'],
-        },
+      /* through the live seam, so the realtime client can replace the poll without this screen
+         knowing */
+      final live = PollingChatLive(
+          api: (endpoint, {queryParameters}) =>
+              chatScreenApi(endpoint, queryParameters: queryParameters));
+      final data = await live.thread(
+        conversationId: '${conversation['conversation_id']}',
+        lastMessageId: '${newest['message_id']}',
       );
-      if (response['statusCode'] == 200) {
-        if (response['body']['data'] is Map &&
-            response['body']['data'].isNotEmpty) {
-          final newMessages = response['body']['data']['messages'] ?? [];
-          final typingNameList =
-              response['body']['data']['typing_name_list'] ?? '';
-          final seenNameList = response['body']['data']['seen_name_list'] ?? '';
-          final userIsOnline = response['body']['data']['user_is_online'];
-          final userLastSeen = response['body']['data']['user_last_seen'];
+      {
+        if (data.isNotEmpty) {
+          final newMessages = data['messages'] ?? [];
+          final typingNameList = data['typing_name_list'] ?? '';
+          final seenNameList = data['seen_name_list'] ?? '';
+          final userIsOnline = data['user_is_online'];
+          final userLastSeen = data['user_last_seen'];
           setState(() {
             /* check for a new messages for this conversation */
             if (newMessages.isNotEmpty) {
@@ -303,14 +304,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             updateSeenStatus();
           });
         }
-      } else {
-        ScaffoldMessenger.of(context)
-          ..removeCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(tr("There is something that went wrong!")),
-            ),
-          );
       }
     } catch (e) {
       ScaffoldMessenger.of(context)

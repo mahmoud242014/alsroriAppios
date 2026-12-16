@@ -7,9 +7,10 @@
 /// last seen, in Arabic, and nothing at all when the server sent no last seen.
 library;
 
-/// How long after its last activity an account still counts as online. The live studio's own
-/// sweep treats a stream as dead once `last_seen` is over 300 seconds old, so the same window is
-/// used for presence; it is a single constant so it can move in one place.
+/// How long after its last activity an account still counts as online.
+///
+/// Settled with the site at 300 seconds, the same window the live studio's sweep uses, so the app
+/// and the site agree to the second. This is fixed, not a guess: change it only if the site does.
 const Duration onlineWindow = Duration(seconds: 300);
 
 /// Clock skew allowed between the device and the server, so a last seen a few seconds in the
