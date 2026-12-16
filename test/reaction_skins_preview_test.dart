@@ -77,27 +77,14 @@ void main() {
   });
 
   testWidgets('count rows', (t) async {
-    final splitPost = <String, dynamic>{
-      'reactions_split': {
-        'like': {'verified': 3, 'ordinary': 12},
-        'love': {'verified': 2, 'ordinary': 0},
-      },
+    final flagged = <String, dynamic>{
+      'reactions_verified': {'like': 1, 'love': 1},
     };
-    final plainPost = <String, dynamic>{};
+    final plain = <String, dynamic>{};
     Widget row(Map post, String label) => Row(children: [
-          ReactionCountBadges(
-            payload: post,
-            type: 'like',
-            size: 20,
-            countStyle: const TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          reactionFace('like', 20, verified: anyVerifiedReaction(post, 'like')),
           const SizedBox(width: 8),
-          ReactionCountBadges(
-            payload: post,
-            type: 'love',
-            size: 20,
-            countStyle: const TextStyle(fontSize: 12, color: Colors.grey),
-          ),
+          reactionFace('love', 20, verified: anyVerifiedReaction(post, 'love')),
           const SizedBox(width: 8),
           Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
         ]);
@@ -110,9 +97,9 @@ void main() {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            row(splitPost, 'like 3 verified + 12 ordinary, love 2 verified'),
+            row(flagged, 'a verified member used like and love'),
             const SizedBox(height: 18),
-            row(plainPost, 'no breakdown in the payload: one face each'),
+            row(plain, 'no verified member: classic faces'),
           ],
         ),
       ),

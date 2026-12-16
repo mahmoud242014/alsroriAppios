@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 import '../providers/feed_provider.dart';
+import '../providers/user_provider.dart';
 import '../providers/system_provider.dart';
 import '../screens/feed/profile_screen.dart';
 import '../modals/report_modal.dart';
@@ -22,8 +23,8 @@ import '../screens/feed/review_sheet.dart';
 import 'post_engagement.dart';
 import 'reaction_strip.dart'
     show
-        ReactionCountBadges,
         ReactionStripController,
+        anyVerifiedReaction,
         reactionFace,
         reactionLabel;
 import 'tab_navigator.dart' show mediaRoute;
@@ -144,6 +145,12 @@ class _PostCardState extends ConsumerState<PostCard> {
   /* optimistic reaction state, re-synced whenever the server post changes */
   bool _reacted = false;
   String? _reaction;
+
+  /// The viewer's own verification, which decides the skin on their own reaction state: the skin
+  /// belongs to the member who reacted, and on your own reaction that member is you.
+  bool get _iAmVerified =>
+      isTrue(ref.read(userProvider)['user_verified']);
+
   int _count = 0;
   bool _reactBusy = false;
   bool _burst = false;
@@ -487,6 +494,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     opacity: _burst ? 1 : 0,
                     duration: const Duration(milliseconds: 220),
                     child: reactionFace(_reaction ?? 'like', 96,
+                        verified: _iAmVerified,
                         key: const Key('post_double_tap_burst')),
                   ),
                 ),
@@ -555,18 +563,17 @@ class _PostCardState extends ConsumerState<PostCard> {
                         padding: const EdgeInsetsDirectional.only(end: 2),
                         child: KeyedSubtree(
                           key: Key('post_reaction_badge_$r'),
-                          child: ReactionCountBadges(
-                            payload: post,
-                            type: r,
-                            size: 18,
-                            countStyle: const TextStyle(
-                                fontSize: 11, color: Colors.grey),
-                            fallback: Container(
-                                decoration: BoxDecoration(
-                                    color: _reactionVisuals(r).$3,
-                                    shape: BoxShape.circle),
-                                child: Icon(_reactionVisuals(r).$1,
-                                    size: 10, color: Colors.white)),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: reactionFace(r, 18,
+                                verified: anyVerifiedReaction(post, r),
+                                fallback: Container(
+                                    decoration: BoxDecoration(
+                                        color: _reactionVisuals(r).$3,
+                                        shape: BoxShape.circle),
+                                    child: Icon(_reactionVisuals(r).$1,
+                                        size: 10, color: Colors.white))),
                           ),
                         ),
                       ),
@@ -615,6 +622,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     onPressed: () => _react(reaction ?? 'like'),
                     icon: reacted
                         ? reactionFace(reaction ?? 'like', 22,
+                            verified: _iAmVerified,
                             fallback: Icon(visuals.$1, size: 20),
                             play: reaction == 'like')
                         : Icon(visuals.$1, size: 20),
@@ -978,15 +986,10 @@ class _PostCardState extends ConsumerState<PostCard> {
                   for (final r in postReactionTypes(post, _reaction))
                     Padding(
                         padding: const EdgeInsetsDirectional.only(end: 2),
-                        child: ReactionCountBadges(
-                          payload: post,
-                          type: r,
-                          size: 18,
-                          countStyle: const TextStyle(
-                              color: Colors.white70, fontSize: 11),
-                          fallback: Icon(_reactionVisuals(r).$1,
-                              size: 16, color: _reactionVisuals(r).$3),
-                        )),
+                        child: reactionFace(r, 18,
+                            verified: anyVerifiedReaction(post, r),
+                            fallback: Icon(_reactionVisuals(r).$1,
+                                size: 16, color: _reactionVisuals(r).$3))),
                   const SizedBox(width: 4),
                   Text('$_count',
                       style:
@@ -1014,6 +1017,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     color: _reacted ? visuals.$3 : Colors.white,
                     lead: _reacted
                         ? reactionFace(_reaction ?? 'like', 24,
+                            verified: _iAmVerified,
                             fallback: Icon(visuals.$1, size: 22))
                         : null),
               );

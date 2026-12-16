@@ -242,106 +242,22 @@ String reactionLabel(String? type) {
 }
 
 
-/// The verified and ordinary counts behind one reaction type, when the payload carries them.
+/// Whether any verified member used this reaction type on this payload.
 ///
-/// The site sends the breakdown with the counts it already sends, so a count row can draw the two
-/// skins side by side and still add up to the same total. Two shapes are accepted, because the site
-/// is still settling which one it emits: a nested map
-///   "reactions_split": {"like": {"verified": 6, "ordinary": 18}}
-/// and flat keys
-///   "reaction_like_verified_count": 6, "reaction_like_ordinary_count": 18
-/// With neither, this returns null and the row draws the single face it draws today, which is what
-/// keeps an old app safe against a new server and a new app safe against an old one.
-({int verified, int ordinary})? reactionSplitOf(Map payload, String type) {
-  final split = payload['reactions_split'];
-  if (split is Map) {
-    final entry = split[type];
-    if (entry is Map) {
-      int pick(List<String> names) {
-        for (final n in names) {
-          final v = entry[n];
-          final parsed = v is num ? v.toInt() : int.tryParse('${v ?? ''}');
-          if (parsed != null) return parsed;
-        }
-        return 0;
-      }
-
-      final verified = pick(['verified', 'v']);
-      final ordinary = pick(['ordinary', 'normal', 'classic', 'unverified', 'o']);
-      if (verified + ordinary > 0) {
-        return (verified: verified, ordinary: ordinary);
-      }
-    }
+/// The count row draws one face per type, and that face is the premium skin when at least one
+/// verified member used the type and the classic skin when none did. The site sends that as one
+/// flag per type; two shapes are read, because the site is still settling which it emits:
+///   "reactions_verified": {"like": 1, "love": 0}
+///   "reaction_like_verified": 1
+/// Absent means false, so an old server never breaks a new build and a type nobody verified
+/// touched looks exactly as it does today.
+bool anyVerifiedReaction(Map payload, String type) {
+  final map = payload['reactions_verified'];
+  if (map is Map) {
+    final v = map[type];
+    if (v == true || v == 1 || v == '1' || v == 'true') return true;
+    if (v == false || v == 0 || v == '0' || v == 'false') return false;
   }
-  int? flat(String suffix) {
-    final v = payload['reaction_${type}_$suffix'];
-    return v is num ? v.toInt() : int.tryParse('${v ?? ''}');
-  }
-
-  final v = flat('verified_count');
-  final o = flat('ordinary_count');
-  if (v != null || o != null) {
-    return (verified: v ?? 0, ordinary: o ?? 0);
-  }
-  return null;
-}
-
-
-/// The faces and numbers a count row draws for one reaction type.
-///
-/// With a split in the payload, a type used by both kinds of member shows two: the verified skin
-/// with the verified count, the classic skin with the ordinary count, in that order. With one kind
-/// only, it shows that one skin alone. With no split at all it shows the single face the app has
-/// always drawn, so a server that does not send the breakdown changes nothing.
-class ReactionCountBadges extends StatelessWidget {
-  const ReactionCountBadges({
-    super.key,
-    required this.payload,
-    required this.type,
-    required this.size,
-    this.fallback,
-    this.showCounts = true,
-    this.countStyle,
-    this.gap = 2,
-  });
-
-  final Map payload;
-  final String type;
-  final double size;
-  final Widget? fallback;
-  final bool showCounts;
-  final TextStyle? countStyle;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) {
-    final split = reactionSplitOf(payload, type);
-    final parts = <({bool verified, int? count})>[];
-    if (split != null && split.verified > 0 && split.ordinary > 0) {
-      parts
-        ..add((verified: true, count: split.verified))
-        ..add((verified: false, count: split.ordinary));
-    } else if (split != null) {
-      parts.add((verified: split.verified > 0, count: null));
-    } else {
-      parts.add((verified: false, count: null));
-    }
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (final p in parts) ...[
-        Padding(
-          padding: EdgeInsetsDirectional.only(end: gap),
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: reactionFace(type, size, verified: p.verified, fallback: fallback),
-          ),
-        ),
-        if (showCounts && p.count != null)
-          Padding(
-            padding: EdgeInsetsDirectional.only(end: gap + 2),
-            child: Text('${p.count}', style: countStyle),
-          ),
-      ],
-    ]);
-  }
+  final flat = payload['reaction_${type}_verified'];
+  return flat == true || flat == 1 || flat == '1' || flat == 'true';
 }
