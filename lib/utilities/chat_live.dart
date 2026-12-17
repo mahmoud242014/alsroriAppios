@@ -12,10 +12,21 @@ import 'functions.dart';
 typedef ChatLiveApi = Future<Map<String, dynamic>> Function(String endpoint,
     {Map<String, dynamic>? queryParameters});
 
+/// What one thread asks for, with the status so a caller can back off when the site says slow
+/// down rather than keep asking every 0.7s.
+class ThreadResult {
+  const ThreadResult({this.data = const {}, this.status = 0});
+  final Map<String, dynamic> data;
+  final int status;
+
+  bool get throttled => status == 429;
+  bool get ok => status == 200;
+}
+
 /// What one thread asks for: everything newer than the highest id it has drawn.
 abstract class ChatLive {
   /// New messages, the typing names and the seen names, from [lastMessageId] on.
-  Future<Map<String, dynamic>> thread({
+  Future<ThreadResult> thread({
     required String conversationId,
     String? lastMessageId,
   });
@@ -31,6 +42,24 @@ abstract class ChatLive {
   });
 }
 
+/// How long to wait before the next tick.
+///
+/// A throttle doubles the wait, up to a ceiling, so a 429 cannot turn into a hammering loop; a
+/// clean answer drops straight back to the base tick. Pure, so it can be tested without timers.
+Duration nextPollDelay({
+  required Duration current,
+  required Duration base,
+  required int status,
+  Duration ceiling = const Duration(seconds: 30),
+}) {
+  if (status == 429 || status == 503) {
+    final doubled = current.inMilliseconds * 2;
+    return doubled >= ceiling.inMilliseconds ? ceiling : Duration(milliseconds: doubled);
+  }
+  if (status == 200) return base;
+  return current;
+}
+
 /// The polling implementation, on the site's own endpoints.
 class PollingChatLive implements ChatLive {
   PollingChatLive({ChatLiveApi? api}) : _api = api;
@@ -38,7 +67,7 @@ class PollingChatLive implements ChatLive {
   final ChatLiveApi? _api;
 
   @override
-  Future<Map<String, dynamic>> thread({
+  Future<ThreadResult> thread({
     required String conversationId,
     String? lastMessageId,
   }) async {
@@ -53,7 +82,10 @@ class PollingChatLive implements ChatLive {
             if (lastMessageId != null) 'last_message_id': lastMessageId,
           });
     final data = response['body'] is Map ? response['body']['data'] : null;
-    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+    return ThreadResult(
+      data: data is Map ? Map<String, dynamic>.from(data) : const {},
+      status: response['statusCode'] is int ? response['statusCode'] as int : 0,
+    );
   }
 
   @override

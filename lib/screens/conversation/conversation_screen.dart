@@ -110,6 +110,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ChatRefreshGate(action: () => chatHeartbeat(), clock: chatRefreshClock);
   final scrollController = ScrollController();
   Timer? heartbeatTimer;
+  Duration _pollDelay = kChatPollEvery;
   Timer? receiptsTimer;
   bool receiptsBusy = false;
   Map<String, dynamic> conversation = {};
@@ -253,10 +254,18 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       final live = PollingChatLive(
           api: (endpoint, {queryParameters}) =>
               chatScreenApi(endpoint, queryParameters: queryParameters));
-      final data = await live.thread(
+      final result = await live.thread(
         conversationId: '${conversation['conversation_id']}',
         lastMessageId: '${newest['message_id']}',
       );
+      /* a throttle stretches the wait instead of hammering the site; a clean answer resets it */
+      if (result.throttled) {
+        _pollDelay = nextPollDelay(
+            current: _pollDelay, base: kChatPollEvery, status: result.status);
+      } else if (result.ok) {
+        _pollDelay = kChatPollEvery;
+      }
+      final data = result.data;
       {
         if (data.isNotEmpty) {
           final newMessages = data['messages'] ?? [];
@@ -421,7 +430,18 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   // Heartbeat: initHeartbeat
   void initHeartbeat() {
     heartbeatTimer?.cancel();
-    heartbeatTimer = Timer.periodic(kChatPollEvery, (_) => chatHeartbeat());
+    _schedulePoll();
+  }
+
+  /// One tick at a time, so a slow answer can never overlap the next tick, and the wait follows
+  /// the site's own answer through [_pollDelay].
+  void _schedulePoll() {
+    heartbeatTimer?.cancel();
+    heartbeatTimer = Timer(_pollDelay, () async {
+      if (!mounted) return;
+      await chatHeartbeat();
+      if (mounted) _schedulePoll();
+    });
   }
 
   /// Tells the site this phone has the thread, for a thread opened without a fetch (a push, or a

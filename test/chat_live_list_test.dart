@@ -76,10 +76,35 @@ void main() {
         }
       };
     });
-    final data = await live.thread(conversationId: '7', lastMessageId: '41');
+    final result = await live.thread(conversationId: '7', lastMessageId: '41');
+    final data = result.data;
     expect(sent!['endpoint'], 'chat/messages');
     expect(sent!['conversation_id'], '7');
     expect(sent!['last_message_id'], '41');
     expect(data['messages'], isEmpty);
+    expect(result.ok, isTrue);
+  });
+
+  test('a throttle doubles the wait and a clean answer resets it', () {
+    const base = Duration(milliseconds: 700);
+    var d = nextPollDelay(current: base, base: base, status: 429);
+    expect(d, const Duration(milliseconds: 1400));
+    d = nextPollDelay(current: d, base: base, status: 429);
+    expect(d, const Duration(milliseconds: 2800));
+    d = nextPollDelay(current: d, base: base, status: 200);
+    expect(d, base, reason: 'one clean answer puts the poll back on its tick');
+  });
+
+  test('the wait is capped so a throttled client cannot drift forever', () {
+    var d = const Duration(milliseconds: 700);
+    for (var i = 0; i < 20; i++) {
+      d = nextPollDelay(current: d, base: const Duration(milliseconds: 700), status: 429);
+    }
+    expect(d, const Duration(seconds: 30));
+  });
+
+  test('other failures leave the wait where it is', () {
+    const base = Duration(milliseconds: 700);
+    expect(nextPollDelay(current: base, base: base, status: 500), base);
   });
 }
