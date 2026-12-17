@@ -55,14 +55,15 @@ void main() {
         'body': {'data': [row('1', '12')]}
       };
     });
-    final rows = await live.list(
+    final result = await live.list(
       newestIds: {'1': '11', '2': null},
       unread: {'1': 0, '2': 4},
     );
     expect(sent!['endpoint'], 'chat/conversations');
     expect(jsonDecode(sent!['last_ids'] as String)['1'], '11');
     expect(jsonDecode(sent!['unread'] as String)['2'], 4);
-    expect(rows.length, 1);
+    expect(result.rows.length, 1);
+    expect(result.ok, isTrue);
   });
 
   test('the thread ask sends the highest drawn id', () async {

@@ -12,6 +12,15 @@ import 'functions.dart';
 typedef ChatLiveApi = Future<Map<String, dynamic>> Function(String endpoint,
     {Map<String, dynamic>? queryParameters});
 
+/// What the list tick got back, with the status so the caller can back off.
+class ListResult {
+  const ListResult({this.rows = const [], this.status = 0});
+  final List rows;
+  final int status;
+  bool get throttled => status == 429 || status == 503;
+  bool get ok => status == 200;
+}
+
 /// What one thread asks for, with the status so a caller can back off when the site says slow
 /// down rather than keep asking every 0.7s.
 class ThreadResult {
@@ -36,7 +45,7 @@ abstract class ChatLive {
   /// [newestIds] is the highest message id the list is holding per conversation, and [unread] the
   /// unread count it is showing; a row whose message id and count both match comes back untouched
   /// or not at all, so the list redraws a row or two instead of the whole list.
-  Future<List> list({
+  Future<ListResult> list({
     required Map<String, String?> newestIds,
     required Map<String, int> unread,
   });
@@ -89,7 +98,7 @@ class PollingChatLive implements ChatLive {
   }
 
   @override
-  Future<List> list({
+  Future<ListResult> list({
     required Map<String, String?> newestIds,
     required Map<String, int> unread,
   }) async {
@@ -105,7 +114,10 @@ class PollingChatLive implements ChatLive {
         ? await api('chat/conversations', queryParameters: query)
         : await _defaultApi('chat/conversations', queryParameters: query);
     final data = response['body'] is Map ? response['body']['data'] : null;
-    return data is List ? data : const [];
+    return ListResult(
+      rows: data is List ? data : const [],
+      status: response['statusCode'] is int ? response['statusCode'] as int : 0,
+    );
   }
 
   static Future<Map<String, dynamic>> _defaultApi(String endpoint,

@@ -37,6 +37,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   bool hasMore = true;
   bool isUpdating = false;
   bool _tickBusy = false;
+  Duration _tickDelay = kChatListEvery;
   late final ChatLive _live = chatLive;
 
   // API Call: getConversations
@@ -148,12 +149,33 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   static const Duration kChatListEvery = Duration(seconds: 1);
 
   void initHeartbeat() {
+    _scheduleTick();
+  }
+
+  /// One tick at a time, at a wait the site's own answer decides. A throttled client backs off to
+  /// 30s at most, and one clean answer puts it back on the second.
+  void _scheduleTick() {
     heartbeatTimer?.cancel();
-    heartbeatTimer = Timer.periodic(kChatListEvery, (_) => pollList());
+    heartbeatTimer = Timer(_tickDelay, () async {
+      if (!mounted) return;
+      await pollList();
+      if (mounted) _scheduleTick();
+    });
+  }
+
+  /// True while this tab is the one on screen. Polling a tab nobody is looking at is exactly the
+  /// load that gets a client throttled, and it is not the same question as the app being in front.
+  bool get _tabVisible {
+    try {
+      return AutoTabsRouter.of(context).activeIndex == 1;
+    } catch (_) {
+      return true;
+    }
   }
 
   Future<void> pollList() async {
     if (_tickBusy || !mounted || conversations.isEmpty) return;
+    if (!_tabVisible) return;
     _tickBusy = true;
     try {
       final newest = <String, String?>{};
@@ -165,9 +187,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
         newest[id] = conversationMessageId(row);
         unread[id] = conversationUnread(row);
       }
-      final rows = await _live.list(newestIds: newest, unread: unread);
-      if (!mounted || rows.isEmpty) return;
-      if (mergeConversations(conversations, rows) > 0) setState(() {});
+      final result = await _live.list(newestIds: newest, unread: unread);
+      _tickDelay = nextPollDelay(
+          current: _tickDelay, base: kChatListEvery, status: result.status);
+      if (!mounted || result.rows.isEmpty) return;
+      if (mergeConversations(conversations, result.rows) > 0) setState(() {});
     } catch (_) {
       /* a tick the site did not answer is not something to show the person; the next one asks
          again */
@@ -179,8 +203,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      pollList();
-      initHeartbeat();
+      /* coming back to the app is not a reason to hammer: a wait that was stretched by a throttle
+         stays stretched until an answer clears it */
+      _scheduleTick();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       heartbeatTimer?.cancel();
