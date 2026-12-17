@@ -69,6 +69,22 @@ class CallTicket {
 
   /// True when the site gave us everything needed to actually join. A call row without an app id
   /// or a room can be rung but not connected, and the screens say so rather than failing silently.
+  /// A copy with the video flag corrected. The answer endpoint can come back without `is_video`,
+  /// and a video call that joins audio-only is black on both phones.
+  CallTicket copyWith({bool? isVideo}) => CallTicket(
+        callId: callId,
+        isVideo: isVideo ?? this.isVideo,
+        room: room,
+        token: token,
+        appId: appId,
+        uid: uid,
+        callerId: callerId,
+        callerName: callerName,
+        callerPicture: callerPicture,
+        toUserId: toUserId,
+        createdTime: createdTime,
+      );
+
   bool get isUsable => callId.isNotEmpty && room.isNotEmpty && token.isNotEmpty && appId.isNotEmpty;
 
   factory CallTicket.from(Map m, {String uidFallback = ''}) => CallTicket(

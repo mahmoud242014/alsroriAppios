@@ -202,7 +202,11 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     try {
       final answered = await answerCall(t.callId, uidFallback: widget.selfUid);
       if (!mounted) return;
-      final ticket = answered ?? t;
+      var ticket = answered ?? t;
+      /* the ringing ticket is the one that knows whether this is a video call; the answer can come
+         back without that flag, and joining audio-only on a video call is a black screen on both
+         phones. The call's own flag wins. */
+      if (t.isVideo && !ticket.isVideo) ticket = ticket.copyWith(isVideo: true);
       _ticket = ticket;
       _video = ticket.isVideo;
       await _join();
