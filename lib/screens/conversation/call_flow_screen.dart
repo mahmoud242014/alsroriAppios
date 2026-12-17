@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/call_api.dart';
+import '../../utilities/call_ring.dart';
 import '../../utilities/call_gift_route.dart';
 import '../../utilities/frame_probe.dart';
 import '../../utilities/call_engine.dart';
@@ -82,6 +83,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     if (widget.incoming) {
       /* being called: ring, and wait for the accept before touching the engine */
       _stage = CallStage.incoming;
+      unawaited(startCallRing());
     } else if (_ticket != null) {
       _joinAndConnect();
     } else {
@@ -95,6 +97,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     /* Leaving the screen any other way than the end button - a system back, a route replacement -
        still has to end the call: otherwise the engine and the heartbeat keep running until the
        site times the row out. */
+    unawaited(stopCallRing());
     if (_stage != CallStage.ended) {
       final s = _session;
       if (s != null) unawaited(s.hangUp());
@@ -200,6 +203,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     final t = _ticket;
     if (t == null) return;
     try {
+      await stopCallRing();
       final answered = await answerCall(t.callId, uidFallback: widget.selfUid);
       if (!mounted) return;
       var ticket = answered ?? t;
@@ -219,6 +223,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   }
 
   Future<void> _decline() async {
+    await stopCallRing();
     final t = _ticket;
     if (t != null) {
       try {
