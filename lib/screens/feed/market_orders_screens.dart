@@ -100,6 +100,38 @@ class MarketOrderRow {
   }
 }
 
+/// The seller's tracking number for an order, or the site's «لا يوجد» when there is none.
+///
+/// The field names are read defensively: the order record has carried a tracking number under a
+/// couple of different keys, and a missing key must read as "none", never as an empty line.
+String _trackingNumber(Map order) {
+  for (final k in const [
+    'tracking_number',
+    'tracking_no',
+    'tracking_code',
+    'tracking',
+    'shipment_tracking',
+  ]) {
+    final v = _s(order[k]).trim();
+    if (v.isNotEmpty) return v;
+  }
+  return tr('Not available');
+}
+
+/// The carrier's tracking address for an order, or «لا يوجد».
+String _trackingLink(Map order) {
+  for (final k in const [
+    'tracking_link',
+    'tracking_url',
+    'shipment_link',
+    'shipping_link',
+  ]) {
+    final v = _s(order[k]).trim();
+    if (v.isNotEmpty) return v;
+  }
+  return tr('Not available');
+}
+
 class MarketOrderPage {
   final List<MarketOrderRow> rows;
   final int? count;
@@ -575,6 +607,20 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               title: Text(tr('Order placed at')),
               subtitle: Text(_s(order['insert_time'] ?? order['date'])),
             ),
+          /* the site prints both tracking lines on every order: the number and the link, with
+             «لا يوجد» when the seller has not filled them in yet */
+          ListTile(
+            key: const ValueKey('order_tracking_number'),
+            leading: const Icon(Icons.local_shipping_outlined),
+            title: Text(tr('Tracking number')),
+            subtitle: Text(_trackingNumber(order)),
+          ),
+          ListTile(
+            key: const ValueKey('order_tracking_link'),
+            leading: const Icon(Icons.link_outlined),
+            title: Text(tr('Tracking link')),
+            subtitle: Text(_trackingLink(order)),
+          ),
           ListTile(leading: const Icon(Icons.person_outline), title: Text(tr('Buyer')), subtitle: Text(_s(buyer['name'] ?? buyer['user_name']))),
           ListTile(leading: const Icon(Icons.storefront_outlined), title: Text(tr('Seller')), subtitle: Text(_s(seller['name'] ?? seller['user_name']))),
           if (countdown.isNotEmpty)

@@ -1324,5 +1324,7 @@
   "Ticket pending": "قيد الانتظار",
   "Ticket solved": "تم الحل",
   "Ticket closed": "مغلقة",
-  "Order placed at": "تم تقديم الطلب:"
+  "Order placed at": "تم تقديم الطلب:",
+  "Tracking number": "رقم التتبع",
+  "Tracking link": "رابط التتبع"
 }

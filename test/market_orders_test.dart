@@ -280,4 +280,60 @@ void orderDetailTests() {
     await t.pump(const Duration(milliseconds: 200));
     expect(sent, isEmpty);
   });
+
+  group('tracking lines', () {
+    testWidgets('both lines print on an order, and «لا يوجد» when the seller has not filled them',
+        (t) async {
+      marketOrderFetcher = (id) async => {
+            'statusCode': 200,
+            'body': {
+              'status': 'success',
+              'currency': 'EGP',
+              'data': {
+                'order_id': '12',
+                'status': 'placed',
+                'insert_time': '2026-12-18 10:00:00',
+                'sub_total': '250.00',
+                'items': [
+                  {'post': {'text': 'Nikon camera'}}
+                ],
+              },
+            },
+          };
+      await t.pumpWidget(_wrap(const OrderDetailScreen(orderId: '12')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('order_tracking_number')), findsOneWidget);
+      expect(find.byKey(const ValueKey('order_tracking_link')), findsOneWidget);
+      /* the empty state is the site's word, twice - one per line */
+      expect(find.text('Not available'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('order_placed_at')), findsOneWidget);
+    });
+
+    testWidgets('a filled tracking number is shown as the seller typed it', (t) async {
+      marketOrderFetcher = (id) async => {
+            'statusCode': 200,
+            'body': {
+              'status': 'success',
+              'currency': 'EGP',
+              'data': {
+                'order_id': '13',
+                'status': 'shipped',
+                'tracking_number': 'EG123456789',
+                'tracking_link': 'https://carrier.example/track/EG123456789',
+                'items': [
+                  {'post': {'text': 'Lamp'}}
+                ],
+              },
+            },
+          };
+      await t.pumpWidget(_wrap(const OrderDetailScreen(orderId: '13')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('EG123456789'), findsOneWidget);
+      expect(find.text('https://carrier.example/track/EG123456789'), findsOneWidget);
+    });
+  });
 }

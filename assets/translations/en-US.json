@@ -1204,5 +1204,7 @@
   "Ticket pending": "Ticket pending",
   "Ticket solved": "Ticket solved",
   "Ticket closed": "Ticket closed",
-  "Order placed at": "Order placed at"
+  "Order placed at": "Order placed at",
+  "Tracking number": "Tracking number",
+  "Tracking link": "Tracking link"
 }
