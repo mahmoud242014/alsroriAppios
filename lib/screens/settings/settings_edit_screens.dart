@@ -257,7 +257,7 @@ class NotificationsSettingsScreen extends StatefulWidget {
 class _NotificationsSettingsScreenState extends State<NotificationsSettingsScreen> with _SettingsSave {
   _LoadState _state = _LoadState.loading;
   Map<String, bool> _val = {};
-  bool? _collaborative; /* read-only on the server */
+  bool? _collaborative; /* the site's route takes it, proven live; it was drawn read-only */
   final Set<String> _dirty = {};
 
   @override
@@ -285,7 +285,10 @@ class _NotificationsSettingsScreenState extends State<NotificationsSettingsScree
   }
 
   Future<void> _save() async {
-    final body = <String, dynamic>{for (final k in _dirty) k: _val[k]};
+    final body = <String, dynamic>{
+      for (final k in _dirty)
+        if (k == 'email_collaborative_posts') k: _collaborative == true else k: _val[k],
+    };
     await save(
       endpoint: 'feed/settings/notifications',
       retry: _save,
@@ -328,9 +331,13 @@ class _NotificationsSettingsScreenState extends State<NotificationsSettingsScree
               SwitchListTile(
                 key: const Key('ntog_email_collaborative_posts'),
                 title: Text(tr('Email me about collaborative posts')),
-                subtitle: Text(tr('Can only be changed on the website')),
                 value: _collaborative!,
-                onChanged: null,
+                onChanged: saving
+                    ? null
+                    : (v) => setState(() {
+                          _collaborative = v;
+                          _dirty.add('email_collaborative_posts');
+                        }),
               ),
           ]),
       },

@@ -149,14 +149,15 @@ void main() {
     expect(find.byKey(const Key('psel_user_privacy_chat')), findsOneWidget);
   });
 
-  testWidgets('notifications: writes only dirty writable keys, collaborative stays read-only', (t) async {
+  testWidgets('notifications: writes only dirty keys, and the collaborative switch is writable', (t) async {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await t.pumpWidget(const MaterialApp(home: Scaffold(body: NotificationsSettingsScreen())));
     await t.pumpAndSettle();
+    /* the site's route takes this key (proven live with a no-op POST), so it is not read-only */
     final col = t.widget<SwitchListTile>(find.byKey(const Key('ntog_email_collaborative_posts')));
-    expect(col.onChanged, isNull);
+    expect(col.onChanged, isNotNull);
     expect(col.value, isTrue);
     await t.tap(find.byKey(const Key('ntog_email_post_likes')));
     await t.pumpAndSettle();
@@ -165,6 +166,20 @@ void main() {
     expect(writes.length, 1);
     expect(writes[0][0], 'feed/settings/notifications');
     expect(writes[0][1], {'email_post_likes': true});
+  });
+
+  testWidgets('notifications: the collaborative switch saves its own key', (t) async {
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: NotificationsSettingsScreen())));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('ntog_email_collaborative_posts')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('notif_save')));
+    await t.pumpAndSettle();
+    expect(writes.length, 1);
+    expect(writes[0][1], {'email_collaborative_posts': false});
   });
 
   testWidgets('my settings: a newsletter change saves and survives a reopen', (t) async {
