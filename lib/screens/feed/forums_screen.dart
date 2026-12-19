@@ -38,9 +38,19 @@ class _ForumsTabState extends State<ForumsTab> {
   late Future<List<dynamic>> _f = _load();
 
   Future<List<dynamic>> _load() async {
-    final r = await sendAPIRequest('feed/forums');
+    /* the site's own route: forums/list answers with `boards` and a `words` block. The old
+       `feed/forums` still answers 200 with an empty `forums` list, which drew an empty page. */
+    final r = await sendAPIRequest('forums/list', queryParameters: {'page': '1'});
     if (r['statusCode'] != 200) throw 'error';
-    return List<dynamic>.from(r['body']['data']['forums'] ?? []);
+    final d = r['body']['data'] is Map ? r['body']['data'] as Map : const {};
+    _words = d['words'] is Map ? Map<String, dynamic>.from(d['words'] as Map) : const {};
+    return List<dynamic>.from(d['boards'] ?? const []);
+  }
+
+  Map<String, dynamic> _words = const {};
+  String _word(String key, String fallback) {
+    final v = _s(_words[key]).trim();
+    return v.isEmpty ? fallback : v;
   }
 
   @override
@@ -57,9 +67,13 @@ class _ForumsTabState extends State<ForumsTab> {
           items.add(ListTile(
             contentPadding: EdgeInsetsDirectional.only(start: 16.0 + depth * 20, end: 16),
             leading: const Icon(Icons.forum_outlined),
-            title: Text(_s(f['forum_name'])),
-            subtitle: Text('${_s(f['total_threads'])} ${tr('Threads')} · ${_s(f['total_replies'])} ${tr('Replies')}'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ForumScreen(forumId: _s(f['forum_id']), title: _s(f['forum_name'])))),
+            title: Text(_s(f['name'] ?? f['forum_name'])),
+            subtitle: Text('${_s(f['threads'] ?? f['total_threads'])} ${_word('threads', tr('Threads'))} · '
+                '${_s(f['replies'] ?? f['total_replies'])} ${_word('replies', tr('Replies'))}'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ForumScreen(
+                    forumId: _s(f['forum_id']),
+                    title: _s(f['name'] ?? f['forum_name'])))),
           ));
           for (final ch in (f['childs'] as List?) ?? const []) {
             add(ch as Map, depth + 1);
@@ -67,7 +81,11 @@ class _ForumsTabState extends State<ForumsTab> {
         }
         final flat = <Map>[];
         void flatten(Map f, int depth) {
-          flat.add({'forum_id': _s(f['forum_id']), 'forum_name': _s(f['forum_name']), 'depth': depth});
+          flat.add({
+            'forum_id': _s(f['forum_id']),
+            'forum_name': _s(f['name'] ?? f['forum_name']),
+            'depth': depth
+          });
           for (final ch in (f['childs'] as List?) ?? const []) {
             flatten(ch as Map, depth + 1);
           }
