@@ -7,6 +7,86 @@ import '../../utilities/live_api.dart';
 import '../../utilities/live_engine.dart';
 import 'live_room_screen.dart';
 
+/// The ask: in as a viewer, or up on the stage as a guest, with a note the host reads.
+class _AskToEnterSheet extends StatefulWidget {
+  const _AskToEnterSheet();
+
+  @override
+  State<_AskToEnterSheet> createState() => _AskToEnterSheetState();
+}
+
+class _AskToEnterSheetState extends State<_AskToEnterSheet> {
+  final _note = TextEditingController();
+  String _mode = 'viewer';
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Ask to enter'),
+                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Row(children: [
+              for (final (key, label) in [('viewer', tr('Viewer')), ('guest', tr('Guest'))])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: GestureDetector(
+                    key: ValueKey('live_ask_mode_$key'),
+                    onTap: () => setState(() => _mode = key),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: _mode == key ? const Color(0xFFFF2D6E) : Colors.transparent,
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: Text(label,
+                          style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+            ]),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('live_ask_note'),
+              controller: _note,
+              maxLength: 200,
+              maxLines: 3,
+              minLines: 1,
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: tr('A note for the host, if you like'),
+                hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+                filled: true,
+                fillColor: const Color(0xFF141922),
+                counterStyle: const TextStyle(color: Colors.white38, fontSize: 11),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+            ),
+            const SizedBox(height: 6),
+            FilledButton(
+              key: const ValueKey('live_ask_send'),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF2D6E), minimumSize: const Size.fromHeight(46)),
+              onPressed: () => Navigator.of(context).pop((mode: _mode, note: _note.text)),
+              child: Text(tr('Send the request'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Watching a live stream, natively.
 ///
 /// It asks the site for this side's own room and token, joins the channel as a viewer, and hands
@@ -32,6 +112,9 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
   LiveDoor _door = LiveDoor.open;
   Timer? _gate;
   bool _asking = false;
+
+  /// How many people asked before this one, from the room's own queue block. Zero hides the line.
+  int _ahead = 0;
 
   @override
   void initState() {
@@ -66,6 +149,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
       if (!allowed) {
         setState(() {
           _joining = false;
+          _ahead = int.tryParse('${s.queue['ahead'] ?? 0}') ?? 0;
           _door = switch (s.access) {
             'pending' => LiveDoor.pending,
             'refused' => LiveDoor.refused,
@@ -131,11 +215,19 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
     } catch (_) {/* a failed check is not a closed door */}
   }
 
+  /// The ask, in the site's own shape: a mode (in as a viewer or up on the stage as a guest) and an
+  /// optional note the host reads.
   Future<void> _askToEnter() async {
     if (_asking) return;
+    final answer = await showModalBottomSheet<({String mode, String note})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _AskToEnterSheet(),
+    );
+    if (answer == null || !mounted) return;
     setState(() => _asking = true);
     try {
-      await LiveApi.requestAccess(widget.postId);
+      await LiveApi.requestAccess(widget.postId, mode: answer.mode, note: answer.note);
       if (mounted) setState(() => _door = LiveDoor.pending);
       _gate?.cancel();
       _gate = Timer.periodic(const Duration(seconds: 5), (_) => _checkDoor());
@@ -148,6 +240,16 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
     } finally {
       if (mounted) setState(() => _asking = false);
     }
+  }
+
+  /// Taking the ask back, and going back to the room's door.
+  Future<void> _cancelAsk() async {
+    try {
+      await LiveApi.cancelRequest(widget.postId);
+    } catch (_) {/* the door below still shows the site's own state on the next check */}
+    _gate?.cancel();
+    if (!mounted) return;
+    setState(() => _door = LiveDoor.closed);
   }
 
   Future<void> _join() async {
@@ -249,7 +351,22 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
               Text(body,
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.4)),
-              if (_door == LiveDoor.closed) ...[
+              if (_door == LiveDoor.pending && _ahead > 0) ...[
+                const SizedBox(height: 14),
+                Text(tr('live_queue_ahead', namedArgs: {'n': '$_ahead'}),
+                    key: const ValueKey('live_door_queue'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFFF5B942), fontSize: 13, fontWeight: FontWeight.w700)),
+              ],
+              if (_door == LiveDoor.pending) ...[
+                const SizedBox(height: 18),
+                TextButton(
+                  key: const ValueKey('live_cancel_ask'),
+                  onPressed: _cancelAsk,
+                  child: Text(tr('Cancel request'), style: const TextStyle(color: Colors.white70)),
+                ),
+              ],
+              if (_door == LiveDoor.closed || _door == LiveDoor.refused) ...[
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const ValueKey('live_ask_to_enter'),

@@ -495,10 +495,20 @@ class LiveApi {
   /// Asks the host of a closed room to let this person in. The site answers with the state to show:
   /// pending when the ask landed. Someone already admitted gets their existing state back, so this
   /// is not a refusal route.
-  static Future<String> requestAccess(String postId) async {
-    final data = _checked(await livePost('live/request-access', {'post_id': postId}));
+  static Future<String> requestAccess(String postId, {String mode = 'viewer', String note = ''}) async {
+    final data = _checked(await livePost('live/request-access', {
+      'post_id': postId,
+      /* the site's own two modes, and a note up to 200 characters that the host reads */
+      'mode': mode == 'guest' ? 'guest' : 'viewer',
+      if (note.trim().isNotEmpty) 'note': note.trim(),
+    }));
     return _s(data['state']).isEmpty ? 'pending' : _s(data['state']);
   }
+
+  /// Taking the ask back. The site's action is cancel_request; the path spelling follows the app's
+  /// existing live/request-access and is the one thing here the site worker has not confirmed.
+  static Future<bool> cancelRequest(String postId) async =>
+      liveVerdict(await livePost('live/cancel-request', {'post_id': postId})).ok;
 
   /// The host's queue, polled on its own: requests, members and how many invites are left this hour.
   /// The members are also inside the room state; this is for the queue, not a second truth.
