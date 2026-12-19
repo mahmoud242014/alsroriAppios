@@ -264,6 +264,8 @@ Future<bool> _editItem(BuildContext context, {required bool thread, required Str
     context: context,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
+      /* scrollable: on a short screen the sheet's own height put the send button below the
+         viewport, so the post could not be sent at all */
       builder: (ctx, setS) => Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -458,7 +460,9 @@ Future<bool> _compose(BuildContext context, {required bool thread, required Stri
                         error = null;
                       });
                       try {
-                        final r = await sendAPIRequest(path, method: 'POST', body: {...ids, if (thread) 'title': title.text.trim(), 'text': text.text.trim()});
+                        /* the documented write seam, so the composer's request can be driven
+                           and inspected like every other forums write */
+                        final r = await forumsWriter(path, {...ids, if (thread) 'title': title.text.trim(), 'text': text.text.trim()});
                         if (r['statusCode'] == 200) {
                           if (ctx.mounted) Navigator.of(ctx).pop(true);
                           return;
