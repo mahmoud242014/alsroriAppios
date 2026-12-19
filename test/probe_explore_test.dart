@@ -27,9 +27,6 @@ void main() {
       print('GET $path $q -> ${r?['statusCode']} ${b.length > 300 ? b.substring(0, 300) : b}');
     }
 
-    await get('feed/forums', {'page': '1'});
-    await get('forums/list', {'page': '1'});
-    await get('forums/forum', {'forum_id': '1', 'page': '1'});
-    await get('movies/list', {'view': 'index', 'page': '1'});
+    await get('funding/list', {'page': '1'});
   });
 }

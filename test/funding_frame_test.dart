@@ -39,7 +39,7 @@ void main() {
           'body': {
             'status': 'success',
             'data': {
-              'funding': [
+              'requests': [
                 {
                   'post_id': 400,
                   'title': 'حملة تمويل تجريبية',
@@ -52,7 +52,14 @@ void main() {
                 }
               ],
               'paging': {'page': 1, 'results': 1, 'has_more': false},
-              'words': {'more': 'المزيد من التمويل', 'donations': 'التبرعات'},
+              'words': {
+                'title': 'التمويل',
+                'description': 'اكتشف طلبات التمويل',
+                'raised_of': 'تم جمعها من',
+                'no_data': 'لا توجد بيانات للعرض',
+                'see_more': 'المزيد من التمويل',
+                'donations': 'التبرعات',
+              },
             }
           }
         };

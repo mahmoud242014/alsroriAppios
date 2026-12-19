@@ -97,7 +97,9 @@ class _FundingScreenState extends State<FundingScreen> {
       });
       final body = r['body'] is Map ? r['body'] as Map : const {};
       final d = body['data'] is Map ? body['data'] as Map : const {};
-      final rows = (d['funding'] as List?) ?? (d['campaigns'] as List?) ?? (d['data'] as List?) ?? const [];
+      /* the site's own key is `requests`, not `funding`: the answer is
+         {country, requests: [...], paging, words} */
+      final rows = (d['requests'] as List?) ?? const [];
       final parsed = [for (final row in rows) FundingRow.from(row)].whereType<FundingRow>().toList();
       final paging = d['paging'] is Map ? d['paging'] as Map : const {};
       final words = d['words'] is Map ? d['words'] as Map : const {};
@@ -118,6 +120,7 @@ class _FundingScreenState extends State<FundingScreen> {
         _words = words;
         if (countries.isNotEmpty) _countries = countries;
         _hasMore = paging['has_more'] == true;
+        if (_words['title'] != null) {}
         if (append) _page = _page + 1;
         _loading = false;
       });
@@ -148,8 +151,18 @@ class _FundingScreenState extends State<FundingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Funding'))),
+      appBar: AppBar(title: Text(_w('title', tr('Funding')))),
       body: Column(children: [
+        if (_s(_words['description']).isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(_s(_words['description']),
+                  key: const Key('funding_subtitle'),
+                  style: const TextStyle(fontSize: 13, color: Colors.grey)),
+            ),
+          ),
         if (_countries.isNotEmpty)
           SizedBox(
             height: 44,
@@ -190,7 +203,7 @@ class _FundingScreenState extends State<FundingScreen> {
     }
     if (_items.isEmpty) {
       return Center(
-          child: Text(_w('empty', tr('There is nothing to show')), key: const Key('funding_empty')));
+          child: Text(_w('no_data', tr('There is nothing to show')), key: const Key('funding_empty')));
     }
     return ListView.builder(
       key: const Key('funding_list'),
@@ -202,7 +215,7 @@ class _FundingScreenState extends State<FundingScreen> {
               child: TextButton(
                   key: const Key('funding_more'),
                   onPressed: () => _load(append: true),
-                  child: Text(_w('more', 'المزيد من التمويل'))));
+                  child: Text(_w('see_more', _w('more', 'المزيد من التمويل')))));
         }
         final f = _items[i];
         final progress = f.amount > 0 ? (f.raised / f.amount).clamp(0.0, 1.0).toDouble() : 0.0;
@@ -232,7 +245,7 @@ class _FundingScreenState extends State<FundingScreen> {
                   const SizedBox(height: 6),
                   /* «جارٍ من الهدف» reads right to left in the order the site's own card uses; a
                      slash pair reverses on screen and shows the target before the amount raised */
-                  Text('${_money(f.raised)} ${tr('of')} ${_money(f.amount)}',
+                  Text('${_money(f.raised)} ${_w('raised_of', tr('of'))} ${_money(f.amount)}',
                       key: Key('funding_amount_${f.id}'),
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   Text('${f.donations} ${_w('donations', 'Donations')}',
