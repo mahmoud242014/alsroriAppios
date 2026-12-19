@@ -14,6 +14,7 @@ import '../screens/feed/directory_screen.dart';
 import '../screens/feed/explore_screen.dart';
 import '../screens/feed/feed_sections_screen.dart';
 import '../screens/feed/friends_screen.dart';
+import '../screens/feed/groups_screen.dart';
 import '../screens/feed/market_browse_screen.dart';
 import '../screens/feed/points_screen.dart';
 import '../screens/feed/profile_screen.dart';
@@ -145,6 +146,10 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   _shortcut(key: 'reels', icon: Icons.movie, label: tr('Reels'), color: const Color(0xFFB23A8A),
                       onTap: () => _go(const ReelsScreen())),
                   const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                  _shortcut(key: 'groups', icon: Icons.groups, label: tr('Groups'), color: const Color(0xFFB26A00),
+                      onTap: () => _go(const GroupsScreen())),
+                  const SizedBox(width: 8),
                   _shortcut(key: 'pages', icon: Icons.flag, label: tr('Pages'), color: const Color(0xFF2E7D5B),
                       onTap: () => _go(const DirectoryScreen())),
                 ]),
@@ -155,6 +160,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                     onTap: () => _go(const FeedSectionScreen(section: 'saved'))),
                 _row(key: 'pages_row', icon: Icons.flag_outlined, label: tr('Pages'), onTap: () => _go(const DirectoryScreen())),
                 _row(key: 'reels_row', icon: Icons.movie_outlined, label: tr('Reels'), onTap: () => _go(const ReelsScreen())),
+                _row(key: 'groups_row', icon: Icons.groups_outlined, label: tr('Groups'),
+                    onTap: () => _go(const GroupsScreen())),
                 _moreToggle(),
                 if (_more) ...[
                   _row(key: 'market', icon: Icons.shopping_bag_outlined, label: tr('Market'), onTap: () => _go(const MarketBrowseScreen())),

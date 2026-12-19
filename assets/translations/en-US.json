@@ -1266,5 +1266,10 @@
   "Learn more": "Learn more",
   "Switch account": "Switch account",
   "Menu": "Menu",
-  "Saved row": "Saved"
+  "Saved row": "Saved",
+  "Managed": "Managed",
+  "No groups here yet.": "No groups here yet.",
+  "Groups that match your interests will show up here.": "Groups that match your interests will show up here.",
+  "Closed group": "Closed group",
+  "Open group": "Open group"
 }

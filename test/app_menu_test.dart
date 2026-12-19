@@ -75,8 +75,9 @@ void main() {
     expect(find.byKey(const ValueKey('app_menu_row_friends')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_more')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_row_sign_out_row')), findsOneWidget);
-    /* the two the app has no destination for yet */
-    expect(find.text('المجموعات'), findsNothing);
+    /* groups has a destination now; games still does not, and neither does the row I misread */
+    expect(find.byKey(const ValueKey('app_menu_row_groups_row')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_menu_shortcut_groups')), findsOneWidget);
     expect(find.text('الألعاب'), findsNothing);
     expect(find.text('ترتيبات'), findsNothing);
 
