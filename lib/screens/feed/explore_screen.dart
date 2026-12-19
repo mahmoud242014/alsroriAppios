@@ -590,7 +590,7 @@ class WalletTab extends ConsumerWidget {
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (_s(p['status']).isNotEmpty)
-                      Text(statusText(_s(p['status'])), style: const TextStyle(fontSize: 13)),
+                      Text(walletPaymentStatusText(p['status']), style: const TextStyle(fontSize: 13)),
                     Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(walletLocalTime(_s(p['date'] ?? p['insert_time'])),

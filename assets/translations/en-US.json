@@ -1193,5 +1193,16 @@
   "Not available": "Not available",
   "N/A": "N/A",
   "Failed": "Failed",
-  "Paid": "Paid"
+  "Paid": "Paid",
+  "Accepted": "Accepted",
+  "Packed": "Packed",
+  "Payment under review": "Payment under review",
+  "Payment approved": "Payment approved",
+  "Payment refused": "Payment refused",
+  "Ticket open": "Ticket open",
+  "Ticket in progress": "Ticket in progress",
+  "Ticket pending": "Ticket pending",
+  "Ticket solved": "Ticket solved",
+  "Ticket closed": "Ticket closed",
+  "Order placed at": "Order placed at"
 }

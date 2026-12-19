@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/status_text.dart';
 
 /// Support center (tickets only). Replaceable in tests.
 Future<Map<String, dynamic>> Function(String endpoint, {String method, Map<String, dynamic>? body, Map<String, dynamic>? query}) supportApi =
@@ -57,13 +58,7 @@ bool replyIsMine(Map r) {
   return _s(r['author']).toLowerCase() == 'me';
 }
 
-String ticketStatusLabel(String s) => tr(const {
-      'opened': 'Open',
-      'in_progress': 'In progress',
-      'pending': 'Pending',
-      'solved': 'Solved',
-      'closed': 'Closed',
-    }[s] ?? 'Open');
+String ticketStatusLabel(String s) => ticketStatusText(s);
 
 class SupportScreen extends StatefulWidget {
   const SupportScreen({super.key});

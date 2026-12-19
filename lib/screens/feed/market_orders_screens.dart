@@ -553,7 +553,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           if (_status.isNotEmpty)
             Chip(
               key: const ValueKey('order_status'),
-              label: Text(statusText(_status)),
+              label: Text(orderStatusText(_status)),
             ),
           const SizedBox(height: 8),
           if (items.isEmpty)
@@ -568,6 +568,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     : Text(moneyAmount(_s(it['price']))),
               ),
           const Divider(),
+          if (_s(order['insert_time'] ?? order['date']).isNotEmpty)
+            ListTile(
+              key: const ValueKey('order_placed_at'),
+              leading: const Icon(Icons.event_outlined),
+              title: Text(tr('Order placed at')),
+              subtitle: Text(_s(order['insert_time'] ?? order['date'])),
+            ),
           ListTile(leading: const Icon(Icons.person_outline), title: Text(tr('Buyer')), subtitle: Text(_s(buyer['name'] ?? buyer['user_name']))),
           ListTile(leading: const Icon(Icons.storefront_outlined), title: Text(tr('Seller')), subtitle: Text(_s(seller['name'] ?? seller['user_name']))),
           if (countdown.isNotEmpty)
