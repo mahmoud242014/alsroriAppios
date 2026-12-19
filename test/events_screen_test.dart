@@ -113,12 +113,11 @@ void main() {
     await pump(t);
     expect(calls.single['view'], 'discover');
     expect(find.text('مناسبة اختبار التطبيق'), findsOneWidget);
-    expect(find.text('القاهرة'), findsOneWidget);
-    expect(find.text('2026-12-21 15:26:51'), findsOneWidget);
-    expect(find.text('الفنون'), findsWidgets);
-    /* the counts carry the site's own tab words */
-    expect(find.text('3 سأتي إليها'), findsOneWidget);
+    /* the site's card draws the cover, the title and the interested count only */
+    expect(find.byKey(const Key('event_interested_1')), findsOneWidget);
     expect(find.text('7 مهتم'), findsOneWidget);
+    expect(find.text('القاهرة'), findsNothing);
+    expect(find.text('2026-12-21 15:26:51'), findsNothing);
     /* the type filter is the server's, not ours */
     expect(find.text('جميع الأنواع'), findsOneWidget);
     expect(find.text('حضورياً'), findsOneWidget);

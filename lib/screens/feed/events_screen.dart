@@ -308,37 +308,13 @@ class _EventsScreenState extends State<EventsScreen> with SingleTickerProviderSt
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  const SizedBox(height: 4),
-                  Text(e.start, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  const SizedBox(height: 2),
-                  Row(children: [
-                    Icon(e.online ? Icons.language : Icons.place_outlined,
-                        size: 14, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                          e.online
-                              ? (e.place.isEmpty ? tr('Online') : e.place)
-                              : e.place,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    ),
-                  ]),
-                  if (e.category.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(e.category,
-                          style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
-                    ),
                   const SizedBox(height: 6),
-                  Row(children: [
-                    Text('${e.going} ${tr('Going')}',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(width: 12),
-                    Text('${e.interested} ${tr('Interested')}',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  ]),
+                  /* the site's own card is exactly this: the cover, the title and the interested
+                     count with its word («0 مهتم»), linking to the event. It draws no date, place
+                     or category, so neither does this one. */
+                  Text('${e.interested} ${tr('Interested')}',
+                      key: Key('event_interested_${e.id}'),
+                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 ]),
               ),
             ]),
