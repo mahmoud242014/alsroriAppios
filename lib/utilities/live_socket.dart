@@ -64,7 +64,6 @@ abstract class LiveSocketTransport {
 class IoLiveSocketTransport implements LiveSocketTransport {
   WebSocket? _socket;
   final _out = StreamController<Map<String, dynamic>>.broadcast();
-  Duration? _ping;
 
   @override
   Stream<Map<String, dynamic>> get messages => _out.stream;
@@ -98,8 +97,8 @@ class IoLiveSocketTransport implements LiveSocketTransport {
 
   @override
   void setPingInterval(Duration? every) {
-    /* recorded, never applied to the platform socket: see connect() */
-    _ping = every;
+    /* deliberately nothing: see connect(). Liveness is the JSON ping the socket sends,
+       because this server never answers a WebSocket ping frame. */
   }
 
   @override
@@ -136,7 +135,6 @@ class LiveSocket {
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _pingTimer;
   Timer? _reconnectTimer;
-  LiveToken? _token;
   String _room = '';
   bool _closedByUs = false;
   bool _connecting = false;
@@ -177,7 +175,6 @@ class LiveSocket {
       if (!token.isUsable) {
         throw StateError('the site issued no realtime token');
       }
-      _token = token;
       final transport = transportFactory();
       _transport = transport;
       transport.setPingInterval(pingEvery);

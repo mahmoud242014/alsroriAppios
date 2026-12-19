@@ -176,7 +176,6 @@ class LiveRoom {
 
   /// The room id this side asked for, kept so a reconnect can rejoin the same room.
   String _roomId = '';
-  String _title = '';
   String _privacy = 'open';
   bool _hosting = false;
 
@@ -331,7 +330,6 @@ class LiveRoom {
   /// claim for it when this account owns that post.
   Future<void> host({required String roomId, required String title, String privacy = 'open'}) async {
     _roomId = roomId;
-    _title = title;
     _privacy = privacy;
     _hosting = true;
     await socket.connect(room: roomId);

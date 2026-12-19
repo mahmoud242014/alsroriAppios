@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
+
+import 'live_mesh.dart';
+
+/// [LivePeer] on flutter_webrtc: the only file in the app that knows the plugin's name.
+///
+/// Everything here is a direct translation of what the site's browser client does with
+/// the same primitives, with one deliberate difference: the bitrate cap is applied on
+/// every video sender before and after negotiation, and a failure to apply it never
+/// takes the call down - a picture that is too big is better than no picture.
+class RtcLivePeer implements LivePeer {
+  RtcLivePeer(this.iceServers);
+
+  final List<Map<String, dynamic>> iceServers;
+
+  rtc.RTCPeerConnection? _pc;
+  void Function(Object stream)? _onStream;
+  void Function(Map<String, dynamic> candidate)? _onIce;
+  String? _localSdp;
+  bool _hasRemote = false;
+  bool _closed = false;
+
+  Future<rtc.RTCPeerConnection> _connection() async {
+    final existing = _pc;
+    if (existing != null) return existing;
+    final pc = await rtc.createPeerConnection({
+      'iceServers': iceServers,
+      'sdpSemantics': 'unified-plan',
+    });
+    pc.onIceCandidate = (rtc.RTCIceCandidate candidate) {
+      if (candidate.candidate == null) return;
+      _onIce?.call({
+        'candidate': candidate.candidate,
+        'sdpMid': candidate.sdpMid,
+        'sdpMLineIndex': candidate.sdpMLineIndex,
+      });
+    };
+    pc.onTrack = (rtc.RTCTrackEvent event) {
+      final stream = event.streams.isNotEmpty ? event.streams.first : null;
+      if (stream != null) _onStream?.call(stream);
+    };
+    _pc = pc;
+    return pc;
+  }
+
+  @override
+  Future<String> createOffer() async {
+    final pc = await _connection();
+    final description = await pc.createOffer({
+      'offerToReceiveAudio': true,
+      'offerToReceiveVideo': true,
+    });
+    return description.sdp ?? '';
+  }
+
+  @override
+  Future<String> createAnswer() async {
+    final pc = await _connection();
+    final description = await pc.createAnswer();
+    return description.sdp ?? '';
+  }
+
+  @override
+  Future<void> setLocal(String sdp, {required String type}) async {
+    final pc = await _connection();
+    await pc.setLocalDescription(rtc.RTCSessionDescription(sdp, type));
+    _localSdp = sdp;
+  }
+
+  @override
+  Future<void> setRemote(String sdp, {required String type}) async {
+    final pc = await _connection();
+    await pc.setRemoteDescription(rtc.RTCSessionDescription(sdp, type));
+    _hasRemote = true;
+  }
+
+  @override
+  String? get localSdp => _localSdp;
+
+  @override
+  bool get hasRemote => _hasRemote;
+
+  @override
+  Future<void> addIce(Map<String, dynamic> candidate) async {
+    final pc = await _connection();
+    await pc.addCandidate(rtc.RTCIceCandidate(
+      candidate['candidate'] as String?,
+      candidate['sdpMid'] as String?,
+      candidate['sdpMLineIndex'] as int?,
+    ));
+  }
+
+  @override
+  Future<void> addLocalTracks(Object stream) async {
+    if (stream is! rtc.MediaStream) return;
+    final pc = await _connection();
+    for (final track in stream.getTracks()) {
+      await pc.addTrack(track, stream);
+    }
+  }
+
+  @override
+  Future<void> capVideoBitrate(int bitsPerSecond) async {
+    final pc = _pc;
+    if (pc == null) return;
+    try {
+      final senders = await pc.getSenders();
+      for (final sender in senders) {
+        if (sender.track?.kind != 'video') continue;
+        try {
+          final params = sender.parameters;
+          if (params.encodings == null || params.encodings!.isEmpty) {
+            params.encodings = [rtc.RTCRtpEncoding()];
+          }
+          for (final encoding in params.encodings!) {
+            encoding.maxBitrate = bitsPerSecond;
+          }
+          await sender.setParameters(params);
+        } catch (_) {/* a sender that will not take a cap keeps working */}
+      }
+    } catch (_) {/* no senders yet: the mesh caps again after negotiation */}
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    final pc = _pc;
+    _pc = null;
+    try {
+      await pc?.close();
+    } catch (_) {}
+  }
+
+  @override
+  void onRemoteStream(void Function(Object stream) handler) => _onStream = handler;
+
+  @override
+  void onIce(void Function(Map<String, dynamic> candidate) handler) => _onIce = handler;
+}
+
+/// The factory the app hands to [LiveMesh].
+LivePeer rtcPeerFactory(List<Map<String, dynamic>> iceServers) => RtcLivePeer(iceServers);
