@@ -6,6 +6,7 @@ import '../../utilities/live_api.dart';
 import '../../utilities/live_gift_send.dart';
 import '../../utilities/gift_attempt_store.dart';
 import '../../utilities/gift_pin.dart';
+import '../../utilities/money_text.dart';
 import '../../widgets/gift_pin_prompt.dart';
 
 /// The gift sheet inside a live room.
@@ -370,7 +371,7 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
               /* the site's own formatting, so the price he reads is the price he pays */
               trailing: Text(g.priceFormatted.isNotEmpty
                   ? g.priceFormatted
-                  : '${g.price}'),
+                  : moneyAmount('${g.price}')),
               onTap: () => _send(g),
             ),
           if (_busy)

@@ -6,7 +6,8 @@ import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart' show setWalle
 import 'package:alsrori_app/screens/feed/ad_campaign_screens.dart';
 import 'package:alsrori_app/screens/feed/account_overview_screens.dart';
 
-const info = {'wallet_balance_formatted': 'E933.50', 'cost_per_click_formatted': 'E0.05', 'cost_per_view_formatted': 'E0.01'};
+/* the site's current format: the amount, one non-breaking space, then the symbol */
+const info = {'wallet_balance_formatted': '933.50\u00A0ج.م', 'cost_per_click_formatted': '0.05\u00A0ج.م', 'cost_per_view_formatted': '0.01\u00A0ج.م'};
 const camp = {'campaign_id': '11', 'campaign_title': 'Sale', 'campaign_start_date': '2026-12-01 00:00:00', 'campaign_end_date': '2026-12-31 23:00:00', 'campaign_budget': '100', 'campaign_bidding': 'view', 'ads_type': 'url', 'ads_image': 'photos/2026/11/a.jpg', 'ads_placement': 'reels', 'status': 'active', 'campaign_views': '1', 'campaign_clicks': '2'};
 
 void main() {
@@ -56,8 +57,8 @@ void main() {
     await t.tap(find.byKey(const ValueKey('ad-submit')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('ad-confirm')), findsOneWidget);
-    expect(find.textContaining('E0.05'), findsOneWidget);
-    expect(find.textContaining('E100.00'), findsOneWidget); // budget carries the currency
+    expect(find.textContaining('0.05\u00A0ج.م'), findsOneWidget);
+    expect(find.textContaining('100.00\u00A0ج.م'), findsOneWidget); // budget carries the currency
     expect(find.byKey(const ValueKey('ad-preview-card')), findsOneWidget); // the ad shown before the create call
     expect(find.text('https://example.com'), findsOneWidget);
     expect(calls, isEmpty);

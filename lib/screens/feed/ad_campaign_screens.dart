@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/money_text.dart';
 import 'ad_preview.dart';
 import 'money_gifts.dart' show MoneyStatus, moneyStatusFetcher;
 
@@ -627,8 +628,6 @@ Future<bool> campaignAction(BuildContext context, Map c, String action, {AdsPost
 }
 
 
-/// Budget in the site's own currency symbol, taken from an already formatted amount ("ج933.50").
-String _money(String sample, double v) {
-  final sym = sample.replaceAll(RegExp(r'[0-9.,\s]'), '');
-  return '$sym${v.toStringAsFixed(2)}';
-}
+/// Budget in the site's own currency symbol, taken from an already formatted amount, in the site's
+/// order: the amount, a non-breaking space, then the symbol.
+String _money(String sample, double v) => moneyText(sample, v);

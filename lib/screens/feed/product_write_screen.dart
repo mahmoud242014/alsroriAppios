@@ -115,7 +115,7 @@ class _ProductWriteScreenState extends State<ProductWriteScreen> {
         ),
         _tf('name', 'Product name'),
         Row(children: [
-          Expanded(child: _tf('price', 'Price', type: const TextInputType.numberWithOptions(decimal: true))),
+          Expanded(child: _tf('price', 'Price (EGP)', type: const TextInputType.numberWithOptions(decimal: true))),
           const SizedBox(width: 8),
           Expanded(child: _tf('quantity', 'Quantity', type: TextInputType.number)),
         ]),

@@ -15,6 +15,7 @@ import 'ad_campaign_screens.dart'
         showUnavailable;
 import 'wallet_actions.dart' show normalizePin, parseWalletAmount;
 import '../../utilities/pay_route.dart';
+import '../../utilities/money_text.dart';
 
 String _s(dynamic v) => v == null ? '' : v.toString();
 String _plainNum(double v) => (v - v.roundToDouble()).abs() < 1e-9
@@ -88,11 +89,10 @@ Future<String?> defaultPinIdUploader(
 }
 
 /// Review dialog shared by the money screens. Returns true only on an explicit confirm.
-/// Amount then currency symbol, separated by a space, so it reads the same in Arabic and English.
-String _sep(String sample, double v) {
-  final sym = sample.replaceAll(RegExp(r'[0-9.,\s]'), '');
-  return '\u200E${v.toStringAsFixed(2)}\u200E\u00A0$sym';
-}
+/// Amount, one non-breaking space, then the site's symbol, each side LRM-guarded so it reads the
+/// same in Arabic and English. The symbol comes from the site's own string, dots and all.
+String _sep(String sample, double v) =>
+    '\u200E${v.toStringAsFixed(2)}\u200E\u00A0${MoneyFormat.learn(sample)}';
 
 Future<bool> _review(BuildContext context, List<String> lines) async {
   final ok = await showDialog<bool>(

@@ -6,11 +6,11 @@ import 'package:alsrori_app/screens/feed/wallet_actions.dart';
 
 const data = {
   'balance': 20.5,
-  'balance_formatted': 'E20.50',
-  'transfer': {'enabled': true, 'max': 5, 'max_formatted': 'E5.00'},
+  'balance_formatted': '20.50\u00A0ج.م',
+  'transfer': {'enabled': true, 'max': 5, 'max_formatted': '5.00\u00A0ج.م'},
   'convert_sources': [
-    {'source': 'points', 'balance': 15.0, 'balance_formatted': 'E15.00', 'points': 1500, 'points_per_currency': 100},
-    {'source': 'market', 'balance': 0, 'balance_formatted': 'E0.00'},
+    {'source': 'points', 'balance': 15.0, 'balance_formatted': '15.00\u00A0ج.م', 'points': 1500, 'points_per_currency': 100},
+    {'source': 'market', 'balance': 0, 'balance_formatted': '0.00\u00A0ج.م'},
   ],
 };
 
@@ -81,7 +81,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('convert_confirm')), findsOneWidget);
     expect(find.textContaining('450'), findsOneWidget); // 4.5 money = 450 points debited at 100/unit
-    expect(find.textContaining('E4.50'), findsOneWidget);
+    expect(find.textContaining('4.50\u00A0ج.م'), findsOneWidget);
     expect(calls, isEmpty);
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();

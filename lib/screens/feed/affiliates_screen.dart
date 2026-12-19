@@ -7,17 +7,19 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/money_text.dart';
 import 'profile_screen.dart';
 
 /// One page of GET feed/affiliates (offset is a page index, as on the site). Replaceable in tests.
 Future<Map<String, dynamic>> Function(int offset) affiliatesFetcher = (offset) => sendAPIRequest('feed/affiliates', queryParameters: {'offset': '$offset'});
 
 String _s(dynamic v) => v == null ? '' : v.toString();
-/// "ج12.50" -> amount, no-break space, symbol, each side LRM-guarded so it reads the same in Arabic and English.
+/// The site's order - amount, one non-breaking space, then the symbol - with each side
+/// LRM-guarded so it reads the same in Arabic and English.
 String sepMoney(String formatted) {
   final m = RegExp(r'[0-9][0-9.,]*').firstMatch(formatted);
   if (m == null) return formatted;
-  final sym = formatted.replaceRange(m.start, m.end, '').trim();
+  final sym = MoneyFormat.learn(formatted);
   return '\u200E${m.group(0)}\u200E${sym.isEmpty ? '' : '\u00A0$sym'}';
 }
 
@@ -150,7 +152,7 @@ class _AffiliatesScreenState extends State<AffiliatesScreen> {
         child: ListTile(
           leading: const Icon(Icons.volunteer_activism_outlined),
           title: Text(tr('Affiliates Money Balance')),
-          trailing: Text(sepMoney(_s(d['balance_formatted'])), key: const Key('aff_balance'), textDirection: ui.TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+          trailing: Text(sepMoney(_s(d['balance_formatted'])), key: const Key('aff_balance'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
         ),
       ),
       const SizedBox(height: 8),

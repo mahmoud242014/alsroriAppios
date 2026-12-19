@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/money_text.dart';
 
 /// The viewer's own orders and sales, read from the site API instead of the site's page in a
 /// WebView: a WebView cannot establish a session there, so the old rows sat on the splash screen.
@@ -92,11 +93,9 @@ class MarketOrderRow {
 
   String get totalLine {
     if (total.isEmpty) return '';
-    if (currency.isEmpty) return total;
-    /* the site hands back a code; a symbol is nicer but only when it is a known one */
-    const symbols = {'USD': '\$', 'EUR': '€', 'EGP': 'E£', 'SAR': 'SR', 'AED': 'AED'};
-    final sym = symbols[currency.toUpperCase()];
-    return sym == null ? '$total $currency' : '$sym$total';
+    /* the site's order: the amount, a non-breaking space, then the currency. The local symbol is
+       the one the site printed elsewhere in this session, never a symbol typed into this screen. */
+    return moneyAmount(total, currency: currency);
   }
 }
 

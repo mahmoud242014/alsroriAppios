@@ -11,6 +11,7 @@ import '../../utilities/money_sound.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/money_sound.dart' show showAlsroriWait, hideAlsroriWait;
 import '../../utilities/pay_route.dart';
+import '../../utilities/money_text.dart';
 
 /// Wallet actions that exist on the site and that the app can run through the
 /// feed module: send money to a user, and move earnings or points into the wallet.
@@ -44,11 +45,9 @@ double? parseWalletAmount(String text) {
   return v;
 }
 
-/// Money text in the site's own currency symbol, taken from an already formatted sample ("ج15.01").
-String fmtMoney(String sample, double v) {
-  final sym = sample.replaceAll(RegExp(r'[0-9.,\s]'), '');
-  return '$sym${v.toStringAsFixed(2)}';
-}
+/// Money text in the site's own currency symbol, taken from an already formatted sample.
+/// The order is the site's: the amount, one non-breaking space, then the symbol («50.00 ج.م»).
+String fmtMoney(String sample, double v) => moneyText(sample, v);
 
 /// Points are a count; their money value follows the site's rate (points_per_currency points = 1 unit).
 String pointsLine(Map s) {

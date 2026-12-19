@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/pay_route.dart';
+import '../../utilities/money_text.dart';
 import '../../utilities/play_billing_setup.dart';
 import 'wallet_play_packs.dart';
 
@@ -38,10 +39,15 @@ class WalletOverview extends StatelessWidget {
         .whereType<Map>()
         .toList();
     final pending = _on(data['pin_reset_pending']);
+    /* the site's own currency, learned from the balance it printed: every screen that formats a
+       price reads it from there instead of carrying a symbol of its own */
+    if (_s(data['balance_formatted']).isNotEmpty) {
+      MoneyFormat.learn(_s(data['balance_formatted']));
+    }
     /* the site's own bank-transfer switch (runtime, from GET feed/wallet); a missing flag counts as off */
     final rc = data['recharge'] is Map ? data['recharge'] as Map : const {};
     final siteBank = _on(rc['bank_enabled']);
-    Widget row(String l, String v, {Key? key}) => Padding(
+    Widget row(String l, String v, {Key? key, bool money = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child:
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -50,7 +56,10 @@ class WalletOverview extends StatelessWidget {
             Text(v,
                 key: key,
                 style: const TextStyle(fontWeight: FontWeight.w700),
-                textDirection: ui.TextDirection.ltr)
+                /* an amount keeps the site's direction (amount, then symbol); a word does not
+                   need one */
+                textDirection:
+                    money ? ui.TextDirection.rtl : ui.TextDirection.ltr)
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -74,11 +83,11 @@ class WalletOverview extends StatelessWidget {
                   style: const TextStyle(color: Colors.grey)),
             if (kWalletTransferEnabled && wd.isNotEmpty)
               row(tr('Min Withdrawal:'), _s(wd['min_formatted']),
-                  key: const Key('wallet_min_withdraw')),
+                  key: const Key('wallet_min_withdraw'), money: true),
             if (kWalletTransferEnabled && transfer.isNotEmpty)
               row(tr('Max Transfer:'),
                   maxT > 0 ? _s(transfer['max_formatted']) : tr('Unlimited'),
-                  key: const Key('wallet_max_transfer')),
+                  key: const Key('wallet_max_transfer'), money: maxT > 0),
           ]),
         ),
       ),

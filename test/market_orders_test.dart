@@ -41,7 +41,7 @@ void main() {
       }, isSale: false, currency: 'EGP');
       expect(row.id, '12');
       expect(row.title, 'Nikon camera');
-      expect(row.totalLine, 'E£250');
+      expect(row.totalLine, '250.00\u00A0ج.م'.replaceAll('.00', ''));
       expect(row.otherParty, '');
       expect(row.date, '2026-12-10');
     });
@@ -55,7 +55,7 @@ void main() {
 
     test('an unknown currency code is shown as the code, never as a wrong symbol', () {
       final row = MarketOrderRow.from({'sub_total': '10'}, isSale: false, currency: 'QAR');
-      expect(row.totalLine, '10 QAR');
+      expect(row.totalLine, '10\u00A0QAR');
     });
 
     test('the other party is the buyer on a sale and the seller on a purchase', () {
@@ -123,7 +123,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('Desk lamp'), findsOneWidget);
       expect(find.textContaining('delivered'), findsOneWidget);
-      expect(find.text('99'), findsOneWidget);
+      /* the amount, one non-breaking space, then the site's symbol */
+      expect(find.textContaining('99\u00A0ج.م'), findsOneWidget);
     });
 
     testWidgets('the sales screen asks the sales route and shows the month total', (t) async {

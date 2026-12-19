@@ -117,7 +117,7 @@ class PointsBody extends ConsumerWidget {
       Card(
         child: Column(children: [
           ListTile(title: Text(tr('Points Balance')), trailing: Text('${plainNum(_n(data['points']))} ${tr('Points')}', key: const Key('points_balance'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800), textDirection: ui.TextDirection.ltr)),
-          if (money.isNotEmpty) ListTile(title: Text(tr('Points Money Balance')), trailing: Text(money, key: const Key('points_money'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800), textDirection: ui.TextDirection.ltr)),
+          if (money.isNotEmpty) ListTile(title: Text(tr('Points Money Balance')), trailing: Text(money, key: const Key('points_money'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
         ]),
       ),
       if (_on(data['transfer_to_wallet']) && ppc > 0)

@@ -550,7 +550,7 @@ class WalletTab extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Flexible(child: Text(tr(line.label))),
-                          Text(line.value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800), textDirection: ui.TextDirection.ltr),
+                          /* a money string keeps the site's direction: amount, then the symbol */
                         ]),
                       ),
                     if ((summary.value?.balances ?? const []).isEmpty)
@@ -593,9 +593,9 @@ class WalletTab extends ConsumerWidget {
                         child: Text(walletLocalTime(_s(p['date'] ?? p['insert_time'])),
                             style: const TextStyle(fontSize: 13), textDirection: ui.TextDirection.ltr)),
                   ]),
-                  trailing: Text(
-                      _s(p['amount_formatted']).isEmpty ? _s(p['amount']) : _s(p['amount_formatted']),
-                      textDirection: ui.TextDirection.ltr),
+                  trailing: Text(_s(p['amount_formatted']).isEmpty
+                      ? _s(p['amount'])
+                      : _s(p['amount_formatted'])),
                 ),
               if (payRows.isEmpty)
               for (final t in tx.cast<Map>())
