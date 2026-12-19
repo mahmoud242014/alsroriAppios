@@ -23,6 +23,11 @@ Future<Map<String, dynamic>> Function(Map<String, dynamic> body) accountSaveRequ
     (body) async => Map<String, dynamic>.from(
         await sendAPIRequest('feed/settings/account', method: 'POST', body: body));
 
+/// POST feed/settings/password {current, new, confirm}. Test seam.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) passwordChangeRequest =
+    (body) async => Map<String, dynamic>.from(
+        await sendAPIRequest('feed/settings/password', method: 'POST', body: body));
+
 String _s(dynamic v) => v == null ? '' : v.toString();
 
 class AccountDetailsScreen extends StatefulWidget {
@@ -40,16 +45,30 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   final _last = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _cur = TextEditingController();
+  final _new = TextEditingController();
+  final _confirm = TextEditingController();
+  String _countryCode = '';
+  String _phoneHint = '';
+  bool _emailVerified = false;
+  bool _phoneVerified = false;
 
   bool _loading = true;
   bool _failed = false;
   bool _saving = false;
+  bool _savingPassword = false;
+  String _passwordNotice = '';
+  bool _passwordNoticeIsError = false;
   bool _nameEditable = true;
   bool _usernameEditable = true;
   int _nameMin = 3;
   int _nameMax = 50;
   bool _badgeResets = false;
   bool _verified = false;
+  String _loadedEmail = '';
+  String _loadedPhone = '';
   String _notice = '';
   bool _noticeIsError = false;
 
@@ -65,6 +84,11 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     _last.dispose();
     _username.dispose();
     _password.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _cur.dispose();
+    _new.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
@@ -87,6 +111,14 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         _nameMin = int.tryParse(_s(d['name_min_length'])) ?? 3;
         _nameMax = int.tryParse(_s(d['name_max_length'])) ?? 50;
         _badgeResets = d['verified_badge_resets_on_change'] == true;
+        _email.text = _s(d['email']);
+        _phone.text = _s(d['phone']);
+        _countryCode = _s(d['phone_country_code']);
+        _phoneHint = _s(d['phone_hint']);
+        _loadedEmail = _s(d['email']);
+        _loadedPhone = _s(d['phone']);
+        _emailVerified = d['email_verified'] == true;
+        _phoneVerified = d['phone_verified'] == true;
         _verified = d['verified'] == true || d['user_verified'] == true;
         _loading = false;
       });
@@ -126,12 +158,16 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
       _notice = '';
     });
     try {
-      final r = await accountSaveRequest({
+      final payload = <String, dynamic>{
         'firstname': first,
         'lastname': last,
         'username': username,
         'password': _password.text,
-      });
+        if (_email.text.trim() != _loadedEmail) 'email': _email.text.trim(),
+        if (_phone.text.trim() != _loadedPhone) 'phone': _phone.text.trim(),
+        if (_countryCode.isNotEmpty) 'country_code': _countryCode,
+      };
+      final r = await accountSaveRequest(payload);
       final body = r['body'] is Map ? r['body'] as Map : const {};
       final ok = body['status'] == 'success';
       final message = _s(body['message']);
@@ -150,6 +186,55 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         _saving = false;
         _notice = tr('Could not save');
         _noticeIsError = true;
+      });
+    }
+  }
+
+  /// POST feed/settings/password {current, new, confirm}: the site's own route and its own
+  /// sentences («كلمات المرور غير متطابقة»، «كلمة المرور الحالية غير صحيحة»).
+  Future<void> _changePassword() async {
+    if (_cur.text.isEmpty || _new.text.isEmpty || _confirm.text.isEmpty) {
+      return setState(() {
+        _passwordNotice = tr('Fill the three fields to change the password.');
+        _passwordNoticeIsError = true;
+      });
+    }
+    if (_new.text != _confirm.text) {
+      return setState(() {
+        _passwordNotice = tr('Passwords do not match.');
+        _passwordNoticeIsError = true;
+      });
+    }
+    setState(() {
+      _savingPassword = true;
+      _passwordNotice = '';
+    });
+    try {
+      final r = await passwordChangeRequest({
+        'current': _cur.text,
+        'new': _new.text,
+        'confirm': _confirm.text,
+      });
+      final body = r['body'] is Map ? r['body'] as Map : const {};
+      final ok = body['status'] == 'success';
+      final message = _s(body['message']);
+      if (!mounted) return;
+      setState(() {
+        _savingPassword = false;
+        _passwordNotice = ok ? (message.isEmpty ? tr('Saved') : message) : (message.isEmpty ? tr('Could not save') : message);
+        _passwordNoticeIsError = !ok;
+        if (ok) {
+          _cur.clear();
+          _new.clear();
+          _confirm.clear();
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _savingPassword = false;
+        _passwordNotice = tr('Could not save');
+        _passwordNoticeIsError = true;
       });
     }
   }
@@ -204,6 +289,31 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             ),
             const SizedBox(height: 10),
             TextField(
+              key: const Key('account_email'),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: tr('Email address'),
+                helperText: _emailVerified
+                    ? tr('Verified')
+                    : tr('Not verified yet. A verification message is sent when it changes.'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('account_phone'),
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: tr('Phone number'),
+                prefixText: _countryCode.isEmpty ? null : '$_countryCode ',
+                helperText: _phoneHint.isEmpty ? null : _phoneHint,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
               key: const Key('account_password'),
               controller: _password,
               obscureText: true,
@@ -238,6 +348,55 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(tr('Save changes')),
+            ),
+            const SizedBox(height: 26),
+            Text(tr('Change password'),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('password_current'),
+              controller: _cur,
+              obscureText: true,
+              decoration: InputDecoration(
+                  labelText: tr('Current password'),
+                  border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('password_new'),
+              controller: _new,
+              obscureText: true,
+              decoration: InputDecoration(
+                  labelText: tr('New password'),
+                  border: const OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('password_confirm'),
+              controller: _confirm,
+              obscureText: true,
+              decoration: InputDecoration(
+                  labelText: tr('Confirm password'),
+                  border: const OutlineInputBorder()),
+            ),
+            if (_passwordNotice.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_passwordNotice,
+                    key: const Key('password_notice'),
+                    style: TextStyle(
+                        color: _passwordNoticeIsError ? Colors.red : Colors.green)),
+              ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              key: const Key('password_save'),
+              onPressed: _savingPassword ? null : _changePassword,
+              child: _savingPassword
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(tr('Change password')),
             ),
             const SizedBox(height: 26),
             /* the site's own badge block, word for word */

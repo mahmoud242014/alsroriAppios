@@ -524,7 +524,7 @@
   "Maximum tip": "أكبر إكرامية",
   "May wait for admin approval": "قد تنتظر المشاركة موافقة المشرف",
   "Members": "الأعضاء",
-  "Memories": "الذكريات",
+  "Memories": "ذكريات",
   "Mentions": "الإشارات",
   "Menu": "القائمة",
   "Merits": "الأوسمة",
@@ -694,7 +694,7 @@
   "Personal details": "التفاصيل الشخصية",
   "Phone": "الهاتف",
   "Phone Number (e.g +1234567890)": "رقم الهاتف (مثال +1234567890)",
-  "Phone number": "رقم الموبايل",
+  "Phone number": "رقم الهاتف",
   "Phone verified": "الهاتف موثّق",
   "Photo": "صورة",
   "Photo ID": "صورة الهوية",
@@ -1475,5 +1475,11 @@
   "Verify": "تحقق",
   "The name has to be between {} and {} characters.": "يجب أن يكون الاسم بين {} و{} حرفًا.",
   "Enter your current password to save.": "أدخل كلمة المرور الحالية للحفظ.",
-  "Your address on alsrori.com: letters, numbers and dots only.": "عنوانك على alsrori.com: أحرف وأرقام ونقاط فقط."
+  "Your address on alsrori.com: letters, numbers and dots only.": "عنوانك على alsrori.com: أحرف وأرقام ونقاط فقط.",
+  "Email address": "عنوان البريد الإلكتروني",
+  "Confirm password": "تأكيد كلمة المرور",
+  "Change password": "تغيير كلمة المرور",
+  "Not verified yet. A verification message is sent when it changes.": "غير موثّق بعد. تُرسل رسالة تحقق عند تغييره.",
+  "Passwords do not match.": "كلمات المرور غير متطابقة",
+  "Fill the three fields to change the password.": "أدخل الحقول الثلاثة لتغيير كلمة المرور."
 }

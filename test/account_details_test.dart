@@ -26,6 +26,8 @@ Map<String, dynamic> ok(Map<String, dynamic> data) => {
 void main() {
   late List<Map<String, dynamic>> saved;
   late Map<String, dynamic> Function() answer;
+  late List<Map<String, dynamic>> passwords;
+  late Map<String, dynamic> Function() passwordAnswer;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({'x-lang': 'ar'});
@@ -35,7 +37,13 @@ void main() {
 
   setUp(() {
     saved = [];
+    passwords = [];
     answer = () => ok({'status': 'success'});
+    passwordAnswer = () => ok({'status': 'success', 'message': 'تم تحديث كلمة مرورك'});
+    passwordChangeRequest = (body) async {
+      passwords.add(Map<String, dynamic>.from(body));
+      return passwordAnswer();
+    };
     accountDetailsRequest = () async => ok({
           'firstname': 'Play',
           'lastname': 'Review',
@@ -84,6 +92,8 @@ void main() {
     expect(find.text('عنوانك على alsrori.com: أحرف وأرقام ونقاط فقط.'), findsOneWidget);
     expect(find.text('حفظ التغييرات'), findsOneWidget);
     expect(find.text('تغيير الاسم يعيد شارة التوثيق إلى غير موثّق.'), findsOneWidget);
+    await t.scrollUntilVisible(find.byKey(const Key('account_badge_state')), 250,
+        scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const Key('account_badge_state')), findsOneWidget);
   });
 
@@ -118,6 +128,51 @@ void main() {
     await t.enterText(find.byKey(const Key('account_password')), 'wrong');
     await t.tap(find.byKey(const Key('account_save')));
     await t.pumpAndSettle();
+    expect(find.text('كلمة المرور الحالية غير صحيحة'), findsOneWidget);
+  });
+
+  testWidgets('the email and the phone go only when they changed', (t) async {
+    await pump(t);
+    await t.enterText(find.byKey(const Key('account_password')), 'secret123');
+    await t.tap(find.byKey(const Key('account_save')));
+    await t.pumpAndSettle();
+    expect(saved.single.containsKey('email'), isFalse);
+    expect(saved.single.containsKey('phone'), isFalse);
+    await t.enterText(find.byKey(const Key('account_email')), 'new@alsrori.com');
+    await t.enterText(find.byKey(const Key('account_password')), 'secret123');
+    await t.tap(find.byKey(const Key('account_save')));
+    await t.pumpAndSettle();
+    expect(saved.last['email'], 'new@alsrori.com');
+  });
+
+  testWidgets('the password change refuses a mismatch here, before the site is asked', (t) async {
+    await pump(t);
+    await t.scrollUntilVisible(find.byKey(const Key('password_save')), 250,
+        scrollable: find.byType(Scrollable).first);
+    await t.enterText(find.byKey(const Key('password_current')), 'old');
+    await t.enterText(find.byKey(const Key('password_new')), 'a1');
+    await t.enterText(find.byKey(const Key('password_confirm')), 'a2');
+    await t.tap(find.byKey(const Key('password_save')));
+    await t.pump();
+    expect(passwords, isEmpty);
+    expect(find.text('كلمات المرور غير متطابقة'), findsOneWidget);
+  });
+
+  testWidgets('the site\'s password refusal is shown in its own words', (t) async {
+    passwordAnswer = () => {
+          'statusCode': 400,
+          'body': {'status': 'error', 'message': 'كلمة المرور الحالية غير صحيحة'}
+        };
+    await pump(t);
+    await t.scrollUntilVisible(find.byKey(const Key('password_save')), 250,
+        scrollable: find.byType(Scrollable).first);
+    await t.enterText(find.byKey(const Key('password_current')), 'wrong');
+    await t.enterText(find.byKey(const Key('password_new')), 'a1');
+    await t.enterText(find.byKey(const Key('password_confirm')), 'a1');
+    await t.tap(find.byKey(const Key('password_save')));
+    await t.pumpAndSettle();
+    expect(passwords.length, 1);
+    expect(passwords.single, {'current': 'wrong', 'new': 'a1', 'confirm': 'a1'});
     expect(find.text('كلمة المرور الحالية غير صحيحة'), findsOneWidget);
   });
 

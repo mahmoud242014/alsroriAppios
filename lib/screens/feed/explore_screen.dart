@@ -30,7 +30,8 @@ import 'live_tab.dart';
 const _tabs = <List<String>>[
   ['live', 'Live'],
   ['article', 'Blogs'],
-  ['product', 'Market'],
+  /* the site's own page for this list is titled «سوق المنتجات», not «السوق» */
+  ['product', 'Market page title'],
   ['job', 'Jobs'],
   ['course', 'Courses'],
   ['funding', 'Funding'],

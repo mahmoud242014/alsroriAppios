@@ -28,14 +28,8 @@ void main() {
       print('GET $path -> ${r?['statusCode']} ${b.length > 400 ? b.substring(0, 400) : b}');
     }
 
-    for (final p in const [
-      'auth/password', 'user/password', 'account/password', 'auth/change-password',
-      'account/email', 'user/email', 'account/phone', 'user/phone',
-      'feed/settings/profile', 'user/account',
-    ]) {
-      await get(p);
-    }
-
+    await get('feed/settings/account');
+    await get('events/list', {'view': 'discover', 'page': '1'});
     final r = await t.runAsync(() => sendAPIRequest('feed/settings/account',
         method: 'POST',
         body: {'firstname': 'Play', 'lastname': 'Review', 'username': 'playreview'},

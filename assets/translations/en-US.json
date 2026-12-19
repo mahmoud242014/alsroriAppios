@@ -1480,5 +1480,11 @@
   "Verify": "Verify",
   "The name has to be between {} and {} characters.": "The name has to be between {} and {} characters.",
   "Enter your current password to save.": "Enter your current password to save.",
-  "Your address on alsrori.com: letters, numbers and dots only.": "Your address on alsrori.com: letters, numbers and dots only."
+  "Your address on alsrori.com: letters, numbers and dots only.": "Your address on alsrori.com: letters, numbers and dots only.",
+  "Email address": "Email address",
+  "Confirm password": "Confirm password",
+  "Change password": "Change password",
+  "Not verified yet. A verification message is sent when it changes.": "Not verified yet. A verification message is sent when it changes.",
+  "Passwords do not match.": "Passwords do not match.",
+  "Fill the three fields to change the password.": "Fill the three fields to change the password."
 }
