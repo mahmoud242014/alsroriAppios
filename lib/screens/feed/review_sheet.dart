@@ -15,6 +15,10 @@ Future<Map<String, dynamic>> Function(String endpoint,
 ///   POST feed/review {node_type, node_id, rating "1".."5", review, photos:[{source}]}
 /// The site decides whether a review is allowed: the sheet only shows the button when the site
 /// says can_review and the viewer is not the author. Refusals are shown as the site's sentence.
+/// Whether a sentence the site sent is Arabic, so an English refusal is never shown as-is
+/// inside an Arabic sheet.
+bool _isArabic(String text) => RegExp(r'[\u0600-\u06FF]').hasMatch(text);
+
 class ReviewSheet extends StatefulWidget {
   final String nodeType;
   final String nodeId;
@@ -117,8 +121,10 @@ class _ReviewSheetState extends State<ReviewSheet> {
         if (b['data'] is Map) _state = Map<String, dynamic>.from(b['data'] as Map);
         done = true;
       } else if (c is int && c >= 400 && c < 500 && b is Map && b['message'] != null) {
-        /* the site's own sentence, e.g. "You already reviewed this before" */
-        err = '${b['message']}';
+        /* the site's own sentence when it is Arabic; the site answers in English for some
+           refusals, and an English sentence inside an Arabic sheet is the defect itself */
+        final said = '${b['message']}'.trim();
+        err = _isArabic(said) ? said : tr('تعذر إتمام التقييم. حاول مرة أخرى.');
       } else {
         err = tr('Could not confirm the review. The status was re-read.');
         await _load();
@@ -227,8 +233,8 @@ class _ReviewSheetState extends State<ReviewSheet> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   isTrue(_state['is_author'])
-                      ? tr("You can't review your own post")
-                      : tr('You already reviewed this before'),
+                      ? tr('لا يمكنك تقييم منشورك')
+                      : tr('لقد قيّمت هذا المنشور سابقًا'),
                   key: const Key('review_blocked'),
                 ),
               ),

@@ -639,6 +639,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                   ),
                 );
               })),
+              /* the review control is not drawn on your own post, and not on a node whose
+                 reviews are off: the site's own rule, and the reason a refusal sheet could
+                 open on his own post at all */
+              if (!isTrue(post['manage_post']) &&
+                  (post['can_review'] == null || isTrue(post['can_review'])))
               Expanded(
                 child: TextButton.icon(
                   key: const Key('post_review_button'),
