@@ -14,6 +14,7 @@ import '../screens/feed/directory_screen.dart';
 import '../screens/feed/explore_screen.dart';
 import '../screens/feed/offers_screen.dart';
 import '../screens/feed/movies_screen.dart';
+import '../screens/feed/funding_screen.dart';
 import '../screens/feed/games_screen.dart';
 import '../screens/feed/events_screen.dart';
 import '../screens/feed/feed_sections_screen.dart';
@@ -178,7 +179,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   _row(key: 'memories', icon: Icons.history, label: tr('Memories'),
                       onTap: () => _go(const FeedSectionScreen(section: 'memories'))),
                   _row(key: 'funding', icon: Icons.volunteer_activism_outlined, label: tr('Funding'),
-                      onTap: () => _go(const AffiliatesScreen())),
+                      onTap: () => _go(const FundingScreen())),
                   _row(key: 'offers', icon: Icons.local_offer_outlined, label: tr('Offers'),
                       onTap: () => _go(const OffersScreen())),
                   _row(key: 'jobs', icon: Icons.work_outline, label: tr('Jobs'),
