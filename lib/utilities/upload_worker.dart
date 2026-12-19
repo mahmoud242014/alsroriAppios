@@ -1,4 +1,4 @@
-import 'chunk_upload.dart' show describeUploadError, rawAnswer, withAnswer;
+import 'chunk_upload.dart' show describeUploadError, rawAnswer, uploadTypeFor, withAnswer;
 import 'upload_job.dart';
 
 /// One request to the site. Injected so the worker can be tested without a network, and so the
@@ -63,11 +63,17 @@ Future<UploadJobResult> runUploadJob(
       uploaded++;
       continue;
     }
+    /* the site's handler has no `reel` type: a reel goes up as video, and its post type stays
+       whatever the publish body says */
+    final uploadType = uploadTypeFor(file.kind);
+    final sendable = uploadType == file.kind
+        ? file
+        : UploadJobFile(path: file.path, kind: uploadType, name: file.name);
     if (!file.isPhoto && direct != null) {
       /* one PUT to storage instead of the whole file through the host; when it fails the reason is
          kept and travels with the row if the host path then fails too */
       try {
-        final src = await direct(file, (sent, total) => onProgress?.call(i, sent, total),
+        final src = await direct(sendable, (sent, total) => onProgress?.call(i, sent, total),
             onNote: directNotes.add);
         if (src != null && src.isNotEmpty) {
           wentDirect = true;
@@ -84,8 +90,8 @@ Future<UploadJobResult> runUploadJob(
       up = await send(
         'data/upload',
         fields: <String, String>{
-          'type': file.kind,
-          'handle': file.isPhoto ? 'x-image' : 'publisher-${file.kind}',
+          'type': uploadType,
+          'handle': file.isPhoto ? 'x-image' : 'publisher-$uploadType',
           'multiple': 'false',
           'name': file.name,
           'guid': _guid(file, i),

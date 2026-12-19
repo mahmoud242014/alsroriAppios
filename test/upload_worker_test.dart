@@ -186,9 +186,37 @@ void main() {
       },
       send: (endpoint, {fields, filePath, onProgress}) async => {'statusCode': 200},
     );
-    expect(seen, ['direct:reel'], reason: 'a reel must be minted as a reel');
+    expect(seen, ['direct:video'],
+        reason: 'the site has no reel upload type: a reel is minted as video');
     expect(result.ok, isTrue);
     expect(result.published, isTrue);
+  });
+
+  test('a reel goes up the host route as video, and is published as a reel', () async {
+    final sent = <Map<String, String>>[];
+    final result = await runUploadJob(
+      UploadJob(
+        files: const [UploadJobFile(path: '/tmp/r.mp4', kind: 'reel', name: 'r.mp4')],
+        publish: const {'message': 'hello', 'privacy': 'public'},
+        token: 'token',
+        lang: 'ar',
+        videoKind: 'reel',
+      ),
+      direct: (f, onProgress, {onNote}) async {
+        onNote?.call('mint refused: HTTP 400');
+        return null;
+      },
+      send: (endpoint, {fields, filePath, onProgress}) async {
+        if (fields != null) sent.add(fields);
+        return {'statusCode': 200, 'data': 'content/uploads/2026/12/r.mp4'};
+      },
+    );
+    expect(result.ok, isTrue);
+    final upload = sent.firstWhere((f) => f['name'] == 'r.mp4');
+    expect(upload['type'], 'video', reason: 'the site refuses any other type');
+    expect(upload['handle'], 'publisher-video');
+    expect(sent.last['reel'], 'content/uploads/2026/12/r.mp4',
+        reason: 'the post itself is still a reel');
   });
 
   test('a failed background upload says which route ran, not just that it failed', () async {

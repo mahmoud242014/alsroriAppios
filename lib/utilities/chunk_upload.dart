@@ -150,6 +150,14 @@ String _unescapeHtml(String s) => s
     .replaceAll('&#39;', "'")
     .replaceAll('&amp;', '&');
 
+/// The upload type the site understands for a kind the app uses.
+///
+/// The site's upload handler knows exactly six types: photos, avatar, cover, video, audio, file.
+/// A reel is one of its own post types, not an upload type, so a reel has to go up as `video` -
+/// sending `reel` is refused by the handler itself ("The file type is not valid or not supported")
+/// before the size or the account is ever looked at, which is why every reel upload failed.
+String uploadTypeFor(String kind) => kind == 'reel' ? 'video' : kind;
+
 /// Uploads [file] through the site's data/upload handler in [chunkSize] pieces.
 /// Only the last chunk's response carries the stored source, which is returned.
 /// [send] performs one request (injected so the loop can be tested without a network).

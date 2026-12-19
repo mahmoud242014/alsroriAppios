@@ -447,7 +447,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
         watch.cancel();
       }
     }
-    final hit = await checkUploaded(file, item.kind);
+    final uploadType = uploadTypeFor(item.kind);
+    final hit = await checkUploaded(file, uploadType);
     if (hit != null && hit.found) {
       if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
       final poster = hit.thumbnail.isNotEmpty ? hit.thumbnail : await _uploadPoster(file);
@@ -472,7 +473,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
         ? await composerDirectUploader!(file, item.kind, onProgress)
         : await uploadDirect(
             file: file,
-            kind: item.kind,
+            kind: uploadType,
             onProgress: onProgress,
             onNote: (note) {
               directNote = note;
@@ -491,7 +492,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     try {
       final src = await uploadChunked(
         file: file,
-        type: item.kind,
+        type: uploadType,
         isCancelled: isCancelled,
         send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
         onProgress: (done, total) => onProgress(((done * length) / total).round(), length),
@@ -514,8 +515,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
   /// What the person sees when a file fails: what happened, and why the fast route was skipped.
   /// Both halves matter, because "the upload failed" on its own says nothing about which of the two
   /// routes was running or what the site said when it turned the first one down.
-  String _saidWithRoute(String said, String? note) =>
-      note == null || note.trim().isEmpty ? said : '$said - fast route skipped: ${note.trim()}';
+  String _saidWithRoute(String said, String? note) => note == null || note.trim().isEmpty
+      ? said
+      : '$said - ${tr('The fast route is unavailable')}';
 
   /// One queue item per chosen file. Whatever already finished stays finished, so a retry of one
   /// failed file never re-sends the ones that landed, and a file the person removed drops out.
