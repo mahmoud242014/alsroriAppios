@@ -181,9 +181,9 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   _row(key: 'offers', icon: Icons.local_offer_outlined, label: tr('Offers'),
                       onTap: () => _go(const OffersScreen())),
                   _row(key: 'jobs', icon: Icons.work_outline, label: tr('Jobs'),
-                      onTap: () => _go(const ExploreScreen(initialTab: 'job'))),
+                      onTap: () => _go(const JobsScreen())),
                   _row(key: 'courses', icon: Icons.school_outlined, label: tr('Courses'),
-                      onTap: () => _go(const ExploreScreen(initialTab: 'course'))),
+                      onTap: () => _go(const CoursesScreen())),
                   /* forums and movies are drawn only when their own screens exist: their feed
                      filters answer 400 on the site, so a row today would open an error or the wrong
                      tab */

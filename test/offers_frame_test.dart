@@ -70,7 +70,15 @@ void main() {
             supportedLocales: context.supportedLocales,
             home: Directionality(
               textDirection: ui.TextDirection.rtl,
-              child: OffersScreen(openOffer: (_, __) {}),
+              child: SectionListScreen(
+                titleKey: 'Offers',
+                subtitleKey: 'Discover the latest offers',
+                filter: 'offer',
+                categories: OffersScreen.categories,
+                sorts: OffersScreen.sorts,
+                keyPrefix: 'offers',
+                openOffer: (_, __) {},
+              ),
             ),
           ),
         );

@@ -1488,5 +1488,7 @@
   "Verification requests": "طلبات التحقق",
   "Something is waiting for your approval": "قيد الانتظار يحتاج إلى موافقتك",
   "A new user needs approval": "مستخدم جديد يحتاج إلى موافقة",
-  "Discover the latest offers": "اكتشف أحدث العروض"
+  "Discover the latest offers": "اكتشف أحدث العروض",
+  "Discover the latest jobs": "اكتشف أحدث الوظائف",
+  "Discover the latest courses": "اكتشف أحدث الدورات"
 }

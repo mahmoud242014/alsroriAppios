@@ -42,19 +42,41 @@ class OfferRow {
   }
 }
 
-class OffersScreen extends StatefulWidget {
-  const OffersScreen({super.key, this.openOffer, this.imageBuilder});
+/// One of the site's listing pages that share a shape: a title, a subtitle, a category row with the
+/// ids the site's own URLs carry, a sort row, and `feed/posts?filter=<filter>` behind them. Offers,
+/// jobs and courses are the same page on the site, so they are the same screen here.
+class SectionListScreen extends StatefulWidget {
+  const SectionListScreen({
+    super.key,
+    required this.titleKey,
+    required this.subtitleKey,
+    required this.filter,
+    required this.categories,
+    required this.sorts,
+    required this.keyPrefix,
+    this.openOffer,
+    this.imageBuilder,
+  });
+
+  final String titleKey;
+  final String subtitleKey;
+  final String filter;
+  final List<(String, String)> categories;
+  final List<(String, String)> sorts;
+  final String keyPrefix;
 
   final void Function(BuildContext, OfferRow)? openOffer;
   final Widget Function(String url)? imageBuilder;
 
   @override
-  State<OffersScreen> createState() => _OffersScreenState();
+  State<SectionListScreen> createState() => _SectionListScreenState();
 }
 
-class _OffersScreenState extends State<OffersScreen> {
-  /* the site's own category ids, from /offers/category/<id>/<name> */
-  static const _categories = <(String, String)>[
+/// The site's own offers page (/offers).
+class OffersScreen extends StatelessWidget {
+  const OffersScreen({super.key});
+
+  static const categories = <(String, String)>[
     ('1', 'الملابس والإكسسوارات'),
     ('2', 'السيارات والمركبات'),
     ('3', 'مستلزمات الأطفال'),
@@ -67,12 +89,73 @@ class _OffersScreenState extends State<OffersScreen> {
     ('10', 'المنزل والحديقة'),
     ('11', 'أخرى'),
   ];
-  static const _sorts = <(String, String)>[
+
+  static const sorts = <(String, String)>[
     ('latest', 'الأحدث'),
     ('expire-soon', 'تنتهي قريبا'),
     ('expire-latest', 'أحدث انتهاء'),
   ];
 
+  @override
+  Widget build(BuildContext context) => const SectionListScreen(
+        titleKey: 'Offers',
+        subtitleKey: 'Discover the latest offers',
+        filter: 'offer',
+        categories: categories,
+        sorts: sorts,
+        keyPrefix: 'offers',
+      );
+}
+
+/// The site's own jobs page (/jobs): the same shape, its own words and its own category list.
+class JobsScreen extends StatelessWidget {
+  const JobsScreen({super.key});
+
+  static const categories = <(String, String)>[
+    ('1', 'الإدارة والمكتب'),
+    ('2', 'الفن والتصميم'),
+    ('3', 'العمليات التجارية'),
+    ('4', 'التنظيف والمرافق'),
+    ('5', 'المجتمع والخدمات الاجتماعية'),
+    ('6', 'الحاسوب والبيانات'),
+    ('7', 'البناء والتعدين'),
+    ('8', 'التعليم'),
+    ('9', 'الزراعة والغابات'),
+    ('10', 'الرعاية الصحية'),
+    ('11', 'التركيب والصيانة والإصلاح'),
+    ('12', 'القانون'),
+    ('13', 'الإدارة'),
+    ('14', 'التصنيع'),
+    ('15', 'الإعلام والاتصال'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => const SectionListScreen(
+        titleKey: 'Jobs',
+        subtitleKey: 'Discover the latest jobs',
+        filter: 'job',
+        categories: categories,
+        sorts: OffersScreen.sorts,
+        keyPrefix: 'jobs',
+      );
+}
+
+/// The site's own courses page (/courses), same shape again.
+class CoursesScreen extends StatelessWidget {
+  const CoursesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => const SectionListScreen(
+        titleKey: 'Courses',
+        subtitleKey: 'Discover the latest courses',
+        filter: 'course',
+        categories: JobsScreen.categories,
+        sorts: OffersScreen.sorts,
+        keyPrefix: 'courses',
+      );
+}
+
+class _SectionListScreenState extends State<SectionListScreen> {
   String _category = '';
   String _sort = 'latest';
   List<OfferRow> _items = const [];
@@ -99,7 +182,7 @@ class _OffersScreenState extends State<OffersScreen> {
     });
     try {
       final r = await offersRequest({
-        'filter': 'offer',
+        'filter': widget.filter,
         if (_category.isNotEmpty) 'category_id': _category,
         if (_sort.isNotEmpty) 'sort': _sort,
         'page': append ? '${_page + 1}' : '1',
@@ -140,8 +223,8 @@ class _OffersScreenState extends State<OffersScreen> {
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Text(tr('Discover the latest offers'),
-                key: const Key('offers_subtitle'),
+            child: Text(tr(widget.subtitleKey),
+                key: Key('${widget.keyPrefix}_subtitle'),
                 style: const TextStyle(fontSize: 13, color: Colors.grey)),
           ),
         ),
@@ -152,7 +235,7 @@ class _OffersScreenState extends State<OffersScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10),
             children: [
               _chip('', tr('All')),
-              for (final c in _categories) _chip(c.$1, c.$2),
+              for (final c in widget.categories) _chip(c.$1, c.$2),
             ],
           ),
         ),
@@ -162,11 +245,11 @@ class _OffersScreenState extends State<OffersScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             children: [
-              for (final s in _sorts)
+              for (final s in widget.sorts)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: ChoiceChip(
-                    key: Key('offers_sort_${s.$1}'),
+                    key: Key('${widget.keyPrefix}_sort_${s.$1}'),
                     label: Text(s.$2),
                     selected: _sort == s.$1,
                     onSelected: (_) {
@@ -186,7 +269,7 @@ class _OffersScreenState extends State<OffersScreen> {
   Widget _chip(String id, String label) => Padding(
         padding: const EdgeInsets.only(left: 6),
         child: ChoiceChip(
-          key: Key('offers_chip_${id.isEmpty ? 'all' : id}'),
+          key: Key('${widget.keyPrefix}_chip_${id.isEmpty ? 'all' : id}'),
           label: Text(label),
           selected: _category == id,
           onSelected: (_) {
@@ -201,23 +284,23 @@ class _OffersScreenState extends State<OffersScreen> {
     if (_error) {
       return Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(tr('Could not load. Try again later.'), key: const Key('offers_error')),
+        Text(tr('Could not load. Try again later.'), key: Key('${widget.keyPrefix}_error')),
         const SizedBox(height: 8),
-        OutlinedButton(key: const Key('offers_retry'), onPressed: () => _load(), child: Text(tr('Retry'))),
+        OutlinedButton(key: Key('${widget.keyPrefix}_retry'), onPressed: () => _load(), child: Text(tr('Retry'))),
       ]));
     }
     if (_items.isEmpty) {
-      return Center(child: Text(tr('No results'), key: const Key('offers_empty')));
+      return Center(child: Text(tr('No results'), key: Key('${widget.keyPrefix}_empty')));
     }
     return ListView.builder(
-      key: const Key('offers_list'),
+      key: Key('${widget.keyPrefix}_list'),
       padding: const EdgeInsets.all(10),
       itemCount: _items.length + (_hasMore ? 1 : 0),
       itemBuilder: (context, i) {
         if (i == _items.length) {
           return Center(
               child: TextButton(
-                  key: const Key('offers_more'),
+                  key: Key('${widget.keyPrefix}_more'),
                   onPressed: () => _load(append: true),
                   child: Text(tr('Show more'))));
         }
