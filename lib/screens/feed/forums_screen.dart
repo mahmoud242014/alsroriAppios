@@ -9,6 +9,9 @@ import '../../widgets/post_engagement.dart';
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
 
+/// A timestamp, isolated so RTL does not reverse its dashes (`2026-12-19` came out `19-12-2026`).
+String _ltr(String v) => v.trim().isEmpty ? '' : '\u2066$v\u2069';
+
 /// Test hook: replaces the forums API call with an offline fixture.
 Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic>? query)? debugForumsApi;
 
@@ -44,10 +47,14 @@ class _ForumsTabState extends State<ForumsTab> {
     if (r['statusCode'] != 200) throw 'error';
     final d = r['body']['data'] is Map ? r['body']['data'] as Map : const {};
     _words = d['words'] is Map ? Map<String, dynamic>.from(d['words'] as Map) : const {};
+    _insights = d['insights'] is Map ? Map<String, dynamic>.from(d['insights'] as Map) : const {};
+    _online = List<dynamic>.from(d['online'] as List? ?? const []);
     return List<dynamic>.from(d['boards'] ?? const []);
   }
 
   Map<String, dynamic> _words = const {};
+  Map<String, dynamic> _insights = const {};
+  List<dynamic> _online = const [];
   String _word(String key, String fallback) {
     final v = _s(_words[key]).trim();
     return v.isEmpty ? fallback : v;
@@ -72,8 +79,8 @@ class _ForumsTabState extends State<ForumsTab> {
                threads/replies counts in the page's own words */
             subtitle: Text([
               if (_s(f['description']).trim().isNotEmpty) _s(f['description']),
-              '${_s(f['threads'] ?? f['total_threads'])} ${_word('threads', tr('Threads'))} · '
-                  '${_s(f['replies'] ?? f['total_replies'])} ${_word('replies', tr('Replies'))}',
+              '${_word('threads', tr('Threads'))} ${_s(f['threads'] ?? f['total_threads'])} · '
+                  '${_word('replies', tr('Replies'))} ${_s(f['replies'] ?? f['total_replies'])}',
             ].join('\n')),
             isThreeLine: _s(f['description']).trim().isNotEmpty,
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
@@ -81,7 +88,9 @@ class _ForumsTabState extends State<ForumsTab> {
                     forumId: _s(f['forum_id']),
                     title: _s(f['name'] ?? f['forum_name'])))),
           ));
-          for (final ch in (f['childs'] as List?) ?? const []) {
+          /* the live answer nests boards under `children`; `childs` was my guess and is kept
+             only as a fallback */
+          for (final ch in ((f['children'] ?? f['childs']) as List?) ?? const []) {
             add(ch as Map, depth + 1);
           }
         }
@@ -92,7 +101,7 @@ class _ForumsTabState extends State<ForumsTab> {
             'forum_name': _s(f['name'] ?? f['forum_name']),
             'depth': depth
           });
-          for (final ch in (f['childs'] as List?) ?? const []) {
+          for (final ch in ((f['children'] ?? f['childs']) as List?) ?? const []) {
             flatten(ch as Map, depth + 1);
           }
         }
@@ -117,6 +126,37 @@ class _ForumsTabState extends State<ForumsTab> {
           ),
           const Divider(),
         ]);
+        /* the index closes with the page's own statistics and who is online */
+        if (_insights.isNotEmpty) {
+          items.add(Padding(
+            key: const Key('forums_statistics'),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '${_word('statistics', tr('Statistics'))}: '
+                '${_word('threads', tr('Threads'))} ${_s(_insights['threads'])} · '
+                '${_word('replies', tr('Replies'))} ${_s(_insights['replies'])} · '
+                '${_word('users', tr('Users'))} ${_s(_insights['users'])}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ),
+          ));
+        }
+        if (_online.isNotEmpty) {
+          items.add(Padding(
+            key: const Key('forums_online'),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '${_word('online', tr('Online now'))}: '
+                '${_online.map((u) => _s((u as Map)['user_fullname'] ?? u['user_name'])).where((n) => n.isNotEmpty).join('، ')}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ),
+          ));
+        }
         return RefreshIndicator(onRefresh: () async => setState(() => _f = _load()), child: ListView(children: items));
       },
     );
@@ -128,12 +168,20 @@ class _Paged extends StatefulWidget {
   final String listKey;
   final Widget Function(Map item) tile;
   final Widget Function(Map head)? headerBuilder;
+
+  /// The answer's own `words` block, handed up so tiles and buttons use the page's wording.
+  final void Function(Map words)? onWords;
+
+  /// The whole answer, handed up for a screen that needs something outside the tiles.
+  final void Function(Map head)? onHead;
   const _Paged({
     super.key,
     required this.query,
     required this.listKey,
     required this.tile,
     this.headerBuilder,
+    this.onWords,
+    this.onHead,
     this.path = 'forums/forum',
   });
 
@@ -170,6 +218,8 @@ class _PagedState extends State<_Paged> {
       if (r['statusCode'] != 200) throw 'error';
       final d = Map<String, dynamic>.from(r['body']['data'] as Map);
       _head = d;
+      if (d['words'] is Map) widget.onWords?.call(Map<String, dynamic>.from(d['words'] as Map));
+      widget.onHead?.call(d);
       _items.addAll((d[widget.listKey] as List?) ?? const []);
       _off = (d['next_offset'] as num?)?.toInt() ?? _items.length;
       _more = d['has_more'] == true;
@@ -440,6 +490,12 @@ class ForumScreen extends StatefulWidget {
 
 class _ForumScreenState extends State<ForumScreen> {
   int _rev = 0;
+  Map _words = const {};
+  String _word(String key, String fallback) {
+    final v = _s(_words[key]).trim();
+    return v.isEmpty ? fallback : v;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -447,7 +503,7 @@ class _ForumScreenState extends State<ForumScreen> {
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('new-thread'),
         icon: const Icon(Icons.add),
-        label: Text(tr('New thread')),
+        label: Text(_word('new_thread', tr('New thread'))),
         onPressed: () async {
           final created = await _compose(context, thread: true, path: 'feed/forums/thread', ids: {'forum_id': widget.forumId});
           if (created && mounted) setState(() => _rev++);
@@ -458,32 +514,84 @@ class _ForumScreenState extends State<ForumScreen> {
         path: 'forums/forum',
         query: {'forum_id': widget.forumId, 'page': '1'},
         listKey: 'threads',
-        tile: (t) => ListTile(
-          title: Text(_s(t['title']), maxLines: 2, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${_s(t['snippet'])}\n${_s(t['author_name'])} · ${_s(t['replies'])} ${tr('Replies')} · ${_s(t['views'])} ${tr('Views')}', maxLines: 3, overflow: TextOverflow.ellipsis),
-          isThreeLine: true,
-          trailing: _ownItem(context, t)
-              ? _ownMenu(context,
-                  thread: true,
-                  idKey: 'thread_id',
-                  id: _s(t['thread_id']),
-                  title0: _s(t['title']),
-                  text0: _s(t['text_edit'] ?? t['text_plain'] ?? t['snippet']),
-                  detail: () async {
-                    final r = await _read('feed/forums', {'thread_id': _s(t['thread_id'])});
-                    if (r['statusCode'] != 200 || r['body'] is! Map) return null;
-                    final b = r['body'];
-                    final d = b['data'];
-                    return d is Map && d['thread'] is Map ? Map.from(d['thread'] as Map) : null;
-                  },
-                  onDone: (changed, deleted) {
-                    if (changed) setState(() => _rev++);
-                  })
-              : _reportMenu(context,
-                  handle: 'forum_thread',
-                  id: _s(t['thread_id']),
-                  idKey: 'thread_id'),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(threadId: _s(t['thread_id'])))),
+        onWords: (w) {
+          if (mounted) setState(() => _words = w);
+        },
+        /* the board's own head: its name, its description, then its counts */
+        headerBuilder: (h) {
+          final f = (h['forum'] as Map?) ?? const {};
+          return Padding(
+            key: const Key('forum_head'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (_s(f['description']).trim().isNotEmpty) ...[
+                Text(_s(f['description']), style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                const SizedBox(height: 4),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                '${_s(f['threads'])} ${_word('threads', tr('Threads'))} · '
+                '${_s(f['replies'])} ${_word('replies', tr('Replies'))}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const Divider(height: 20),
+            ]),
+          );
+        },
+        tile: (t) => InkWell(
+          key: Key('thread_${_s(t['thread_id'])}'),
+          onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ThreadScreen(threadId: _s(t['thread_id'])))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_s(t['title']),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  if (_s(t['snippet']).trim().isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(_s(t['snippet']),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: Colors.black87)),
+                  ],
+                  const SizedBox(height: 6),
+                  /* words first, then their number: right to left keeps each label beside its count */
+                  Text(
+                    '${_s(t['author_fullname'] ?? t['author_name'])} · '
+                    '${_word('replies', tr('Replies'))} ${_s(t['replies'])} · '
+                    '${_word('views', tr('Views'))} ${_s(t['views'])} · '
+                    '${_word('last_reply', tr('Last reply'))} ${_ltr(_s(t['last_reply']))}',
+                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
+                ]),
+              ),
+              _ownItem(context, t)
+                  ? _ownMenu(context,
+                      thread: true,
+                      idKey: 'thread_id',
+                      id: _s(t['thread_id']),
+                      title0: _s(t['title']),
+                      text0: _s(t['text_edit'] ?? t['text_plain'] ?? t['snippet']),
+                      detail: () async {
+                        final r = await _read('feed/forums', {'thread_id': _s(t['thread_id'])});
+                        if (r['statusCode'] != 200 || r['body'] is! Map) return null;
+                        final b = r['body'];
+                        final d = b['data'];
+                        return d is Map && d['thread'] is Map ? Map.from(d['thread'] as Map) : null;
+                      },
+                      onDone: (changed, deleted) {
+                        if (changed) setState(() => _rev++);
+                      })
+                  : _reportMenu(context,
+                      handle: 'forum_thread',
+                      id: _s(t['thread_id']),
+                      idKey: 'thread_id'),
+            ]),
+          ),
         ),
       ),
     );
@@ -499,10 +607,17 @@ class ThreadScreen extends StatefulWidget {
 
 class _ThreadScreenState extends State<ThreadScreen> {
   int _rev = 0;
+  String _title = '';
+  Map _words = const {};
+  String _word(String key, String fallback) {
+    final v = _s(_words[key]).trim();
+    return v.isEmpty ? fallback : v;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Thread'))),
+      appBar: AppBar(title: Text(_title.isEmpty ? tr('Thread') : _title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('new-reply'),
         icon: const Icon(Icons.reply),
@@ -517,13 +632,22 @@ class _ThreadScreenState extends State<ThreadScreen> {
         path: 'forums/thread',
         query: {'thread_id': widget.threadId, 'page': '1'},
         listKey: 'replies',
+        onWords: (w) {
+          if (mounted) setState(() => _words = w);
+        },
+        onHead: (h) {
+          final t = (h['thread'] as Map?) ?? const {};
+          final title = _s(t['title']);
+          if (mounted && title.isNotEmpty && title != _title) setState(() => _title = title);
+        },
         headerBuilder: (h) {
           final t = (h['thread'] as Map?) ?? const {};
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              /* the app bar already carries the thread's title, so the head starts with the author */
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Text(_s(t['title']), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+                const Spacer(),
                 if (!_ownItem(context, t))
                   _reportMenu(context,
                       handle: 'forum_thread',
@@ -545,24 +669,38 @@ class _ThreadScreenState extends State<ThreadScreen> {
                       }),
               ]),
               const SizedBox(height: 4),
-              Text(_s(t['author_name']), style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Text(_s(t['text_plain'])),
+              /* the thread row's own fields: author_fullname, time, views, and the body in `text` */
+              Text('${_s(t['author_fullname'] ?? t['author_name'])} · ${_ltr(_s(t['time']))}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 4),
+              Text('${_word('replies', tr('Replies'))} ${_s(t['replies'])} · '
+                  '${_word('views', tr('Views'))} ${_s(t['views'])}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              const SizedBox(height: 10),
+              Text(_s(t['text'] ?? t['text_plain'])),
               const Divider(height: 24),
             ]),
           );
         },
+        /* a reply row carries user_fullname, user_picture and text - not the author_* names I
+           guessed; the old keys stay as fallbacks */
         tile: (r) => ListTile(
-          leading: CircleAvatar(backgroundImage: _s(r['author_picture']).startsWith('http') ? NetworkImage(_s(r['author_picture'])) : null),
-          title: Text(_s(r['author_name']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-          subtitle: Text(_s(r['text_plain'])),
+          key: Key('reply_${_s(r['reply_id'])}'),
+          leading: CircleAvatar(
+              backgroundImage: _s(r['user_picture'] ?? r['author_picture']).startsWith('http')
+                  ? NetworkImage(_s(r['user_picture'] ?? r['author_picture']))
+                  : null),
+          title: Text(_s(r['user_fullname'] ?? r['user_name'] ?? r['author_name']),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          subtitle: Text('${_s(r['text'] ?? r['text_plain'])}\n${_ltr(_s(r['time']))}',
+              maxLines: 4, overflow: TextOverflow.ellipsis),
           trailing: _ownItem(context, r)
               ? _ownMenu(context,
                   thread: false,
                   idKey: 'reply_id',
                   id: _s(r['reply_id']),
                   title0: '',
-                  text0: _s(r['text_edit'] ?? r['text_plain']),
+                  text0: _s(r['text_edit'] ?? r['text'] ?? r['text_plain']),
                   onDone: (changed, deleted) {
                     if (changed) setState(() => _rev++);
                   })
