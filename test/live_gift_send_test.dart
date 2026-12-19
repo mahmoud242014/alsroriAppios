@@ -32,6 +32,43 @@ void main() {
         reason: 'the same word the in-call path uses, so the site reads one key');
   });
 
+  test('the send names the tile it was aimed at', () async {
+    Map<String, dynamic>? sent;
+    final sender = LiveGiftSender(
+      postId: '281',
+      giftId: '9',
+      targetUid: '77',
+      transport: (path, body) async {
+        sent = body;
+        return answer(200, <String, dynamic>{
+          'status': 'success',
+          'data': <String, dynamic>{'balance_formatted': '850 ج.م'},
+        });
+      },
+    );
+    await sender.send(balanceBefore: 1000);
+    expect(sent?['target_id'], '77',
+        reason: 'the site credits the person the gift was aimed at, not the room');
+  });
+
+  test('with no tile named the send leaves the target to the site', () async {
+    Map<String, dynamic>? sent;
+    final sender = LiveGiftSender(
+      postId: '281',
+      giftId: '9',
+      transport: (path, body) async {
+        sent = body;
+        return answer(200, <String, dynamic>{
+          'status': 'success',
+          'data': <String, dynamic>{'balance_formatted': '850 ج.م'},
+        });
+      },
+    );
+    await sender.send(balanceBefore: 1000);
+    expect(sent?.containsKey('target_id'), isFalse,
+        reason: 'no tile means the room host, which is the site\'s own default');
+  });
+
   test('a refusal arrives in the site\'s own words and offers another try', () async {
     final sender = LiveGiftSender(
       postId: '281',

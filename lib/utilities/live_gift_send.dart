@@ -96,6 +96,7 @@ class LiveGiftSender implements GiftSendPort {
   LiveGiftSender({
     required this.postId,
     required this.giftId,
+    this.targetUid = '',
     this.eventId = '',
     this.walletPin = '',
     GiftTransport? transport,
@@ -105,6 +106,11 @@ class LiveGiftSender implements GiftSendPort {
 
   final String postId;
   final String giftId;
+
+  /// The tile the gift was aimed at: the person on the stage the sender tapped. The site
+  /// charges and credits by this id, so leaving it out sends to the room's host instead of
+  /// to the person whose picture was under the finger.
+  final String targetUid;
 
   /// The key the site claims before it charges, so a retry of the same attempt cannot charge twice.
   /// Same field name as the in-call path's event_id, generated on the first attempt and reused only
@@ -157,6 +163,7 @@ class LiveGiftSender implements GiftSendPort {
         answer = await _transport('live/gift', <String, dynamic>{
           'post_id': postId,
           'gift_id': giftId,
+          if (targetUid.isNotEmpty) 'target_id': targetUid,
           if (eventId.isNotEmpty) 'event_id': eventId,
           if (walletPin.isNotEmpty) 'wallet_pin': walletPin,
         });

@@ -20,6 +20,7 @@ import '../../widgets/gift_pin_prompt.dart';
 /// * an unsettled send locks the sheet until it is settled. Nothing here offers a second purchase.
 class LiveGiftSheet extends StatefulWidget {
   const LiveGiftSheet({
+    this.targetUid = '',
     super.key,
     required this.postId,
     required this.gifts,
@@ -33,6 +34,10 @@ class LiveGiftSheet extends StatefulWidget {
   });
 
   final String postId;
+
+  /// Whose tile the gift is for. Empty means the room's host, which is what the site does
+  /// when no tile is selected.
+  final String targetUid;
   final List<LiveGift> gifts;
   final String balanceText;
 
@@ -169,6 +174,7 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
         LiveGiftSender(
             postId: widget.postId,
             giftId: gift.id,
+            targetUid: widget.targetUid,
             eventId: _eventId,
             walletPin: pin);
     final result = await sender.send(balanceBefore: _balanceRaw);

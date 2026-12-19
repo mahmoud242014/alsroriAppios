@@ -347,6 +347,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       useRootNavigator: true,
       builder: (c) => LiveGiftSheet(
         postId: widget.postId,
+        /* the tapped tile when there is one, otherwise the host: the site credits the
+           person the gift was aimed at, not the room */
+        targetUid: _state?.room.hostId ?? '',
         gifts: catalog,
         /* the site's own formatting: the balance he reads is the balance he has */
         balanceText: (wallet['balance_formatted'] ?? wallet['wallet_balance_formatted'] ?? '').toString(),
