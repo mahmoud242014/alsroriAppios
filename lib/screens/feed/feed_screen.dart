@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../main/main_screen.dart' show dockSelect, DockItem;
+import '../../widgets/app_menu_drawer.dart';
 import '../../widgets/photo_grid.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/feed_greeting.dart';
@@ -205,7 +206,9 @@ PreferredSizeWidget buildFeedAppBar(
       key: const Key('header_menu'),
       tooltip: tr('Menu'),
       icon: const Icon(Icons.menu),
-      onPressed: () => dockSelect(DockItem.account),
+      /* the site's drawer, not the account tab: the menu is where the site puts it, behind the
+         same hamburger */
+      onPressed: () => showAppMenu(context),
     ),
     title: const Padding(
       padding: EdgeInsetsDirectional.only(start: 2, end: 6),

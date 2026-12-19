@@ -1,0 +1,391 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../providers/user_provider.dart';
+import '../screens/feed/affiliates_screen.dart';
+import '../screens/feed/account_overview_screens.dart';
+import '../screens/feed/directory_screen.dart';
+import '../screens/feed/explore_screen.dart';
+import '../screens/feed/feed_sections_screen.dart';
+import '../screens/feed/friends_screen.dart';
+import '../screens/feed/market_browse_screen.dart';
+import '../screens/feed/points_screen.dart';
+import '../screens/feed/profile_screen.dart';
+import '../screens/feed/reels_screen.dart';
+import '../screens/feed/support_screens.dart';
+import '../screens/feed/wallet_summary_screen.dart';
+import '../screens/packages/packages_screen.dart';
+import '../screens/settings/settings_screen.dart';
+import '../screens/settings/verification_screen.dart';
+import 'account_switcher.dart';
+
+/// The app's menu, drawn the way the site's drawer draws it.
+///
+/// From the site worker's read of the signed-in drawer: a 320 panel on a 390 screen in rgb(36,37,38),
+/// a flat dim rgba(15,23,42,0.55) behind it and no frost; a round account-switcher button at the top;
+/// the profile card with the verified badge and the @username; the «اختصاراتك» tiles; the rows in
+/// the site's order with «عرض المزيد» between the two halves; three collapsible rows; the
+/// verification promo card; and «تسجيل الخروج».
+///
+/// Every row here opens a real screen. The site has rows this app has no destination for yet
+/// (المجموعات needs a groups list, المناسبات needs an events list, الألعاب is a feature of its own),
+/// and those are left out on purpose: a row that opens nothing is worse than a row that is not there.
+const Color kMenuPanel = Color(0xFF242526);
+const Color kMenuDim = Color(0x8C0F172A);
+const Color kMenuInk = Color(0xFFE4E6EB);
+const Color kMenuMuted = Color(0xFFB0B3B8);
+const Color kMenuTile = Color(0xFF3A3B3C);
+
+Future<void> showAppMenu(BuildContext context) {
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: tr('Menu'),
+    barrierColor: kMenuDim,
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (context, _, __) => const _MenuPanel(),
+    transitionBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      /* the panel slides in from the start edge, which is the right on an Arabic screen */
+      return SlideTransition(
+        position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
+        child: child,
+      );
+    },
+  );
+}
+
+class _MenuPanel extends ConsumerStatefulWidget {
+  const _MenuPanel();
+
+  @override
+  ConsumerState<_MenuPanel> createState() => _MenuPanelState();
+}
+
+class _MenuPanelState extends ConsumerState<_MenuPanel> {
+  bool _more = false;
+  final Set<String> _open = <String>{};
+
+  void _go(Widget screen) {
+    Navigator.of(context).pop();
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final user = ref.watch(userProvider);
+    final name = _first(user, const ['name', 'full_name', 'user_name', 'username']);
+    final username = _first(user, const ['user_name', 'username']);
+    final picture = _first(user, const ['picture', 'user_picture', 'picture_thumb']);
+    final verified = user['verified'] == true || user['verified'] == 1 || user['verified'] == '1';
+
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Material(
+        color: kMenuPanel,
+        child: SizedBox(
+          key: const ValueKey('app_menu_panel'),
+          width: width * 0.85 > 320 ? 320 : width * 0.85,
+          height: double.infinity,
+          child: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _roundButton(
+                    key: const ValueKey('app_menu_switch_account'),
+                    icon: Icons.sync,
+                    tooltip: tr('Switch account'),
+                    onTap: () => showAccountSwitcher(context),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _profileCard(name: name, username: username, picture: picture, verified: verified),
+                const SizedBox(height: 16),
+                Text(tr('Your shortcuts'),
+                    style: const TextStyle(color: kMenuMuted, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  _shortcut(key: 'saved', icon: Icons.bookmark, label: tr('Saved row'), color: const Color(0xFF1D6FE0),
+                      onTap: () => _go(const FeedSectionScreen(section: 'saved'))),
+                  const SizedBox(width: 8),
+                  _shortcut(key: 'reels', icon: Icons.movie, label: tr('Reels'), color: const Color(0xFFB23A8A),
+                      onTap: () => _go(const ReelsScreen())),
+                  const SizedBox(width: 8),
+                  _shortcut(key: 'pages', icon: Icons.flag, label: tr('Pages'), color: const Color(0xFF2E7D5B),
+                      onTap: () => _go(const DirectoryScreen())),
+                ]),
+                const SizedBox(height: 14),
+                _row(key: 'friends', icon: Icons.people_outline, label: tr('Friends'), onTap: () => _go(const FriendsScreen())),
+                _row(key: 'ads', icon: Icons.insights, label: tr('Control panel'), onTap: () => _go(const MyCampaignsScreen())),
+                _row(key: 'saved_row', icon: Icons.bookmark_border, label: tr('Saved row'),
+                    onTap: () => _go(const FeedSectionScreen(section: 'saved'))),
+                _row(key: 'pages_row', icon: Icons.flag_outlined, label: tr('Pages'), onTap: () => _go(const DirectoryScreen())),
+                _row(key: 'reels_row', icon: Icons.movie_outlined, label: tr('Reels'), onTap: () => _go(const ReelsScreen())),
+                _moreToggle(),
+                if (_more) ...[
+                  _row(key: 'market', icon: Icons.shopping_bag_outlined, label: tr('Market'), onTap: () => _go(const MarketBrowseScreen())),
+                  _row(key: 'blogs', icon: Icons.article_outlined, label: tr('Blogs'),
+                      onTap: () => _go(const ExploreScreen(initialTab: 'article'))),
+                  _row(key: 'wallet', icon: Icons.account_balance_wallet_outlined, label: tr('Wallet'),
+                      onTap: () => _go(const WalletSummaryScreen())),
+                  _row(key: 'memories', icon: Icons.history, label: tr('Memories'),
+                      onTap: () => _go(const FeedSectionScreen(section: 'memories'))),
+                  _row(key: 'funding', icon: Icons.volunteer_activism_outlined, label: tr('Funding'),
+                      onTap: () => _go(const AffiliatesScreen())),
+                  _row(key: 'offers', icon: Icons.local_offer_outlined, label: tr('Offers'),
+                      onTap: () => _go(const ExploreScreen(initialTab: 'offer'))),
+                  _row(key: 'jobs', icon: Icons.work_outline, label: tr('Jobs'),
+                      onTap: () => _go(const ExploreScreen(initialTab: 'job'))),
+                  _row(key: 'courses', icon: Icons.school_outlined, label: tr('Courses'),
+                      onTap: () => _go(const ExploreScreen(initialTab: 'course'))),
+                  /* a forum page needs a forum id, so the row opens the site's forum list */
+                  _row(key: 'forums', icon: Icons.forum_outlined, label: tr('Forums'),
+                      onTap: () => _go(const ExploreScreen(initialTab: 'forums'))),
+                  _row(key: 'movies', icon: Icons.local_movies_outlined, label: tr('Movies'),
+                      onTap: () => _go(const ExploreScreen(initialTab: 'movies'))),
+                ],
+                const SizedBox(height: 8),
+                _collapsible(
+                  key: 'help',
+                  icon: Icons.help_outline,
+                  label: tr('Help and support'),
+                  children: [
+                    _subRow(key: 'support', label: tr('Support'), onTap: () => _go(const SupportScreen())),
+                  ],
+                ),
+                _collapsible(
+                  key: 'settings',
+                  icon: Icons.settings_outlined,
+                  label: tr('Settings and privacy'),
+                  children: [
+                    _subRow(key: 'settings_all', label: tr('Settings'), onTap: () => _go(const SettingsScreen())),
+                  ],
+                ),
+                _collapsible(
+                  key: 'upgrades',
+                  icon: Icons.tune,
+                  label: tr('Upgrades'),
+                  children: [
+                    _subRow(key: 'pro', label: tr('Pro packages'), onTap: () => _go(const PackagesScreen())),
+                    _subRow(key: 'badge', label: tr('Verified badge'), onTap: () => _go(const VerificationScreen())),
+                    _subRow(key: 'points', label: tr('Points and rewards'), onTap: () => _go(const PointsScreen())),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _promoCard(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _first(Map<String, dynamic> user, List<String> keys) {
+    for (final k in keys) {
+      final v = user[k];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+    }
+    return '';
+  }
+
+  Widget _roundButton({Key? key, required IconData icon, required String tooltip, required VoidCallback onTap}) =>
+      Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          key: key,
+          onTap: onTap,
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: kMenuTile),
+            child: Icon(icon, color: kMenuInk, size: 20),
+          ),
+        ),
+      );
+
+  Widget _profileCard({required String name, required String username, required String picture, required bool verified}) =>
+      GestureDetector(
+        key: const ValueKey('app_menu_profile'),
+        onTap: username.isEmpty ? null : () => _go(ProfileScreen(username: username)),
+        child: Row(children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: kMenuTile,
+              image: picture.isEmpty ? null : DecorationImage(image: NetworkImage(picture), fit: BoxFit.cover),
+            ),
+            alignment: Alignment.center,
+            child: picture.isEmpty && name.isNotEmpty
+                ? Text(name.characters.first,
+                    style: const TextStyle(color: kMenuInk, fontSize: 18, fontWeight: FontWeight.w700))
+                : null,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(
+                  child: Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: kMenuInk, fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+                if (verified) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.verified, color: Color(0xFF4FA3FF), size: 15),
+                ],
+              ]),
+              if (username.isNotEmpty)
+                Text('\u200E@$username',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: kMenuMuted, fontSize: 12.5)),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _shortcut({
+    required String key,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) =>
+      Expanded(
+        child: GestureDetector(
+          key: ValueKey('app_menu_shortcut_$key'),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(color: kMenuTile, borderRadius: BorderRadius.circular(12)),
+            child: Column(children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9)),
+                child: Icon(icon, color: Colors.white, size: 17),
+              ),
+              const SizedBox(height: 6),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: kMenuInk, fontSize: 11, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _row({required String key, required IconData icon, required String label, required VoidCallback onTap}) =>
+      InkWell(
+        key: ValueKey('app_menu_row_$key'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Row(children: [
+            Icon(icon, color: kMenuInk, size: 21),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _moreToggle() => InkWell(
+        key: const ValueKey('app_menu_more'),
+        onTap: () => setState(() => _more = !_more),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Row(children: [
+            const Icon(Icons.expand_more, color: kMenuInk, size: 21),
+            const SizedBox(width: 14),
+            Text(_more ? tr('Show less') : tr('Show more'),
+                style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
+
+  Widget _collapsible({
+    required String key,
+    required IconData icon,
+    required String label,
+    required List<Widget> children,
+  }) {
+    final open = _open.contains(key);
+    return Column(children: [
+      InkWell(
+        key: ValueKey('app_menu_group_$key'),
+        onTap: () => setState(() => open ? _open.remove(key) : _open.add(key)),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Row(children: [
+            Icon(icon, color: kMenuInk, size: 21),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+            ),
+            Icon(open ? Icons.expand_less : Icons.expand_more, color: kMenuMuted, size: 20),
+          ]),
+        ),
+      ),
+      if (open) Padding(padding: const EdgeInsetsDirectional.only(start: 34), child: Column(children: children)),
+    ]);
+  }
+
+  Widget _subRow({required String key, required String label, required VoidCallback onTap}) => InkWell(
+        key: ValueKey('app_menu_sub_$key'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(label, style: const TextStyle(color: kMenuMuted, fontSize: 13.5)),
+          ),
+        ),
+      );
+
+  Widget _promoCard() => Container(
+        key: const ValueKey('app_menu_promo'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF2A2B2C),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF3A3B3C)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('Get the verified badge on Alsrori'),
+              style: const TextStyle(color: kMenuInk, fontSize: 13.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(tr('Verify your account and let people know it is really you.'),
+              style: const TextStyle(color: kMenuMuted, fontSize: 11.5, height: 1.4)),
+          const SizedBox(height: 10),
+          GestureDetector(
+            key: const ValueKey('app_menu_promo_more'),
+            onTap: () => _go(const VerificationScreen()),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: const Color(0xFF3A3B3C), borderRadius: BorderRadius.circular(8)),
+              child: Text(tr('Learn more'),
+                  style: const TextStyle(color: kMenuInk, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ]),
+      );
+}

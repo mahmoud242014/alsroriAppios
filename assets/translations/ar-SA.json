@@ -1370,5 +1370,21 @@
   "live_queue_ahead": "قبلك {n} في الانتظار.",
   "Battle": "تحدي",
   "End battle": "إنهاء التحدي",
-  "live_battle_wins": "{n} فوز"
+  "live_battle_wins": "{n} فوز",
+  "Your shortcuts": "اختصاراتك",
+  "Control panel": "لوحة التحكم",
+  "Show more": "عرض المزيد",
+  "Show less": "عرض أقل",
+  "Help and support": "المساعدة والدعم",
+  "Settings and privacy": "الإعدادات والخصوصية",
+  "Upgrades": "الترقيات",
+  "Pro packages": "باقات برو",
+  "Verified badge": "شارة التوثيق",
+  "Points and rewards": "النقاط والمكافآت",
+  "Get the verified badge on Alsrori": "احصل على شارة التحقق في Alsrori",
+  "Verify your account and let people know it is really you.": "وثّق حسابك ليعرف الناس أنه أنت.",
+  "Learn more": "معرفة المزيد",
+  "Switch account": "تبديل الحساب",
+  "Menu": "القائمة",
+  "Saved row": "محفوظ"
 }

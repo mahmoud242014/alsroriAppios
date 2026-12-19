@@ -1250,5 +1250,21 @@
   "live_queue_ahead": "{n} ahead of you in the queue.",
   "Battle": "Battle",
   "End battle": "End battle",
-  "live_battle_wins": "{n} wins"
+  "live_battle_wins": "{n} wins",
+  "Your shortcuts": "Your shortcuts",
+  "Control panel": "Control panel",
+  "Show more": "Show more",
+  "Show less": "Show less",
+  "Help and support": "Help and support",
+  "Settings and privacy": "Settings and privacy",
+  "Upgrades": "Upgrades",
+  "Pro packages": "Pro packages",
+  "Verified badge": "Verified badge",
+  "Points and rewards": "Points and rewards",
+  "Get the verified badge on Alsrori": "Get the verified badge on Alsrori",
+  "Verify your account and let people know it is really you.": "Verify your account and let people know it is really you.",
+  "Learn more": "Learn more",
+  "Switch account": "Switch account",
+  "Menu": "Menu",
+  "Saved row": "Saved"
 }
