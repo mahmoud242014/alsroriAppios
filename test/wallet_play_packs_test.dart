@@ -149,7 +149,8 @@ void main() {
     await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: _billing(g))));
     await tester.pumpAndSettle();
     expect(find.text('EGP 80.00'), findsOneWidget, reason: 'what he pays');
-    expect(find.textContaining('100.00'), findsWidgets, reason: 'the pack amount is the label');
+    expect(find.byKey(const Key('play_credit_wallet_pack_100')), findsOneWidget,
+        reason: 'the credit is a second, smaller line when it differs');
   });
 
   test('the price is read back out of a localised string, digits and all', () {

@@ -124,6 +124,10 @@ void main() {
       expect(find.byKey(Key('play_pack_$id')), findsOneWidget);
     }
     expect(find.text('ج.م\u00a0500.00'), findsOneWidget);
+    /* one number per row: the credit line appears only when it differs from the price */
+    for (final id in ['wallet_pack_50', 'wallet_pack_100', 'wallet_pack_250', 'wallet_pack_500']) {
+      expect(find.byKey(Key('play_credit_$id')), findsNothing);
+    }
 
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {

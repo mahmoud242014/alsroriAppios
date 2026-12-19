@@ -152,7 +152,7 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('Buy wallet balance'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(tr('Wallet top-up'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(tr('Balance is added through Google Play'),
               style: const TextStyle(fontSize: 12, color: Colors.grey)),
@@ -198,23 +198,30 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
           if (offers != null)
             for (final offer in offers)
               Builder(builder: (context) {
-                /* The site carries no pack names - `feed/wallet/play/products` answers the id, the
-                   credit and the currency and nothing else - so a row is labelled by its amount,
-                   in the site's own money format, exactly as the wallet page lists an amount.
-                   The price on the right is Play's string: it is what the person is charged. */
-                final title = moneyAmount('${offer.pack.credit.toStringAsFixed(2)}',
-                    currency: offer.pack.currency);
+                /* One number per row: Play's price is what the person pays, and it is the row's
+                   amount. The credit appears as a smaller line only when it differs from that
+                   price - a promotion, or a store price that is not the credit - so an ordinary
+                   pack reads as one amount rather than the same amount twice. The site carries no
+                   pack names (`feed/wallet/play/products` answers the id, the credit and the
+                   currency only), so nothing is named here. */
+                final differs = amountInPrice(offer.price) != offer.pack.credit;
                 final locked = _busyProduct != null || _unresolved;
                 return ListTile(
                   key: Key('play_pack_${offer.pack.productId}'),
                   enabled: !locked,
-                  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(offer.price,
+                      key: Key('play_price_${offer.pack.productId}'),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: differs
+                      ? Text(moneyAmount('${offer.pack.credit.toStringAsFixed(2)}',
+                          currency: offer.pack.currency),
+                          key: Key('play_credit_${offer.pack.productId}'),
+                          style: const TextStyle(fontSize: 12, color: Colors.grey))
+                      : null,
                   trailing: _busyProduct == offer.pack.productId
                       ? const SizedBox(
                           width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(offer.price,
-                          key: Key('play_price_${offer.pack.productId}'),
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      : const Icon(Icons.chevron_right),
                   onTap: locked ? null : () => _buy(offer),
                 );
               }),
