@@ -97,7 +97,14 @@ void main() {
         if (path == 'addresses') {
           return ok({
             'addresses': [
-              {'address_id': '4', 'title': 'المنزل', 'country': 'EG', 'city': 'القاهرة'}
+              {
+                'address_id': '4',
+                'title': 'المنزل',
+                'country': 'مصر',
+                'country_raw': 'EG',
+                'city': 'القاهرة',
+                'details': 'شارع تجريبي',
+              }
             ]
           });
         }
@@ -144,7 +151,14 @@ void main() {
         if (path == 'addresses') {
           return ok({
             'addresses': [
-              {'address_id': '4', 'title': 'المنزل', 'country': 'EG', 'city': 'القاهرة'}
+              {
+                'address_id': '4',
+                'title': 'المنزل',
+                'country': 'مصر',
+                'country_raw': 'EG',
+                'city': 'القاهرة',
+                'details': 'شارع تجريبي',
+              }
             ]
           });
         }

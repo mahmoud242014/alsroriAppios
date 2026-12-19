@@ -88,7 +88,12 @@ class Cart {
 class MarketAddress {
   final String id;
   final String title;
+
+  /// The country as the site prints it - «مصر», not «EG».
   final String country;
+
+  /// The ISO code the site stores and an edit posts back.
+  final String countryCode;
   final String city;
   final String zipCode;
   final String phone;
@@ -98,20 +103,27 @@ class MarketAddress {
     required this.id,
     required this.title,
     required this.country,
+    required this.countryCode,
     required this.city,
     required this.zipCode,
     required this.phone,
     required this.address,
   });
 
+  /// The site answers an address with the street under `details` and the country as the Arabic
+  /// name, with the ISO code beside it in `country_raw`. Both are read the way the site sends them,
+  /// and the code is what an edit posts back - posting the Arabic name would be a different value.
   factory MarketAddress.from(Map m) => MarketAddress(
         id: _s(m['address_id'] ?? m['id']),
         title: _s(m['title']),
+        /* the site sends the Arabic name in `country` and the code in `country_raw`; a person
+           reads the name, and an edit sends the code back */
         country: _s(m['country']),
+        countryCode: _s(m['country_raw'] ?? m['country']),
         city: _s(m['city']),
         zipCode: _s(m['zip_code']),
         phone: _s(m['phone']),
-        address: _s(m['address']),
+        address: _s(m['details'] ?? m['address']),
       );
 
   /// What a person reads under the title: the street, the city, the country.
@@ -119,7 +131,7 @@ class MarketAddress {
 
   Map<String, String> get fields => {
         'title': title,
-        'country': country,
+        'country': countryCode,
         'city': city,
         'zip_code': zipCode,
         'phone': phone,
@@ -197,7 +209,10 @@ Future<Map<String, dynamic>> marketCall(String path, {Map<String, dynamic>? body
         method: body == null ? 'GET' : 'POST', body: body);
 
 /// The site's answer, or its refusal in words.
-Map<String, dynamic> _dataOf(Map<String, dynamic> answer) {
+///
+/// The address routes answer `data` as a bare list, the cart and checkout as an object, so both
+/// shapes are accepted here rather than each caller guessing.
+dynamic _payloadOf(Map<String, dynamic> answer) {
   final code = answer['statusCode'];
   final body = answer['body'];
   final said = body is Map
@@ -208,8 +223,20 @@ Map<String, dynamic> _dataOf(Map<String, dynamic> answer) {
   }
   if (body is! Map) throw const MarketRefused('');
   final data = body['data'];
+  if (data is Map || data is List) return data;
+  throw MarketRefused(said);
+}
+
+Map<String, dynamic> _dataOf(Map<String, dynamic> answer) {
+  final code = answer['statusCode'];
+  final body = answer['body'];
+  final said = body is Map
+      ? (body['message'] ?? body['error'] ?? '').toString().trim()
+      : '';
+  final data = _payloadOf(answer);
   if (data is Map) return Map<String, dynamic>.from(data);
-  /* a 200 with no data block is the site saying no in words */
+  /* a list where the cart expects an object: wrap it so the row readers still work */
+  if (data is List) return <String, dynamic>{'items': data};
   throw MarketRefused(said);
 }
 
@@ -231,16 +258,16 @@ class MarketCartApi {
   Future<Cart> remove(String postId) async =>
       Cart.from(_dataOf(await _call('cart/remove', body: {'post_id': postId})));
 
-  Future<List<MarketAddress>> addresses() async => _addresses(_dataOf(await _call('addresses')));
+  Future<List<MarketAddress>> addresses() async => _addresses(_payloadOf(await _call('addresses')));
 
   Future<List<MarketAddress>> insertAddress(Map<String, String> fields) async =>
-      _addresses(_dataOf(await _call('address/insert', body: fields)));
+      _addresses(_payloadOf(await _call('address/insert', body: fields)));
 
   Future<List<MarketAddress>> updateAddress(String id, Map<String, String> fields) async =>
-      _addresses(_dataOf(await _call('address/update', body: {'address_id': id, ...fields})));
+      _addresses(_payloadOf(await _call('address/update', body: {'address_id': id, ...fields})));
 
   Future<List<MarketAddress>> deleteAddress(String id) async =>
-      _addresses(_dataOf(await _call('address/delete', body: {'address_id': id})));
+      _addresses(_payloadOf(await _call('address/delete', body: {'address_id': id})));
 
   Future<CheckoutResult> checkout(String addressId) async =>
       CheckoutResult.from(_dataOf(await _call('checkout', body: {'address_id': addressId})));
@@ -261,8 +288,12 @@ class MarketCartApi {
     return _s(data['balance_formatted']);
   }
 
-  List<MarketAddress> _addresses(Map data) {
-    final raw = data['addresses'] ?? data['items'] ?? data['data'] ?? const [];
+  List<MarketAddress> _addresses(dynamic data) {
+    final raw = data is List
+        ? data
+        : data is Map
+            ? (data['addresses'] ?? data['items'] ?? data['data'] ?? const [])
+            : const [];
     return [
       for (final a in (raw is List ? raw : const []))
         if (a is Map) MarketAddress.from(a)
