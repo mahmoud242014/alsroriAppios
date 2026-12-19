@@ -121,6 +121,16 @@ void main() {
     step('STEP 7 guest room after accept', 'access=${afterAccept!.access} queue=${afterAccept.queue} '
         'members=${afterAccept.members.length}');
 
+    /* 7b. the guest's own way in after the answer: the door that was shut before the acceptance
+       has to open, or an accepted guest still cannot reach the room */
+    final joinAfter = await t.runAsync(() => post(guestCookie, 'live/join', {'post_id': postId}));
+    step('STEP 7b guest join after accept', 'status=${joinAfter!['statusCode']} '
+        'body=${jsonEncode(joinAfter['body'])}');
+    asHost();
+    final hostView = await t.runAsync(() => LiveApi.room(postId));
+    step('STEP 7c host room members', 'members=${hostView!.members.length} '
+        'access=${hostView.access} privacy=${hostView.privacy}');
+
     /* 8. a battle: the host starts a round against the guest who is on the stage */
     asHost();
     final battle = await t.runAsync(() => post(hostCookie, 'live/battle-start', {
@@ -131,12 +141,19 @@ void main() {
     step('STEP 8 battle-start', 'status=${battle!['statusCode']} body=${jsonEncode(battle['body'])}');
 
     /* 9. a gift during the round, aimed with the site's own field: it has to land, charge the
-       wallet, and count in the score */
+       wallet, and count in the score. Read as the guest, and take the cheapest gift in the site's
+       own catalogue, because the first row is not the cheapest and a wallet is what pays. */
+    asGuest();
     final gifts = await t.runAsync(() => LiveApi.gifts());
     final catalog = gifts!.$1;
-    final giftId = catalog.isEmpty ? '' : catalog.first.id;
+    double priceOf(LiveGift g) => g.price.toDouble();
+    final sorted = [...catalog]..sort((a, b) => priceOf(a).compareTo(priceOf(b)));
+    final giftId = sorted.isEmpty ? '' : sorted.first.id;
     final walletBefore = gifts.$2;
-    asGuest();
+    step('STEP 9a gift catalogue', sorted
+        .take(4)
+        .map((g) => 'id=${g.id} ${g.name} price=${g.price}')
+        .join(' | '));
     final gift = await t.runAsync(() => post(guestCookie, 'live/gift', {
           'post_id': postId,
           'gift_id': giftId,
