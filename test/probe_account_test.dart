@@ -30,6 +30,10 @@ void main() {
 
     await get('feed/settings/account');
     await get('events/list', {'view': 'discover', 'page': '1'});
+    await get('events/list', {'view': 'category', 'category_id': '14', 'page': '1'});
+    await get('events/list', {'view': 'discover', 'type': 'online', 'page': '1'});
+    await get('events/list', {'view': 'discover', 'type': 'in_person', 'page': '1'});
+    await get('events/get', {'event_id': '2'});
     final r = await t.runAsync(() => sendAPIRequest('feed/settings/account',
         method: 'POST',
         body: {'firstname': 'Play', 'lastname': 'Review', 'username': 'playreview'},
