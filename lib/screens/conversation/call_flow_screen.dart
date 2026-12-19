@@ -155,7 +155,12 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       setState(() => _error = tr('Calls are not ready on the site yet'));
       return;
     }
-    final s = CallSession(ticket: t, selfUid: widget.selfUid);
+    final s = CallSession(
+        ticket: t,
+        selfUid: widget.selfUid,
+        peerUid: _peerUserId,
+        incoming: widget.incoming,
+      );
     _session = s;
     try {
       await s.join();

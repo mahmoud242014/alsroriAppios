@@ -9,6 +9,8 @@ import 'package:easy_localization/easy_localization.dart';
 
 // Import App Files
 import 'utilities/dev/http_overrides.dart';
+import 'utilities/call_engine.dart' show createCallEngine;
+import 'utilities/call_socket_engine.dart';
 import 'utilities/functions.dart';
 import 'utilities/country_detect.dart';
 import 'utilities/background_upload_service.dart';
@@ -35,6 +37,11 @@ import 'utilities/push/push_route.dart';
 Future<void> main() async {
   HttpOverrides.global = MyHttpOverrides(); /* For Development Only */
   WidgetsFlutterBinding.ensureInitialized();
+  /* calls go over the site's own server once socketCallsEnabled is on: one line flips the
+     engine, and every call screen keeps working because they only know the interface */
+  if (socketCallsEnabled) {
+    createCallEngine = socketCallEngineFactory;
+  }
   await EasyLocalization.ensureInitialized();
   /* the zone the site would read from a browser: asked once, and a failure changes nothing */
   await initLocalTimeZone();

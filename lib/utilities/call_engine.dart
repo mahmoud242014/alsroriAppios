@@ -20,6 +20,10 @@ abstract class CallEngine {
     required String token,
     required String uid,
     required bool video,
+    /* the socket engine needs these; Agora ignores them, and the screens pass them always */
+    String peerUid = '',
+    String callId = '',
+    bool incoming = false,
   });
   Future<void> leave();
   Future<void> setMuted(bool muted);
@@ -63,6 +67,9 @@ class AgoraCallEngine implements CallEngine {
     required String token,
     required String uid,
     required bool video,
+    String peerUid = '',
+    String callId = '',
+    bool incoming = false,
   }) async {
     if (appId.isEmpty || channel.isEmpty) {
       throw StateError('call without an app id or a channel');
@@ -221,6 +228,12 @@ class AgoraCallEngine implements CallEngine {
 class CallSession {
   final CallTicket ticket;
   final String selfUid;
+
+  /// The other person's user id: the socket engine calls this uid directly.
+  final String peerUid;
+
+  /// Whether this side is answering rather than calling.
+  final bool incoming;
   CallEngine? _engine;
   Timer? _beat;
   bool _muted = false;
@@ -230,7 +243,12 @@ class CallSession {
   bool _cameraOn = true;
   bool _ended = false;
 
-  CallSession({required this.ticket, required this.selfUid}) : _speaker = ticket.isVideo;
+  CallSession({
+    required this.ticket,
+    required this.selfUid,
+    this.peerUid = '',
+    this.incoming = false,
+  }) : _speaker = ticket.isVideo;
 
   CallEngine? get engine => _engine;
   bool get muted => _muted;
@@ -249,6 +267,9 @@ class CallSession {
       token: ticket.token,
       uid: selfUid,
       video: ticket.isVideo,
+      peerUid: peerUid,
+      callId: ticket.callId,
+      incoming: incoming,
     );
     /* set the audio route at join rather than only when he taps the button, so a video call is not
        silently on the earpiece while the screen says the speaker is on */
@@ -324,6 +345,9 @@ class FakeCallEngine implements CallEngine {
     required String token,
     required String uid,
     required bool video,
+    String peerUid = '',
+    String callId = '',
+    bool incoming = false,
   }) async {
     this.appId = appId;
     this.channel = channel;
