@@ -584,6 +584,12 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   bool _burst = false;
   bool _saved = false;
   bool _captionOpen = false;
+
+  /// Whether this author is followed, from the site's own profile answer: 'me', 'following',
+  /// 'friends', or empty while unknown. The pill is drawn from this and updated by the site's
+  /// answer to a tap, never guessed.
+  String _friendship = '';
+  bool _followBusy = false;
   bool get _on => widget.active && widget.visible;
 
   @override
@@ -597,6 +603,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     _comments = int.tryParse('${widget.post['comments'] ?? 0}') ?? 0;
     WidgetsBinding.instance.addObserver(this);
     if (widget.active || widget.preload) _init();
+    /* the follow pill needs the author's own state; read it once, on the reel that is on screen */
+    if (widget.active) _loadFriendship();
   }
 
   /* app to background / screen off: stop playback and audio; resume only if the user had not paused */
@@ -874,6 +882,58 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _loadFriendship() async {
+    final handle = widget.post['user_name']?.toString() ?? '';
+    if (handle.isEmpty || _friendship.isNotEmpty) return;
+    try {
+      final r = await sendAPIRequest('feed/profile', queryParameters: {'username': handle, 'offset': '0'});
+      if (r['statusCode'] != 200) return;
+      final body = r['body'];
+      final data = body is Map ? body['data'] : null;
+      final profile = data is Map && data['user'] is Map ? data['user'] as Map : data;
+      final f = profile is Map ? '${profile['friendship'] ?? ''}' : '';
+      if (mounted && f.isNotEmpty) setState(() => _friendship = f);
+    } catch (_) {/* an unknown state draws no pill rather than a wrong one */}
+  }
+
+  Future<void> _toggleFollow() async {
+    if (_followBusy) return;
+    final id = '${widget.post['user_id'] ?? ''}';
+    if (id.isEmpty) return;
+    setState(() => _followBusy = true);
+    try {
+      final following = _friendship == 'following' || _friendship == 'friends';
+      final r = await profileConnect(following ? 'unfollow' : 'follow', id);
+      final body = r['body'];
+      final data = body is Map ? body['data'] : null;
+      final fresh = data is Map ? '${data['friendship'] ?? ''}' : '';
+      if (mounted) {
+        setState(() => _friendship = fresh.isNotEmpty
+            ? fresh
+            : (following ? 'none' : 'following'));
+      }
+    } catch (_) {/* the pill keeps the state it had: the site did not confirm the change */}
+    finally {
+      if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
+  /// The follow pill. The site's word is «متابعة» both ways; what changes is the fill, so a
+  /// followed account reads as already followed rather than inviting the same tap again.
+  Widget _followPill() {
+    final following = _friendship == 'following' || _friendship == 'friends';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: following ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFFF2D6E),
+        border: Border.all(color: following ? Colors.white.withValues(alpha: 0.5) : const Color(0xFFFF2D6E)),
+      ),
+      child: Text(tr('Follow'),
+          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+    );
+  }
+
   /// The reel's own menu: save, hide and report. Each answer is checked before
   /// anything changes on screen.
   void _openMenu(BuildContext context) {
@@ -1035,11 +1095,6 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     final text = (post['text_plain'] ?? '').toString();
     final author = (post['post_author_name'] ?? '').toString();
     final username = post['user_name']?.toString();
-    String ago = '';
-    try {
-      ago = timeago.format(convertedTime('${post['time'] ?? ''}'),
-          locale: Localizations.localeOf(context).languageCode);
-    } catch (_) {}
     return Stack(fit: StackFit.expand, children: [
       GestureDetector(
         onTap: _tap,
@@ -1138,42 +1193,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                   end: Alignment.bottomCenter,
                   colors: [Colors.black54, Colors.transparent])),
           child: Row(children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: username == null || username.isEmpty
-                    ? null
-                    : () => _openProfile(username),
-                child: Row(children: [
-                  CircleAvatar(
-                      radius: 16,
-                      backgroundImage: CachedNetworkImageProvider(
-                          post['post_author_picture']?.toString() ?? '',
-                          maxWidth: 192)),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: AuthorLine(
-                      name: author,
-                      verified: isTrue(post['post_author_verified']),
-                      family: familyFlagOf(post),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15),
-                      badgeSize: 16,
-                      tickSize: 15,
-                    ),
-                  ),
-                  if (ago.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Text(ago,
-                        key: const ValueKey('reel_ago'),
-                        style:
-                            const TextStyle(color: Colors.white70, fontSize: 12)),
-                  ],
-                ]),
-              ),
-            ),
-            const SizedBox(width: 8),
+            const Spacer(),
             IconButton(
               key: const ValueKey('reel_menu'),
               tooltip: tr('More'),
@@ -1206,6 +1226,40 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                /* the reference's account row: photo, handle, and the follow pill */
+                GestureDetector(
+                  onTap: username == null || username.isEmpty ? null : () => _openProfile(username),
+                  child: Row(children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundImage: CachedNetworkImageProvider(
+                        post['post_author_picture']?.toString() ?? '',
+                        maxWidth: 192),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(username == null || username.isEmpty ? author : username,
+                        key: const ValueKey('reel_author_handle'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                  ),
+                  if (isTrue(post['post_author_verified'])) ...[
+                    const SizedBox(width: 4),
+                    const Icon(Icons.verified, color: Color(0xFF4FA3FF), size: 14),
+                  ],
+                  if (_friendship != 'me' && _friendship.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      key: const ValueKey('reel_follow'),
+                      onTap: _followBusy ? null : _toggleFollow,
+                      child: _followPill(),
+                    ),
+                  ],
+                ]),
+                ),
+                const SizedBox(height: 8),
                 if (text.isNotEmpty)
                   GestureDetector(
                     onTap: () => setState(() => _captionOpen = !_captionOpen),
@@ -1220,25 +1274,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                     onTap: () => setState(() => _captionOpen = true),
                     child: Text(tr('... more'),
                         key: const ValueKey('reel_caption_more'),
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 12)),
+                        style: const TextStyle(color: Colors.white70, fontSize: 12)),
                   ),
-                /* the line the site prints under a reel: "<author> • Original Audio" */
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Row(children: [
-                    const Icon(Icons.music_note, size: 14, color: Colors.white),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text('$author • ${tr('Original Audio')}',
-                          key: const ValueKey('reel_music'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 12)),
-                    ),
-                  ]),
-                ),
               ]),
         ),
       ),
