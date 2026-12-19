@@ -18,6 +18,7 @@ import '../../widgets/reel_midroll_ad.dart';
 import '../../widgets/post_engagement.dart';
 import 'profile_screen.dart';
 import 'feed_screen.dart' show reactionVisuals;
+import '../../widgets/like_burst.dart';
 import '../../widgets/reaction_strip.dart';
 import '../../providers/system_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
@@ -1040,15 +1041,18 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
           child: AnimatedScale(
             scale: _burst ? 1.0 : 0.4,
             duration: const Duration(milliseconds: 220),
-            child: AnimatedOpacity(
-              opacity: _burst ? 1 : 0,
-              duration: const Duration(milliseconds: 220),
-              child: reactionFace(_reaction ?? 'like', 96,
-                  play: true,
-                  key: const Key('reel_double_tap_burst'),
-                  fallback: const Icon(Icons.thumb_up,
-                      size: 96, color: Colors.white)),
-            ),
+            child: _burst
+                ? LikeBurst(
+                    key: const Key('reel_double_tap_burst'),
+                    size: 130,
+                    reacting: _reacted,
+                    miniHearts: 6,
+                    icon: reactionFace(_reaction ?? 'like', 130,
+                        play: true,
+                        fallback: const Icon(Icons.thumb_up,
+                            size: 130, color: Colors.white)),
+                  )
+                : const SizedBox.shrink(),
           ),
         ),
       ),

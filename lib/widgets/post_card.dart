@@ -18,6 +18,7 @@ import '../utilities/functions.dart';
 import '../utilities/post_pattern.dart';
 import 'feed_video_preview.dart';
 import '../utilities/dock_metrics.dart' show kDockBarHeight;
+import 'like_burst.dart';
 import 'photo_grid.dart';
 import '../screens/feed/review_sheet.dart';
 import 'post_engagement.dart';
@@ -486,22 +487,18 @@ class _PostCardState extends ConsumerState<PostCard> {
                   galleryProvider: widget.galleryProvider,
                   galleryFooter: _viewerFooter,
                   galleryListenable: _viewerTick),
-              IgnorePointer(
-                child: AnimatedScale(
-                  scale: _burst ? 1.0 : 0.4,
-                  duration: const Duration(milliseconds: 220),
-                  child: AnimatedOpacity(
-                    opacity: _burst ? 1 : 0,
-                    duration: const Duration(milliseconds: 220),
-                    /* play: the glossy sphere has to pop and shine on the double tap, not
-                       sit there as a still mark. The site's own double-tap does the same. */
-                    child: reactionFace(_reaction ?? 'like', 96,
-                        verified: _iAmVerified,
-                        play: true,
-                        key: const Key('post_double_tap_burst')),
+              if (_burst)
+                IgnorePointer(
+                  /* the site's own burst: 850 ms, 1.35 overshoot, then a 65 px rise and a
+                     fade, at 120 px on a post */
+                  child: LikeBurst(
+                    key: const Key('post_double_tap_burst'),
+                    size: 120,
+                    reacting: _reacted,
+                    icon: reactionFace(_reaction ?? 'like', 120,
+                        verified: _iAmVerified, play: true),
                   ),
                 ),
-              ),
             ]),
           if (postMedia(post) != null &&
               (post['post_type'] == 'reel' ||
