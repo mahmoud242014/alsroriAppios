@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart';
 import 'explore_screen.dart' show stripTags;
 import 'post_detail_screen.dart';
+import 'market_cart_screens.dart' show CartScreen;
 
 /// Market browsing with the site's own filters (contract E):
 /// GET feed/market?q&location&category_id&sort=latest|price-low|price-high&distance&offset -> data[], has_more.
@@ -344,6 +345,15 @@ class _MarketBrowseScreenState extends State<MarketBrowseScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          IconButton(
+            key: const Key('market_cart_open'),
+            icon: const Icon(Icons.shopping_cart_outlined),
+            tooltip: tr('Cart'),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CartScreen())),
+          ),
+        ],
         title: TextField(
           key: const Key('market_search'),
           controller: _input,
