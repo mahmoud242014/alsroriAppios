@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/utilities/arabic_digits.dart';
 
-/// The counts line has to read as Arabic: Arabic-Indic digits with Arabic words.
+/// The counts line has to read the way the site prints it: Western digits with Arabic words.
 ///
 /// The words are proven where they live - the bundle file itself - because a widget test cannot
 /// load the translation assets, and a render that shows fallback keys is a limitation of the
@@ -30,10 +30,13 @@ void main() {
     expect(ar["You can't review your own post"], 'لا يمكنك تقييم منشورك الخاص');
   });
 
-  test('counts print Arabic-Indic digits with the Arabic thousands form', () {
-    expect(formatCount(5700), '٥,٧ ألف');
-    expect(formatCount(13), '١٣');
-    expect(formatCount(0), '٠');
-    expect(formatCount(1500000), '١,٥ مليون');
+  test('counts print the site\'s Western digits with the Arabic thousands form', () {
+    /* the site prints 576, never ٥٧٦: a count that reads differently in the app is the mismatch he
+       notices */
+    expect(formatCount(5700), '5,7 ألف');
+    expect(formatCount(13), '13');
+    expect(formatCount(0), '0');
+    expect(formatCount(1500000), '1,5 مليون');
+    expect(toEasternDigits('570'), '٥٧٠');
   });
 }

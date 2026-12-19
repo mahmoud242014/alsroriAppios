@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart' show isTrue;
 import '../../utilities/live_api.dart';
 import '../../utilities/live_gifts.dart';
+import '../../utilities/live_room.dart' as socket_room;
 import '../../utilities/money_text.dart';
 import '../../widgets/gift_overlay.dart';
 import '../../widgets/live_room_ui.dart';
@@ -18,6 +19,9 @@ import 'live_gift_sheet.dart';
 /// The video itself is injected through [videoBuilder]. Until the RTC SDK is in, that builder
 /// draws the cover and a live badge; when the SDK lands the same screen passes a real surface and
 /// nothing else about the layout changes.
+/// Test seam: the socket room the screen listens to for chat. Null builds the real one.
+socket_room.LiveRoom Function()? liveSocketRoomFactory;
+
 class LiveRoomScreen extends StatefulWidget {
   final String postId;
 
@@ -61,6 +65,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   String _lastHeartId = '';
   String _lastJoinId = '';
 
+  /// The socket side of the room. The site pushes chat over the socket and polls everything else,
+  /// so without this a comment waits for the next poll; with it the line lands as it is said.
+  socket_room.LiveRoom? _socketRoom;
+  final Set<String> _socketMids = <String>{};
+
   /// The battle's clock, ticking between polls. The server owns the number: this only counts it
   /// down for display and is reset by every poll.
   int _battleSeconds = 0;
@@ -87,6 +96,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   void initState() {
     super.initState();
     _load();
+    _openSocketChat();
     _timer = Timer.periodic(widget.poll, (_) {
       if (mounted && !_ended) _load(silent: true);
     });
@@ -96,6 +106,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   void dispose() {
     _timer?.cancel();
     _battleTick?.cancel();
+    _socketRoom?.leave();
+    _socketRoom?.dispose();
     _gifts.dispose();
     _hearts.dispose();
     _scroll.dispose();
@@ -122,7 +134,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         }
         /* comments arrive newest-last from the site; keep the ones already shown and add the new */
         for (final c in s.comments) {
-          if (c.id.isEmpty || _comments.any((e) => e.id == c.id)) continue;
+          if (c.id.isEmpty || _socketMids.contains(c.id) || _comments.any((e) => e.id == c.id)) continue;
           _comments.add(c);
           _lines.add(c);
           _lastCommentId = c.id;
@@ -459,6 +471,45 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         },
       ),
     );
+  }
+
+  /// Chat over the site's socket. A failure here is silent on purpose: the poll still carries the
+  /// comments, so a socket that cannot open makes the room slower, never wrong.
+  Future<void> _openSocketChat() async {
+    try {
+      final room = (liveSocketRoomFactory ?? socket_room.LiveRoom.new)();
+      _socketRoom = room;
+      room.states.listen((st) {
+        if (!mounted || st.chat.isEmpty) return;
+        for (final line in st.chat) {
+          if (line.mid.isEmpty || !_socketMids.add(line.mid)) continue;
+          setState(() {
+            _lines.add(LiveComment(
+              id: line.mid,
+              userId: line.uid,
+              name: _nameOfUid(line.uid),
+              picture: '',
+              text: line.text,
+              time: '',
+            ));
+          });
+          _toEnd();
+        }
+      });
+      await room.join(widget.postId);
+    } catch (_) {/* the poll keeps the room honest when the socket cannot open */}
+  }
+
+  /// A uid to a name, from what the room has already told us about that person.
+  String _nameOfUid(String uid) {
+    if (uid.isEmpty) return '';
+    for (final c in _comments) {
+      if (c.userId == uid && c.name.isNotEmpty) return c.name;
+    }
+    for (final m in _state?.members ?? const <Map>[]) {
+      if ('${m['user_id'] ?? ''}' == uid) return '${m['name'] ?? ''}';
+    }
+    return '';
   }
 
   /// How long the broadcast has run, from the room's own start time, in the site's mm:ss.

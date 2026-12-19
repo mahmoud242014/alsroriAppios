@@ -1,14 +1,19 @@
-/// Numbers the way he reads them.
+/// Numbers the way the site prints them.
 ///
-/// The profile reference prints its counts in Arabic-Indic digits with an Arabic thousands form
-/// (٥,٧ ألف), and the dashboard prints its stats the same way. One formatter, used by both, so the
-/// two screens can never disagree about what a number looks like.
+/// The site prints Western digits — 576, not ٥٧٦ — on every count, price and number, so the app does
+/// too: a count that reads differently in the app than on the site is exactly the mismatch he
+/// notices. The Arabic-Indic table stays here, and this function stays the single place a screen
+/// goes through, so turning it back is one change rather than a hunt through every screen.
 library;
 
 const _east = '٠١٢٣٤٥٦٧٨٩';
 
-/// Latin digits to Arabic-Indic, one for one. Everything else is left alone.
-String toArabicDigits(String input) {
+/// The site's digits: Latin. Kept as a function, not deleted, so every call site still goes through
+/// one place and the choice is visible where it is made.
+String toArabicDigits(String input) => input;
+
+/// The Arabic-Indic form, for anything that ever needs it again.
+String toEasternDigits(String input) {
   final b = StringBuffer();
   for (final r in input.runes) {
     if (r >= 48 && r <= 57) {
