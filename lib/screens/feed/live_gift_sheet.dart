@@ -32,6 +32,7 @@ class LiveGiftSheet extends StatefulWidget {
     this.walletRefresh,
     this.attemptStore,
     this.accountMarker,
+    this.initialGiftId = '',
   });
 
   final String postId;
@@ -59,6 +60,10 @@ class LiveGiftSheet extends StatefulWidget {
   final GiftAttemptStore? attemptStore;
   final Future<String> Function()? accountMarker;
 
+  /// The gift a quick chip already pointed at: the sheet opens with it picked, so a tap on a chip
+  /// leads to one press to send rather than a second search through the list.
+  final String initialGiftId;
+
   @override
   State<LiveGiftSheet> createState() => LiveGiftSheetState();
 }
@@ -71,6 +76,14 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
     super.initState();
     _balance = widget.balanceText;
     _balanceRaw = widget.balanceRaw;
+    if (widget.initialGiftId.isNotEmpty) {
+      for (final g in widget.gifts) {
+        if (g.id == widget.initialGiftId) {
+          _picked = g;
+          break;
+        }
+      }
+    }
   }
 
   LiveGift? _picked;

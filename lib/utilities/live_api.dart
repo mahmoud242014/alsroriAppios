@@ -15,6 +15,10 @@ Future<Map<String, dynamic>> Function(String path, Map<String, String> query) li
 Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) livePost =
     (path, body) => sendAPIRequest(path, method: 'POST', body: body);
 
+List<Map> _rows(dynamic raw) => raw is List
+    ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+    : const <Map>[];
+
 String _s(dynamic v) => v == null ? '' : v.toString();
 int _i(dynamic v) => v is int ? v : int.tryParse(_s(v)) ?? 0;
 bool _b(dynamic v) => v == true || v == 1 || v == '1';
@@ -284,6 +288,32 @@ class LiveRoomState {
   /// Who is inside, for the host: user_id, name, picture and whether they are a viewer or a guest.
   final List<Map> members;
 
+  /// The caller's own id, so the feed can mark the host's own lines.
+  final String meId;
+
+  /// People who came in since the cursor: id, user_id, name, picture. The site draws each one as
+  /// «<name> انضم للبث» in the feed.
+  final List<Map> joins;
+
+  /// Likes since the cursor: id, name. Each one is a feed line too: «<name> أعجب بالبث».
+  final List<Map> hearts;
+  final int heartsTotal;
+
+  /// The site's level chip for a person, as {user_id: 'LVn'}. It rides on the state payload rather
+  /// than on each comment row, so the feed looks the id up.
+  final Map<String, String> levels;
+
+  /// This person's place at a closed room's door: state, mode, note, and ahead, which is how many
+  /// asked before them.
+  final Map<String, dynamic> queue;
+
+  /// The running battle, when the host started one: id, state, seconds_left, winner, and the two
+  /// sides with their names, levels, scores and wins.
+  final Map<String, dynamic>? battle;
+
+  /// Guest seats: taken and max.
+  final Map<String, dynamic> guestSlots;
+
   final List<LiveComment> comments;
   final List<LiveGift> gifts;
 
@@ -302,6 +332,14 @@ class LiveRoomState {
     this.access = 'open',
     this.requests = const [],
     this.members = const [],
+    this.meId = '',
+    this.joins = const [],
+    this.hearts = const [],
+    this.heartsTotal = 0,
+    this.levels = const {},
+    this.queue = const {},
+    this.battle,
+    this.guestSlots = const {},
     required this.comments,
     required this.gifts,
     this.events = const [],
@@ -331,6 +369,18 @@ class LiveRoomState {
       members: data['members'] is List
           ? (data['members'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : const [],
+      meId: _s(data['me_id'] ?? room['me_id']),
+      joins: _rows(data['joins']),
+      hearts: _rows(data['hearts']),
+      heartsTotal: _i(data['hearts_total']),
+      levels: data['levels'] is Map
+          ? {
+              for (final e in (data['levels'] as Map).entries) '${e.key}': '${e.value}'
+            }
+          : const {},
+      queue: data['queue'] is Map ? Map<String, dynamic>.from(data['queue'] as Map) : const {},
+      battle: data['battle'] is Map ? Map<String, dynamic>.from(data['battle'] as Map) : null,
+      guestSlots: data['guest_slots'] is Map ? Map<String, dynamic>.from(data['guest_slots'] as Map) : const {},
       comments: comments is List
           ? comments.whereType<Map>().map(LiveComment.from).toList()
           : const <LiveComment>[],
@@ -409,11 +459,18 @@ class LiveApi {
   }
 
   static Future<LiveRoomState> room(String postId,
-      {String lastCommentId = '', String lastGiftId = ''}) async {
+      {String lastCommentId = '',
+      String lastGiftId = '',
+      String lastHeartId = '',
+      String lastJoinId = ''}) async {
+    /* the site's own four cursors: without the heart and join ones the room repeats every like and
+       every arrival on every poll */
     final data = _checked(await liveGet('live/room', {
       'post_id': postId,
       if (lastCommentId.isNotEmpty) 'last_comment_id': lastCommentId,
       if (lastGiftId.isNotEmpty) 'last_gift_id': lastGiftId,
+      if (lastHeartId.isNotEmpty) 'last_heart_id': lastHeartId,
+      if (lastJoinId.isNotEmpty) 'last_join_id': lastJoinId,
     }));
     _requireShape(data, const ['room']);
     return LiveRoomState.from(data);

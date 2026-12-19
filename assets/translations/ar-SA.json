@@ -1358,5 +1358,14 @@
   "Pay from the wallet": "ادفع من المحفظة",
   "Paying": "جارٍ الدفع",
   "Could not pay": "تعذر الدفع",
-  "Your balance is short. Top it up on the website for now.": "رصيدك غير كافٍ. اشحنه من الموقع حاليًا."
+  "Your balance is short. Top it up on the website for now.": "رصيدك غير كافٍ. اشحنه من الموقع حاليًا.",
+  "Host": "المضيف",
+  "New broadcast": "بث جديد",
+  "Peak viewers": "أعلى مشاهدة",
+  "Total viewers": "إجمالي المشاهدين",
+  "Preparing the broadcast...": "جاري تجهيز البث...",
+  "live_gift_line": "{name} أرسل {gift}",
+  "live_joined_line": "{name} انضم للبث",
+  "live_liked_line": "{name} أعجب بالبث",
+  "live_queue_ahead": "قبلك {n} في الانتظار."
 }

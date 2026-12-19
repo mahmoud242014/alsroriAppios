@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../utilities/functions.dart' show isTrue;
 import '../../utilities/live_api.dart';
+import '../../utilities/live_gifts.dart';
+import '../../utilities/money_text.dart';
 import '../../widgets/gift_overlay.dart';
+import '../../widgets/live_room_ui.dart';
 import 'live_gift_sheet.dart';
 
 /// The live room, as a screen: the video surface on top, then three tabs underneath so nothing
@@ -44,6 +49,19 @@ class LiveRoomScreen extends StatefulWidget {
 class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProviderStateMixin {
   LiveRoomState? _state;
   final List<LiveComment> _comments = [];
+
+  /// Everything the room says, in the order it said it: comments and gifts in one column, the way
+  /// the site's chat reads.
+  final List<Object> _lines = [];
+  final LiveHeartsController _hearts = LiveHeartsController();
+
+  /// Arrivals and likes are feed lines too. Each one is drawn once, tracked by its own id, and the
+  /// cursors are the site's own: without them the room repeats every like on every poll.
+  final Set<String> _seenNotice = <String>{};
+  String _lastHeartId = '';
+  String _lastJoinId = '';
+  final ScrollController _scroll = ScrollController();
+  String _selectedGift = '';
   final List<Map> _viewers = [];
 
   /// Every gift event already drawn or already history, by the event's own id.
@@ -53,18 +71,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   String _lastGiftId = '';
   final GiftOverlayController _gifts = GiftOverlayController();
   bool _firstPoll = true;
-  String _tab = 'chat';
+  String _pane = 'chat';
   bool _ended = false;
   bool _loading = true;
   String? _error;
   Timer? _timer;
   final _text = TextEditingController();
-  late final AnimationController _heart;
 
   @override
   void initState() {
     super.initState();
-    _heart = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
     _load();
     _timer = Timer.periodic(widget.poll, (_) {
       if (mounted && !_ended) _load(silent: true);
@@ -75,7 +91,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   void dispose() {
     _timer?.cancel();
     _gifts.dispose();
-    _heart.dispose();
+    _hearts.dispose();
+    _scroll.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -84,7 +101,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     if (!silent) setState(() => _loading = _state == null);
     try {
       final s = await LiveApi.room(widget.postId,
-          lastCommentId: _lastCommentId, lastGiftId: _lastGiftId);
+          lastCommentId: _lastCommentId,
+          lastGiftId: _lastGiftId,
+          lastHeartId: _lastHeartId,
+          lastJoinId: _lastJoinId);
       if (!mounted) return;
       setState(() {
         _state = s;
@@ -98,6 +118,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         for (final c in s.comments) {
           if (c.id.isEmpty || _comments.any((e) => e.id == c.id)) continue;
           _comments.add(c);
+          _lines.add(c);
           _lastCommentId = c.id;
         }
         /* Gifts already in the room when the screen opens are history: they belong in the chat,
@@ -111,7 +132,21 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
              a poll that answers with the last few again must not draw them twice. The event's own id
              is what makes one send one animation. */
           if (g.id.isEmpty || !_seenGiftEvents.add(g.id)) continue;
+          _lines.add(g);
           if (!_firstPoll) _gifts.push(g);
+        }
+        /* who came in, and who liked: the site prints both in the same column */
+        for (final j in s.joins) {
+          final id = '${j['id'] ?? ''}';
+          if (id.isEmpty || !_seenNotice.add('j$id')) continue;
+          _lastJoinId = id;
+          _lines.add(j);
+        }
+        for (final h in s.hearts) {
+          final id = '${h['id'] ?? ''}';
+          if (id.isEmpty || !_seenNotice.add('h$id')) continue;
+          _lastHeartId = id;
+          _lines.add(h);
         }
         _firstPoll = false;
         _error = null;
@@ -161,32 +196,23 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             if (list.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(tr('No one is waiting.'), key: const ValueKey('live_no_requests')),
+                child: Text(tr('No requests right now.'),
+                    key: const ValueKey('live_no_requests'),
+                    style: const TextStyle(color: Colors.white54, fontSize: 13)),
               )
             else
-              for (final row in list)
-                ListTile(
-                  key: ValueKey('live_request_${row['user_id']}'),
-                  title: Text('${row['name'] ?? row['user_name'] ?? ''}'),
-                  /* the site's three answers: in as a viewer, in as a guest, or refused */
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    TextButton(
-                      key: ValueKey('live_refuse_${row['user_id']}'),
-                      onPressed: () => decide(row, false),
-                      child: Text(tr('Refuse')),
-                    ),
-                    TextButton(
-                      key: ValueKey('live_guest_${row['user_id']}'),
-                      onPressed: () => decide(row, true, mode: 'guest'),
-                      child: Text(tr('Guest')),
-                    ),
-                    FilledButton(
-                      key: ValueKey('live_accept_${row['user_id']}'),
-                      onPressed: () => decide(row, true, mode: 'viewer'),
-                      child: Text(tr('Viewer')),
-                    ),
-                  ]),
-                ),
+              for (final row in list) _personRow(
+                key: ValueKey('live_request_${row['user_id']}'),
+                name: '${row['name'] ?? row['user_name'] ?? ''}',
+                picture: '${row['picture'] ?? ''}',
+                verified: isTrue(row['verified']),
+                /* the site's three answers, in its own order: in as a viewer, in as a guest, refused */
+                actions: [
+                  (label: tr('Viewer'), key: ValueKey('live_accept_${row['user_id']}'), filled: true, tap: () => decide(row, true)),
+                  (label: tr('Guest'), key: ValueKey('live_guest_${row['user_id']}'), filled: false, tap: () => decide(row, true, mode: 'guest')),
+                  (label: tr('Refuse'), key: ValueKey('live_refuse_${row['user_id']}'), filled: false, tap: () => decide(row, false)),
+                ],
+              ),
             const Divider(height: 1),
             _InviteBox(postId: widget.postId),
           ]),
@@ -231,31 +257,89 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             ),
             if (list.isEmpty)
-              Padding(padding: const EdgeInsets.all(16), child: Text(tr('Nobody is inside yet.')))
+              Padding(padding: const EdgeInsets.all(16), child: Text(tr('Nobody is inside yet.'),
+                  style: const TextStyle(color: Colors.white54, fontSize: 13)))
             else
-              for (final row in list)
-                ListTile(
-                  key: ValueKey('live_member_${row['user_id']}'),
-                  title: Text('${row['name'] ?? row['user_name'] ?? ''}'),
-                  subtitle: Text('${row['mode'] ?? 'viewer'}' == 'guest' ? tr('Guest') : tr('Viewer')),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    TextButton(
-                      key: ValueKey('live_member_mode_${row['user_id']}'),
-                      onPressed: () => change(row, '${row['mode'] ?? 'viewer'}' == 'guest' ? 'viewer' : 'guest'),
-                      child: Text('${row['mode'] ?? 'viewer'}' == 'guest' ? tr('Viewer') : tr('Guest')),
-                    ),
-                    TextButton(
-                      key: ValueKey('live_member_remove_${row['user_id']}'),
-                      onPressed: () => remove(row),
-                      child: Text(tr('Remove')),
-                    ),
-                  ]),
-                ),
+              for (final row in list) _personRow(
+                key: ValueKey('live_member_${row['user_id']}'),
+                name: '${row['name'] ?? row['user_name'] ?? ''}',
+                picture: '${row['picture'] ?? ''}',
+                verified: isTrue(row['verified']),
+                guest: '${row['mode'] ?? 'viewer'}' == 'guest',
+                actions: [
+                  (label: tr('Viewer'), key: ValueKey('live_member_viewer_${row['user_id']}'), filled: false, tap: () => change(row, 'viewer')),
+                  (label: tr('Guest'), key: ValueKey('live_member_guest_${row['user_id']}'), filled: false, tap: () => change(row, 'guest')),
+                  (label: tr('Remove'), key: ValueKey('live_member_remove_${row['user_id']}'), filled: false, tap: () => remove(row)),
+                ],
+              ),
           ]),
         );
       }),
     );
   }
+
+  /// One person in the host's lists, drawn the way the site draws them: photo, name, and the
+  /// answers he can give about that person.
+  Widget _personRow({
+    Key? key,
+    required String name,
+    required String picture,
+    required List<({String label, Key key, bool filled, VoidCallback tap})> actions,
+    bool verified = false,
+    bool guest = false,
+  }) =>
+      Container(
+        key: key,
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        child: Row(children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: const Color(0xFF2A2F3A),
+            backgroundImage: picture.isEmpty ? null : NetworkImage(picture),
+            child: picture.isEmpty
+                ? Text(name.isEmpty ? '' : name.characters.first,
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))
+                : null,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Row(children: [
+              Flexible(
+                child: Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              if (verified) ...[
+                const SizedBox(width: 3),
+                const Icon(Icons.verified, color: Color(0xFF4FA3FF), size: 12),
+              ],
+              if (guest) ...[
+                const SizedBox(width: 4),
+                Text(tr('Guest'), style: const TextStyle(color: kLivePink, fontSize: 10.5, fontWeight: FontWeight.w700)),
+              ],
+            ]),
+          ),
+          for (final a in actions)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: GestureDetector(
+                key: a.key,
+                onTap: a.tap,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    color: a.filled ? kLivePink : const Color(0xFF1B2029),
+                    border: Border.all(color: a.filled ? kLivePink : const Color(0xFF2A3340)),
+                  ),
+                  child: Text(a.label,
+                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
+        ]),
+      );
 
   Future<void> _loadViewers() async {
     try {
@@ -271,7 +355,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   }
 
   Future<void> _like() async {
-    _heart.forward(from: 0);
+    _hearts.beat();
     setState(() {
       final s = _state;
       if (s != null) {
@@ -317,7 +401,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       final id = await LiveApi.comment(widget.postId, text);
       if (!mounted) return;
       setState(() {
-        _comments.add(LiveComment(id: id, userId: '', name: '', picture: '', text: text, time: ''));
+        final mine = LiveComment(id: id, userId: '', name: '', picture: '', text: text, time: '');
+        _comments.add(mine);
+        _lines.add(mine);
         if (id.isNotEmpty) _lastCommentId = id;
       });
     } catch (_) {
@@ -328,7 +414,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     }
   }
 
-  Future<void> _openGifts() async {
+  Future<void> _openGifts({String giftId = ''}) async {
     final s = _state;
     var catalog = _catalog;
     var wallet = s?.wallet ?? const <String, dynamic>{};
@@ -347,6 +433,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       useRootNavigator: true,
       builder: (c) => LiveGiftSheet(
         postId: widget.postId,
+        initialGiftId: giftId,
         /* the tapped tile when there is one, otherwise the host: the site credits the
            person the gift was aimed at, not the room */
         targetUid: _state?.room.hostId ?? '',
@@ -364,210 +451,322 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     );
   }
 
+  /// How long the broadcast has run, from the room's own start time, in the site's mm:ss.
+  String get _elapsed {
+    final raw = _state?.room.startedAt ?? '';
+    if (raw.isEmpty) return '';
+    var t = DateTime.tryParse(raw);
+    if (t == null) {
+      final n = int.tryParse(raw);
+      if (n == null) return '';
+      t = DateTime.fromMillisecondsSinceEpoch(n > 100000000000 ? n : n * 1000);
+    }
+    var d = DateTime.now().difference(t.toLocal());
+    if (d.isNegative) d = Duration.zero;
+    String two(int v) => v < 10 ? '0$v' : '$v';
+    return d.inHours > 0 ? '${d.inHours}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}' : '${two(d.inMinutes)}:${two(d.inSeconds % 60)}';
+  }
+
+  /// The host's picture in its own frame: the stream keeps its ratio inside the cell, so a portrait
+  /// camera stays portrait instead of becoming a slice of forehead.
+  Widget _hostMedia(LiveRoom room) {
+    final media = widget.videoBuilder?.call(room, _ended) ??
+        (room.cover.isEmpty
+            ? const ColoredBox(
+                color: Colors.black,
+                child: Center(child: Icon(Icons.live_tv, color: Colors.white24, size: 64)),
+              )
+            : Image.network(room.cover,
+                fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black)));
+    final ratio = (widget.streamAspect != null && widget.streamAspect! > 0) ? widget.streamAspect! : 9 / 16;
+    return ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: AspectRatio(key: const ValueKey('live_stream_frame'), aspectRatio: ratio, child: media),
+      ),
+    );
+  }
+
+  /// A gift's price in the site's money, never a bare number: «5.00 ج.م».
+  String _priceOf(String giftId) {
+    for (final g in _catalog) {
+      if (g.priceFormatted.isNotEmpty) return moneyIsolated(g.priceFormatted);
+      /* the site prints two decimals everywhere: a gift at 5 is «5.00 ج.م», never «5 ج.م» */
+      if (g.price > 0) return moneyText('', g.price);
+    }
+    return '';
+  }
+
+  List<({String id, String name, String image, String price})> _quickGifts(LiveRoomState s) => [
+        for (final g in s.catalog.take(12))
+          (
+            id: g.id,
+            name: g.name,
+            image: g.image,
+            price: g.priceFormatted.isNotEmpty ? moneyIsolated(g.priceFormatted) : moneyText('', g.price),
+          ),
+      ];
+
+  Map<String, String> get _levels => _state?.levels ?? const {};
+
+  /// The site's own sentence for a person waiting: «قبلك N في الانتظار.» when anyone asked before
+  /// them, and nothing when they are first.
+  Widget _queueLine(LiveRoomState s) {
+    final ahead = int.tryParse('${s.queue['ahead'] ?? 0}') ?? 0;
+    if (ahead <= 0) return const SizedBox.shrink();
+    return Container(
+      key: const ValueKey('live_queue_line'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      color: const Color(0xFF141922),
+      child: Text(tr('live_queue_ahead', namedArgs: {'n': '$ahead'}),
+          style: const TextStyle(color: kLiveGold, fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+  }
+
+  void _toEnd() {
+    if (!_scroll.hasClients) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _state;
-    final theme = Theme.of(context);
     if (_loading) {
-      return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(backgroundColor: kLiveInk, body: Center(child: CircularProgressIndicator()));
     }
     if (_error != null && s == null) {
       return Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+        backgroundColor: kLiveInk,
+        appBar: AppBar(backgroundColor: kLiveInk, foregroundColor: Colors.white),
         body: Center(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(_error!, style: const TextStyle(color: Colors.white)),
             const SizedBox(height: 12),
-            FilledButton.tonal(key: const ValueKey('live_room_retry'), onPressed: _load, child: Text(tr('Retry'))),
+            FilledButton.tonal(
+                key: const ValueKey('live_room_retry'), onPressed: _load, child: Text(tr('Retry'))),
           ]),
         ),
       );
     }
     final room = s!.room;
-    final video = widget.videoBuilder?.call(room, _ended) ??
-        Container(
-          color: Colors.black,
-          alignment: Alignment.center,
-          child: room.cover.isEmpty
-              ? const Icon(Icons.live_tv, color: Colors.white24, size: 64)
-              : Image.network(room.cover, fit: BoxFit.cover),
-        );
+    /* who is on the stage: the host, then every member the room marks as a guest */
+    final tiles = <LiveTile>[
+      LiveTile(
+        id: room.hostId,
+        name: room.hostName,
+        picture: room.hostPicture,
+        isHost: true,
+        media: _hostMedia(room),
+      ),
+      for (final m in s.members)
+        if ('${m['mode'] ?? ''}' == 'guest')
+          LiveTile(
+            id: '${m['user_id'] ?? m['id'] ?? ''}',
+            name: '${m['name'] ?? m['user_name'] ?? ''}',
+            picture: '${m['picture'] ?? m['user_picture'] ?? ''}',
+          ),
+    ];
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: kLiveInk,
       body: SafeArea(
         bottom: false,
-        child: Column(children: [
-          /* the picture keeps its own box, and the tabs start under it: nothing overlaps the video.
-             The box is bounded by the screen, and the stream is drawn inside it at its own ratio,
-             so a portrait camera stays portrait and nothing is cropped or stretched. */
-          LayoutBuilder(builder: (context, constraints) {
-            final ratio = (widget.streamAspect != null && widget.streamAspect! > 0)
-                ? widget.streamAspect!
-                : 9 / 16;
-            return ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
-              child: Container(
-                color: Colors.black,
-                width: double.infinity,
-                child: Stack(children: [
+        child: LayoutBuilder(builder: (context, constraints) {
+          final panel = math.max(300.0, constraints.maxHeight * 0.44);
+          return Column(children: [
+            Expanded(
+              child: Stack(children: [
+                Positioned.fill(child: LiveStageGrid(tiles: tiles)),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LiveStageTopBar(
+                    hostName: room.hostName,
+                    hostPicture: room.hostPicture,
+                    verified: room.hostVerified,
+                    elapsed: _elapsed,
+                    viewers: s.viewers,
+                    onClose: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
+                Positioned.fill(child: LiveHearts(controller: _hearts)),
+                Positioned.fill(
+                  child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts),
+                ),
+                if (_ended)
                   Positioned.fill(
-                    child: Center(
-                      child: AspectRatio(
-                        key: const ValueKey('live_stream_frame'),
-                        aspectRatio: ratio,
-                        child: video,
-                      ),
+                    child: LiveEndCard(
+                      title: room.title.isEmpty ? tr('The live ended') : room.title,
+                      peak: s.viewers,
+                      total: s.viewers,
+                      onBack: () => Navigator.of(context).maybePop(),
                     ),
                   ),
-              Positioned(
-                top: 6,
-                left: 6,
-                right: 6,
-                child: Row(children: [
-                  _pill(tr('LIVE'), Colors.red),
-                  const SizedBox(width: 6),
-                  _pill('${s.viewers}', Colors.black54, icon: Icons.visibility),
-                  if (s.requests.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      key: const ValueKey('live_requests_chip'),
-                      onTap: () => _openRequests(s.requests),
-                      child: _pill('${s.requests.length}', Colors.black54, icon: Icons.person_add_alt_1),
-                    ),
-                  ],
-                  if (s.members.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      key: const ValueKey('live_members_chip'),
-                      onTap: () => _openMembers(s.members),
-                      child: _pill('${s.members.length}', Colors.black54, icon: Icons.group),
-                    ),
-                  ],
-                  const Spacer(),
-                  IconButton(
-                    key: const ValueKey('live_close'),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.close, color: Colors.white),
-                  ),
-                ]),
-              ),
-                  /* the gift fills the picture the way it does on the site: over the stream,
-                     under the close button and the pills */
-                  Positioned.fill(
-                    child: GiftOverlay(
-                      key: const ValueKey('live_gift_overlay'),
-                      controller: _gifts,
-                    ),
-                  ),
-                  if (_ended)
-                    Positioned.fill(
-                      child: Container(
-                        key: const ValueKey('live_ended'),
-                        color: Colors.black.withValues(alpha: 0.6),
-                        alignment: Alignment.center,
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.videocam_off, color: Colors.white70, size: 40),
-                          const SizedBox(height: 8),
-                          Text(tr('The live ended'),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                        ]),
-                      ),
-                    ),
-                ]),
-              ),
-            );
-          }),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: Row(children: [
-              Expanded(
-                child: Text(room.title.isEmpty ? tr('Live') : room.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              ),
-              Text(room.hostName, style: TextStyle(color: theme.hintColor, fontSize: 12)),
-            ]),
-          ),
-          _tabBar(),
-          Expanded(
-            child: Container(
-              color: const Color(0xFF111214),
-              child: switch (_tab) {
-                'viewers' => _viewersList(),
-                'gifts' => _giftsList(),
-                _ => _chatList(),
+              ]),
+            ),
+            LiveActionBar(
+              likes: s.likes,
+              ended: _ended,
+              onLike: _like,
+              onGift: _openGifts,
+              onViewers: () {
+                setState(() => _pane = 'viewers');
+                _loadViewers();
               },
             ),
-          ),
-          if (!_ended) _composer(),
-        ]),
+            SizedBox(height: panel, child: _panel(s)),
+          ]);
+        }),
       ),
     );
   }
 
-  Widget _pill(String label, Color color, {IconData? icon}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: Colors.white),
-            const SizedBox(width: 3),
-          ],
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+  Widget _panel(LiveRoomState s) => Container(
+        color: kLiveSurface,
+        child: Column(children: [
+          Container(height: 1, color: const Color(0xFF1B2029)),
+          Row(children: [
+            _paneTab('chat', tr('Chat')),
+            _paneTab('viewers', tr('Viewers')),
+            if (s.members.isNotEmpty) _paneTab('members', tr('Members')),
+            if (s.requests.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 10, right: 10),
+                child: GestureDetector(
+                  key: const ValueKey('live_requests_chip'),
+                  onTap: () => _openRequests(s.requests),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: kLivePink, borderRadius: BorderRadius.circular(999)),
+                    child: Text('${s.requests.length}',
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+          ]),
+          _queueLine(s),
+          Expanded(child: switch (_pane) {
+            'viewers' => _viewersList(),
+            'members' => _membersList(s.members),
+            _ => _chatList(),
+          }),
+          if (!_ended)
+            LiveQuickGifts(
+              gifts: _quickGifts(s),
+              selectedId: _selectedGift,
+              onPick: (id) {
+                setState(() => _selectedGift = id);
+                _openGifts(giftId: id);
+              },
+            ),
+          if (!_ended) LiveComposer(controller: _text, onSend: _send),
         ]),
       );
 
-  Widget _tabBar() => Row(children: [
-        for (final (key, label) in [
-          ('chat', tr('Chat')),
-          ('viewers', tr('Viewers')),
-          ('gifts', tr('Gifts')),
-        ])
-          Expanded(
-            child: InkWell(
-              key: ValueKey('live_tab_$key'),
-              onTap: () {
-                setState(() => _tab = key);
-                if (key == 'viewers') _loadViewers();
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: _tab == key ? theme0(context) : Colors.transparent, width: 2),
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(label,
-                    style: TextStyle(
-                        color: _tab == key ? Colors.white : Colors.white54,
-                        fontWeight: _tab == key ? FontWeight.w700 : FontWeight.w500)),
+  Widget _paneTab(String key, String label) => Expanded(
+        child: InkWell(
+          key: ValueKey('live_tab_$key'),
+          onTap: () {
+            setState(() => _pane = key);
+            if (key == 'viewers') _loadViewers();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: _pane == key ? kLivePink : Colors.transparent, width: 2),
               ),
             ),
+            alignment: Alignment.center,
+            child: Text(label,
+                style: TextStyle(
+                    color: _pane == key ? Colors.white : Colors.white54,
+                    fontSize: 13,
+                    fontWeight: _pane == key ? FontWeight.w700 : FontWeight.w500)),
           ),
-      ]);
+        ),
+      );
 
-  Color theme0(BuildContext context) => Theme.of(context).colorScheme.primary;
+  Widget _chatList() {
+    if (_lines.isEmpty) {
+      return Center(
+        child: Text(tr('No comments yet.'),
+            key: const ValueKey('live_chat_empty'),
+            style: const TextStyle(color: Colors.white38, fontSize: 12.5)),
+      );
+    }
+    _toEnd();
+    return ListView.builder(
+      key: const ValueKey('live_chat_list'),
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      itemCount: _lines.length,
+      itemBuilder: (context, i) {
+        final line = _lines[i];
+        if (line is LiveComment) {
+          return LiveCommentLine(
+            id: line.id.isEmpty ? 'local$i' : line.id,
+            name: line.name,
+            picture: line.picture,
+            text: line.text,
+            level: _levels[line.userId] ?? '',
+            isHost: line.userId.isNotEmpty && line.userId == _state?.room.hostId,
+          );
+        }
+        if (line is LiveGiftEvent) {
+          return LiveGiftLine(
+            id: line.id,
+            from: line.from,
+            gift: line.name,
+            image: line.image,
+            price: _priceOf(line.giftId),
+          );
+        }
+        if (line is Map) {
+          final id = '${line['id'] ?? ''}';
+          final uid = '${line['user_id'] ?? ''}';
+          final name = '${line['name'] ?? ''}';
+          /* a heart row has no user_id, only the name; a join row has both */
+          final isLike = !line.containsKey('user_id');
+          return LiveNoticeLine(
+            id: isLike ? 'h$id' : 'j$id',
+            name: name,
+            picture: '${line['picture'] ?? ''}',
+            level: _levels[uid] ?? '',
+            like: isLike,
+          );
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
 
-  Widget _chatList() => ListView.builder(
-        key: const ValueKey('live_chat_list'),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        itemCount: _comments.length,
+  /// The host's own list: who is inside, and what they are. Tapping a row opens the sheet that moves
+  /// a person between viewer and guest, or takes a guest off the stage.
+  Widget _membersList(List<Map> members) => ListView.builder(
+        key: const ValueKey('live_members_list'),
+        itemCount: members.length,
         itemBuilder: (context, i) {
-          final c = _comments[i];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: RichText(
-              text: TextSpan(children: [
-                if (c.name.isNotEmpty)
-                  TextSpan(
-                      text: '${c.name}  ',
-                      style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, fontSize: 13)),
-                TextSpan(text: c.text, style: const TextStyle(color: Colors.white, fontSize: 13)),
-              ]),
+          final m = members[i];
+          final guest = '${m['mode'] ?? 'viewer'}' == 'guest';
+          final name = '${m['name'] ?? m['user_name'] ?? ''}';
+          return ListTile(
+            key: ValueKey('live_member_row_${m['user_id']}'),
+            dense: true,
+            leading: CircleAvatar(
+              radius: 14,
+              backgroundColor: const Color(0xFF2A2F3A),
+              backgroundImage: '${m['picture'] ?? ''}'.isEmpty ? null : NetworkImage('${m['picture']}'),
+              child: '${m['picture'] ?? ''}'.isEmpty ? const Icon(Icons.person, size: 14, color: Colors.white54) : null,
             ),
+            title: Text(name, style: const TextStyle(color: Colors.white, fontSize: 13)),
+            subtitle: Text(guest ? tr('Guest') : tr('Viewer'),
+                style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            onTap: () => _openMembers(members),
           );
         },
       );
@@ -580,61 +779,18 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           final name = '${v['name'] ?? v['user_name'] ?? ''}';
           return ListTile(
             dense: true,
-            title: Text(name.isEmpty ? tr('Viewer') : name, style: const TextStyle(color: Colors.white)),
+            leading: CircleAvatar(
+              radius: 14,
+              backgroundColor: const Color(0xFF2A2F3A),
+              backgroundImage: '${v['picture'] ?? ''}'.isEmpty ? null : NetworkImage('${v['picture']}'),
+              child: '${v['picture'] ?? ''}'.isEmpty ? const Icon(Icons.person, size: 14, color: Colors.white54) : null,
+            ),
+            title: Text(name.isEmpty ? tr('Viewer') : name,
+                style: const TextStyle(color: Colors.white, fontSize: 13)),
           );
         },
       );
 
-  Widget _giftsList() => ListView.builder(
-        key: const ValueKey('live_gifts_list'),
-        itemCount: _catalog.length,
-        itemBuilder: (context, i) => ListTile(
-          dense: true,
-          title: Text(_catalog[i].name, style: const TextStyle(color: Colors.white)),
-          trailing: Text('${_catalog[i].price}', style: const TextStyle(color: Colors.white70)),
-        ),
-      );
-
-  Widget _composer() => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom + 6, left: 8, right: 8),
-        child: Row(children: [
-          Expanded(
-            child: TextField(
-              key: const ValueKey('live_comment_field'),
-              controller: _text,
-              style: const TextStyle(color: Colors.white),
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              decoration: InputDecoration(
-                hintText: tr('Say something'),
-                hintStyle: const TextStyle(color: Colors.white38),
-                filled: true,
-                fillColor: const Color(0xFF1E1F22),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              ),
-            ),
-          ),
-          IconButton(
-            key: const ValueKey('live_send'),
-            onPressed: _send,
-            icon: const Icon(Icons.send, color: Colors.white),
-          ),
-          ScaleTransition(
-            scale: Tween<double>(begin: 1, end: 1.6).animate(CurvedAnimation(parent: _heart, curve: Curves.easeOut)),
-            child: IconButton(
-              key: const ValueKey('live_like'),
-              onPressed: _like,
-              icon: const Icon(Icons.favorite, color: Colors.redAccent),
-            ),
-          ),
-          IconButton(
-            key: const ValueKey('live_gift'),
-            onPressed: _openGifts,
-            icon: const Icon(Icons.card_giftcard, color: Colors.amber),
-          ),
-        ]),
-      );
 }
 
 /// The host's invitation box: the site's member search, and a tap to invite.

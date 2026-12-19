@@ -28,7 +28,7 @@ void main() {
     livePost = (p, b) => throw StateError('no request expected');
   });
 
-  testWidgets('the room draws the title, the host, the counter and the three tabs', (t) async {
+  testWidgets('the room draws the host chip, the counter, the feed and its two tabs', (t) async {
     liveGet = (p, q) async => wrap(roomData(comments: [
           {'id': '1', 'name': 'Sara', 'text': 'أهلاً'}
         ]));
@@ -36,12 +36,16 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('ليلة في القاهرة'), findsOneWidget);
-    expect(find.text('Mahmoud'), findsOneWidget);
+    /* the site's phone stage carries the host chip and the counters, not the room's title */
+    expect(find.byKey(const ValueKey('live_host_chip')), findsOneWidget);
+    /* twice on purpose: once in the top chip and once on the host's own tile, as the site has it */
+    expect(find.text('Mahmoud'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('live_viewers_chip')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_timer_chip')), findsNothing);
     expect(find.byKey(const ValueKey('live_tab_chat')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_tab_viewers')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_tab_gifts')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_chat_list')), findsOneWidget);
+    expect(find.textContaining('أهلاً'), findsOneWidget);
   });
 
   testWidgets('a comment is sent and shows in the chat at once', (t) async {
