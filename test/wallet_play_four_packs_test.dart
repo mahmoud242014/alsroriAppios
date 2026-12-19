@@ -34,10 +34,10 @@ class _Gateway implements BillingGateway {
   final consumed = <BillingPurchase>[];
   final _events = StreamController<BillingPurchase>.broadcast();
   List<Object> products = [
-    _Product('wallet_pack_50', 'ج.م\u00a050.00', 'رصيد 50'),
-    _Product('wallet_pack_100', 'ج.م\u00a0100.00', 'رصيد 100'),
-    _Product('wallet_pack_250', 'ج.م\u00a0250.00', 'رصيد 250'),
-    _Product('wallet_pack_500', 'ج.م\u00a0500.00', 'رصيد 500'),
+    _Product('wallet_pack_50', 'ج.م\u00a067.00', 'شحن 50 رصيد'),
+    _Product('wallet_pack_100', 'ج.م\u00a0134.00', 'شحن 100 رصيد'),
+    _Product('wallet_pack_250', 'ج.م\u00a0335.00', 'شحن 250 رصيد'),
+    _Product('wallet_pack_500', 'ج.م\u00a0671.00', 'شحن 500 رصيد'),
   ];
 
   @override
@@ -123,11 +123,10 @@ void main() {
     for (final id in ['wallet_pack_50', 'wallet_pack_100', 'wallet_pack_250', 'wallet_pack_500']) {
       expect(find.byKey(Key('play_pack_$id')), findsOneWidget);
     }
-    expect(find.text('ج.م\u00a0500.00'), findsOneWidget);
-    /* one number per row: the credit line appears only when it differs from the price */
-    for (final id in ['wallet_pack_50', 'wallet_pack_100', 'wallet_pack_250', 'wallet_pack_500']) {
-      expect(find.byKey(Key('play_credit_$id')), findsNothing);
-    }
+    expect(find.text('شحن 500 رصيد'), findsOneWidget, reason: 'Play\'s own product title');
+    expect(find.text('ج.م\u00a0671.00'), findsOneWidget, reason: 'Play\'s own price');
+    /* Play's Egypt prices are above the credit, so every row carries the credit as a second line */
+    expect(find.byKey(const Key('play_credit_wallet_pack_500')), findsOneWidget);
 
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {

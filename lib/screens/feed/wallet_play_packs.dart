@@ -198,20 +198,20 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
           if (offers != null)
             for (final offer in offers)
               Builder(builder: (context) {
-                /* One number per row: Play's price is what the person pays, and it is the row's
-                   amount. The credit appears as a smaller line only when it differs from that
-                   price - a promotion, or a store price that is not the credit - so an ordinary
-                   pack reads as one amount rather than the same amount twice. The site carries no
-                   pack names (`feed/wallet/play/products` answers the id, the credit and the
-                   currency only), so nothing is named here. */
+                /* The name is Play's own product title («شحن 50 رصيد»), because that is what the
+                   store lists and what the person sees on the purchase sheet; the amount on the
+                   right is Play's price, which is what they pay. The site's credit is a second,
+                   smaller line only when it differs from that price - with Play's Egypt prices
+                   currently above the credit, every row shows both numbers, and they are two
+                   genuinely different numbers, not the same one twice. */
                 final differs = amountInPrice(offer.price) != offer.pack.credit;
                 final locked = _busyProduct != null || _unresolved;
                 return ListTile(
                   key: Key('play_pack_${offer.pack.productId}'),
                   enabled: !locked,
-                  title: Text(offer.price,
-                      key: Key('play_price_${offer.pack.productId}'),
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text(offer.title.isEmpty ? offer.price : offer.title,
+                      key: Key('play_title_${offer.pack.productId}'),
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: differs
                       ? Text(moneyAmount('${offer.pack.credit.toStringAsFixed(2)}',
                           currency: offer.pack.currency),
@@ -221,7 +221,9 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
                   trailing: _busyProduct == offer.pack.productId
                       ? const SizedBox(
                           width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.chevron_right),
+                      : Text(offer.price,
+                          key: Key('play_price_${offer.pack.productId}'),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                   onTap: locked ? null : () => _buy(offer),
                 );
               }),
