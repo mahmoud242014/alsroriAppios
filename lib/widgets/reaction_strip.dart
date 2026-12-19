@@ -202,13 +202,18 @@ class _Item extends StatelessWidget {
 /// viewer: [verified] is that member's flag, so the same post shows both skins to everybody.
 Widget reactionFace(String type, double size,
     {Widget? fallback, Key? key, bool play = false, bool verified = false}) {
-  if (verified && type == 'like') {
+  /* The glossy set is the app's reaction set for everybody, not only for verified members:
+     he looked at the reaction details and said every icon there was still the old shape, and
+     the site's own sweep is moving the whole system to the new set. The [verified] parameter
+     stays because callers pass it, and because a member's own skin still follows them; it no
+     longer decides whether the new set is used. */
+  if (type == 'like') {
     return LikeSphere(key: key, size: size, play: play);
   }
-  if (verified && type == 'love') {
+  if (type == 'love') {
     return CrystalHeart(key: key, size: size, play: play);
   }
-  if (verified && const {'haha', 'wow', 'sad', 'angry', 'yay'}.contains(type)) {
+  if (const {'haha', 'wow', 'sad', 'angry', 'yay'}.contains(type)) {
     return CrystalFace(key: key, type: type, size: size, play: play);
   }
   final bytes = reactionPngBytes(type);
