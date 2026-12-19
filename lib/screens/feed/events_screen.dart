@@ -1,6 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
 import 'space_screen.dart';
 
@@ -15,6 +18,13 @@ Future<Map<String, dynamic>> Function(Map<String, String> query) eventsRequest =
     (query) async => Map<String, dynamic>.from(
         await sendAPIRequest('events/list', queryParameters: query));
 
+/// POST user/connect {do, id, uid}: the site's own route for interest and going, with an explicit
+/// action rather than a toggle. Test seam.
+Future<Map<String, dynamic>> Function(String action, String eventId, String uid) eventConnectRequest =
+    (action, eventId, uid) async => Map<String, dynamic>.from(await sendAPIRequest('user/connect',
+        method: 'POST',
+        body: {'do': action, 'id': int.tryParse(eventId) ?? eventId, 'uid': int.tryParse(uid) ?? uid}));
+
 String _s(dynamic v) => v == null ? '' : decodeHtmlEntities(v.toString());
 
 class EventRow {
@@ -28,6 +38,8 @@ class EventRow {
   final String category;
   final int going;
   final int interested;
+  final bool isGoing;
+  final bool isInterested;
 
   const EventRow({
     required this.id,
@@ -40,6 +52,8 @@ class EventRow {
     required this.category,
     required this.going,
     required this.interested,
+    this.isGoing = false,
+    this.isInterested = false,
   });
 
   static EventRow? from(dynamic row) {
@@ -57,11 +71,13 @@ class EventRow {
       category: _s(row['category_name']).trim(),
       going: int.tryParse(_s(row['going'])) ?? 0,
       interested: int.tryParse(_s(row['interested'])) ?? 0,
+      isGoing: row['is_going'] == true || row['is_going'] == 1 || row['is_going'] == '1',
+      isInterested: row['is_interested'] == true || row['is_interested'] == 1 || row['is_interested'] == '1',
     );
   }
 }
 
-class EventsScreen extends StatefulWidget {
+class EventsScreen extends ConsumerStatefulWidget {
   const EventsScreen({super.key, this.openEvent, this.imageBuilder});
 
   /// Test seam: opens one event. The default opens the app's event page for it.
@@ -71,11 +87,12 @@ class EventsScreen extends StatefulWidget {
   final Widget Function(String url)? imageBuilder;
 
   @override
-  State<EventsScreen> createState() => _EventsScreenState();
+  ConsumerState<EventsScreen> createState() => _EventsScreenState();
 }
 
-class _EventsScreenState extends State<EventsScreen> with SingleTickerProviderStateMixin {
+class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 5, vsync: this);
+  final Set<String> _busy = {};
 
   String _view = 'discover';
   String _type = 'all';
@@ -255,6 +272,46 @@ class _EventsScreenState extends State<EventsScreen> with SingleTickerProviderSt
         ),
       );
 
+  Widget _action(EventRow e, String kind, String label, bool on) {
+    final busy = _busy.contains('${e.id}:$kind');
+    return GestureDetector(
+      key: Key('event_${kind}_${e.id}'),
+      onTap: busy ? null : () => _act(e, kind),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: on ? const Color(0xFF1877F2) : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: on ? const Color(0xFF1877F2) : Colors.black26),
+        ),
+        child: Text(on ? '$label ✓' : label,
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: on ? Colors.white : Colors.black87)),
+      ),
+    );
+  }
+
+  Future<void> _act(EventRow e, String kind) async {
+    final key = '${e.id}:$kind';
+    setState(() => _busy.add(key));
+    try {
+      final on = kind == 'interest' ? e.isInterested : e.isGoing;
+      final action = kind == 'interest'
+          ? (on ? 'event-uninterest' : 'event-interest')
+          : (on ? 'event-ungo' : 'event-go');
+      final uid = '${ref.read(userProvider)['user_id'] ?? ''}';
+      await eventConnectRequest(action, e.id, uid);
+      /* the answer carries no state, so the list is what says where the event now stands */
+      await _load();
+    } catch (_) {
+      /* nothing is claimed: the row keeps the state the site last gave */
+    } finally {
+      if (mounted) setState(() => _busy.remove(key));
+    }
+  }
+
   Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_failed) {
@@ -315,6 +372,15 @@ class _EventsScreenState extends State<EventsScreen> with SingleTickerProviderSt
                   Text('${e.interested} ${tr('Interested')}',
                       key: Key('event_interested_${e.id}'),
                       style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  /* the site's own two controls. They do not toggle on the server: the client posts
+                     the explicit action and the list is read again, which is also how the card leaves
+                     Discover once it is joined. */
+                  Row(children: [
+                    _action(e, 'interest', tr('Interested'), e.isInterested),
+                    const SizedBox(width: 8),
+                    _action(e, 'go', tr('Going'), e.isGoing),
+                  ]),
                 ]),
               ),
             ]),

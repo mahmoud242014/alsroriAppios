@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:alsrori_app/providers/user_provider.dart';
 import 'package:alsrori_app/screens/feed/events_screen.dart';
 
 /// The events section against the site's own answer: its words, its filters, its row fields.
@@ -69,6 +71,7 @@ void main() {
   late List<Map<String, String>> calls;
   late Map<String, dynamic> Function() next;
   late List<EventRow> opened;
+  late List<(String, String, String)> connects;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({'x-lang': 'ar'});
@@ -79,6 +82,11 @@ void main() {
   setUp(() {
     calls = [];
     opened = [];
+    connects = [];
+    eventConnectRequest = (action, id, uid) async {
+      connects.add((action, id, uid));
+      return {'statusCode': 200, 'body': {'status': 'success', 'data': const []}};
+    };
     next = () => ok(fixture());
     eventsRequest = (q) async {
       calls.add(Map<String, String>.from(q));
@@ -96,12 +104,15 @@ void main() {
       assetLoader: const _Disk(),
       fallbackLocale: const Locale('ar', 'SA'),
       startLocale: const Locale('ar', 'SA'),
-      child: Builder(builder: (context) => MaterialApp(
-            locale: context.locale,
-            localizationsDelegates: context.localizationDelegates,
-            supportedLocales: context.supportedLocales,
-            home: EventsScreen(openEvent: (_, e) => opened.add(e)),
-          )),
+      child: ProviderScope(
+        overrides: [userProvider.overrideWith(() => _User())],
+        child: Builder(builder: (context) => MaterialApp(
+              locale: context.locale,
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              home: EventsScreen(openEvent: (_, e) => opened.add(e)),
+            )),
+      ),
     ));
     for (var i = 0; i < 40 && find.byKey(const Key('event_1')).evaluate().isEmpty; i++) {
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
@@ -150,4 +161,41 @@ void main() {
     await t.pumpAndSettle();
     expect(opened.single.id, '1');
   });
+
+  testWidgets('interest posts the site\'s explicit action, then reads the list again', (t) async {
+    await pump(t);
+    final before = calls.length;
+    await t.tap(find.byKey(const Key('event_interest_1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 80));
+    expect(connects.single, ('event-interest', '1', '194'));
+    expect(calls.length, greaterThan(before), reason: 'the list is read again after the action');
+  });
+
+  testWidgets('an interested row posts event-uninterest', (t) async {
+    next = () {
+      final f = fixture();
+      (f['events'] as List)[0]['is_interested'] = true;
+      (f['events'] as List)[0]['interested'] = 8;
+      return ok(f);
+    };
+    await pump(t);
+    await t.tap(find.byKey(const Key('event_interest_1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 80));
+    expect(connects.single.$1, 'event-uninterest');
+  });
+
+  testWidgets('going posts event-go', (t) async {
+    await pump(t);
+    await t.tap(find.byKey(const Key('event_go_1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 80));
+    expect(connects.single.$1, 'event-go');
+  });
+}
+
+class _User extends UserNotifier {
+  @override
+  Map<String, dynamic> build() => {'user_id': '194', 'user_name': 'playreview'};
 }
