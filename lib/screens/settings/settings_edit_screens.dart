@@ -1,7 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
+import '../../providers/user_provider.dart';
 import '../feed/account_overview_screens.dart' show loadSettings;
 
 /// Editable privacy and notifications settings (Batch 3).
@@ -34,6 +36,15 @@ const kNotificationKeys = <String>[
   'chat_sound', 'notifications_sound', 'email_post_likes', 'email_post_comments',
   'email_post_shares', 'email_wall_posts', 'email_mentions', 'email_profile_visits',
   'email_friend_requests',
+  /* the site's own two member switches: its route returns them and they change what a member
+     receives */
+  'email_user_verification', 'email_user_post_approval',
+];
+
+/// The site shows these only to admins and moderators, and each also depends on a site-wide switch,
+/// so for an ordinary member they change nothing. Drawn for an admin, never for anyone else.
+const kAdminNotificationKeys = <String>[
+  'email_admin_verifications', 'email_admin_post_approval', 'email_admin_user_approval',
 ];
 
 const _privacyLabels = <String, String>{
@@ -77,6 +88,11 @@ const _notifLabels = <String, String>{
   'email_mentions': 'Email me about mentions',
   'email_profile_visits': 'Email me about profile visits',
   'email_friend_requests': 'Email me about friend requests',
+  'email_user_verification': 'The admin approved or declined verification requests',
+  'email_user_post_approval': 'The admin approved my pending posts',
+  'email_admin_verifications': 'Verification requests',
+  'email_admin_post_approval': 'Something is waiting for your approval',
+  'email_admin_user_approval': 'A new user needs approval',
 };
 
 String privacyValueLabel(String v) => tr(v == 'public' ? 'Everyone' : v == 'friends' ? 'Friends' : 'Only me');
@@ -247,17 +263,24 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> with _Set
   }
 }
 
-class NotificationsSettingsScreen extends StatefulWidget {
+class NotificationsSettingsScreen extends ConsumerStatefulWidget {
   const NotificationsSettingsScreen({super.key});
 
   @override
-  State<NotificationsSettingsScreen> createState() => _NotificationsSettingsScreenState();
+  ConsumerState<NotificationsSettingsScreen> createState() => _NotificationsSettingsScreenState();
 }
 
-class _NotificationsSettingsScreenState extends State<NotificationsSettingsScreen> with _SettingsSave {
+class _NotificationsSettingsScreenState extends ConsumerState<NotificationsSettingsScreen>
+    with _SettingsSave {
   _LoadState _state = _LoadState.loading;
   Map<String, bool> _val = {};
   bool? _collaborative; /* the site's route takes it, proven live; it was drawn read-only */
+
+  /// The site's own rule: its admin block is for admins and moderators (user_group 2 and above).
+  bool get _isAdmin {
+    final g = int.tryParse('${ref.read(userProvider)['user_group'] ?? ''}') ?? 1;
+    return g >= 2;
+  }
   final Set<String> _dirty = {};
 
   @override
@@ -275,7 +298,10 @@ class _NotificationsSettingsScreenState extends State<NotificationsSettingsScree
       final n = d['notifications'];
       if (n is! Map) return setState(() => _state = _LoadState.failed);
       setState(() {
-        _val = {for (final k in kNotificationKeys) k: n[k] == true || n[k] == 1 || n[k] == '1'};
+        _val = {
+          for (final k in [...kNotificationKeys, ...kAdminNotificationKeys])
+            k: n[k] == true || n[k] == 1 || n[k] == '1',
+        };
         _collaborative = n.containsKey('email_collaborative_posts') ? (n['email_collaborative_posts'] == true || n['email_collaborative_posts'] == 1 || n['email_collaborative_posts'] == '1') : null;
         _state = _LoadState.ready;
       });
@@ -295,7 +321,7 @@ class _NotificationsSettingsScreenState extends State<NotificationsSettingsScree
       dirtyBody: body,
       apply: (data) {
         setState(() {
-          for (final k in kNotificationKeys) {
+          for (final k in [...kNotificationKeys, ...kAdminNotificationKeys]) {
             if (data[k] != null) _val[k] = data[k] == true || data[k] == 1 || data[k] == '1';
           }
           if (data['email_collaborative_posts'] != null) {
@@ -327,6 +353,23 @@ class _NotificationsSettingsScreenState extends State<NotificationsSettingsScree
                 value: _val[k] ?? false,
                 onChanged: saving ? null : (v) => setState(() { _val[k] = v; _dirty.add(k); }),
               ),
+            /* the site's admin block: shown to admins and moderators only, because for anyone else
+               these switches change nothing */
+            if (_isAdmin) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Text(tr('For admins'),
+                    key: const Key('notif_admin_block'),
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              for (final k in kAdminNotificationKeys)
+                SwitchListTile(
+                  key: Key('ntog_$k'),
+                  title: Text(tr(_notifLabels[k]!)),
+                  value: _val[k] ?? false,
+                  onChanged: saving ? null : (v) => setState(() { _val[k] = v; _dirty.add(k); }),
+                ),
+            ],
             if (_collaborative != null)
               SwitchListTile(
                 key: const Key('ntog_email_collaborative_posts'),

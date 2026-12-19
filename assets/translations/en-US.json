@@ -1486,5 +1486,11 @@
   "Change password": "Change password",
   "Not verified yet. A verification message is sent when it changes.": "Not verified yet. A verification message is sent when it changes.",
   "Passwords do not match.": "Passwords do not match.",
-  "Fill the three fields to change the password.": "Fill the three fields to change the password."
+  "Fill the three fields to change the password.": "Fill the three fields to change the password.",
+  "For admins": "For admins",
+  "The admin approved or declined verification requests": "The admin approved or declined verification requests",
+  "The admin approved my pending posts": "The admin approved my pending posts",
+  "Verification requests": "Verification requests",
+  "Something is waiting for your approval": "Something is waiting for your approval",
+  "A new user needs approval": "A new user needs approval"
 }

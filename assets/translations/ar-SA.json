@@ -1481,5 +1481,11 @@
   "Change password": "تغيير كلمة المرور",
   "Not verified yet. A verification message is sent when it changes.": "غير موثّق بعد. تُرسل رسالة تحقق عند تغييره.",
   "Passwords do not match.": "كلمات المرور غير متطابقة",
-  "Fill the three fields to change the password.": "أدخل الحقول الثلاثة لتغيير كلمة المرور."
+  "Fill the three fields to change the password.": "أدخل الحقول الثلاثة لتغيير كلمة المرور.",
+  "For admins": "إشعارات الإدارة",
+  "The admin approved or declined verification requests": "وافق المسؤول على طلبات التحقق أو رفضها",
+  "The admin approved my pending posts": "وافق المسؤول على منشوراتي المعلقة",
+  "Verification requests": "طلبات التحقق",
+  "Something is waiting for your approval": "قيد الانتظار يحتاج إلى موافقتك",
+  "A new user needs approval": "مستخدم جديد يحتاج إلى موافقة"
 }

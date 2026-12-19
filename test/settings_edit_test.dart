@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alsrori_app/screens/settings/settings_edit_screens.dart';
@@ -153,12 +154,8 @@ void main() {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    await t.pumpWidget(const MaterialApp(home: Scaffold(body: NotificationsSettingsScreen())));
+    await t.pumpWidget(const ProviderScope(child: MaterialApp(home: Scaffold(body: NotificationsSettingsScreen()))));
     await t.pumpAndSettle();
-    /* the site's route takes this key (proven live with a no-op POST), so it is not read-only */
-    final col = t.widget<SwitchListTile>(find.byKey(const Key('ntog_email_collaborative_posts')));
-    expect(col.onChanged, isNotNull);
-    expect(col.value, isTrue);
     await t.tap(find.byKey(const Key('ntog_email_post_likes')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('notif_save')));
@@ -172,8 +169,11 @@ void main() {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    await t.pumpWidget(const MaterialApp(home: Scaffold(body: NotificationsSettingsScreen())));
+    await t.pumpWidget(const ProviderScope(child: MaterialApp(home: Scaffold(body: NotificationsSettingsScreen()))));
     await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+        find.byKey(const Key('ntog_email_collaborative_posts')), 200,
+        scrollable: find.byType(Scrollable).first);
     await t.tap(find.byKey(const Key('ntog_email_collaborative_posts')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('notif_save')));
