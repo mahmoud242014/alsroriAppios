@@ -122,7 +122,18 @@ class _Paged extends StatefulWidget {
   final String listKey;
   final Widget Function(Map item) tile;
   final Widget Function(Map head)? headerBuilder;
-  const _Paged({super.key, required this.query, required this.listKey, required this.tile, this.headerBuilder});
+  const _Paged({
+    super.key,
+    required this.query,
+    required this.listKey,
+    required this.tile,
+    this.headerBuilder,
+    this.path = 'forums/forum',
+  });
+
+  /// The site's own route for this list: `forums/forum` for a board's threads, `forums/thread` for
+  /// one thread's replies.
+  final String path;
   @override
   State<_Paged> createState() => _PagedState();
 }
@@ -147,7 +158,9 @@ class _PagedState extends State<_Paged> {
     });
     try {
       final q = {...widget.query, 'offset': '$_off'};
-      final r = debugForumsApi != null ? await debugForumsApi!('feed/forums', q) : await sendAPIRequest('feed/forums', queryParameters: q);
+      final r = debugForumsApi != null
+          ? await debugForumsApi!(widget.path, q)
+          : await sendAPIRequest(widget.path, queryParameters: q);
       if (r['statusCode'] != 200) throw 'error';
       final d = Map<String, dynamic>.from(r['body']['data'] as Map);
       _head = d;
@@ -436,7 +449,8 @@ class _ForumScreenState extends State<ForumScreen> {
       ),
       body: _Paged(
         key: ValueKey('threads-$_rev'),
-        query: {'forum_id': widget.forumId},
+        path: 'forums/forum',
+        query: {'forum_id': widget.forumId, 'page': '1'},
         listKey: 'threads',
         tile: (t) => ListTile(
           title: Text(_s(t['title']), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -494,7 +508,8 @@ class _ThreadScreenState extends State<ThreadScreen> {
       ),
       body: _Paged(
         key: ValueKey('replies-$_rev'),
-        query: {'thread_id': widget.threadId},
+        path: 'forums/thread',
+        query: {'thread_id': widget.threadId, 'page': '1'},
         listKey: 'replies',
         headerBuilder: (h) {
           final t = (h['thread'] as Map?) ?? const {};
