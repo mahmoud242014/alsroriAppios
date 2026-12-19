@@ -51,7 +51,10 @@ void dockSelect(DockItem item) {
       break;
     case DockItem.reels:
       tabs?.setActiveIndex(0);
-      openHomeSection('reels', (_) => const ReelsScreen(hideDock: true));
+      /* the dock stays: the reference shows the bottom bar with the reels tab lit, and the reels
+         screen already clears its height at the bottom. A reel opened from a post is a media route
+         and still takes the whole screen, as does a call and the live room. */
+      openHomeSection('reels', (_) => const ReelsScreen());
       break;
     case DockItem.explore:
       tabs?.setActiveIndex(0);
