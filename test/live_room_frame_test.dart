@@ -21,6 +21,16 @@ Map<String, dynamic> wrap(Object? data) => {
       'body': {'status': 'success', 'data': data, 'timestamp': 1}
     };
 
+Future<void> _frame(WidgetTester t, String path) async {
+  final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
+  await t.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 2.0);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await File(path).writeAsBytes(bytes!.buffer.asUint8List());
+  });
+  await t.pump(const Duration(seconds: 1));
+}
+
 void main() {
   setUpAll(() async {
     await loadAppFonts();
@@ -115,13 +125,6 @@ void main() {
       await t.pump(const Duration(milliseconds: 60));
     }
 
-    final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
-    await t.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: 2.0);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('/downloads/live_room_stage.png').writeAsBytes(bytes!.buffer.asUint8List());
-    });
-    /* the room keeps polling by design; stopping the clock lets the test finish */
-    await t.pump(const Duration(seconds: 1));
+    await _frame(t, '/downloads/live_room_stage.png');
   });
 }

@@ -1367,5 +1367,8 @@
   "live_gift_line": "{name} أرسل {gift}",
   "live_joined_line": "{name} انضم للبث",
   "live_liked_line": "{name} أعجب بالبث",
-  "live_queue_ahead": "قبلك {n} في الانتظار."
+  "live_queue_ahead": "قبلك {n} في الانتظار.",
+  "Battle": "تحدي",
+  "End battle": "إنهاء التحدي",
+  "live_battle_wins": "{n} فوز"
 }

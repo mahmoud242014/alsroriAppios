@@ -564,6 +564,21 @@ class LiveApi {
     return _s(data['state']);
   }
 
+  /// The host starts a round against a guest who is on the stage. The seconds are the site's own
+  /// default (300) unless he asks for another length.
+  static Future<Map<String, dynamic>> battleStart(String postId,
+      {required String opponentId, int seconds = 300}) async {
+    final data = _checked(await livePost('live/battle_start', {
+      'post_id': postId,
+      'opponent_id': opponentId,
+      'seconds': '$seconds',
+    }));
+    return data;
+  }
+
+  static Future<bool> battleEnd(String postId) async =>
+      liveVerdict(await livePost('live/battle_end', {'post_id': postId})).ok;
+
   static Future<bool> end(String postId) async =>
       liveOk(await livePost('live/end', {'post_id': postId}));
 

@@ -815,6 +815,105 @@ class LiveEndCard extends StatelessWidget {
       );
 }
 
+/// The battle bar: the two sides, their scores, their wins, and the clock the server keeps.
+///
+/// The site's numbers, not ours: `seconds_left` is server truth and this only ticks it down for
+/// display between polls, and each side's score is the sum of the gifts sent to that side inside
+/// the round.
+class LiveBattleBar extends StatelessWidget {
+  final String aName;
+  final String bName;
+  final int aScore;
+  final int bScore;
+  final int aWins;
+  final int bWins;
+  final int secondsLeft;
+  final String winner;
+  final bool host;
+  final VoidCallback? onEnd;
+
+  const LiveBattleBar({
+    super.key,
+    required this.aName,
+    required this.bName,
+    required this.aScore,
+    required this.bScore,
+    required this.secondsLeft,
+    this.aWins = 0,
+    this.bWins = 0,
+    this.winner = '',
+    this.host = false,
+    this.onEnd,
+  });
+
+  String get _clock {
+    final m = secondsLeft ~/ 60;
+    final sec = secondsLeft % 60;
+    return '${m < 10 ? '0' : ''}$m:${sec < 10 ? '0' : ''}$sec';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('live_battle_bar'),
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: const Color(0xE60B0E14),
+        border: Border.all(color: kLiveGold.withValues(alpha: 0.45)),
+      ),
+      child: Row(children: [
+        Expanded(child: _side(aName, aScore, aWins, winner == 'a', Alignment.centerLeft)),
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(color: kLivePink, borderRadius: BorderRadius.circular(999)),
+            child: Text(tr('Battle'), style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(height: 3),
+          Text(_clock,
+              key: const ValueKey('live_battle_clock'),
+              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+          if (host && onEnd != null)
+            GestureDetector(
+              key: const ValueKey('live_battle_end'),
+              onTap: onEnd,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(tr('End battle'), style: const TextStyle(color: kLiveName, fontSize: 10.5)),
+              ),
+            ),
+        ]),
+        Expanded(child: _side(bName, bScore, bWins, winner == 'b', Alignment.centerRight)),
+      ]),
+    );
+  }
+
+  Widget _side(String name, int score, int wins, bool leading, Alignment align) => Column(
+        crossAxisAlignment: align == Alignment.centerLeft ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: leading ? kLiveGold : Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text('$score',
+              style: TextStyle(
+                  color: leading ? kLiveGold : Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800)),
+          if (wins > 0)
+            Text(tr('live_battle_wins', namedArgs: {'n': '$wins'}),
+                style: const TextStyle(color: kLiveName, fontSize: 10)),
+        ],
+      );
+}
+
 /// The three seconds between «ابدأ البث» and the picture, in the site's words.
 class LiveCountdown extends StatelessWidget {
   final int seconds;

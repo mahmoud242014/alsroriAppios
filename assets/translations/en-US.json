@@ -1247,5 +1247,8 @@
   "live_gift_line": "{name} sent {gift}",
   "live_joined_line": "{name} joined the broadcast",
   "live_liked_line": "{name} liked the broadcast",
-  "live_queue_ahead": "{n} ahead of you in the queue."
+  "live_queue_ahead": "{n} ahead of you in the queue.",
+  "Battle": "Battle",
+  "End battle": "End battle",
+  "live_battle_wins": "{n} wins"
 }

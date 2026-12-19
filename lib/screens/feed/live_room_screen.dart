@@ -60,6 +60,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   final Set<String> _seenNotice = <String>{};
   String _lastHeartId = '';
   String _lastJoinId = '';
+
+  /// The battle's clock, ticking between polls. The server owns the number: this only counts it
+  /// down for display and is reset by every poll.
+  int _battleSeconds = 0;
+  Timer? _battleTick;
   final ScrollController _scroll = ScrollController();
   String _selectedGift = '';
   final List<Map> _viewers = [];
@@ -90,6 +95,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   @override
   void dispose() {
     _timer?.cancel();
+    _battleTick?.cancel();
     _gifts.dispose();
     _hearts.dispose();
     _scroll.dispose();
@@ -148,6 +154,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           _lastHeartId = id;
           _lines.add(h);
         }
+        _syncBattle(s);
         _firstPoll = false;
         _error = null;
         _loading = false;
@@ -269,6 +276,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 actions: [
                   (label: tr('Viewer'), key: ValueKey('live_member_viewer_${row['user_id']}'), filled: false, tap: () => change(row, 'viewer')),
                   (label: tr('Guest'), key: ValueKey('live_member_guest_${row['user_id']}'), filled: false, tap: () => change(row, 'guest')),
+                  /* only a guest who is on the stage can be the other side of a round */
+                  if ('${row['mode'] ?? 'viewer'}' == 'guest' && _battle == null)
+                    (label: tr('Battle'), key: ValueKey('live_battle_start_${row['user_id']}'), filled: true, tap: () => _startBattle('${row['user_id']}')),
                   (label: tr('Remove'), key: ValueKey('live_member_remove_${row['user_id']}'), filled: false, tap: () => remove(row)),
                 ],
               ),
@@ -509,6 +519,60 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   Map<String, String> get _levels => _state?.levels ?? const {};
 
+  bool get _isHost {
+    final s = _state;
+    if (s == null) return false;
+    return s.meId.isNotEmpty && s.meId == s.room.hostId;
+  }
+
+  Map<String, dynamic>? get _battle {
+    final b = _state?.battle;
+    if (b == null) return null;
+    return '${b['state'] ?? ''}' == 'live' ? b : null;
+  }
+
+  void _syncBattle(LiveRoomState s) {
+    final b = s.battle;
+    final live = b != null && '${b['state'] ?? ''}' == 'live';
+    if (!live) {
+      _battleTick?.cancel();
+      _battleTick = null;
+      _battleSeconds = 0;
+      return;
+    }
+    _battleSeconds = int.tryParse('${b['seconds_left'] ?? 0}') ?? 0;
+    _battleTick ??= Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() {
+        if (_battleSeconds > 0) _battleSeconds -= 1;
+      });
+    });
+  }
+
+  Future<void> _startBattle(String opponentId) async {
+    try {
+      await LiveApi.battleStart(widget.postId, opponentId: opponentId);
+      await _load(silent: true);
+    } on LiveRefused catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message.isNotEmpty ? e.message : tr('That did not go through. Try again.'))));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr('That did not go through. Try again.'))));
+    }
+  }
+
+  Future<void> _endBattle() async {
+    try {
+      await LiveApi.battleEnd(widget.postId);
+      await _load(silent: true);
+    } catch (_) {/* the next poll carries the site's own answer */}
+  }
+
   /// The site's own sentence for a person waiting: «قبلك N في الانتظار.» when anyone asked before
   /// them, and nothing when they are first.
   Widget _queueLine(LiveRoomState s) {
@@ -608,6 +672,19 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   ),
               ]),
             ),
+            if (_battle != null)
+              LiveBattleBar(
+                aName: '${(_battle!['a'] as Map?)?['name'] ?? ''}',
+                bName: '${(_battle!['b'] as Map?)?['name'] ?? ''}',
+                aScore: int.tryParse('${(_battle!['a'] as Map?)?['score'] ?? 0}') ?? 0,
+                bScore: int.tryParse('${(_battle!['b'] as Map?)?['score'] ?? 0}') ?? 0,
+                aWins: int.tryParse('${(_battle!['a'] as Map?)?['wins'] ?? 0}') ?? 0,
+                bWins: int.tryParse('${(_battle!['b'] as Map?)?['wins'] ?? 0}') ?? 0,
+                secondsLeft: _battleSeconds,
+                winner: '${_battle!['winner'] ?? ''}',
+                host: _isHost,
+                onEnd: _isHost ? _endBattle : null,
+              ),
             LiveActionBar(
               likes: s.likes,
               ended: _ended,
