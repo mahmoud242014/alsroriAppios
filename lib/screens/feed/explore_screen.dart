@@ -641,3 +641,4 @@ String walletLocalTime(String raw, {Duration? offsetOverride}) {
   final a = off.abs();
   return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}:${two(l.second)} UTC$sign${two(a.inHours)}:${two(a.inMinutes % 60)}';
 }
+

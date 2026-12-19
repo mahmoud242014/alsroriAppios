@@ -47,7 +47,12 @@ void main() {
               'username_editable': true,
               'name_min_length': 3,
               'name_max_length': 50,
-              'verified_badge_resets_on_change': true,
+              'verified_badge_resets_on_change': false,
+              'email': 'playreview@alsrori.com',
+              'email_verified': false,
+              'phone': '+201000000000',
+              'phone_country_code': '+20',
+              'phone_hint': 'رقم الهاتف (مثال: 01012345678) - مطلوب لحسابك',
             }
           }
         };
