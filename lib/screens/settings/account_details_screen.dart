@@ -10,10 +10,9 @@ import 'verification_screen.dart';
 /// الأمان»). Nothing here sends the person to the website: the same route the site posts to is the
 /// one this screen posts to, so the two can never disagree about what was saved.
 ///
-/// What the site's own page also carries but no route exposes today is the email and the phone
-/// number: feed/settings/account answers with the names and the username only, and the account map
-/// in feed/settings carries neither. Those two fields are therefore not drawn rather than drawn and
-/// refused.
+/// The route answers with the email and the phone number as well now (proven live as 194), so both
+/// are drawn and posted; `email_change_sends_verification` and `phone_hint` come from the same
+/// answer rather than being assumed here.
 ///
 /// Test seams: replace the two calls.
 Future<Map<String, dynamic>> Function() accountDetailsRequest = () async =>
