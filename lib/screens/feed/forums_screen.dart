@@ -40,7 +40,7 @@ class _ForumsTabState extends State<ForumsTab> {
   Future<List<dynamic>> _load() async {
     /* the site's own route: forums/list answers with `boards` and a `words` block. The old
        `feed/forums` still answers 200 with an empty `forums` list, which drew an empty page. */
-    final r = await sendAPIRequest('forums/list', queryParameters: {'page': '1'});
+    final r = await _read('forums/list', {'page': '1'});
     if (r['statusCode'] != 200) throw 'error';
     final d = r['body']['data'] is Map ? r['body']['data'] as Map : const {};
     _words = d['words'] is Map ? Map<String, dynamic>.from(d['words'] as Map) : const {};
@@ -68,8 +68,14 @@ class _ForumsTabState extends State<ForumsTab> {
             contentPadding: EdgeInsetsDirectional.only(start: 16.0 + depth * 20, end: 16),
             leading: const Icon(Icons.forum_outlined),
             title: Text(_s(f['name'] ?? f['forum_name'])),
-            subtitle: Text('${_s(f['threads'] ?? f['total_threads'])} ${_word('threads', tr('Threads'))} · '
-                '${_s(f['replies'] ?? f['total_replies'])} ${_word('replies', tr('Replies'))}'),
+            /* the site's board row carries the board's own description under its name, then the
+               threads/replies counts in the page's own words */
+            subtitle: Text([
+              if (_s(f['description']).trim().isNotEmpty) _s(f['description']),
+              '${_s(f['threads'] ?? f['total_threads'])} ${_word('threads', tr('Threads'))} · '
+                  '${_s(f['replies'] ?? f['total_replies'])} ${_word('replies', tr('Replies'))}',
+            ].join('\n')),
+            isThreeLine: _s(f['description']).trim().isNotEmpty,
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ForumScreen(
                     forumId: _s(f['forum_id']),
