@@ -150,6 +150,12 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
 
   Future<void> _outcomeUnknown() async {
     if (!mounted) return;
+    /* The send's fate is unknown, so it is not a duplicate: clearing the same-text guard
+       here is what lets the user's own "send again" actually go out. It used to keep the
+       guard, and a confirmation within 1.5 seconds of the first attempt was swallowed
+       silently - the text came back, the dialog was answered, and nothing was sent. */
+    _lastSent = '';
+    _lastSentAt = null;
     setState(() {
       _sending = false;
       _unsure = true;
