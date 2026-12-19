@@ -9,6 +9,7 @@ import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import '../../widgets/post_card.dart' show PostCard;
 import 'post_composer_screen.dart';
+import 'group_pending_screen.dart';
 import 'space_admin_screen.dart';
 
 /// key = "type|id" where type is page | group | event
@@ -206,6 +207,21 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
       appBar: AppBar(
         title: Text(async.hasValue ? decodeHtml('${(async.value!['info'] as Map)['title']}') : ''),
         actions: [
+          if (async.hasValue &&
+              widget.type == 'group' &&
+              (async.value!['is_admin'] == true || isTrue((async.value!['info'] as Map)['i_admin'])) &&
+              (int.tryParse('${async.value!['pending'] ?? 0}') ?? 0) >= 0)
+            IconButton(
+              key: const Key('space_pending_queue'),
+              tooltip: tr('Waiting for approval'),
+              icon: Badge(
+                isLabelVisible: (int.tryParse('${async.value!['pending'] ?? 0}') ?? 0) > 0,
+                label: Text('${async.value!['pending'] ?? 0}'),
+                child: const Icon(Icons.pending_actions),
+              ),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => GroupPendingScreen(groupId: widget.id))),
+            ),
           PopupMenuButton<String>(
             key: const Key('space_menu'),
             icon: const Icon(Icons.more_vert),

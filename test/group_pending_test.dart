@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/screens/feed/group_pending_screen.dart';
+import 'package:alsrori_app/screens/feed/space_screen.dart';
+
+/// The admin's queue: read with pending=1, drawn as the posts waiting, and absent for anyone the
+/// wall does not call the admin.
+Map<String, dynamic> wrap(Object? data) => {
+      'statusCode': 200,
+      'body': {'status': 'success', 'data': data}
+    };
+
+void main() {
+  tearDown(() {
+    debugGroupReader = null;
+    debugSpaceLoader = null;
+  });
+
+  testWidgets('the queue asks pending=1 and lists what is waiting', (t) async {
+    final asked = <String>[];
+    debugGroupReader = (path, query) async {
+      asked.add('$path:${query['pending'] ?? '-'}');
+      return wrap({
+        'posts': [
+          {'post_id': '91', 'text_plain': 'منشور في انتظار الموافقة', 'post_author_name': 'سارة'},
+        ],
+        'is_admin': true,
+        'pending': 1,
+      });
+    };
+    await t.pumpWidget(const MaterialApp(home: GroupPendingScreen(groupId: '5')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    expect(asked, contains('feed/posts:1'));
+    expect(find.byKey(const ValueKey('group_pending_list')), findsOneWidget);
+    expect(find.textContaining('منشور في انتظار الموافقة'), findsOneWidget);
+  });
+
+  testWidgets('an empty queue says so', (t) async {
+    debugGroupReader = (path, query) async => wrap({'posts': [], 'is_admin': true, 'pending': 0});
+    await t.pumpWidget(const MaterialApp(home: GroupPendingScreen(groupId: '5')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('group_pending_empty')), findsOneWidget);
+  });
+
+  testWidgets('the group page carries the queue control for its admin only', (t) async {
+    debugGroupReader = (path, query) async {
+      if (path == 'groups/get') {
+        return wrap({
+          'group': {
+            'group_id': '5',
+            'group_title': 'مجموعة السروي',
+            'group_members': 12,
+            'group_privacy': 'open',
+            'i_joined': true,
+            'i_admin': true,
+          },
+        });
+      }
+      return wrap({'posts': [], 'is_admin': true, 'pending': 2});
+    };
+    await t.pumpWidget(const ProviderScope(
+      child: MaterialApp(home: SpaceScreen(type: 'group', id: '5')),
+    ));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('space_pending_queue')), findsOneWidget);
+  });
+}

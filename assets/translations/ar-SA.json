@@ -1393,5 +1393,7 @@
   "Closed group": "مجموعة مغلقة",
   "Open group": "مجموعة مفتوحة",
   "A note for the host, if you like": "ملاحظة لصاحب البث إن أردت",
-  "Send the request": "إرسال الطلب"
+  "Send the request": "إرسال الطلب",
+  "Waiting for approval": "قيد المراجعة",
+  "Nothing is waiting.": "لا يوجد ما ينتظر المراجعة."
 }
