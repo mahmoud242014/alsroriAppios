@@ -148,7 +148,7 @@ void main() {
       final videoBottom = h - reserve;
       expect(find.byType(FloatingDock), findsOneWidget);
       expect(videoBottom, lessThanOrEqualTo(dockTop + 0.5), reason: 'video ends above the dock');
-      for (final k in ['reel-like', 'reel-comment', 'reel-share', 'reel-playpause', 'reel-mute']) {
+      for (final k in ['reel-like', 'reel-comment', 'reel-share', 'reel-save']) {
         final r = t.getRect(find.byKey(ValueKey(k)));
         expect(r.bottom, lessThanOrEqualTo(videoBottom), reason: '$k inside video');
         expect(r.top, greaterThanOrEqualTo(0), reason: '$k not above the screen');

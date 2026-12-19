@@ -1260,9 +1260,11 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         child: _RailFit(
             compact: _compactRail(context),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-          _rail(_reacted ? Icons.thumb_up : Icons.thumb_up_outlined, '$_count',
+          /* the reference's rail, in its order: heart, comment, send, save. Play/pause and the
+             sound toggle are not rail buttons there, and the picture already pauses on a tap. */
+          _rail(_reacted ? Icons.favorite : Icons.favorite_border, '$_count',
               _toggleLike,
-              color: _reacted ? const Color(0xFF1877F2) : Colors.white,
+              color: _reacted ? const Color(0xFFFF2D6E) : Colors.white,
               key: const ValueKey('reel-like'),
               onLabel:
                   _count > 0 ? () => showReactorsSheet(context, post) : null,
@@ -1279,19 +1281,13 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               if (mounted) setState(() => _comments += 1);
             });
           }, key: const ValueKey('reel-comment')),
-          _rail(Icons.share_outlined, tr('Share'),
+          _rail(Icons.send_outlined, '${post['shares'] ?? 0}',
               () => sharePostFlow(context, post['post_id'].toString()),
               key: const ValueKey('reel-share')),
-          _rail(
-              ready && c.value.isPlaying
-                  ? Icons.pause_circle_outline
-                  : Icons.play_circle_outline,
-              ready && c.value.isPlaying ? tr('Pause') : tr('Play'),
-              _tap,
-              key: const ValueKey('reel-playpause')),
-          _rail(widget.muted ? Icons.volume_off : Icons.volume_up, '',
-              widget.onToggleMute,
-              key: const ValueKey('reel-mute')),
+          _rail(_saved ? Icons.bookmark : Icons.bookmark_border, '',
+              () => _saveReel(!_saved),
+              color: _saved ? const Color(0xFFFFC542) : Colors.white,
+              key: const ValueKey('reel-save')),
         ])),
       ),
       if (ready)
