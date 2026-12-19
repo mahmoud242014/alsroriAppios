@@ -183,11 +183,11 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                       onTap: () => _go(const ExploreScreen(initialTab: 'job'))),
                   _row(key: 'courses', icon: Icons.school_outlined, label: tr('Courses'),
                       onTap: () => _go(const ExploreScreen(initialTab: 'course'))),
-                  /* a forum page needs a forum id, so the row opens the site's forum list */
-                  _row(key: 'forums', icon: Icons.forum_outlined, label: tr('Forums'),
-                      onTap: () => _go(const ExploreScreen(initialTab: 'forums'))),
-                  _row(key: 'movies', icon: Icons.local_movies_outlined, label: tr('Movies'),
-                      onTap: () => _go(const ExploreScreen(initialTab: 'movies'))),
+                  /* forums and movies are drawn only when their own screens exist: their feed
+                     filters answer 400 on the site, so a row today would open an error or the wrong
+                     tab */
+
+
                   /* the site's own drawer has the games row in this list, so the app has it too */
                   _row(key: 'games', icon: Icons.videogame_asset_outlined, label: tr('Games'),
                       onTap: () => _go(const GamesScreen())),

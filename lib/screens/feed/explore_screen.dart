@@ -26,7 +26,11 @@ import 'live_tab.dart';
 
 /// Read-only browsing of the site's content types that live in the newsfeed
 /// API (`feed/posts?filter=`): blogs, market, jobs, courses, funding, offers
-/// and polls. Job apply and course enroll are in the app; buying, donating and claiming are NOT.
+/// and polls.
+///
+/// Three tabs are gone on purpose: `filter=movies`, `filter=forums` and `filter=merits` answer 400 on
+/// the site (proven live as 194), so a tab carrying them drew an error where the site has a page. The
+/// site's forums and movies pages need their own screens and their own routes before they come back. Job apply and course enroll are in the app; buying, donating and claiming are NOT.
 const _tabs = <List<String>>[
   ['live', 'Live'],
   ['article', 'Blogs'],
@@ -38,9 +42,9 @@ const _tabs = <List<String>>[
   ['offer', 'Offers'],
   ['poll', 'Polls'],
   ['wallet', 'Wallet'],
-  ['merits', 'Merits'],
-  ['forums', 'Forums'],
-  ['movies', 'Movies'],
+
+
+
 ];
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
