@@ -493,8 +493,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                   child: AnimatedOpacity(
                     opacity: _burst ? 1 : 0,
                     duration: const Duration(milliseconds: 220),
+                    /* play: the glossy sphere has to pop and shine on the double tap, not
+                       sit there as a still mark. The site's own double-tap does the same. */
                     child: reactionFace(_reaction ?? 'like', 96,
                         verified: _iAmVerified,
+                        play: true,
                         key: const Key('post_double_tap_burst')),
                   ),
                 ),
@@ -1018,6 +1021,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     lead: _reacted
                         ? reactionFace(_reaction ?? 'like', 24,
                             verified: _iAmVerified,
+
                             fallback: Icon(visuals.$1, size: 22))
                         : null),
               );
