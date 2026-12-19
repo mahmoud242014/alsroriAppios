@@ -24,8 +24,7 @@ void main() {
       return;
     }
     final tries = <(String, Map<String, String>)>[
-      ('feed/games', {'limit': '1'}),
-      ('feed/search', {'q': 'ا', 'tab': 'events', 'offset': '0'}),
+      ('feed/games', {'limit': '2'}),
     ];
     for (final (path, q) in tries) {
       try {

@@ -47,18 +47,19 @@ void main() {
                   'thumbnail': 'https://example.invalid/pool.webp',
                   'thumbnail_thumb': 'https://example.invalid/pool.webp',
                   'genres_list': [
-                    {'genre_id': 1, 'genre_name': 'Pool'}
+                    {'genre_id': 1, 'genre_name': 'بلياردو'}
                   ],
                 }
               ],
+              /* the site's own genre names, Arabic as it now returns them */
               'genres': [
                 for (final (i, n) in const [
-                  (1, 'Pool'),
-                  (2, 'Adventure'),
-                  (3, 'Animation'),
-                  (4, 'Comedy'),
-                  (5, 'Crime'),
-                  (6, 'Documentary'),
+                  (1, 'بلياردو'),
+                  (2, 'مغامرات'),
+                  (3, 'رسوم متحركة'),
+                  (4, 'كوميديا'),
+                  (5, 'جريمة'),
+                  (6, 'وثائقي'),
                 ])
                   {'genre_id': i, 'genre_name': n},
               ],
