@@ -25,27 +25,23 @@ String toEasternDigits(String input) {
   return b.toString();
 }
 
-/// A count as the app prints it: 0..999 as they are, then thousands with one decimal and ألف,
-/// then millions with one decimal and مليون.
-String formatCount(int n, {String thousands = 'ألف', String millions = 'مليون'}) {
+/// A count exactly as the site's own `abbreviate_count()` prints it.
+///
+/// Under 1,000 the number as it is; under a million `round(count / 1000)` and «آلاف»; otherwise
+/// `round(count / 1000000)` and «ملايين». It rounds, it never carries a decimal, and there is no
+/// singular form: 5,700 is «6 آلاف», not «5,7 ألف», and 1,500,000 is «2 ملايين». Copied from the
+/// site's function rather than approximated, because a count that reads differently in the app is
+/// the mismatch he notices.
+String formatCount(int n, {String thousands = 'آلاف', String millions = 'ملايين'}) {
   final neg = n < 0;
   final v = n.abs();
   String out;
   if (v < 1000) {
     out = '$v';
   } else if (v < 1000000) {
-    final d = (v / 1000);
-    out = '${_oneDecimal(d)} $thousands';
+    out = '${(v / 1000).round()} $thousands';
   } else {
-    final d = (v / 1000000);
-    out = '${_oneDecimal(d)} $millions';
+    out = '${(v / 1000000).round()} $millions';
   }
   return toArabicDigits(neg ? '-$out' : out);
-}
-
-/// One decimal, and only when it says something: 5.0 reads as 5, 5.7 as 5,7.
-String _oneDecimal(double d) {
-  final rounded = (d * 10).round() / 10;
-  if (rounded == rounded.roundToDouble()) return '${rounded.round()}';
-  return rounded.toStringAsFixed(1).replaceAll('.', ',');
 }

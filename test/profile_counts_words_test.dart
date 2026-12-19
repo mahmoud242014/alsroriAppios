@@ -30,13 +30,14 @@ void main() {
     expect(ar["You can't review your own post"], 'لا يمكنك تقييم منشورك الخاص');
   });
 
-  test('counts print the site\'s Western digits with the Arabic thousands form', () {
-    /* the site prints 576, never ٥٧٦: a count that reads differently in the app is the mismatch he
-       notices */
-    expect(formatCount(5700), '5,7 ألف');
+  test('counts print exactly what the site\'s abbreviate_count prints', () {
+    /* quoted from the site's own function: round, no decimal, «آلاف» and «ملايين», no singular */
+    expect(formatCount(5700), '6 آلاف');
+    expect(formatCount(999), '999');
     expect(formatCount(13), '13');
     expect(formatCount(0), '0');
-    expect(formatCount(1500000), '1,5 مليون');
+    expect(formatCount(1500000), '2 ملايين');
+    expect(formatCount(1000000), '1 ملايين');
     expect(toEasternDigits('570'), '٥٧٠');
   });
 }

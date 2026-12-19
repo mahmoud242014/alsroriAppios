@@ -163,7 +163,9 @@ class LiveGiftSender implements GiftSendPort {
         answer = await _transport('live/gift', <String, dynamic>{
           'post_id': postId,
           'gift_id': giftId,
-          if (targetUid.isNotEmpty) 'target_id': targetUid,
+          /* the site's own field: alrlive_send_gift reads target_uid, and a target_id is ignored,
+             which silently aims every gift at the host */
+          if (targetUid.isNotEmpty) 'target_uid': targetUid,
           if (eventId.isNotEmpty) 'event_id': eventId,
           if (walletPin.isNotEmpty) 'wallet_pin': walletPin,
         });

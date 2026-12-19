@@ -67,16 +67,23 @@ void main() {
           'title': 'غرفة اختبار الضيف',
           'category_id': '1',
           'tips': '1',
-          'privacy_closed': '1',
+          'privacy': 'closed',
         }));
-    final postId = '${data(started!)['post_id'] ?? ''}';
-    step('STEP 1 host start (closed)', 'status=${started['statusCode']} post_id=$postId');
+    final startedData = data(started!);
+    final postId = '${startedData['post_id'] ?? ''}';
+    step('STEP 1 host start (closed)', 'status=${started['statusCode']} post_id=$postId '
+        'privacy=${startedData['privacy']} audio_only=${startedData['audio_only']}');
 
     /* 2. the guest reads the room: it should say closed, and not let them in yet */
     asGuest();
     final guestView = await t.runAsync(() => LiveApi.room(postId));
     step('STEP 2 guest room', 'access=${guestView!.access} privacy=${guestView.privacy} '
         'queue=${guestView.queue}');
+
+    /* 2b. the outsider's own join call: a closed room refuses it, and says why */
+    final joinTry = await t.runAsync(() => post(guestCookie, 'live/join', {'post_id': postId}));
+    step('STEP 2b guest join (closed)', 'status=${joinTry!['statusCode']} '
+        'body=${jsonEncode(joinTry['body'])}');
 
     /* 3. the ask, with a note, as a guest */
     final asked = await t.runAsync(() => post(guestCookie, 'live/request-access', {
@@ -114,30 +121,36 @@ void main() {
     step('STEP 7 guest room after accept', 'access=${afterAccept!.access} queue=${afterAccept.queue} '
         'members=${afterAccept.members.length}');
 
-    /* 8. a gift aimed at the host, from the guest */
-    final gifts = await t.runAsync(() => LiveApi.gifts());
-    final catalog = gifts!.$1;
-    final giftId = catalog.isEmpty ? '' : catalog.first.id;
-    final gift = await t.runAsync(() => post(guestCookie, 'live/gift', {
-          'post_id': postId,
-          'gift_id': giftId,
-          'event_id': 'app-run-${DateTime.now().millisecondsSinceEpoch}',
-          'target_uid': '194',
-        }));
-    step('STEP 8 guest gift at the host', 'gift_id=$giftId status=${gift!['statusCode']} '
-        'body=${jsonEncode(gift['body'])}');
-
-    /* 9. a battle: the host starts a round against the guest who is on the stage */
+    /* 8. a battle: the host starts a round against the guest who is on the stage */
     asHost();
     final battle = await t.runAsync(() => post(hostCookie, 'live/battle-start', {
           'post_id': postId,
           'opponent_uid': guestId,
           'seconds': '60',
         }));
-    step('STEP 9 battle-start', 'status=${battle!['statusCode']} body=${jsonEncode(battle['body'])}');
+    step('STEP 8 battle-start', 'status=${battle!['statusCode']} body=${jsonEncode(battle['body'])}');
 
+    /* 9. a gift during the round, aimed with the site's own field: it has to land, charge the
+       wallet, and count in the score */
+    final gifts = await t.runAsync(() => LiveApi.gifts());
+    final catalog = gifts!.$1;
+    final giftId = catalog.isEmpty ? '' : catalog.first.id;
+    final walletBefore = gifts.$2;
+    asGuest();
+    final gift = await t.runAsync(() => post(guestCookie, 'live/gift', {
+          'post_id': postId,
+          'gift_id': giftId,
+          'event_id': 'app-run-${DateTime.now().millisecondsSinceEpoch}',
+          'target_uid': '194',
+        }));
+    step('STEP 9 guest gift at the host', 'gift_id=$giftId wallet_before=${jsonEncode(walletBefore)} '
+        'status=${gift!['statusCode']} body=${jsonEncode(gift['body'])}');
+
+    /* 10. the room after the gift: the event is there, and the battle carries the points */
     final battleState = await t.runAsync(() => LiveApi.room(postId));
-    step('STEP 10 room with battle', 'battle=${battleState!.battle}');
+    step('STEP 10 room after gift', 'battle=${battleState!.battle} gifts=${battleState.gifts.length}');
+    final walletAfter = await t.runAsync(() => LiveApi.gifts());
+    step('STEP 10b wallet after gift', '${jsonEncode(walletAfter!.$2)}');
 
     final battleEnd = await t.runAsync(() => post(hostCookie, 'live/battle-end', {'post_id': postId}));
     step('STEP 11 battle-end', 'status=${battleEnd!['statusCode']} body=${jsonEncode(battleEnd['body'])}');

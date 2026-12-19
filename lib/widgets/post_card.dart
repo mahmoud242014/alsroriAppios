@@ -939,13 +939,20 @@ class _PostCardState extends ConsumerState<PostCard> {
         ? _reactionVisuals(_reaction)
         : (Icons.sentiment_satisfied_alt_outlined, tr('React'), Colors.white);
     final caption = decodeHtml((post['text_plain'] ?? '').toString());
+    /* Flexible: the four controls share the bar with the reaction face, and on a narrow screen the
+       row used to overflow instead of giving the labels room to shrink (seen on a 304dp surface). */
     Widget action(IconData icon, String label, VoidCallback? onTap,
             {Color color = Colors.white, Widget? lead}) =>
         TextButton.icon(
           onPressed: onTap,
-          style: TextButton.styleFrom(foregroundColor: color),
+          style: TextButton.styleFrom(
+              foregroundColor: color,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(0, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap),
           icon: lead ?? Icon(icon, size: 22),
-          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          label: Text(label,
+              maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false),
         );
     return SafeArea(
       top: false,
@@ -1006,7 +1013,8 @@ class _PostCardState extends ConsumerState<PostCard> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(children: [
-            Builder(builder: (bctx) {
+            Flexible(
+                child: Builder(builder: (bctx) {
               Rect anchor() {
                 final box = bctx.findRenderObject() as RenderBox;
                 return box.localToGlobal(Offset.zero) & box.size;
@@ -1027,18 +1035,21 @@ class _PostCardState extends ConsumerState<PostCard> {
                             fallback: Icon(visuals.$1, size: 22))
                         : null),
               );
-            }),
+                })),
             /* The site's own rule: the review control is not drawn on your own post at all, and a
                node whose reviews are off does not offer it either. The API's own answer is honoured
                when the payload carries it, so the refusal sheet is a backstop and not a route. */
             if (!isTrue(post['manage_post']) &&
                 (post['can_review'] == null || isTrue(post['can_review'])))
-              action(Icons.rate_review_outlined, tr('Rate'),
-                  () => _openReview(context)),
-            action(Icons.mode_comment_outlined, '${post['comments'] ?? 0}',
-                () => _showComments(ctx, ref)),
-            action(Icons.share_outlined, '${post['shares'] ?? 0}',
-                _shareBusy ? null : () => _sharePost(ctx, ref)),
+              Flexible(
+                  child: action(Icons.rate_review_outlined, tr('Rate'),
+                      () => _openReview(context))),
+            Flexible(
+                child: action(Icons.mode_comment_outlined,
+                    '${post['comments'] ?? 0}', () => _showComments(ctx, ref))),
+            Flexible(
+                child: action(Icons.share_outlined, '${post['shares'] ?? 0}',
+                    _shareBusy ? null : () => _sharePost(ctx, ref))),
           ]),
         ),
       ]),

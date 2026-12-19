@@ -487,8 +487,9 @@ class LiveApi {
         'title': title,
         'category_id': categoryId,
         'tips': tips ? '1' : '0',
-        /* a closed room: the host lets each person in, or invites them */
-        if (closed) 'privacy_closed': '1',
+        /* a closed room: the host lets each person in, or invites them. The site's field is
+           posts_live.room_privacy, sent as the string it stores, and it answers with privacy back */
+        'privacy': closed ? 'closed' : 'open',
         if (coverBase64.isNotEmpty) 'cover': coverBase64,
       })));
 

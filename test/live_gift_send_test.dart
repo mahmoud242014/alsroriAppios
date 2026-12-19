@@ -47,7 +47,7 @@ void main() {
       },
     );
     await sender.send(balanceBefore: 1000);
-    expect(sent?['target_id'], '77',
+    expect(sent?['target_uid'], '77',
         reason: 'the site credits the person the gift was aimed at, not the room');
   });
 
@@ -65,7 +65,7 @@ void main() {
       },
     );
     await sender.send(balanceBefore: 1000);
-    expect(sent?.containsKey('target_id'), isFalse,
+    expect(sent?.containsKey('target_uid'), isFalse,
         reason: 'no tile means the room host, which is the site\'s own default');
   });
 

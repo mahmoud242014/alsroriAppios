@@ -142,7 +142,7 @@ Future<LiveStart?> liveStart({required String title, bool closed = false}) async
   final answer = await liveSiteSend(
     'live?do=start',
     method: 'POST',
-    form: <String, String>{'title': title, if (closed) 'privacy_closed': '1'},
+    form: <String, String>{'title': title, 'privacy': closed ? 'closed' : 'open'},
     headers: <String, String>{if (nonce.isNotEmpty) 'X-Alrlive-Nonce': nonce},
   );
   return LiveStart.from(answer);
