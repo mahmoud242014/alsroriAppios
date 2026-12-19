@@ -433,7 +433,7 @@
   "Go live": "ابدأ البث",
   "Go to our website": "أذهب إلى موقعنا",
   "Go to our website to see the plans and features and subscribe to the plan that's right for you": "أذهب إلى موقعنا لمعرفة الباقات والميزات واشترك في الباقة التي تناسبك",
-  "Going": "سأحضر",
+  "Going": "سأتي إليها",
   "Google Play is not available on this device.": "Google Play غير متاح على هذا الجهاز.",
   "Group": "المجموعة",
   "Groups": "المجموعات",
@@ -470,7 +470,7 @@
   "Invite": "اعزم",
   "Invite a friend": "اعزم صاحب",
   "Invite by username": "اعزم بيوزر العضو",
-  "Invited": "مدعو",
+  "Invited": "مدعو اليها",
   "Invites left this hour": "دعوات متبقية في الساعة",
   "It takes a minute and it is free": "يأخذ دقيقة، ومجاني",
   "Job title": "المسمى الوظيفي",
@@ -1456,5 +1456,12 @@
   "Wallet": "المحفظة",
   "Yes": "نعم",
   "Directory": "الدليل",
-  "Market page title": "سوق المنتجات"
+  "Market page title": "سوق المنتجات",
+  "Your games": "العابك",
+  "Discover new games": "اكتشف ألعابًا جديدة",
+  "There is nothing to show": "لا توجد بيانات للعرض",
+  "Create event": "إنشاء مناسبة",
+  "My events": "مناسباتي",
+  "In person": "حضورياً",
+  "All types": "جميع الأنواع"
 }

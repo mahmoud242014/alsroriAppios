@@ -75,10 +75,17 @@ void main() {
     expect(find.byKey(const ValueKey('app_menu_row_friends')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_more')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_row_sign_out_row')), findsOneWidget);
-    /* groups has a destination now; games still does not, and neither does the row I misread */
+    /* groups and games both have destinations now, and the row I misread is still absent */
     expect(find.byKey(const ValueKey('app_menu_row_groups_row')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_shortcut_groups')), findsOneWidget);
-    expect(find.text('الألعاب'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('app_menu_more')));
+    await t.pump(const Duration(milliseconds: 200));
+    /* the games row sits far down the list, so the drawer has to be scrolled to it */
+    await t.scrollUntilVisible(
+        find.byKey(const ValueKey('app_menu_row_games')), 160,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.byKey(const ValueKey('app_menu_row_games')), findsOneWidget);
+    expect(find.text('الألعاب'), findsOneWidget);
     expect(find.text('ترتيبات'), findsNothing);
 
     /* the frame of the open menu */

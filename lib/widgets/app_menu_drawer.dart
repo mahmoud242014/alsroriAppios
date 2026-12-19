@@ -12,6 +12,7 @@ import '../screens/feed/affiliates_screen.dart';
 import '../screens/feed/account_overview_screens.dart';
 import '../screens/feed/directory_screen.dart';
 import '../screens/feed/explore_screen.dart';
+import '../screens/feed/games_screen.dart';
 import '../screens/feed/feed_sections_screen.dart';
 import '../screens/feed/friends_screen.dart';
 import '../screens/feed/groups_screen.dart';
@@ -184,6 +185,9 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                       onTap: () => _go(const ExploreScreen(initialTab: 'forums'))),
                   _row(key: 'movies', icon: Icons.local_movies_outlined, label: tr('Movies'),
                       onTap: () => _go(const ExploreScreen(initialTab: 'movies'))),
+                  /* the site's own drawer has the games row in this list, so the app has it too */
+                  _row(key: 'games', icon: Icons.videogame_asset_outlined, label: tr('Games'),
+                      onTap: () => _go(const GamesScreen())),
                 ],
                 const SizedBox(height: 8),
                 _collapsible(
