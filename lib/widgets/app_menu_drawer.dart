@@ -13,6 +13,7 @@ import '../screens/feed/account_overview_screens.dart';
 import '../screens/feed/directory_screen.dart';
 import '../screens/feed/explore_screen.dart';
 import '../screens/feed/games_screen.dart';
+import '../screens/feed/events_screen.dart';
 import '../screens/feed/feed_sections_screen.dart';
 import '../screens/feed/friends_screen.dart';
 import '../screens/feed/groups_screen.dart';
@@ -165,6 +166,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                     onTap: () => _go(const GroupsScreen())),
                 _moreToggle(),
                 if (_more) ...[
+                  _row(key: 'events', icon: Icons.event_outlined, label: tr('Events'),
+                      onTap: () => _go(const EventsScreen())),
                   _row(key: 'market', icon: Icons.shopping_bag_outlined, label: tr('Market'), onTap: () => _go(const MarketBrowseScreen())),
                   _row(key: 'blogs', icon: Icons.article_outlined, label: tr('Blogs'),
                       onTap: () => _go(const ExploreScreen(initialTab: 'article'))),

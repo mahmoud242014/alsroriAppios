@@ -16,6 +16,7 @@ void main() {
   tearDown(() {
     debugGroupReader = null;
     debugGroupApprove = null;
+    debugGroupDecline = null;
   });
 
   testWidgets('the queue asks pending=1 and lists what is waiting', (t) async {
@@ -101,5 +102,31 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('space_pending_queue')), findsOneWidget);
+  });
+
+  testWidgets('decline deletes through the site\'s own route and drops the row', (t) async {
+    final declined = <String>[];
+    debugGroupReader = (path, query) async => wrap({
+          'posts': [
+            {'post_id': '92', 'text_plain': 'منشور آخر قيد الانتظار', 'post_author_name': 'سارة'},
+          ],
+          'is_admin': true,
+          'pending': 1,
+        });
+    debugGroupDecline = (postId) async {
+      declined.add(postId);
+      return wrap({'post_id': postId, 'group_id': 15, 'declined': true, 'word': 'رفض'});
+    };
+    await t.pumpWidget(const MaterialApp(home: GroupPendingScreen(groupId: '5')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('group_decline_92')), findsOneWidget);
+    /* no localization delegate in this harness, so the key is what the control draws */
+    expect(find.text('Decline'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('group_decline_92')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(declined, ['92']);
+    expect(find.byKey(const ValueKey('group_decline_92')), findsNothing);
   });
 }

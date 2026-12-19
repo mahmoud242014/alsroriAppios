@@ -7,16 +7,24 @@ import 'space_screen.dart' show debugGroupReader;
 /// A group admin's queue: the posts that are waiting for approval.
 ///
 /// Read from the site's own wall call with `pending=1`, which the site refuses to anyone who is not
-/// the group's admin. There is no approve control yet: the site's route for approving a group post
-/// has not been given to the app, and a button that cannot do the thing it says is worse than a
-/// queue that only shows what is waiting.
-/// Test seam: the approve call. The default is the site's own route.
+/// the group's admin. The site draws two controls on this queue, «موافقة» and «رفض», and both routes
+/// are the site's own: approve keeps the post, decline deletes it through the site's delete_post().
+///
+/// Test seams: the two calls. The defaults are the site's routes.
 Future<Map<String, dynamic>> Function(String postId)? debugGroupApprove;
+Future<Map<String, dynamic>> Function(String postId)? debugGroupDecline;
 
 Future<bool> _approve(String postId) async {
   final r = debugGroupApprove != null
       ? await debugGroupApprove!(postId)
       : await sendAPIRequest('groups/post/approve', method: 'POST', body: {'post_id': postId});
+  return r['statusCode'] == 200;
+}
+
+Future<bool> _decline(String postId) async {
+  final r = debugGroupDecline != null
+      ? await debugGroupDecline!(postId)
+      : await sendAPIRequest('groups/post/decline', method: 'POST', body: {'post_id': postId});
   return r['statusCode'] == 200;
 }
 
@@ -83,6 +91,20 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
     });
   }
 
+  Future<void> _declineRow(String postId) async {
+    try {
+      if (!await _decline(postId)) return;
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _rows = _rows.where((r) => '${r['post_id']}' != postId).toList();
+      /* the wall behind this page has to re-read: a declined post is gone from it too */
+      _approved = true;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -144,11 +166,10 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
                               const SizedBox(height: 8),
-                              /* approve only: the site has no reject route at all, so there is no
-                                 reject control to draw */
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: GestureDetector(
+                              /* the site's own two controls on this queue: «موافقة» keeps the post,
+                                 «رفض» is the site's ordinary delete */
+                              Row(children: [
+                                GestureDetector(
                                   key: ValueKey('group_approve_${p['post_id']}'),
                                   onTap: () => _approveRow('${p['post_id']}'),
                                   child: Container(
@@ -162,7 +183,23 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
                                             color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                                   ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                GestureDetector(
+                                  key: ValueKey('group_decline_${p['post_id']}'),
+                                  onTap: () => _declineRow('${p['post_id']}'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: Colors.white38),
+                                    ),
+                                    child: Text(tr('Decline'),
+                                        style: const TextStyle(
+                                            color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                  ),
+                                ),
+                              ]),
                             ]),
                           );
                         },
