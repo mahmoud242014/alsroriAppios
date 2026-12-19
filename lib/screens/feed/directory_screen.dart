@@ -35,7 +35,7 @@ class DirectoryScreen extends StatelessWidget {
         const types = ['page', 'group', 'event'];
         return Scaffold(
           appBar: AppBar(
-            title: Text(tr('Discover')),
+            title: Text(tr('Directory')),
             actions: [
               IconButton(
                 key: const Key('directory_create'),

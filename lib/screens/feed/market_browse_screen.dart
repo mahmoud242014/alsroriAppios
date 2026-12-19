@@ -354,17 +354,28 @@ class _MarketBrowseScreenState extends State<MarketBrowseScreen> {
                 MaterialPageRoute(builder: (_) => const CartScreen())),
           ),
         ],
-        title: TextField(
-          key: const Key('market_search'),
-          controller: _input,
-          textInputAction: TextInputAction.search,
-          onChanged: _changed,
-          decoration: InputDecoration(hintText: tr('Search the market'), border: InputBorder.none),
-        ),
+        /* the site's page is titled «سوق المنتجات»; the search sits under that title, not in its
+           place, which is how /market is laid out */
+        title: Text(tr('Market page title')),
       ),
       body: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(children: [
+          TextField(
+            key: const Key('market_search'),
+            controller: _input,
+            textInputAction: TextInputAction.search,
+            onChanged: _changed,
+            decoration: InputDecoration(
+                hintText: tr('Search the market'),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                filled: true,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide.none)),
+          ),
+          const SizedBox(height: 8),
           _filters(),
           const SizedBox(height: 8),
           Expanded(child: _body()),
