@@ -9,12 +9,13 @@ class ProfileTabSpec {
   const ProfileTabSpec(this.view, this.labelKey);
 }
 
-/// The row, in his order. Memories is not here: the site has no route behind it, and a tab that
-/// opens nothing is the dead button again. It comes back when the route does.
+/// The row, in his order. Memories is back now that the site has a route behind it
+/// (`profile/memories`), so the tab opens the member's archive instead of nothing.
 const profileTabRow = <ProfileTabSpec>[
   ProfileTabSpec('all', 'All'),
   ProfileTabSpec('reels', 'Reels'),
   ProfileTabSpec('photos', 'Photos'),
+  ProfileTabSpec('memories', 'Memories'),
   ProfileTabSpec('events', 'Events'),
 ];
 

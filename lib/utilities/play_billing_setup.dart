@@ -34,16 +34,40 @@ PlayBilling walletBilling() => _billing ??= PlayBilling(
       verify: postPlayVerify,
     );
 
-/// The packs the site is willing to credit, from `GET feed/wallet/play/products`.
+/// The four credit packs the site's own table carries (50, 100, 250 and 500 EGP), in the ids the
+/// Play console uses for them.
 ///
-/// An empty list on any answer the app cannot read: a pack that is not listed is never offered, so
-/// a broken read means "nothing for sale" rather than a button that fails at the last step.
+/// They are the fallback for the window in which the store has the products but the site's product
+/// route does not answer yet: the store still sets the price, and the site still decides the credit
+/// at verify time, so a pack listed here can be bought and can still be refused by the site.
+const List<WalletPack> kDefaultPlayPacks = [
+  WalletPack(productId: 'wallet_pack_50', credit: 50, currency: 'EGP'),
+  WalletPack(productId: 'wallet_pack_100', credit: 100, currency: 'EGP'),
+  WalletPack(productId: 'wallet_pack_250', credit: 250, currency: 'EGP'),
+  WalletPack(productId: 'wallet_pack_500', credit: 500, currency: 'EGP'),
+];
+
+/// Test seam: the product-list read, so the fallback table can be exercised without a site.
+Future<Map<String, dynamic>> Function() playPacksRequest = () async =>
+    await sendAPIRequest('feed/wallet/play/products');
+
+/// The packs to offer, from `GET feed/wallet/play/products`.
+///
+/// The site's own list wins whenever it answers: it says what may be credited, so a pack it does
+/// not list is never offered. When the route is not there yet the four named packs stand in, and
+/// the store still decides what is actually for sale by answering for those ids or not.
 Future<List<WalletPack>> fetchPlayPacks() async {
   try {
-    final res = await sendAPIRequest('feed/wallet/play/products');
-    return packsFromAnswer(res);
+    final res = await playPacksRequest();
+    final listed = packsFromAnswer(res);
+    if (listed.isNotEmpty) return listed;
+    /* an answer the app can read but that lists nothing is the site saying "nothing for sale" */
+    final body = res['body'];
+    final data = body is Map ? body['data'] : null;
+    if (res['statusCode'] == 200 && data is List) return const [];
+    return kDefaultPlayPacks;
   } catch (_) {
-    return const [];
+    return kDefaultPlayPacks;
   }
 }
 

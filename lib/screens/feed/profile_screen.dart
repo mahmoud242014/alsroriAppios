@@ -15,6 +15,7 @@ import 'money_gifts.dart';
 import 'pokes_screen.dart';
 import 'wallet_actions.dart' show openSendMoneyTo;
 import 'friends_screen.dart';
+import 'profile_memories.dart';
 import 'profile_tab_screen.dart';
 import 'story_viewer_screen.dart';
 import 'new_highlight_screen.dart';
@@ -711,10 +712,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// The row's tabs. Memories draws and opens nothing until the site has a route for it: an empty
-  /// screen behind a tab is worse than a tab that is honestly a placeholder.
+  /// The row's tabs. Memories opens the member's archive on `profile/memories`, the route the site
+  /// added for it; `all` is the page itself.
   void _selectProfileTab(Map<String, dynamic> p, String view) {
-    if (view == 'all' || view == 'memories') return;
+    if (view == 'all') return;
+    if (view == 'memories') {
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ProfileMemoriesScreen(
+                userId: '${p['user_id'] ?? ''}',
+                username: '${p['user_name'] ?? widget.username}',
+              )));
+      return;
+    }
     if (view == 'friends') {
       Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => FriendsScreen(
