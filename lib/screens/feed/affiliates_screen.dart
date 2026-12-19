@@ -20,7 +20,8 @@ String sepMoney(String formatted) {
   final m = RegExp(r'[0-9][0-9.,]*').firstMatch(formatted);
   if (m == null) return formatted;
   final sym = MoneyFormat.learn(formatted);
-  return '\u200E${m.group(0)}\u200E${sym.isEmpty ? '' : '\u00A0$sym'}';
+  /* printed as it arrives, in the site's order: right-to-left puts the symbol on the left */
+  return '${m.group(0)}\u00A0$sym';
 }
 
 

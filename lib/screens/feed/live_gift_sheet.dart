@@ -370,7 +370,7 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
               title: Text(g.name),
               /* the site's own formatting, so the price he reads is the price he pays */
               trailing: Text(g.priceFormatted.isNotEmpty
-                  ? g.priceFormatted
+                  ? moneyIsolated(g.priceFormatted)
                   : moneyAmount('${g.price}')),
               onTap: () => _send(g),
             ),

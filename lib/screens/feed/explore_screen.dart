@@ -10,6 +10,7 @@ import 'wallet_summary_screen.dart' show WalletSummary, WalletLine;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/money_text.dart';
 import '../../widgets/post_engagement.dart';
 import 'apply_screen.dart';
 import 'blog_write_screen.dart';
@@ -550,7 +551,7 @@ class WalletTab extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Flexible(child: Text(tr(line.label))),
-                          /* a money string keeps the site's direction: amount, then the symbol */
+                          Text(moneyIsolated(line.value), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         ]),
                       ),
                     if ((summary.value?.balances ?? const []).isEmpty)
@@ -593,9 +594,10 @@ class WalletTab extends ConsumerWidget {
                         child: Text(walletLocalTime(_s(p['date'] ?? p['insert_time'])),
                             style: const TextStyle(fontSize: 13), textDirection: ui.TextDirection.ltr)),
                   ]),
-                  trailing: Text(_s(p['amount_formatted']).isEmpty
-                      ? _s(p['amount'])
-                      : _s(p['amount_formatted'])),
+                  trailing: Text(
+                      moneyIsolated(_s(p['amount_formatted']).isEmpty
+                          ? _s(p['amount'])
+                          : _s(p['amount_formatted']))),
                 ),
               if (payRows.isEmpty)
               for (final t in tx.cast<Map>())

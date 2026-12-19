@@ -5,6 +5,13 @@ import 'package:alsrori_app/utilities/money_text.dart';
 /// The site prints money as the amount, one non-breaking space, then «ج.م». Every screen that
 /// formats a price by itself has to print the same thing, whatever string the site hands it.
 void main() {
+  test('the order is the site\'s: amount, one non-breaking space, symbol', () {
+    /* the string itself is plain; the right-to-left layout is what puts the symbol on the left,
+       exactly as the site's own page does */
+    expect(moneyText('50.00 ج.م', 50), '50.00\u00A0ج.م');
+    expect(moneyAmount('250.00', currency: 'EGP'), '250.00\u00A0ج.م');
+  });
+
   test('the symbol is read out of the site string, dots and all', () {
     expect(symbolOf('50.00 ج.م'), 'ج.م');
     expect(symbolOf('ج.م50.00'), 'ج.م');

@@ -7,6 +7,17 @@
 /// been seen in this session.
 const String kEgyptianPound = 'ج.م';
 
+/// The order, which is the site's and is not to be "fixed" back:
+///
+/// the amount, one non-breaking space, then «ج.م», inside a right-to-left run. The site's page is
+/// right-to-left, and in that context the Arabic run «ج.م» lands on the LEFT of the digits - the
+/// site worker measured the glyph rectangles on the live page, on the wallet balance and the cart
+/// total alike. The app prints the same string in the same direction, so a phone set to Arabic
+/// shows the symbol on the left, exactly as the website does.
+///
+/// Do not force these strings left-to-right and do not wrap them in an LTR isolate: that flips the
+/// symbol to the right and the app stops matching the site.
+
 /// A run of digits with an optional decimal part, in either numeral set.
 final RegExp _amountRun = RegExp(r'[0-9٠-٩]+(?:[.,٫][0-9٠-٩]+)?');
 final RegExp _gaps = RegExp(r'[\s\u00A0\u200E\u200F]+');
@@ -50,4 +61,15 @@ String moneyAmount(String amount, {String currency = ''}) {
   final code = currency.trim().toUpperCase();
   final sym = code.isEmpty || code == 'EGP' ? MoneyFormat.symbol : code;
   return '$a\u00A0$sym';
+}
+
+/// A money string the site already formatted, in the site's own order and direction.
+///
+/// It is a pass-through on purpose: the string is printed as it arrived, and the surrounding
+/// right-to-left layout puts the symbol on the left of the digits, as on the site.
+String moneyIsolated(String formatted) {
+  final s = formatted.trim();
+  if (s.isEmpty) return s;
+  MoneyFormat.learn(s);
+  return s;
 }

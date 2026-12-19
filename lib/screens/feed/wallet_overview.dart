@@ -56,8 +56,8 @@ class WalletOverview extends StatelessWidget {
             Text(v,
                 key: key,
                 style: const TextStyle(fontWeight: FontWeight.w700),
-                /* an amount keeps the site's direction (amount, then symbol); a word does not
-                   need one */
+                /* a money run keeps the site's direction: in right-to-left the symbol lands on
+                   the left of the digits, which is how the site prints it */
                 textDirection:
                     money ? ui.TextDirection.rtl : ui.TextDirection.ltr)
           ]),
@@ -82,11 +82,11 @@ class WalletOverview extends StatelessWidget {
                   key: const Key('pin_reset_pending'),
                   style: const TextStyle(color: Colors.grey)),
             if (kWalletTransferEnabled && wd.isNotEmpty)
-              row(tr('Min Withdrawal:'), _s(wd['min_formatted']),
+              row(tr('Min Withdrawal:'), moneyIsolated(_s(wd['min_formatted'])),
                   key: const Key('wallet_min_withdraw'), money: true),
             if (kWalletTransferEnabled && transfer.isNotEmpty)
               row(tr('Max Transfer:'),
-                  maxT > 0 ? _s(transfer['max_formatted']) : tr('Unlimited'),
+                  maxT > 0 ? moneyIsolated(_s(transfer['max_formatted'])) : tr('Unlimited'),
                   key: const Key('wallet_max_transfer'), money: maxT > 0),
           ]),
         ),
@@ -195,7 +195,7 @@ class WalletOverview extends StatelessWidget {
             key: Key('svc_${_s(s['source'])}'),
             leading: const Icon(Icons.savings_outlined),
             title: Text(walletSourceLabel(_s(s['source']))),
-            trailing: Text(_s(s['balance_formatted']),
+            trailing: Text(moneyIsolated(_s(s['balance_formatted'])),
                 textDirection: ui.TextDirection.ltr,
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
