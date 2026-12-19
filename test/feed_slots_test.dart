@@ -155,4 +155,49 @@ void main() {
       expect(long.sublist(0, short.length), short);
     });
   });
+
+  group('reels with a room on air', () {
+    test('one live slide after the first reel, and nothing else moves', () {
+      final withLive = [
+        for (var i = 0; i < reelSlotCount(10, false, hasLive: true); i++)
+          reelSlotAt(i, false, hasLive: true)
+      ];
+      expect(withLive.first, const FeedSlot.post(0));
+      expect(withLive[1], const FeedSlot.live());
+      expect(withLive[2], const FeedSlot.post(1));
+      expect(withLive.length, 11);
+    });
+
+    test('the sponsored cadence is counted on reels only', () {
+      final slots = [
+        for (var i = 0; i < reelSlotCount(9, true, hasLive: true); i++)
+          reelSlotAt(i, true, hasLive: true)
+      ];
+      /* the site's reel rule: a sponsored page after every 4th reel */
+      final adAfterReels = <int>[];
+      var reels = 0;
+      for (final s in slots) {
+        if (s.isAd) adAfterReels.add(reels);
+        if (!s.isAd && !s.isLive) reels++;
+      }
+      expect(adAfterReels, [4, 8]);
+      expect(slots.where((s) => s.isLive).length, 1);
+    });
+
+    test('no room on air leaves the pager exactly as it was', () {
+      for (var i = 0; i < 12; i++) {
+        expect(reelSlotAt(i, true, hasLive: false),
+            feedSlotAt(i, true, every: reelAdEvery));
+      }
+    });
+
+    test('a reel opened from elsewhere lands on its own page, slide or no slide', () {
+      for (var reel = 0; reel < 9; reel++) {
+        final page = reelPageFor(reel, true, hasLive: true);
+        final slot = reelSlotAt(page, true, hasLive: true);
+        expect(slot.isAd || slot.isLive, isFalse);
+        expect(slot.index, reel);
+      }
+    });
+  });
 }

@@ -3,14 +3,29 @@
 /// position, so loading more posts never moves or duplicates earlier slots.
 class FeedSlot {
   final bool isAd;
+  final bool isLive;
   final int index; // post index, or ad ordinal when isAd
-  const FeedSlot.post(this.index) : isAd = false;
-  const FeedSlot.ad(this.index) : isAd = true;
+  const FeedSlot.post(this.index)
+      : isAd = false,
+        isLive = false;
+  const FeedSlot.ad(this.index)
+      : isAd = true,
+        isLive = false;
+
+  /// The one slide that opens a room that is on air, in the reels pager.
+  const FeedSlot.live()
+      : isAd = false,
+        isLive = true,
+        index = 0;
 
   @override
-  bool operator ==(Object other) => other is FeedSlot && other.isAd == isAd && other.index == index;
+  bool operator ==(Object other) =>
+      other is FeedSlot &&
+      other.isAd == isAd &&
+      other.isLive == isLive &&
+      other.index == index;
   @override
-  int get hashCode => Object.hash(isAd, index);
+  int get hashCode => Object.hash(isAd, isLive, index);
 }
 
 /// Home feed, matching the site's own template (_posts.tpl): the first campaign card comes
@@ -116,4 +131,32 @@ int storyPageForGroup(int group, int groupCount, int adCount) {
   if (adCount <= 0) return group;
   final start = _storyAdStart(groupCount);
   return group < start ? group : group + adCount;
+}
+
+/// Reels: while a room is on air, one live slide sits after the first reel. The sponsored cadence
+/// is counted on reels only, so the live slide never shifts which reel an ad follows.
+const int reelLiveAfter = 1;
+
+int reelSlotCount(int reelCount, bool showAds,
+        {bool hasLive = false, int every = reelAdEvery}) =>
+    feedSlotCount(reelCount, showAds, every: every) +
+    (hasLive && reelCount > 0 ? 1 : 0);
+
+FeedSlot reelSlotAt(int position, bool showAds,
+    {bool hasLive = false, int every = reelAdEvery}) {
+  if (!hasLive) return feedSlotAt(position, showAds, every: every);
+  if (position == reelLiveAfter) return const FeedSlot.live();
+  return feedSlotAt(position > reelLiveAfter ? position - 1 : position, showAds,
+      every: every);
+}
+
+/// The page a given reel sits on, so a reel opened from anywhere else lands on its own page.
+int reelPageFor(int reelIndex, bool showAds,
+    {bool hasLive = false, int every = reelAdEvery}) {
+  final slots = reelSlotCount(reelIndex + 1, showAds, hasLive: hasLive, every: every);
+  for (var p = 0; p < slots; p++) {
+    final s = reelSlotAt(p, showAds, hasLive: hasLive, every: every);
+    if (!s.isAd && !s.isLive && s.index == reelIndex) return p;
+  }
+  return 0;
 }

@@ -1305,5 +1305,6 @@
   "The password, or the email or username, is incorrect. Check both and try again.": "كلمة المرور أو البريد أو اسم المستخدم غير صحيح. تحقق منها ثم حاول مرة أخرى.",
   "Could not sign you in. Check your connection and try again.": "تعذر تسجيل الدخول. تحقق من الاتصال ثم حاول مرة أخرى.",
   "Could not create your account. Check your details and try again.": "تعذر إنشاء حسابك. تحقق من بياناتك ثم حاول مرة أخرى.",
-  "The fast route is unavailable": "المسار الأسرع غير متاح الآن"
+  "The fast route is unavailable": "المسار الأسرع غير متاح الآن",
+  "Watch now": "شاهد الآن"
 }

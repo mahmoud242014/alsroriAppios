@@ -11,6 +11,8 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 import '../../utilities/functions.dart';
 import '../../modals/report_modal.dart';
 import '../../utilities/feed_slots.dart';
+import '../../utilities/live_api.dart';
+import 'live_watch_screen.dart';
 import '../../providers/feed_provider.dart';
 import '../../widgets/full_screen_ad.dart';
 import '../../utilities/reel_midroll.dart';
@@ -108,6 +110,10 @@ class _ReelsScreenState extends State<ReelsScreen> {
   bool _muted = false;
   List<Map> _ads = const [];
 
+  /// The rooms that are on air, newest first: the reels pager carries one slide that opens the
+  /// first of them, the same way the site surfaces live inside Reels. Empty means no slide.
+  List<LiveRoom> _live = const [];
+
   /* mid-reel in-stream ads: one session per screen, each campaign plays once per the site rule */
   final ReelMidrollSession _midrollSession = ReelMidrollSession();
 
@@ -191,6 +197,32 @@ class _ReelsScreenState extends State<ReelsScreen> {
     super.initState();
     homeFullScreen.addListener(_dockChanged);
     _load();
+    _loadLive();
+  }
+
+  bool get _hasLive => _live.isNotEmpty;
+
+  /// Best effort and silent: a live rail that cannot be read leaves the pager exactly as it was.
+  Future<void> _loadLive() async {
+    try {
+      final sections = await LiveApi.sections();
+      final onAir = sections.liveNow.where((r) => !r.ended).take(3).toList();
+      if (!mounted || onAir.isEmpty) return;
+      setState(() => _live = onAir);
+      _jumpToStartReel();
+    } catch (_) {}
+  }
+
+  /// A reel opened from anywhere else lands on its own page; the live slide moves the page numbers,
+  /// so this runs again once the slide is known.
+  void _jumpToStartReel() {
+    final start = widget.startPostId;
+    if (start == null || !_pager.hasClients) return;
+    final i = _posts.indexWhere((p) => p['post_id'].toString() == start);
+    if (i < 0) return;
+    final page = reelPageFor(i, _ads.isNotEmpty, hasLive: _hasLive, every: reelAdEvery);
+    _pager.jumpToPage(page);
+    setState(() => _current = page);
   }
 
   void _dockChanged() {
@@ -259,7 +291,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
           }
         }
         if (i > 0) {
-          final page = _ads.isNotEmpty ? i + i ~/ reelAdEvery : i;
+          final page = reelPageFor(i, _ads.isNotEmpty, hasLive: _hasLive, every: reelAdEvery);
           WidgetsBinding.instance
               .addPostFrameCallback((_) => _pager.jumpToPage(page));
           _current = page;
@@ -338,7 +370,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
   bool get _screenBarWanted {
     if (_loading || _error || _posts.isEmpty) return true;
     try {
-      return feedSlotAt(_current, _ads.isNotEmpty, every: reelAdEvery).isAd;
+      return reelSlotAt(_current, _ads.isNotEmpty, hasLive: _hasLive, every: reelAdEvery).isAd;
     } catch (_) {
       return true;
     }
@@ -395,23 +427,31 @@ class _ReelsScreenState extends State<ReelsScreen> {
                     physics: _pulling ? const NeverScrollableScrollPhysics() : null,
                     /* build the next page early so its video is ready before the swipe */
                     allowImplicitScrolling: true,
-                    itemCount: feedSlotCount(_posts.length, _ads.isNotEmpty,
-                        every: reelAdEvery),
+                    itemCount: reelSlotCount(_posts.length, _ads.isNotEmpty,
+                        hasLive: _hasLive, every: reelAdEvery),
                     onPageChanged: (i) {
                       setState(() => _current = i);
-                      final s =
-                          feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
-                      final postIdx = s.isAd
-                          ? (i ~/ (reelAdEvery + 1)) * reelAdEvery +
-                              reelAdEvery -
-                              1
-                          : s.index;
+                      final s = reelSlotAt(i, _ads.isNotEmpty,
+                          hasLive: _hasLive, every: reelAdEvery);
+                      final postIdx = s.isAd || s.isLive ? 0 : s.index;
+                      if (s.isLive) return; /* nothing to load more of: the slide is not a reel */
                       if (postIdx >= _posts.length - 4)
                         _loadMore(); /* two reels earlier: the next page lands before the swipe reaches it (M48 lag) */
                     },
                     itemBuilder: (context, i) {
-                      final s =
-                          feedSlotAt(i, _ads.isNotEmpty, every: reelAdEvery);
+                      final s = reelSlotAt(i, _ads.isNotEmpty,
+                          hasLive: _hasLive, every: reelAdEvery);
+                      if (s.isLive) {
+                        return LiveSlide(
+                          key: ValueKey('reel-live-${_live.first.postId}'),
+                          room: _live.first,
+                          others: _live.length - 1,
+                          onOpen: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      LiveWatchScreen(postId: _live.first.postId))),
+                        );
+                      }
                       if (s.isAd) {
                         return FullScreenAd(
                             key: ValueKey('reel-ad-${s.index}'),
@@ -1306,4 +1346,204 @@ class _RailFit extends StatelessWidget {
           child: child,
         )
       : child;
+}
+
+/// One reel-shaped slide that opens a room that is on air: the cover fills the frame, the host and
+/// the viewer count sit on it, and a red LIVE chip says what it is before anyone taps.
+class LiveSlide extends StatelessWidget {
+  const LiveSlide({
+    super.key,
+    required this.room,
+    required this.onOpen,
+    this.others = 0,
+  });
+
+  final LiveRoom room;
+  final VoidCallback onOpen;
+
+  /// How many more rooms are on air behind this one; 0 hides the line.
+  final int others;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: const Key('reel_live_slide'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: Stack(fit: StackFit.expand, children: [
+        if (room.cover.isNotEmpty)
+          CachedNetworkImage(
+            imageUrl: room.cover,
+            fit: BoxFit.cover,
+            errorWidget: (_, __, ___) => const ColoredBox(color: Colors.black),
+          )
+        else
+          const ColoredBox(color: Colors.black),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.black45, Colors.transparent, Colors.black87],
+              stops: [0, 0.45, 1],
+            ),
+          ),
+        ),
+        PositionedDirectional(
+          top: 10,
+          start: 10,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            /* the site's own badge: a red pill, a blinking white dot, then مباشر */
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFE2C55),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const _BlinkDot(),
+                const SizedBox(width: 6),
+                Text(tr('LIVE'),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2)),
+              ]),
+            ),
+            if (others > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text('+${_arabicDigits(others)}',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ]),
+        ),
+        PositionedDirectional(
+          start: 16,
+          end: 16,
+          bottom: 96,
+          child: Row(children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: Colors.white24,
+              backgroundImage: room.hostPicture.isNotEmpty
+                  ? CachedNetworkImageProvider(room.hostPicture)
+                  : null,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(children: [
+                    Flexible(
+                      child: Text(room.hostName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                    if (room.hostVerified) ...[
+                      const SizedBox(width: 4),
+                      const VerifiedMarks(
+                          verified: true, size: 13, color: Colors.white),
+                    ],
+                  ]),
+                  const SizedBox(height: 4),
+                  Row(children: [
+                    const Icon(Icons.visibility, size: 13, color: Colors.white70),
+                    const SizedBox(width: 4),
+                    Text(_arabicDigits(room.viewers),
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12)),
+                    if (room.title.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(room.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 12)),
+                      ),
+                    ],
+                  ]),
+                ],
+              ),
+            ),
+          ]),
+        ),
+        PositionedDirectional(
+          start: 16,
+          end: 16,
+          bottom: 40,
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.icon(
+              key: const Key('reel_live_watch'),
+              onPressed: onOpen,
+              style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFE53935),
+                  foregroundColor: Colors.white),
+              icon: const Icon(Icons.play_arrow_rounded, size: 20),
+              label: Text(tr('Watch now')),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Eastern Arabic numerals, so a count reads the way the rest of the app prints numbers.
+String _arabicDigits(int n) {
+  const western = '0123456789';
+  const eastern = '٠١٢٣٤٥٦٧٨٩';
+  return '$n'.split('').map((c) {
+    final i = western.indexOf(c);
+    return i < 0 ? c : eastern[i];
+  }).join();
+}
+
+/// The site's badge dot: six pixels of white, breathing on a 1.4 s cycle.
+class _BlinkDot extends StatefulWidget {
+  const _BlinkDot();
+
+  @override
+  State<_BlinkDot> createState() => _BlinkDotState();
+}
+
+class _BlinkDotState extends State<_BlinkDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400))
+    ..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: Tween<double>(begin: 1, end: 0.25).animate(_c),
+        child: Container(
+          width: 6,
+          height: 6,
+          decoration: const BoxDecoration(
+              color: Colors.white, shape: BoxShape.circle),
+        ),
+      );
 }
