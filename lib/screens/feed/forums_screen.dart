@@ -254,6 +254,33 @@ bool _ownItem(BuildContext context, Map i) {
   return a.isNotEmpty && a == myForumsUserId(context);
 }
 
+/// A sheet whose fields scroll and whose action stays pinned, so the button can always be reached
+/// on a short screen: the fields sit in a Flexible scroll view, the action row is fixed below it.
+Widget _sheet(BuildContext ctx, {required List<Widget> fields, required Widget action}) {
+  /* the sheet is capped against the window itself: isScrollControlled alone leaves it able to grow
+     past the screen, which put Post off-screen on a 640px phone */
+  return ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+    child: Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: fields),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Align(alignment: AlignmentDirectional.centerEnd, child: action),
+      ),
+    ]),
+  ));
+}
+
 /// Edit sheet: same shape as the composer, prefilled. true = saved.
 Future<bool> _editItem(BuildContext context, {required bool thread, required String idKey, required String id, required String title0, required String text0}) async {
   final title = TextEditingController(text: title0);
@@ -264,56 +291,65 @@ Future<bool> _editItem(BuildContext context, {required bool thread, required Str
     context: context,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
-      /* scrollable: on a short screen the sheet's own height put the send button below the
-         viewport, so the post could not be sent at all */
-      builder: (ctx, setS) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (thread) TextField(key: const ValueKey('forum-edit-title'), controller: title, maxLength: 255, decoration: InputDecoration(labelText: tr('Title'), border: const OutlineInputBorder())),
-          const SizedBox(height: 8),
-          TextField(key: const ValueKey('forum-edit-text'), controller: text, minLines: 4, maxLines: 8, decoration: InputDecoration(labelText: tr(thread ? 'Text' : 'Your reply'), border: const OutlineInputBorder())),
-          if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, key: const ValueKey('forum-edit-error'), style: TextStyle(color: Theme.of(ctx).colorScheme.error))),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton(
-              key: const ValueKey('forum-edit-save'),
-              onPressed: busy
-                  ? null
-                  : () async {
-                      setS(() {
-                        busy = true;
-                        error = null;
-                      });
-                      try {
-                        final r = await forumsWriter(thread ? 'feed/forums/thread/edit' : 'feed/forums/reply/edit',
-                            {idKey: id, if (thread) 'title': title.text.trim(), 'text': text.text.trim()});
-                        final code = r['statusCode'];
-                        if (code == 200 && r['body'] is Map && r['body']['status'] == 'success') {
-                          if (ctx.mounted) Navigator.of(ctx).pop(true);
-                          return;
-                        }
-                        final msg = r['body'] is Map ? r['body']['message']?.toString() : null;
-                        if ((code == 400 || code == 403) && msg != null && msg.isNotEmpty) {
-                          error = msg;
-                        } else {
-                          /* unknown: the edit may have landed - say so instead of silently retrying */
-                          error = tr('Not confirmed. Check the thread before trying again.');
-                        }
-                      } catch (_) {
-                        error = tr('Not confirmed. Check the thread before trying again.');
-                      }
-                      setS(() => busy = false);
-                    },
-              child: Text(tr('Save')),
-            ),
-          ),
-        ]),
-      ),
+      builder: (ctx, setS) => _sheet(ctx, fields: [
+        if (thread)
+          TextField(
+              key: const ValueKey('forum-edit-title'),
+              controller: title,
+              maxLength: 255,
+              decoration: InputDecoration(labelText: tr('Title'), border: const OutlineInputBorder())),
+        const SizedBox(height: 8),
+        TextField(
+            key: const ValueKey('forum-edit-text'),
+            controller: text,
+            minLines: 4,
+            maxLines: 8,
+            decoration:
+                InputDecoration(labelText: tr(thread ? 'Text' : 'Your reply'), border: const OutlineInputBorder())),
+        if (error != null)
+          Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(error!,
+                  key: const ValueKey('forum-edit-error'),
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error))),
+      ], action: FilledButton(
+        key: const ValueKey('forum-edit-save'),
+        onPressed: busy
+            ? null
+            : () async {
+                setS(() {
+                  busy = true;
+                  error = null;
+                });
+                try {
+                  final r = await forumsWriter(thread ? 'feed/forums/thread/edit' : 'feed/forums/reply/edit',
+                      {idKey: id, if (thread) 'title': title.text.trim(), 'text': text.text.trim()});
+                  final code = r['statusCode'];
+                  if (code == 200 && r['body'] is Map && r['body']['status'] == 'success') {
+                    if (ctx.mounted) Navigator.of(ctx).pop(true);
+                    return;
+                  }
+                  final msg = r['body'] is Map ? r['body']['message']?.toString() : null;
+                  if ((code == 400 || code == 403) && msg != null && msg.isNotEmpty) {
+                    error = msg;
+                  } else {
+                    /* unknown: the edit may have landed - say so instead of silently retrying */
+                    error = tr('Not confirmed. Check the thread before trying again.');
+                  }
+                } catch (_) {
+                  error = tr('Not confirmed. Check the thread before trying again.');
+                }
+                setS(() => busy = false);
+              },
+        child: Text(tr('Save')),
+      )),
     ),
   );
+  title.dispose();
+  text.dispose();
   return ok == true;
 }
+
 
 /// Delete with an explicit confirm (contract F). true = deleted.
 Future<bool> _deleteItem(BuildContext context, {required bool thread, required String idKey, required String id}) async {
@@ -440,50 +476,59 @@ Future<bool> _compose(BuildContext context, {required bool thread, required Stri
     context: context,
     isScrollControlled: true,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setS) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (thread) TextField(key: const ValueKey('forum-title'), controller: title, maxLength: 255, decoration: InputDecoration(labelText: tr('Title'), border: const OutlineInputBorder())),
-          const SizedBox(height: 8),
-          TextField(key: const ValueKey('forum-text'), controller: text, minLines: 4, maxLines: 8, decoration: InputDecoration(labelText: tr(thread ? 'Text' : 'Your reply'), border: const OutlineInputBorder())),
-          if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: Theme.of(ctx).colorScheme.error))),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton(
-              key: const ValueKey('forum-send'),
-              onPressed: busy
-                  ? null
-                  : () async {
-                      setS(() {
-                        busy = true;
-                        error = null;
-                      });
-                      try {
-                        /* the documented write seam, so the composer's request can be driven
-                           and inspected like every other forums write */
-                        final r = await forumsWriter(path, {...ids, if (thread) 'title': title.text.trim(), 'text': text.text.trim()});
-                        if (r['statusCode'] == 200) {
-                          if (ctx.mounted) Navigator.of(ctx).pop(true);
-                          return;
-                        }
-                        error = r['body']?['message']?.toString() ?? tr('Something went wrong!');
-                      } catch (_) {
-                        error = tr('Something went wrong!');
-                      }
-                      setS(() => busy = false);
-                    },
-              child: Text(tr('Post')),
-            ),
-          ),
-        ]),
-      ),
+      builder: (ctx, setS) => _sheet(ctx, fields: [
+        if (thread)
+          TextField(
+              key: const ValueKey('forum-title'),
+              controller: title,
+              maxLength: 255,
+              decoration: InputDecoration(labelText: tr('Title'), border: const OutlineInputBorder())),
+        const SizedBox(height: 8),
+        TextField(
+            key: const ValueKey('forum-text'),
+            controller: text,
+            minLines: 4,
+            maxLines: 8,
+            decoration:
+                InputDecoration(labelText: tr(thread ? 'Text' : 'Your reply'), border: const OutlineInputBorder())),
+        if (error != null)
+          Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(error!,
+                  key: const ValueKey('forum-error'), style: TextStyle(color: Theme.of(ctx).colorScheme.error))),
+      ], action: FilledButton(
+        key: const ValueKey('forum-send'),
+        onPressed: busy
+            ? null
+            : () async {
+                setS(() {
+                  busy = true;
+                  error = null;
+                });
+                try {
+                  /* the documented write seam, so the composer's request can be driven and
+                     inspected like every other forums write */
+                  final r = await forumsWriter(
+                      path, {...ids, if (thread) 'title': title.text.trim(), 'text': text.text.trim()});
+                  if (r['statusCode'] == 200) {
+                    if (ctx.mounted) Navigator.of(ctx).pop(true);
+                    return;
+                  }
+                  error = r['body']?['message']?.toString() ?? tr('Something went wrong!');
+                } catch (_) {
+                  error = tr('Something went wrong!');
+                }
+                setS(() => busy = false);
+              },
+        child: Text(tr('Post')),
+      )),
     ),
   );
   title.dispose();
   text.dispose();
   return ok == true;
 }
+
 
 class ForumScreen extends StatefulWidget {
   final String forumId, title;
