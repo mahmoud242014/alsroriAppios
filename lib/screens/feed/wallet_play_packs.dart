@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../utilities/money_text.dart';
 import '../../utilities/play_billing.dart';
 
 /// The number inside a store's price string, so the screen can tell whether the credit it is about
@@ -197,20 +198,17 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
           if (offers != null)
             for (final offer in offers)
               Builder(builder: (context) {
-                /* The price is the row's identity: it is what the person is charged, and it is the
-                   only number Play controls. The credit is shown only when it says something the
-                   price does not, which is the case for a promotion, and not for the usual pack
-                   where fifty pounds buys fifty pounds of balance. */
-                final credit = '${offer.pack.credit} ${offer.pack.currency}';
-                final sameAsPrice = amountInPrice(offer.price) == offer.pack.credit;
-                final title = sameAsPrice
-                    ? tr('Wallet balance')
-                    : '${tr('Wallet balance')} · $credit';
+                /* The site carries no pack names - `feed/wallet/play/products` answers the id, the
+                   credit and the currency and nothing else - so a row is labelled by its amount,
+                   in the site's own money format, exactly as the wallet page lists an amount.
+                   The price on the right is Play's string: it is what the person is charged. */
+                final title = moneyAmount('${offer.pack.credit.toStringAsFixed(2)}',
+                    currency: offer.pack.currency);
                 final locked = _busyProduct != null || _unresolved;
                 return ListTile(
                   key: Key('play_pack_${offer.pack.productId}'),
                   enabled: !locked,
-                  title: Text(title),
+                  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
                   trailing: _busyProduct == offer.pack.productId
                       ? const SizedBox(
                           width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))

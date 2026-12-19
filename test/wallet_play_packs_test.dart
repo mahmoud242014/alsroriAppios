@@ -70,9 +70,13 @@ void main() {
     await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: _billing(g))));
     await tester.pumpAndSettle();
 
-    expect(find.text('EGP 100.00'), findsOneWidget, reason: 'the price is the row\'s identity');
+    expect(find.text('EGP 100.00'), findsOneWidget, reason: 'the price is the store\'s own string');
     expect(find.text('EGP 250.00'), findsOneWidget);
-    expect(find.text('100 EGP'), findsNothing, reason: 'the credit repeats the price, so it is not shown twice');
+    /* the site carries no pack names, so the row is labelled by its amount in the site's money
+       format and the price sits on the other side */
+    expect(find.textContaining('100.00'), findsWidgets);
+    expect(find.textContaining('250.00'), findsWidgets);
+    expect(find.text('100 EGP'), findsNothing);
     expect(find.text('250 EGP'), findsNothing);
     expect(find.byKey(const Key('play_packs_loading')), findsNothing);
   });
@@ -145,7 +149,7 @@ void main() {
     await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: _billing(g))));
     await tester.pumpAndSettle();
     expect(find.text('EGP 80.00'), findsOneWidget, reason: 'what he pays');
-    expect(find.textContaining('100 EGP'), findsOneWidget, reason: 'what he gets, when it differs');
+    expect(find.textContaining('100.00'), findsWidgets, reason: 'the pack amount is the label');
   });
 
   test('the price is read back out of a localised string, digits and all', () {
