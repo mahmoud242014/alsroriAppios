@@ -1275,5 +1275,6 @@
   "A note for the host, if you like": "A note for the host, if you like",
   "Send the request": "Send the request",
   "Waiting for approval": "Waiting for approval",
-  "Nothing is waiting.": "Nothing is waiting."
+  "Nothing is waiting.": "Nothing is waiting.",
+  "Approve": "Approve"
 }

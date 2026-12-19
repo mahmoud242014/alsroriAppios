@@ -15,7 +15,7 @@ Map<String, dynamic> wrap(Object? data) => {
 void main() {
   tearDown(() {
     debugGroupReader = null;
-    debugSpaceLoader = null;
+    debugGroupApprove = null;
   });
 
   testWidgets('the queue asks pending=1 and lists what is waiting', (t) async {
@@ -37,6 +37,38 @@ void main() {
     expect(asked, contains('feed/posts:1'));
     expect(find.byKey(const ValueKey('group_pending_list')), findsOneWidget);
     expect(find.textContaining('منشور في انتظار الموافقة'), findsOneWidget);
+  });
+
+  testWidgets('approving a row calls the site and takes it out of the queue', (t) async {
+    final approved = <String>[];
+    debugGroupApprove = (postId) async {
+      approved.add(postId);
+      return {
+        'statusCode': 200,
+        'body': {
+          'status': 'success',
+          'data': {'post_id': postId, 'group_id': '5', 'approved': true}
+        }
+      };
+    };
+    debugGroupReader = (path, query) async => wrap({
+          'posts': [
+            {'post_id': '91', 'text_plain': 'منشور في انتظار الموافقة', 'post_author_name': 'سارة'},
+          ],
+          'is_admin': true,
+          'pending': 1,
+        });
+    await t.pumpWidget(const MaterialApp(home: GroupPendingScreen(groupId: '5')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    expect(find.byKey(const ValueKey('group_approve_91')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('group_approve_91')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    expect(approved, ['91']);
+    expect(find.byKey(const ValueKey('group_pending_91')), findsNothing);
   });
 
   testWidgets('an empty queue says so', (t) async {

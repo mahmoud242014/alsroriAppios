@@ -219,8 +219,12 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 label: Text('${async.value!['pending'] ?? 0}'),
                 child: const Icon(Icons.pending_actions),
               ),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => GroupPendingScreen(groupId: widget.id))),
+              onPressed: () async {
+                final approved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                    builder: (_) => GroupPendingScreen(groupId: widget.id)));
+                /* an approved post leaves the queue and belongs on the wall: re-read it */
+                if (approved == true) ref.invalidate(_spaceProvider(_key));
+              },
             ),
           PopupMenuButton<String>(
             key: const Key('space_menu'),
