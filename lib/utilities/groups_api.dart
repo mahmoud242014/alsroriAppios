@@ -16,7 +16,8 @@ import '../../utilities/functions.dart';
 class GroupsApi {
   GroupsApi._();
 
-  /// Replaceable in tests: the read.
+  /// `page` is one-based: the site reads it from 1 (it read it as a zero-based index until 19 Dec and
+  /// skipped the first page). Replaceable in tests: the read.
   static Future<Map<String, dynamic>> Function(String path, Map<String, String> query) get =
       (path, query) => sendAPIRequest(path, queryParameters: query);
 
@@ -29,7 +30,7 @@ class GroupsApi {
     String categoryId = '',
     String country = '',
     String language = '',
-    int page = 0,
+    int page = 1,
   }) async {
     final r = await get('groups/list', {
       'view': view,

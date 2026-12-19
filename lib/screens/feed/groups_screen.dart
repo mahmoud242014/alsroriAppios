@@ -36,7 +36,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
       _error = '';
     });
     try {
-      final page = more ? (_cache[_view]?.length ?? 0) ~/ 20 : 0;
+      /* one-based, the site's own reading: the first page is 1, and each further page is the
+         count already held divided by the page size, plus one */
+      final page = more ? ((_cache[_view]?.length ?? 0) ~/ 20) + 1 : 1;
       final r = await GroupsApi.list(view: _view, page: page);
       if (!mounted) return;
       setState(() {
