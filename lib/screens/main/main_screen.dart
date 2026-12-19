@@ -14,6 +14,7 @@ import '../../providers/app_provider.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 //import '../../providers/socket_provider.dart';
+import '../../utilities/chat_socket.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/push/push_registration.dart';
 import '../../utilities/push/push_service.dart';
@@ -201,11 +202,24 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     super.initState();
     initHeartbeat();
     registerOneSignalId();
+    _startChatPush();
     //_initSocket();
+  }
+
+  /// One realtime socket for the signed-in session: chat typing and read receipts ride
+  /// on it now, and the live room and calls will use the same one. A failure here is not
+  /// an error the user sees - every screen still works on the poll - so it is retried
+  /// quietly on the next resume rather than thrown at the UI.
+  Future<void> _startChatPush() async {
+    try {
+      chatPush ??= ChatSocket();
+      await chatPush!.open();
+    } catch (_) {/* no session yet, or the server is unreachable: the poll carries it */}
   }
 
   @override
   void dispose() {
+    /* the socket belongs to the session, not this screen: it is closed on sign-out */
     heartbeatTimer?.cancel();
     super.dispose();
     // if (socket != null) {

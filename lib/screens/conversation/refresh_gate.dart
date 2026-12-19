@@ -24,11 +24,17 @@ class ChatRefreshGate {
   bool get busy => _busy;
 
   /// Returns true when a refresh was started.
-  Future<bool> request() async {
+  ///
+  /// [minGap] overrides the default spacing for this one request. The realtime socket
+  /// uses a zero gap: when the server says a message, a typing state or a read receipt
+  /// changed, waiting three seconds to look is exactly the latency this is here to remove.
+  /// Requests still never overlap.
+  Future<bool> request({Duration? minGap}) async {
     if (_disposed || _busy) return false;
+    final gap = minGap ?? this.minGap;
     final now = _clock();
     final last = _last;
-    if (last != null && now.difference(last) < minGap) return false;
+    if (last != null && now.difference(last) < gap) return false;
     _last = now;
     _busy = true;
     accepted++;

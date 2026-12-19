@@ -10,6 +10,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../common/config.dart' as config;
 import '../../../common/themes.dart';
 import '../../../providers/system_provider.dart';
+import '../../../utilities/chat_socket.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/voice_recorder.dart';
 import '../../../widgets/snackbar.dart';
@@ -347,6 +348,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     final $system = ref.read(systemProvider);
     if (!isTrue($system['chat_typing_enabled'])) return;
     if (widget.conversation == null || widget.conversation!.isEmpty) return;
+    /* the socket carries the same signal without a request: the other side sees the dots
+       in about as long as it takes a frame to cross, not as long as a poll tick */
+    chatPush?.typing('${widget.conversation!['conversation_id']}', on: isTyping);
     await sendAPIRequest(
       'chat/actions/typing',
       method: 'POST',

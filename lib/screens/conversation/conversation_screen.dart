@@ -19,6 +19,7 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/chat_live.dart';
+import '../../utilities/chat_socket.dart';
 import '../../utilities/presence.dart';
 import 'reaction_action.dart';
 import 'chat_reaction_state.dart' show applyChatReaction;
@@ -110,6 +111,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       ChatRefreshGate(action: () => chatHeartbeat(), clock: chatRefreshClock);
   final scrollController = ScrollController();
   Timer? heartbeatTimer;
+  /* the socket, when one is connected: it says "look now" and the poll still owns the
+     truth, so a push can never invent a message the site's own row does not have */
+  StreamSubscription<ChatPushEvent>? _pushSub;
   Duration _pollDelay = kChatPollEvery;
   Timer? receiptsTimer;
   bool receiptsBusy = false;
@@ -243,6 +247,32 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     }
   }
 
+  /// Join the thread on the realtime socket, when one is connected, and turn its events
+  /// into an immediate look at the thread. The poll is not removed: a message relayed
+  /// while this phone was asleep never reaches the socket, so the tick stays as the
+  /// backstop and the socket only removes the wait.
+  void _startPush() {
+    final push = chatPush;
+    if (push == null) return;
+    final cid = '${conversation['conversation_id'] ?? ''}';
+    if (cid.isEmpty) return;
+    push.open();
+    push.join(cid);
+    _pushSub = push.events.listen((event) {
+      if (event.conversationId.isNotEmpty && event.conversationId != cid) return;
+      if (event.kind == ChatPushKind.presence) return;
+      _refreshGate.request(minGap: Duration.zero);
+    });
+  }
+
+  void _stopPush() {
+    _pushSub?.cancel();
+    _pushSub = null;
+    final push = chatPush;
+    final cid = '${conversation['conversation_id'] ?? ''}';
+    if (push != null && cid.isNotEmpty) push.leave(cid);
+  }
+
   Future<void> _chatHeartbeat() async {
     if (conversation.isEmpty) return;
     final $user = ref.read(userProvider);
@@ -279,6 +309,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               // a poll that was in flight while a send appended its message can repeat it
               for (final m in newMessages) {
                 if (m is Map && !chatHasMessage(conversation['messages'], m)) conversation['messages'].add(m);
+              }
+              /* tell the other side how far this thread has been read, so its ticks move
+                 without it asking: the site's own read receipt, carried on the socket */
+              final newest = lastMessage;
+              final id = newest == null ? 0 : int.tryParse('${newest['message_id']}') ?? 0;
+              if (id > 0) {
+                chatPush?.read('${conversation['conversation_id']}', id);
               }
             }
             /* check single user's chat status (online|offline) */
@@ -520,6 +557,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     getConversation();
     initHeartbeat();
     initReceipts();
+    _startPush();
     scrollController.addListener(onScroll);
   }
 
@@ -532,8 +570,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         chatHeartbeat();
         initHeartbeat();
       }
+      _startPush();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
+      _stopPush();
       heartbeatTimer?.cancel();
     }
   }
@@ -542,6 +582,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _refreshGate.dispose();
+    _stopPush();
     super.dispose();
     heartbeatTimer?.cancel();
     receiptsTimer?.cancel();
