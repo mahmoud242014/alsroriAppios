@@ -13,6 +13,7 @@ import '../screens/feed/account_overview_screens.dart';
 import '../screens/feed/directory_screen.dart';
 import '../screens/feed/explore_screen.dart';
 import '../screens/feed/offers_screen.dart';
+import '../screens/feed/movies_screen.dart';
 import '../screens/feed/games_screen.dart';
 import '../screens/feed/events_screen.dart';
 import '../screens/feed/feed_sections_screen.dart';
@@ -190,6 +191,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
 
 
                   /* the site's own drawer has the games row in this list, so the app has it too */
+                  _row(key: 'movies', icon: Icons.local_movies_outlined, label: tr('Movies'),
+                      onTap: () => _go(const MoviesScreen())),
                   _row(key: 'games', icon: Icons.videogame_asset_outlined, label: tr('Games'),
                       onTap: () => _go(const GamesScreen())),
                 ],
