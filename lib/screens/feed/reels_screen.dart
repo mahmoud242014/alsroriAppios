@@ -1044,6 +1044,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
               opacity: _burst ? 1 : 0,
               duration: const Duration(milliseconds: 220),
               child: reactionFace(_reaction ?? 'like', 96,
+                  play: true,
                   key: const Key('reel_double_tap_burst'),
                   fallback: const Icon(Icons.thumb_up,
                       size: 96, color: Colors.white)),
