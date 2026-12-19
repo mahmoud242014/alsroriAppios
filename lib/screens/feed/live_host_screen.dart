@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
+import '../../widgets/live_room_ui.dart';
 
 /// The host side of a live: the form that starts it, then the controls that run it.
 ///
@@ -41,6 +42,39 @@ class LiveHostScreen extends StatefulWidget {
 
   @override
   State<LiveHostScreen> createState() => _LiveHostScreenState();
+}
+
+/// The three seconds the site counts between «ابدأ البث» and the picture.
+class _StartCountdown extends StatefulWidget {
+  const _StartCountdown();
+
+  @override
+  State<_StartCountdown> createState() => _StartCountdownState();
+}
+
+class _StartCountdownState extends State<_StartCountdown> {
+  int _n = 3;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() {
+        if (_n > 0) _n -= 1;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LiveCountdown(seconds: _n);
 }
 
 class _LiveHostScreenState extends State<LiveHostScreen> {
@@ -275,7 +309,12 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         title: Text(_live ? tr('You are live') : tr('Go live')),
       ),
       body: SafeArea(
-        child: _live ? _liveBody() : _formBody(),
+        child: Stack(children: [
+          Positioned.fill(child: _live ? _liveBody() : _formBody()),
+          /* between the press and the picture: the site's own three seconds, so the host is not
+             left looking at a still form wondering whether the button took */
+          if (_starting && !_live) const Positioned.fill(child: _StartCountdown()),
+        ]),
       ),
     );
   }
