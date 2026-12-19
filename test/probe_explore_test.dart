@@ -27,6 +27,8 @@ void main() {
       print('GET $path $q -> ${r?['statusCode']} ${b.length > 300 ? b.substring(0, 300) : b}');
     }
 
-    await get('funding/list', {'page': '1'});
+    for (final f in const ['poll', 'wallet', 'article', 'product']) {
+      await get('feed/posts', {'filter': f, 'limit': '1'});
+    }
   });
 }

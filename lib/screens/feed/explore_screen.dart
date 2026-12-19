@@ -28,9 +28,10 @@ import 'live_tab.dart';
 /// API (`feed/posts?filter=`): blogs, market, jobs, courses, funding, offers
 /// and polls.
 ///
-/// Three tabs are gone on purpose: `filter=movies`, `filter=forums` and `filter=merits` answer 400 on
-/// the site (proven live as 194), so a tab carrying them drew an error where the site has a page. The
-/// site's forums and movies pages need their own screens and their own routes before they come back. Job apply and course enroll are in the app; buying, donating and claiming are NOT.
+/// Four tabs are gone on purpose: `filter=movies`, `filter=forums`, `filter=merits` and `filter=wallet`
+/// answer 400 on the site (proven live as 194), so a tab carrying them drew an error where the site
+/// has a page. Forums and movies now have their own screens and routes; the wallet has its own
+/// summary screen in the drawer. Job apply and course enroll are in the app; buying, donating and claiming are NOT.
 const _tabs = <List<String>>[
   ['live', 'Live'],
   ['article', 'Blogs'],
@@ -41,7 +42,7 @@ const _tabs = <List<String>>[
   ['funding', 'Funding'],
   ['offer', 'Offers'],
   ['poll', 'Polls'],
-  ['wallet', 'Wallet'],
+
 
 
 
