@@ -74,6 +74,7 @@ void main() {
     expect(find.byKey(const ValueKey('app_menu_shortcut_saved')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_row_friends')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_more')), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_menu_row_sign_out_row')), findsOneWidget);
     /* the two the app has no destination for yet */
     expect(find.text('المجموعات'), findsNothing);
     expect(find.text('الألعاب'), findsNothing);

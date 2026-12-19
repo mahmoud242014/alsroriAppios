@@ -1,8 +1,13 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/user_provider.dart';
+import '../routes/router.gr.dart';
+import '../utilities/accounts.dart';
+import '../utilities/functions.dart';
+import '../utilities/push/push_service.dart';
 import '../screens/feed/affiliates_screen.dart';
 import '../screens/feed/account_overview_screens.dart';
 import '../screens/feed/directory_screen.dart';
@@ -66,6 +71,31 @@ class _MenuPanel extends ConsumerStatefulWidget {
 class _MenuPanelState extends ConsumerState<_MenuPanel> {
   bool _more = false;
   final Set<String> _open = <String>{};
+
+  /// The site's own way out, the same one Settings uses: the server ends this token, the phone
+  /// stops receiving for this account, the account leaves the list, and whichever account is left
+  /// takes over. A menu row that only opened Settings was a row that did not do what it said.
+  Future<void> _signOut() async {
+    final router = context.router;
+    final ref0 = ref;
+    Navigator.of(context).pop();
+    final response = await sendAPIRequest('auth/signout', method: 'POST');
+    if (response['statusCode'] != 200) return;
+    await pushService.signOut();
+    AccountSession? left;
+    final id = accountIdOf(ref0.read(userProvider));
+    if (id == null) {
+      await clearAccounts();
+    } else {
+      left = await removeAccount(id);
+    }
+    if (left == null) {
+      router.replaceAll([const SignInRoute()]);
+    } else {
+      ref0.read(userProvider.notifier).set(left.user);
+      goHome(ref0, context: router.navigatorKey.currentContext);
+    }
+  }
 
   void _go(Widget screen) {
     Navigator.of(context).pop();
@@ -177,6 +207,13 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 ),
                 const SizedBox(height: 14),
                 _promoCard(),
+                const SizedBox(height: 6),
+                _row(
+                  key: 'sign_out_row',
+                  icon: Icons.logout,
+                  label: tr('Sign Out'),
+                  onTap: _signOut,
+                ),
               ],
             ),
           ),
