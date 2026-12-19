@@ -288,7 +288,9 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: on ? const Color(0xFF1877F2) : Colors.black26),
         ),
-        child: Text(on ? '$label ✓' : label,
+        /* the filled background is the state; a tick glyph after an Arabic word renders as a
+           stray mark in the app's font, so there is none */
+        child: Text(label,
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
