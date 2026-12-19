@@ -336,4 +336,16 @@ void orderDetailTests() {
       expect(find.text('https://carrier.example/track/EG123456789'), findsOneWidget);
     });
   });
+
+  testWidgets('an order the site refuses shows the site\'s own words, not a blank screen',
+      (t) async {
+    marketOrderFetcher = (id) async => {
+          'statusCode': 403,
+          'body': {'status': 'error', 'message': 'هذا الطلب غير متاح لك'},
+        };
+    await t.pumpWidget(_wrap(const OrderDetailScreen(orderId: '99')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('هذا الطلب غير متاح لك'), findsOneWidget);
+  });
 }

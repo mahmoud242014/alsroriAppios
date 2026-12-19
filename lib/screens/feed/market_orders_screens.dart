@@ -496,18 +496,28 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ? await fetcher(widget.orderId)
           : await sendAPIRequest('market/order', queryParameters: {'id': widget.orderId});
       if (!mounted) return;
-      if (response['statusCode'] != 200) throw Exception('status');
       final body = _bodyOf(response);
-      final order = body['data'] is Map ? Map<String, dynamic>.from(body['data'] as Map) : body;
+      /* the site answers an order it will not hand over (unpaid, or someone else's) with an error
+         in words; those words are what the person needs, not a generic sentence */
+      final said = _s(body['message'] ?? body['error']).trim();
+      if (response['statusCode'] != 200) {
+        throw said.isEmpty ? Exception('status') : said;
+      }
+      if (body['data'] is! Map) {
+        throw said.isEmpty ? Exception('no order') : said;
+      }
+      final order = Map<String, dynamic>.from(body['data'] as Map);
       setState(() {
         _order = order;
         _status = _s(order['status'] ?? order['order_status']);
         _loading = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
-          _error = tr('Could not load. Try again later.');
+          _error = e is String && e.trim().isNotEmpty
+              ? e.trim()
+              : tr('Could not load. Try again later.');
           _loading = false;
         });
       }
