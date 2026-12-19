@@ -83,8 +83,8 @@ void main() {
     calls = [];
     opened = [];
     connects = [];
-    eventConnectRequest = (action, id, uid) async {
-      connects.add((action, id, uid));
+    eventConnectRequest = (action, id) async {
+      connects.add((action, id, ''));
       return {'statusCode': 200, 'body': {'status': 'success', 'data': const []}};
     };
     next = () => ok(fixture());
@@ -168,7 +168,8 @@ void main() {
     await t.tap(find.byKey(const Key('event_interest_1')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 80));
-    expect(connects.single, ('event-interest', '1', '194'));
+    expect(connects.single.$1, 'event-interest');
+    expect(connects.single.$2, '1');
     expect(calls.length, greaterThan(before), reason: 'the list is read again after the action');
   });
 

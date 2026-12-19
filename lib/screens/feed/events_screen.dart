@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
 import 'space_screen.dart';
 
@@ -18,12 +17,17 @@ Future<Map<String, dynamic>> Function(Map<String, String> query) eventsRequest =
     (query) async => Map<String, dynamic>.from(
         await sendAPIRequest('events/list', queryParameters: query));
 
-/// POST user/connect {do, id, uid}: the site's own route for interest and going, with an explicit
-/// action rather than a toggle. Test seam.
-Future<Map<String, dynamic>> Function(String action, String eventId, String uid) eventConnectRequest =
-    (action, eventId, uid) async => Map<String, dynamic>.from(await sendAPIRequest('user/connect',
+/// POST user/connect {do, id}: the site's own route for interest and going, with an explicit action
+/// rather than a toggle.
+///
+/// No `uid`: in the site's own `User::connect($do, $id, $uid)` the second person is only read by the
+/// actions that act on someone else (invites, admin and member changes). The four event actions take
+/// the member from the session, so sending a `uid` would name a person the route never looks at.
+/// Test seam.
+Future<Map<String, dynamic>> Function(String action, String eventId) eventConnectRequest =
+    (action, eventId) async => Map<String, dynamic>.from(await sendAPIRequest('user/connect',
         method: 'POST',
-        body: {'do': action, 'id': int.tryParse(eventId) ?? eventId, 'uid': int.tryParse(uid) ?? uid}));
+        body: {'do': action, 'id': int.tryParse(eventId) ?? eventId}));
 
 String _s(dynamic v) => v == null ? '' : decodeHtmlEntities(v.toString());
 
@@ -301,8 +305,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
       final action = kind == 'interest'
           ? (on ? 'event-uninterest' : 'event-interest')
           : (on ? 'event-ungo' : 'event-go');
-      final uid = '${ref.read(userProvider)['user_id'] ?? ''}';
-      await eventConnectRequest(action, e.id, uid);
+      await eventConnectRequest(action, e.id);
       /* the answer carries no state, so the list is what says where the event now stands */
       await _load();
     } catch (_) {
