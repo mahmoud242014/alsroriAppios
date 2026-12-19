@@ -141,6 +141,36 @@ class _GroupsScreenState extends State<GroupsScreen> {
     );
   }
 
+  Widget _joinButton(Map g) {
+    final joined = g['i_joined'] == true || g['i_joined'] == 1 || g['i_joined'] == '1';
+    return GestureDetector(
+      key: ValueKey('group_join_${g['group_id']}'),
+      onTap: () async {
+        final id = '${g['group_id']}';
+        try {
+          final row = joined ? await GroupsApi.leave(id) : await GroupsApi.join(id);
+          if (!mounted) return;
+          setState(() {
+            final rows = [..._rows];
+            final at = rows.indexWhere((r) => '${r['group_id']}' == id);
+            if (at >= 0 && row.isNotEmpty) rows[at] = {...rows[at], ...row};
+            _cache[_view] = rows;
+          });
+        } catch (_) {/* the row keeps the state it had: the site did not confirm the change */}
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          color: joined ? Colors.transparent : Theme.of(context).colorScheme.primary,
+          border: Border.all(color: joined ? Colors.white24 : Colors.transparent),
+        ),
+        child: Text(joined ? tr('Leave') : tr('Join'),
+            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
   Widget _row(Map g) {
     final id = '${g['group_id'] ?? ''}';
     final title = '${g['group_title'] ?? g['group_name'] ?? ''}';
@@ -175,7 +205,11 @@ class _GroupsScreenState extends State<GroupsScreen> {
           '${closed ? tr('Closed group') : tr('Open group')} · $members ${tr('members')}',
           style: const TextStyle(color: Colors.white54, fontSize: 11.5),
         ),
-        trailing: const Icon(Icons.chevron_right, color: Colors.white38),
+        /* join and leave are drawn only when the site's fault is closed: until then the row is a
+           way into the group, never a button that claims a membership the site does not hold */
+        trailing: GroupsApi.writesEnabled
+            ? _joinButton(g)
+            : const Icon(Icons.chevron_right, color: Colors.white38),
         onTap: id.isEmpty ? null : () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => SpaceScreen(type: 'group', id: id))),
       ),
