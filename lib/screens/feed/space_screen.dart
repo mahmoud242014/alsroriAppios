@@ -16,6 +16,12 @@ import 'space_admin_screen.dart';
 @visibleForTesting
 Future<Map<String, dynamic>> Function(String type, String id)? debugSpaceLoader;
 
+/// Test seam: replaces the two group reads, groups/get and feed/posts with group_id.
+Future<Map<String, dynamic>> Function(String path, Map<String, String> query)? debugGroupReader;
+
+Future<Map<String, dynamic>> _groupRead(String path, Map<String, String> query) =>
+    debugGroupReader != null ? debugGroupReader!(path, query) : sendAPIRequest(path, queryParameters: query);
+
 /// Test seam: replaces the POST feed/connect call of Like / Join / Go (action, id). Never called by opening a screen.
 @visibleForTesting
 Future<Map<String, dynamic>> Function(String action, String id)? debugConnectSender;
@@ -43,9 +49,48 @@ bool isSpaceId(Object? id) => RegExp(r'^[1-9][0-9]*$').hasMatch((id ?? '').toStr
 
 final _spaceProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, key) async {
   final p = key.split('|');
-  final r = debugSpaceLoader != null
-      ? await debugSpaceLoader!(p[0], p[1])
-      : await sendAPIRequest('feed/space', queryParameters: {'type': p[0], 'id': p[1]});
+  if (debugSpaceLoader != null) {
+    final r = await debugSpaceLoader!(p[0], p[1]);
+    if (r['statusCode'] != 200) throw 'error';
+    return Map<String, dynamic>.from(r['body']['data'] as Map);
+  }
+  /* A group is read from the site's groups routes: the header from groups/get, the wall from
+     feed/posts with group_id, which is the same row shape the feed already parses. Pages and
+     events keep feed/space, which is what the site serves them. */
+  if (p[0] == 'group') {
+    final g = await _groupRead('groups/get', {'group_id': p[1]});
+    if (g['statusCode'] != 200) throw 'error';
+    final gd = g['body']?['data'];
+    final row = gd is Map && gd['group'] is Map
+        ? Map<String, dynamic>.from(gd['group'] as Map)
+        : (gd is Map ? Map<String, dynamic>.from(gd) : <String, dynamic>{});
+    Map<String, dynamic> wall = const {};
+    final w = await _groupRead('feed/posts', {'group_id': p[1], 'offset': '0'});
+    if (w['statusCode'] == 200 && w['body']?['data'] is Map) {
+      wall = Map<String, dynamic>.from(w['body']['data'] as Map);
+    }
+    final joined = row['i_joined'] == true || row['i_joined'] == 1 || row['i_joined'] == '1';
+    /* the screen reads the header out of an `info` block, so the group's own row is placed there
+       under the names the header already uses */
+    return {
+      'group_id': p[1],
+      'info': {
+        'title': '${row['group_title'] ?? row['group_name'] ?? ''}',
+        'name': '${row['group_name'] ?? ''}',
+        'picture': '${row['group_picture'] ?? ''}',
+        'privacy': '${row['group_privacy'] ?? 'open'}',
+        'members': row['group_members'] ?? 0,
+        'i_am_in': joined,
+        'i_admin': row['i_admin'] ?? row['group_admin'] ?? false,
+        'description': '',
+      },
+      'posts': wall['posts'] ?? const [],
+      'has_more': wall['has_more'] == true,
+      'is_admin': wall['is_admin'] == true,
+      'pending': wall['pending'] ?? 0,
+    };
+  }
+  final r = await sendAPIRequest('feed/space', queryParameters: {'type': p[0], 'id': p[1]});
   if (r['statusCode'] != 200) throw 'error';
   return Map<String, dynamic>.from(r['body']['data'] as Map);
 }, retry: (_, __) => null /* a 404/400 is the site's answer (secret, disabled, bad id): show it, never re-ask on a timer */);
@@ -73,10 +118,15 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
     setState(() => _busy = true);
     var ok = false;
     try {
-      ok = (debugConnectSender != null
-              ? await debugConnectSender!(action, widget.id)
-              : await sendAPIRequest('feed/connect', method: 'POST', body: {'do': action, 'id': widget.id}))['statusCode'] ==
-          200;
+      if (widget.type == 'group' && debugConnectSender == null) {
+        final path = action == 'leave' ? 'groups/leave' : 'groups/join';
+        ok = (await sendAPIRequest(path, method: 'POST', body: {'group_id': widget.id}))['statusCode'] == 200;
+      } else {
+        ok = (debugConnectSender != null
+                ? await debugConnectSender!(action, widget.id)
+                : await sendAPIRequest('feed/connect', method: 'POST', body: {'do': action, 'id': widget.id}))['statusCode'] ==
+            200;
+      }
     } catch (_) {}
     if (!mounted) return;
     setState(() {

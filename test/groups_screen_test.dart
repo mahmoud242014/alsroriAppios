@@ -31,9 +31,8 @@ void main() {
     expect(find.byKey(const ValueKey('groups_list')), findsOneWidget);
     expect(find.text('مجموعة السروي'), findsOneWidget);
     expect(find.byKey(const ValueKey('group_row_5')), findsOneWidget);
-    /* join is switched off until the site's membership fault is closed: the row is a way in, not a
-       button that claims a membership the site does not hold */
-    expect(find.byKey(const ValueKey('group_join_5')), findsNothing);
+    /* the site's membership fault is closed, so the row carries its join action */
+    expect(find.byKey(const ValueKey('group_join_5')), findsOneWidget);
   });
 
   testWidgets('no groups yet says something useful instead of a blank page', (t) async {

@@ -58,12 +58,10 @@ class GroupsApi {
     return row is Map ? Map<String, dynamic>.from(row) : const <String, dynamic>{};
   }
 
-  /// Join and leave are wired but not called done: the site worker found that a join lands and the
-  /// member count moves while the row it answers with comes back with an empty state, and a leave
-  /// straight after says the caller is not a member. They stay behind [writesEnabled] until that is
-  /// fixed on the site, so no button in the app can tell a person they joined a group the site does
-  /// not think they joined.
-  static const bool writesEnabled = false;
+  /// Join and leave are on: the site proved a join that answers approved with the count moving, a
+  /// leave after it, a closed group coming back pending with the count unchanged, and the admin
+  /// refused for joining his own group.
+  static const bool writesEnabled = true;
 
   static Future<Map<String, dynamic>> join(String id) async => _data(await post('groups/join', {'group_id': id}));
 
