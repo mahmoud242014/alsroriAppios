@@ -1181,5 +1181,17 @@
   "Could not create your account. Check your details and try again.": "Could not create your account. Check your details and try again.",
   "The fast route is unavailable": "The fast route is unavailable",
   "Watch now": "Watch now",
-  "Price (EGP)": "Price (EGP)"
+  "Price (EGP)": "Price (EGP)",
+  "Placed": "Placed",
+  "Shipped": "Shipped",
+  "In transit": "In transit",
+  "Delivered": "Delivered",
+  "Completed": "Completed",
+  "Canceled": "Canceled",
+  "Refunded": "Refunded",
+  "Disputed": "Disputed",
+  "Not available": "Not available",
+  "N/A": "N/A",
+  "Failed": "Failed",
+  "Paid": "Paid"
 }

@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 
 import '../../utilities/functions.dart';
 import '../../utilities/money_text.dart';
+import '../../utilities/status_text.dart';
 
 /// The viewer's own orders and sales, read from the site API instead of the site's page in a
 /// WebView: a WebView cannot establish a session there, so the old rows sat on the splash screen.
@@ -552,7 +553,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           if (_status.isNotEmpty)
             Chip(
               key: const ValueKey('order_status'),
-              label: Text(_status),
+              label: Text(statusText(_status)),
             ),
           const SizedBox(height: 8),
           if (items.isEmpty)
@@ -562,7 +563,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ListTile(
                 leading: const Icon(Icons.inventory_2_outlined),
                 title: Text(_s(it['title'] ?? it['name'] ?? it['post_title'])),
-                subtitle: _s(it['price']).isEmpty ? null : Text(_s(it['price'])),
+                subtitle: _s(it['price']).isEmpty
+                    ? null
+                    : Text(moneyAmount(_s(it['price']))),
               ),
           const Divider(),
           ListTile(leading: const Icon(Icons.person_outline), title: Text(tr('Buyer')), subtitle: Text(_s(buyer['name'] ?? buyer['user_name']))),

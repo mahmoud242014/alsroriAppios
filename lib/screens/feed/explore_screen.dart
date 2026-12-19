@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
 import '../../utilities/money_text.dart';
+import '../../utilities/status_text.dart';
 import '../../widgets/post_engagement.dart';
 import 'apply_screen.dart';
 import 'blog_write_screen.dart';
@@ -588,7 +589,8 @@ class WalletTab extends ConsumerWidget {
                   title: Text(_walletKind(_s(p['type'] ?? p['payment_type'])),
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (_s(p['status']).isNotEmpty) Text(_s(p['status']), style: const TextStyle(fontSize: 13)),
+                    if (_s(p['status']).isNotEmpty)
+                      Text(statusText(_s(p['status'])), style: const TextStyle(fontSize: 13)),
                     Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: Text(walletLocalTime(_s(p['date'] ?? p['insert_time'])),
