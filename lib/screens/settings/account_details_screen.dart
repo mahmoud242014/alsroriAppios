@@ -1,0 +1,284 @@
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+
+import '../../utilities/functions.dart' show sendAPIRequest;
+import 'verification_screen.dart';
+
+/// The site's own account settings, as GET feed/settings/account describes it and as
+/// users/settings.php?edit=account draws it: the first and last name, the username, and the current
+/// password the site demands before it changes anything («تحتاج إلى إدخال كلمة مرورك الحالية لفحص
+/// الأمان»). Nothing here sends the person to the website: the same route the site posts to is the
+/// one this screen posts to, so the two can never disagree about what was saved.
+///
+/// What the site's own page also carries but no route exposes today is the email and the phone
+/// number: feed/settings/account answers with the names and the username only, and the account map
+/// in feed/settings carries neither. Those two fields are therefore not drawn rather than drawn and
+/// refused.
+///
+/// Test seams: replace the two calls.
+Future<Map<String, dynamic>> Function() accountDetailsRequest = () async =>
+    Map<String, dynamic>.from(await sendAPIRequest('feed/settings/account'));
+
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) accountSaveRequest =
+    (body) async => Map<String, dynamic>.from(
+        await sendAPIRequest('feed/settings/account', method: 'POST', body: body));
+
+String _s(dynamic v) => v == null ? '' : v.toString();
+
+class AccountDetailsScreen extends StatefulWidget {
+  const AccountDetailsScreen({super.key, this.onVerifiedTap});
+
+  /// Test seam: the badge block's button. The default opens the site's verification screen.
+  final VoidCallback? onVerifiedTap;
+
+  @override
+  State<AccountDetailsScreen> createState() => _AccountDetailsScreenState();
+}
+
+class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
+  final _first = TextEditingController();
+  final _last = TextEditingController();
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+
+  bool _loading = true;
+  bool _failed = false;
+  bool _saving = false;
+  bool _nameEditable = true;
+  bool _usernameEditable = true;
+  int _nameMin = 3;
+  int _nameMax = 50;
+  bool _badgeResets = false;
+  bool _verified = false;
+  String _notice = '';
+  bool _noticeIsError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _first.dispose();
+    _last.dispose();
+    _username.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final r = await accountDetailsRequest();
+      final body = r['body'] is Map ? r['body'] as Map : const {};
+      final d = body['data'] is Map ? body['data'] as Map : const {};
+      if (!mounted) return;
+      setState(() {
+        _first.text = _s(d['firstname']);
+        _last.text = _s(d['lastname']);
+        _username.text = _s(d['username']);
+        _nameEditable = d['name_editable'] != false;
+        _usernameEditable = d['username_editable'] != false;
+        _nameMin = int.tryParse(_s(d['name_min_length'])) ?? 3;
+        _nameMax = int.tryParse(_s(d['name_max_length'])) ?? 50;
+        _badgeResets = d['verified_badge_resets_on_change'] == true;
+        _verified = d['verified'] == true || d['user_verified'] == true;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final first = _first.text.trim();
+    final last = _last.text.trim();
+    final username = _username.text.trim();
+    if (_nameEditable && (first.length < _nameMin || first.length > _nameMax)) {
+      return setState(() {
+        _notice = tr('The name has to be between {} and {} characters.',
+            namedArgs: {'min': '$_nameMin', 'max': '$_nameMax'});
+        _noticeIsError = true;
+      });
+    }
+    if (_usernameEditable && !RegExp(r'^[A-Za-z0-9._]+$').hasMatch(username)) {
+      return setState(() {
+        _notice = tr('Letters, numbers and dots only.');
+        _noticeIsError = true;
+      });
+    }
+    if (_password.text.isEmpty) {
+      return setState(() {
+        _notice = tr('Enter your current password to save.');
+        _noticeIsError = true;
+      });
+    }
+    setState(() {
+      _saving = true;
+      _notice = '';
+    });
+    try {
+      final r = await accountSaveRequest({
+        'firstname': first,
+        'lastname': last,
+        'username': username,
+        'password': _password.text,
+      });
+      final body = r['body'] is Map ? r['body'] as Map : const {};
+      final ok = body['status'] == 'success';
+      final message = _s(body['message']);
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        /* the site's own sentence on a refusal, never a sentence of ours */
+        _notice = ok ? tr('Saved') : (message.isEmpty ? tr('Could not save') : message);
+        _noticeIsError = !ok;
+        if (ok) _password.clear();
+      });
+      if (ok) await _load();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _notice = tr('Could not save');
+        _noticeIsError = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Account settings'))),
+      body: switch ((_loading, _failed)) {
+        (true, _) => const Center(child: CircularProgressIndicator()),
+        (_, true) => Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(tr('Could not load'), key: const Key('account_error')),
+            TextButton(
+                key: const Key('account_retry'),
+                onPressed: _load,
+                child: Text(tr('Retry'))),
+          ])),
+        _ => ListView(padding: const EdgeInsets.all(16), children: [
+            Text(tr('Account information'),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (_nameEditable) ...[
+              TextField(
+                key: const Key('account_first'),
+                controller: _first,
+                decoration: InputDecoration(
+                    labelText: tr('First name'),
+                    border: const OutlineInputBorder()),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('account_last'),
+                controller: _last,
+                decoration: InputDecoration(
+                    labelText: tr('Last name'),
+                    border: const OutlineInputBorder()),
+              ),
+              const SizedBox(height: 10),
+            ],
+            TextField(
+              key: const Key('account_username'),
+              controller: _username,
+              enabled: _usernameEditable,
+              /* the site prefixes the field with its own address; in RTL that prefix reads after
+                 the value, so the address is stated in the hint instead of glued to the text */
+              decoration: InputDecoration(
+                labelText: tr('Username'),
+                helperText: tr('Your address on alsrori.com: letters, numbers and dots only.'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('account_password'),
+              controller: _password,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: tr('Current password'),
+                helperText:
+                    tr('You need to enter your current password for the security check'),
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (_badgeResets)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(tr('Changing the name resets the verified badge.'),
+                    style: const TextStyle(fontSize: 12, color: Colors.orange)),
+              ),
+            if (_notice.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(_notice,
+                    key: const Key('account_notice'),
+                    style: TextStyle(
+                        color: _noticeIsError ? Colors.red : Colors.green)),
+              ),
+            const SizedBox(height: 14),
+            FilledButton(
+              key: const Key('account_save'),
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(tr('Save changes')),
+            ),
+            const SizedBox(height: 26),
+            /* the site's own badge block, word for word */
+            Text(tr('Verification'),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.black12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(_verified ? Icons.verified : Icons.verified_outlined,
+                      color: _verified ? Colors.blue : Colors.grey),
+                  const SizedBox(width: 8),
+                  Text(tr('Verified badge'),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const Spacer(),
+                  Text(_verified ? tr('Verified') : tr('Not verified'),
+                      key: const Key('account_badge_state'),
+                      style: const TextStyle(color: Colors.grey)),
+                ]),
+                const SizedBox(height: 6),
+                Text(tr('Build trust and security in your account with the official badge.'),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: OutlinedButton(
+                    key: const Key('account_verify'),
+                    onPressed: widget.onVerifiedTap ??
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => const VerificationScreen())),
+                    child: Text(tr('Verify')),
+                  ),
+                ),
+              ]),
+            ),
+          ]),
+      },
+    );
+  }
+}

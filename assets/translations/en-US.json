@@ -1468,5 +1468,17 @@
   "Create event": "Create event",
   "My events": "My events",
   "In person": "In person",
-  "All types": "All types"
+  "All types": "All types",
+  "Account settings": "Account settings",
+  "Account information": "Account information",
+  "Letters, numbers and dots only.": "Letters, numbers and dots only.",
+  "You need to enter your current password for the security check": "You need to enter your current password for the security check",
+  "Changing the name resets the verified badge.": "Changing the name resets the verified badge.",
+  "Save changes": "Save changes",
+  "Not verified": "Not verified",
+  "Build trust and security in your account with the official badge.": "Build trust and security in your account with the official badge.",
+  "Verify": "Verify",
+  "The name has to be between {} and {} characters.": "The name has to be between {} and {} characters.",
+  "Enter your current password to save.": "Enter your current password to save.",
+  "Your address on alsrori.com: letters, numbers and dots only.": "Your address on alsrori.com: letters, numbers and dots only."
 }

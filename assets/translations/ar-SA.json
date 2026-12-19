@@ -1463,5 +1463,17 @@
   "Create event": "إنشاء مناسبة",
   "My events": "مناسباتي",
   "In person": "حضورياً",
-  "All types": "جميع الأنواع"
+  "All types": "جميع الأنواع",
+  "Account settings": "إعدادات الحساب",
+  "Account information": "معلومات الحساب",
+  "Letters, numbers and dots only.": "أحرف وأرقام ونقاط فقط",
+  "You need to enter your current password for the security check": "تحتاج إلى إدخال كلمة مرورك الحالية لفحص الأمان",
+  "Changing the name resets the verified badge.": "تغيير الاسم يعيد شارة التوثيق إلى غير موثّق.",
+  "Save changes": "حفظ التغييرات",
+  "Not verified": "غير موثّق",
+  "Build trust and security in your account with the official badge.": "عزز الثقة والأمان في حسابك وتميز بشارة التوثيق الرسمية.",
+  "Verify": "تحقق",
+  "The name has to be between {} and {} characters.": "يجب أن يكون الاسم بين {} و{} حرفًا.",
+  "Enter your current password to save.": "أدخل كلمة المرور الحالية للحفظ.",
+  "Your address on alsrori.com: letters, numbers and dots only.": "عنوانك على alsrori.com: أحرف وأرقام ونقاط فقط."
 }

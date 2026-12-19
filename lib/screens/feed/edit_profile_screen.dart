@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/functions.dart';
+import '../settings/account_details_screen.dart';
 import 'crop_screen.dart';
 import 'profile_basic_edit_screen.dart';
 
@@ -230,8 +231,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
           const SizedBox(height: 24),
         ],
-        Text(tr('Account settings (username, email, phone, password) are changed on the website for now.'),
-            style: const TextStyle(color: Colors.grey)),
+        /* no hand-off: the account's own settings screen is one tap away and saves the same route
+           the site's page posts to */
+        Center(
+          child: TextButton.icon(
+            key: const Key('ep_account_settings'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => const AccountDetailsScreen())),
+            icon: const Icon(Icons.badge_outlined, size: 18),
+            label: Text(tr('Account settings')),
+          ),
+        ),
       ]),
     );
   }

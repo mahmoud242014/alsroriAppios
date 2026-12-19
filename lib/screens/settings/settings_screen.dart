@@ -22,6 +22,7 @@ import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
 import '../feed/account_overview_screens.dart';
 import 'settings_edit_screens.dart';
+import 'account_details_screen.dart';
 import 'account_security_screen.dart';
 import '../feed/friends_screen.dart';
 import '../feed/videos_screen.dart';
@@ -298,6 +299,9 @@ class _BodyState extends ConsumerState<_Body> {
             if (_sections.isNotEmpty) const SizedBox(height: 10),
             group(Icons.settings_outlined, tr('Settings & privacy'), [
               row(Icons.tune_outlined, tr('My settings'), () => _push(const AccountSettingsScreen())),
+              /* the site's own account page: name, username and the current password it asks for */
+              row(Icons.badge_outlined, tr('Account settings'),
+                  () => _push(const AccountDetailsScreen()), key: 'row_account_details'),
               row(Icons.manage_accounts_outlined, tr('Account and security'), () => _push(const AccountSecurityScreen()), key: 'row_account_security'),
               row(Icons.lock_outline, tr('Privacy'), () => _push(const PrivacySettingsScreen()), key: 'row_privacy'),
               row(Icons.notifications_outlined, tr('Notifications'), () => _push(const NotificationsSettingsScreen()), key: 'row_notifications'),
