@@ -10,6 +10,7 @@ import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/profile_tab_screen.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
 import 'support/highlights_stub.dart';
+import 'support/app_fonts.dart';
 
 /// easy_localization's RootBundleAssetLoader only completes for the first
 /// EasyLocalization instance in a test process; later instances never render.
@@ -38,8 +39,8 @@ void main() {
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Regular.ttf').readAsBytes().then(tj))
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Bold.ttf').readAsBytes().then(tj)))
         .load();
-    final mi = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
-    await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(tj))).load();
+    /* the icon font comes from the SDK this test runs on, not from a fixed flutter335 path */
+    await loadIconFont();
 
   });
 
