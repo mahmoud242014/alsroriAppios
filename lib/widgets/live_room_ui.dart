@@ -58,7 +58,21 @@ class LiveStageGrid extends StatelessWidget {
   final List<LiveTile> tiles;
   final Widget Function(LiveTile tile)? mediaBuilder;
 
-  const LiveStageGrid({super.key, required this.tiles, this.mediaBuilder});
+  /// How far the person's own chip sits above the cell's bottom edge. The room floats its input
+  /// bar over the picture, so the room asks for enough room to keep the name on the screen.
+  final double chipBottom;
+
+  /// When set, the person's chip sits this far below the cell's top edge instead, the way the
+  /// reference room names the host and the guest under the top bar rather than under the picture.
+  final double? chipTop;
+
+  const LiveStageGrid({
+    super.key,
+    required this.tiles,
+    this.mediaBuilder,
+    this.chipBottom = 6,
+    this.chipTop,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -128,8 +142,14 @@ class LiveStageGrid extends StatelessWidget {
         Positioned(
           left: 6,
           right: 6,
-          bottom: 6,
-          child: LiveTileChip(name: tile.name, picture: tile.picture, isHost: tile.isHost),
+          top: chipTop,
+          bottom: chipTop == null ? chipBottom : null,
+          child: LiveTileChip(
+            name: tile.name,
+            picture: tile.picture,
+            isHost: tile.isHost,
+            fromTop: chipTop != null,
+          ),
         ),
       ]),
     );
@@ -142,7 +162,16 @@ class LiveTileChip extends StatelessWidget {
   final String picture;
   final bool isHost;
 
-  const LiveTileChip({super.key, required this.name, this.picture = '', this.isHost = false});
+  /// True when the chip hangs from the top of the cell, so its shadow falls the other way.
+  final bool fromTop;
+
+  const LiveTileChip({
+    super.key,
+    required this.name,
+    this.picture = '',
+    this.isHost = false,
+    this.fromTop = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -150,10 +179,10 @@ class LiveTileChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
-        gradient: const LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Color(0x9E000000), Color(0x00000000)],
+        gradient: LinearGradient(
+          begin: fromTop ? Alignment.topCenter : Alignment.bottomCenter,
+          end: fromTop ? Alignment.bottomCenter : Alignment.topCenter,
+          colors: const [Color(0x9E000000), Color(0x00000000)],
         ),
       ),
       child: Row(children: [

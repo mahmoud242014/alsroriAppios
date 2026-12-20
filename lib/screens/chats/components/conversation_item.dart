@@ -8,6 +8,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 
 // Import App Files
 import '../../../common/themes.dart';
+import '../../../utilities/chat_live.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/presence.dart';
 import '../../../utilities/timeago_locale/timeago_locale.dart';
@@ -48,6 +49,16 @@ class ConversationItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final languageCode = Localizations.localeOf(context).languageCode;
     setLocaleMessagesForLocale(languageCode);
+    /* A conversation can arrive with no last message at all (a chat opened but never written in)
+       and the site has sent rows where a key is missing. Reading them straight off the map threw,
+       and in a release build one such row paints Flutter's grey error box over everything below
+       it. Every read below goes through these two, so a thin row draws as an empty row. */
+    final rawLast = conversation['last_message'];
+    final last = rawLast is Map
+        ? Map<String, dynamic>.from(rawLast)
+        : const <String, dynamic>{};
+    String lastText(String key) => '${last[key] ?? ''}'.trim();
+    final picture = '${conversation['picture'] ?? ''}'.trim();
     return Slidable(
       key: ValueKey(conversation['conversation_id']),
       endActionPane: ActionPane(
@@ -144,7 +155,7 @@ class ConversationItem extends StatelessWidget {
                   rightImageUrl: conversation['picture_right'],
                 )
               : ProfileAvatar(
-                  imageUrl: conversation['picture']!,
+                  imageUrl: picture,
                   isOnline: isOnlineNow(conversation),
                 ),
           title: Row(
@@ -179,55 +190,31 @@ class ConversationItem extends StatelessWidget {
              only when the viewer wrote that message, so a missing status means the other person
              spoke last and no tick belongs here */
           subtitle: Row(children: [
-            Flexible(child: (conversation['last_message']['image'].isNotEmpty)
-              ? Text(
-                  tr('Sent a photo'),
-                  style: TextStyle(
-                    fontWeight: (!isTrue(conversation['seen']))
-                        ? FontWeight.bold
-                        : FontWeight.normal,
-                  ),
-                )
-              : (conversation['last_message']['video'].isNotEmpty)
-                  ? Text(
-                      tr('Sent a video'),
-                      style: TextStyle(
-                        fontWeight: (!isTrue(conversation['seen']))
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    )
-                  : (conversation['last_message']['voice_note'].isNotEmpty)
-                      ? Text(
-                          tr('Sent a voice message'),
-                          style: TextStyle(
-                            fontWeight: (!isTrue(conversation['seen']))
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        )
-                      : (conversation['last_message']['post'] != null &&
-                              conversation['last_message']['post'].isNotEmpty)
-                          ? Text(
-                              tr('Sent a product'),
-                              style: TextStyle(
-                                fontWeight: (!isTrue(conversation['seen']))
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                            )
-                          : Text(
-                              conversation['last_message']
-                                      ['message_orginal_decoded'] ??
-                                  '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: (!isTrue(conversation['seen']))
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                            )),
+            Flexible(
+              child: Builder(builder: (context) {
+                final weight = (!isTrue(conversation['seen']))
+                    ? FontWeight.bold
+                    : FontWeight.normal;
+                if (lastText('image').isNotEmpty) {
+                  return Text(tr('Sent a photo'), style: TextStyle(fontWeight: weight));
+                }
+                if (lastText('video').isNotEmpty) {
+                  return Text(tr('Sent a video'), style: TextStyle(fontWeight: weight));
+                }
+                if (lastText('voice_note').isNotEmpty) {
+                  return Text(tr('Sent a voice message'), style: TextStyle(fontWeight: weight));
+                }
+                if (last['post'] != null && '${last['post']}'.isNotEmpty) {
+                  return Text(tr('Sent a product'), style: TextStyle(fontWeight: weight));
+                }
+                return Text(
+                  '${last['message_orginal_decoded'] ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: weight),
+                );
+              }),
+            ),
             if (_lastTick != null) ...[
               const SizedBox(width: 4),
               MessageTicks(
@@ -245,8 +232,7 @@ class ConversationItem extends StatelessWidget {
                 conversationRowTime(conversation, languageCode),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (conversation['unread_messages'] != null &&
-                  conversation['unread_messages'] > 0)
+              if (conversationUnread(conversation) > 0)
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(

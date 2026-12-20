@@ -42,8 +42,11 @@ void main() {
     expect(find.text('Mahmoud'), findsNWidgets(2));
     expect(find.byKey(const ValueKey('live_viewers_chip')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_timer_chip')), findsNothing);
-    expect(find.byKey(const ValueKey('live_tab_chat')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_tab_viewers')), findsOneWidget);
+    /* the room is the picture: no tab strip, the comments float over it, and the viewers and
+       members live behind the people button in the input bar */
+    expect(find.byKey(const ValueKey('live_input_bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_bar_people')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_tab_chat')), findsNothing);
     expect(find.byKey(const ValueKey('live_chat_list')), findsOneWidget);
     expect(find.textContaining('أهلاً'), findsOneWidget);
   });
@@ -111,7 +114,7 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    await t.tap(find.byKey(const ValueKey('live_tab_viewers')));
+    await t.tap(find.byKey(const ValueKey('live_bar_people')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     final tiles = find.descendant(

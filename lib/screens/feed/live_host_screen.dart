@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
 import '../../widgets/live_room_ui.dart';
+import 'live_room_screen.dart';
 
 /// The host side of a live: the form that starts it, then the controls that run it.
 ///
@@ -422,69 +423,27 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         ),
       ]);
 
-  Widget _liveBody() => Column(children: [
-        Expanded(
-          child: Stack(fit: StackFit.expand, children: [
+  /// Once the host is live this screen *is* the room: the same stage, tiles, action strip, tabs,
+  /// chat, gift bar and composer a viewer gets, with the host's own camera in the host tile and the
+  /// host's controls drawn in the room's own chrome. The call-shaped screen the host used to get is
+  /// why the live looked like a call, so there is no second screen any more.
+  Widget _liveBody() => LiveRoomScreen(
+        postId: _postId,
+        hostVideo: () =>
+            widget.previewBuilder?.call(true) ??
             Container(
-              color: Colors.black,
+              color: const Color(0xFF15171A),
               alignment: Alignment.center,
-              child: AspectRatio(
-                key: const ValueKey('live_host_live_frame'),
-                aspectRatio: _ratio(9 / 16),
-                child: widget.previewBuilder?.call(true) ??
-                    Container(
-                      color: const Color(0xFF15171A),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.videocam, color: Colors.white24, size: 56),
-                    ),
-              ),
+              child: const Icon(Icons.videocam, color: Colors.white24, size: 56),
             ),
-            Positioned(
-              top: 10,
-              left: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.circle, size: 8, color: Colors.white),
-                  const SizedBox(width: 6),
-                  Text(_timerText, key: const ValueKey('live_host_timer'),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-            Positioned(
-              top: 10,
-              right: 10,
-              child: GestureDetector(
-                key: const ValueKey('live_host_viewers_pill'),
-                onTap: _openViewers,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.visibility, size: 13, color: Colors.white),
-                    const SizedBox(width: 4),
-                    Text('$_viewers', key: const ValueKey('live_host_viewers'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                  ]),
-                ),
-              ),
-            ),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            _control('live_mic', _micOn ? Icons.mic : Icons.mic_off, () => setState(() => _micOn = !_micOn)),
-            _control('live_cam', _cameraOn ? Icons.videocam : Icons.videocam_off, () => setState(() => _cameraOn = !_cameraOn)),
-            _control('live_flip', Icons.cameraswitch, () => setState(() => _front = !_front)),
-            _control('live_open_own_room', Icons.open_in_new,
-                () => widget.onLive?.call(_postId)),
-            _control('live_end', Icons.call_end, _end, color: Colors.red),
-          ]),
-        ),
-      ]);
+        streamAspect: widget.streamAspect,
+        onEndLive: _end,
+        onToggleMic: () => setState(() => _micOn = !_micOn),
+        onToggleCamera: () => setState(() => _cameraOn = !_cameraOn),
+        onFlipCamera: () => setState(() => _front = !_front),
+        micOn: _micOn,
+        cameraOn: _cameraOn,
+      );
 
   /// The camera's own ratio when the surface reports one, otherwise the given stand-in.
   double _ratio(double fallback) {

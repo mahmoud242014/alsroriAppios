@@ -38,12 +38,33 @@ class LiveRoomScreen extends StatefulWidget {
   /// to the stream and letterboxed inside its box instead.
   final double? streamAspect;
 
+  /// The host's own camera, drawn in the host tile. The host and the viewer are one screen; this is
+  /// the only difference in the picture.
+  final Widget Function()? hostVideo;
+
+  /// The host-only controls. They are the studio's callbacks, drawn in the room's own chrome:
+  /// ending the live, and the three camera switches. A call bar across the bottom is what the host
+  /// saw and rejected, so these sit on the stage where the picture is.
+  final VoidCallback? onEndLive;
+  final VoidCallback? onToggleMic;
+  final VoidCallback? onToggleCamera;
+  final VoidCallback? onFlipCamera;
+  final bool micOn;
+  final bool cameraOn;
+
   const LiveRoomScreen({
     super.key,
     required this.postId,
     this.videoBuilder,
     this.poll = const Duration(seconds: 3),
     this.streamAspect,
+    this.hostVideo,
+    this.onEndLive,
+    this.onToggleMic,
+    this.onToggleCamera,
+    this.onFlipCamera,
+    this.micOn = true,
+    this.cameraOn = true,
   });
 
   @override
@@ -75,7 +96,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   int _battleSeconds = 0;
   Timer? _battleTick;
   final ScrollController _scroll = ScrollController();
-  String _selectedGift = '';
   final List<Map> _viewers = [];
 
   /// Every gift event already drawn or already history, by the event's own id.
@@ -530,8 +550,13 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   /// The host's picture in its own frame: the stream keeps its ratio inside the cell, so a portrait
   /// camera stays portrait instead of becoming a slice of forehead.
-  Widget _hostMedia(LiveRoom room) {
-    final media = widget.videoBuilder?.call(room, _ended) ??
+  /// The host's own picture. In a room with a guest the stage is split, so the camera fills its
+  /// half; alone in the room it keeps the stream's own frame and is letterboxed like a video.
+  Widget _hostMedia(LiveRoom room, {bool fill = false}) {
+    /* the host watches their own camera in their own tile, and everything else on this screen is
+       the room a viewer sees */
+    final media = widget.hostVideo?.call() ??
+        widget.videoBuilder?.call(room, _ended) ??
         (room.cover.isEmpty
             ? const ColoredBox(
                 color: Colors.black,
@@ -540,6 +565,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             : Image.network(room.cover,
                 fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black)));
     final ratio = (widget.streamAspect != null && widget.streamAspect! > 0) ? widget.streamAspect! : 9 / 16;
+    if (fill) {
+      return SizedBox.expand(
+        key: const ValueKey('live_stream_frame'),
+        child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(
+          width: ratio * 1000,
+          height: 1000,
+          child: media,
+        )),
+      );
+    }
     return ColoredBox(
       color: Colors.black,
       child: Center(
@@ -557,16 +592,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     }
     return '';
   }
-
-  List<({String id, String name, String image, String price})> _quickGifts(LiveRoomState s) => [
-        for (final g in s.catalog.take(12))
-          (
-            id: g.id,
-            name: g.name,
-            image: g.image,
-            price: g.priceFormatted.isNotEmpty ? moneyIsolated(g.priceFormatted) : moneyText('', g.price),
-          ),
-      ];
 
   Map<String, String> get _levels => _state?.levels ?? const {};
 
@@ -626,19 +651,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   /// The site's own sentence for a person waiting: «قبلك N في الانتظار.» when anyone asked before
   /// them, and nothing when they are first.
-  Widget _queueLine(LiveRoomState s) {
-    final ahead = int.tryParse('${s.queue['ahead'] ?? 0}') ?? 0;
-    if (ahead <= 0) return const SizedBox.shrink();
-    return Container(
-      key: const ValueKey('live_queue_line'),
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      color: const Color(0xFF141922),
-      child: Text(tr('live_queue_ahead', namedArgs: {'n': '$ahead'}),
-          style: const TextStyle(color: kLiveGold, fontSize: 12, fontWeight: FontWeight.w700)),
-    );
-  }
-
   void _toEnd() {
     if (!_scroll.hasClients) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -675,7 +687,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         name: room.hostName,
         picture: room.hostPicture,
         isHost: true,
-        media: _hostMedia(room),
+        media: _hostMedia(room,
+            fill: s.members.any((m) => '${m['mode'] ?? ''}' == 'guest')),
       ),
       for (final m in s.members)
         if ('${m['mode'] ?? ''}' == 'guest')
@@ -690,110 +703,243 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(builder: (context, constraints) {
-          final panel = math.max(300.0, constraints.maxHeight * 0.44);
-          return Column(children: [
-            Expanded(
-              child: Stack(children: [
-                Positioned.fill(child: LiveStageGrid(tiles: tiles)),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: LiveStageTopBar(
-                    hostName: room.hostName,
-                    hostPicture: room.hostPicture,
-                    verified: room.hostVerified,
-                    elapsed: _elapsed,
-                    viewers: s.viewers,
-                    onClose: () => Navigator.of(context).maybePop(),
-                  ),
+          /* the picture is the screen: the comments float over its lower third and the input bar
+             sits on top of them, the way the reference room does it. There is no panel under the
+             video and nothing beside it. */
+          final comments = math.max(150.0, constraints.maxHeight * 0.30);
+          return Stack(children: [
+            Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: 58)),
+            Positioned.fill(child: LiveHearts(controller: _hearts)),
+            Positioned.fill(
+              child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Column(children: [
+                LiveStageTopBar(
+                  hostName: room.hostName,
+                  hostPicture: room.hostPicture,
+                  verified: room.hostVerified,
+                  elapsed: _elapsed,
+                  viewers: s.viewers,
+                  onClose: () => Navigator.of(context).maybePop(),
                 ),
-                Positioned.fill(child: LiveHearts(controller: _hearts)),
-                Positioned.fill(
-                  child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts),
-                ),
-                if (_ended)
-                  Positioned.fill(
-                    child: LiveEndCard(
-                      title: room.title.isEmpty ? tr('The live ended') : room.title,
-                      peak: s.viewers,
-                      total: s.viewers,
-                      onBack: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
+                _pillRow(s),
               ]),
             ),
             if (_battle != null)
-              LiveBattleBar(
-                aName: '${(_battle!['a'] as Map?)?['name'] ?? ''}',
-                bName: '${(_battle!['b'] as Map?)?['name'] ?? ''}',
-                aScore: int.tryParse('${(_battle!['a'] as Map?)?['score'] ?? 0}') ?? 0,
-                bScore: int.tryParse('${(_battle!['b'] as Map?)?['score'] ?? 0}') ?? 0,
-                aWins: int.tryParse('${(_battle!['a'] as Map?)?['wins'] ?? 0}') ?? 0,
-                bWins: int.tryParse('${(_battle!['b'] as Map?)?['wins'] ?? 0}') ?? 0,
-                secondsLeft: _battleSeconds,
-                winner: '${_battle!['winner'] ?? ''}',
-                host: _isHost,
-                onEnd: _isHost ? _endBattle : null,
+              Positioned(
+                top: 92,
+                left: 8,
+                right: 8,
+                child: LiveBattleBar(
+                  aName: '${(_battle!['a'] as Map?)?['name'] ?? ''}',
+                  bName: '${(_battle!['b'] as Map?)?['name'] ?? ''}',
+                  aScore: int.tryParse('${(_battle!['a'] as Map?)?['score'] ?? 0}') ?? 0,
+                  bScore: int.tryParse('${(_battle!['b'] as Map?)?['score'] ?? 0}') ?? 0,
+                  aWins: int.tryParse('${(_battle!['a'] as Map?)?['wins'] ?? 0}') ?? 0,
+                  bWins: int.tryParse('${(_battle!['b'] as Map?)?['wins'] ?? 0}') ?? 0,
+                  secondsLeft: _battleSeconds,
+                  winner: '${_battle!['winner'] ?? ''}',
+                  host: _isHost,
+                  onEnd: _isHost ? _endBattle : null,
+                ),
               ),
-            LiveActionBar(
-              likes: s.likes,
-              ended: _ended,
-              onLike: _like,
-              onGift: _openGifts,
-              onViewers: () {
-                setState(() => _pane = 'viewers');
-                _loadViewers();
-              },
+            /* the comments, floating: no box, no border, fading into the picture */
+            Positioned(
+              left: 10,
+              right: 78,
+              bottom: 86,
+              height: comments,
+              child: IgnorePointer(
+                child: ShaderMask(
+                  shaderCallback: (r) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Colors.black, Colors.black],
+                    stops: [0, 0.25, 1],
+                  ).createShader(r),
+                  blendMode: BlendMode.dstIn,
+                  child: _chatList(),
+                ),
+              ),
             ),
-            SizedBox(height: panel, child: _panel(s)),
+            if (!_ended)
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 8,
+                child: _inputBar(s),
+              ),
+            if (_ended)
+              Positioned.fill(
+                child: LiveEndCard(
+                  title: room.title.isEmpty ? tr('The live ended') : room.title,
+                  peak: s.viewers,
+                  total: s.viewers,
+                  onBack: () => Navigator.of(context).maybePop(),
+                ),
+              ),
           ]);
         }),
       ),
     );
   }
 
-  Widget _panel(LiveRoomState s) => Container(
-        color: kLiveSurface,
-        child: Column(children: [
-          Container(height: 1, color: const Color(0xFF1B2029)),
-          Row(children: [
-            _paneTab('chat', tr('Chat')),
-            _paneTab('viewers', tr('Viewers')),
-            if (s.members.isNotEmpty) _paneTab('members', tr('Members')),
-            if (s.requests.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 10, right: 10),
-                child: GestureDetector(
-                  key: const ValueKey('live_requests_chip'),
-                  onTap: () => _openRequests(s.requests),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: kLivePink, borderRadius: BorderRadius.circular(999)),
-                    child: Text('${s.requests.length}',
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              ),
-          ]),
-          _queueLine(s),
-          Expanded(child: switch (_pane) {
-            'viewers' => _viewersList(),
-            'members' => _membersList(s.members),
-            _ => _chatList(),
-          }),
-          if (!_ended)
-            LiveQuickGifts(
-              gifts: _quickGifts(s),
-              selectedId: _selectedGift,
-              onPick: (id) {
-                setState(() => _selectedGift = id);
-                _openGifts(giftId: id);
-              },
-            ),
-          if (!_ended) LiveComposer(controller: _text, onSend: _send),
+  /// The reference room's second row: the room's own category, when the site names one. The
+  /// counters live in the top bar, so nothing here repeats them.
+  Widget _pillRow(LiveRoomState s) {
+    final category = s.room.categoryName.trim();
+    /* the top bar already counts the viewers and runs the clock: a second pill of the same number
+       is a duplicate on the picture, so this row carries only the room's own category */
+    if (category.isEmpty) return const SizedBox.shrink();
+    final pills = <Widget>[
+      _pill(category, key: 'live_pill_category', icon: Icons.local_fire_department),
+      const Spacer(),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+      child: Row(children: pills),
+    );
+  }
+
+  Widget _pill(String label, {required String key, IconData? icon}) => Container(
+        key: ValueKey(key),
+        margin: const EdgeInsetsDirectional.only(end: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.42),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: Colors.white70),
+            const SizedBox(width: 4),
+          ],
+          Text(label,
+              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
         ]),
       );
+
+  /// The input bar the reference room has: the rounded field, then the room's own actions as round
+  /// icons. The host's controls join this row rather than forming a bar of their own.
+  Widget _inputBar(LiveRoomState s) => Container(
+        key: const ValueKey('live_input_bar'),
+        padding: const EdgeInsetsDirectional.fromSTEB(5, 5, 5, 5),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.38),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Container(
+              height: 36,
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
+              alignment: AlignmentDirectional.centerStart,
+              decoration: BoxDecoration(
+                color: const Color(0xFF141922),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+              ),
+              child: TextField(
+                key: const ValueKey('live_comment_field'),
+                controller: _text,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _send(),
+                decoration: InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                  hintText: tr('Say something'),
+                  hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          _barIcon('live_bar_people', Icons.people_alt_outlined, () => _openPeople(s)),
+          if (!_ended) _barIcon('live_bar_gift', Icons.card_giftcard, () => _openGifts()),
+          if (!_ended) _barIcon('live_bar_like', Icons.favorite, _like),
+          if (_isHost && widget.onEndLive != null)
+            _barIcon('live_bar_end', Icons.stop_circle, widget.onEndLive!,
+                color: kLivePink.withValues(alpha: 0.22), iconColor: kLivePink),
+          if (_isHost && widget.onToggleCamera != null)
+            _barIcon('live_bar_cam', widget.cameraOn ? Icons.videocam : Icons.videocam_off, widget.onToggleCamera!),
+          if (_isHost && widget.onToggleMic != null)
+            _barIcon('live_bar_mic', widget.micOn ? Icons.mic : Icons.mic_off, widget.onToggleMic!),
+          if (_isHost && widget.onFlipCamera != null)
+            _barIcon('live_bar_flip', Icons.cameraswitch, widget.onFlipCamera!),
+          const SizedBox(width: 4),
+          GestureDetector(
+            key: const ValueKey('live_send'),
+            onTap: _send,
+            child: Container(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: kLivePink),
+              child: const Icon(Icons.send, color: Colors.white, size: 17),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _barIcon(String key, IconData icon, VoidCallback onTap, {Color? color, Color? iconColor}) => IconButton(
+        key: ValueKey(key),
+        onPressed: onTap,
+        visualDensity: VisualDensity.compact,
+        style: IconButton.styleFrom(
+          backgroundColor: color ?? Colors.white.withValues(alpha: 0.14),
+          foregroundColor: iconColor ?? Colors.white,
+          minimumSize: const Size(30, 30),
+          maximumSize: const Size(30, 30),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: Icon(icon, size: 16),
+      );
+
+  /// Who is in the room, from the site's own lists: the viewers pane and the members pane, in one
+  /// sheet, because the reference room has no tab strip under the picture.
+  Future<void> _openPeople(LiveRoomState s) async {
+    _loadViewers();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: kLiveSurface,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(builder: (sheet, setSheet) {
+        return SizedBox(
+          height: MediaQuery.of(context).size.height * 0.6,
+          child: Column(children: [
+            const SizedBox(height: 8),
+            Row(children: [
+              _paneTab('viewers', tr('Viewers')),
+              if (s.members.isNotEmpty) _paneTab('members', tr('Members')),
+              if (s.requests.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 10),
+                  child: GestureDetector(
+                    key: const ValueKey('live_requests_chip'),
+                    onTap: () => _openRequests(s.requests),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: kLivePink, borderRadius: BorderRadius.circular(999)),
+                      child: Text('${s.requests.length}',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+            ]),
+            Expanded(child: _pane == 'members' ? _membersList(s.members) : _viewersList()),
+          ]),
+        );
+      }),
+    );
+  }
 
   Widget _paneTab(String key, String label) => Expanded(
         child: InkWell(
