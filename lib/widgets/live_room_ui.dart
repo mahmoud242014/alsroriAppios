@@ -81,6 +81,9 @@ class LiveStageGrid extends StatelessWidget {
       return _cell(context, tiles.first);
     }
     if (tiles.length == 2) {
+      /* two people split the stage into two full-height columns side by side, one per person, each
+         picture cropped to fill its own column. The reference room does this in every orientation:
+         never stacked rows, never one picture stretched over both people. */
       return Row(children: [
         for (final t in tiles)
           Expanded(child: Padding(padding: const EdgeInsets.all(5), child: _cell(context, t))),
