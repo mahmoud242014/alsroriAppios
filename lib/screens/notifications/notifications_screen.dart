@@ -205,10 +205,6 @@ const _systemNames = <String>{
 /// True when a notification came from the site itself.
 ///
 /// The action decides first, and it decides even when the row carries a picture field: the site
-/// timeago speaks English until its messages are registered for the locale. The contacts row does
-/// that; this one did not, so every notification time came out as "hours ago 19" on an Arabic screen.
-String _timeAgo(BuildContext context, DateTime time) => relativeTime(context, time);
-
 /// sends its own rows with a `user_picture` that can be a relative path, which no image loader can
 /// fetch, and that left a bare circle on his phone while the widget fixture (empty picture) drew
 /// the mark. The sender name only decides when there is no picture at all, so a person who happens
@@ -394,7 +390,7 @@ class _NotificationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = notificationStyle(n);
-    final name = (n['name'] ?? '').toString();
+    final name = (n['name'] ?? n['user_fullname'] ?? '').toString();
     var message = (n['message'] ?? '').toString();
     if (message.isEmpty) {
       final full = (n['full_message'] ?? '').toString();
@@ -425,99 +421,110 @@ class _NotificationRow extends StatelessWidget {
             ? imageBuilder!(pic, 56)
             : CircleAvatar(
                 radius: 28,
+                child: pic.isEmpty ? const Icon(Icons.person_outline) : null,
                 backgroundImage: pic.isEmpty
                     ? null
                     : CachedNetworkImageProvider(pic, maxWidth: 192));
     return Material(
       color: unread ? primary.withValues(alpha: 0.10) : Colors.transparent,
-      child: InkWell(
-        onTap: () => onOpen(n),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            SizedBox(
-              width: 60,
-              height: 60,
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(
-                    child: Center(
-                        child: SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: ClipOval(child: avatar)))),
-                PositionedDirectional(
-                  end: -2,
-                  bottom: -2,
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: style.likeMark ? Colors.transparent : style.color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: theme.scaffoldBackgroundColor, width: 2),
-                    ),
-                    child: style.likeMark
-                        ? const Center(child: LikeSphere(size: 20))
-                        : Icon(style.icon, size: 14, color: Colors.white),
-                  ),
-                ),
-              ]),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(children: [
-                        TextSpan(
-                            text: name,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w800)),
-                        if (!system &&
-                            (isTrue(n['user_verified']) ||
-                                familyFlagOf(n)))
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 4),
-                              child: VerifiedMarks(
-                                  verified: isTrue(n['user_verified']),
-                                  family: familyFlagOf(n),
-                                  size: 14),
-                            ),
-                          ),
-                        TextSpan(text: ' $message'),
-                      ]),
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 15, height: 1.35, color: base),
-                    ),
-                    if (time != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Text(
-                          _timeAgo(context, time),
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight:
-                                  unread ? FontWeight.w700 : FontWeight.w400,
-                              color: unread ? primary : theme.hintColor),
-                        ),
+      child: Directionality(
+        textDirection: WidgetsLocalizations.of(context).textDirection,
+        child: InkWell(
+          onTap: () => onOpen(n),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              SizedBox(
+                key: const ValueKey('notification_avatar'),
+                width: 60,
+                height: 60,
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Positioned.fill(
+                      child: Center(
+                          child: SizedBox(
+                              width: 56,
+                              height: 56,
+                              child: ClipOval(child: avatar)))),
+                  PositionedDirectional(
+                    end: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: style.likeMark ? Colors.transparent : style.color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: theme.scaffoldBackgroundColor, width: 2),
                       ),
-                  ]),
-            ),
-            if (unread)
-              Container(
-                key: const ValueKey('unread-dot'),
-                margin: const EdgeInsetsDirectional.only(start: 8),
-                width: 11,
-                height: 11,
-                decoration:
-                    BoxDecoration(color: primary, shape: BoxShape.circle),
+                      child: style.likeMark
+                          ? const Center(child: LikeSphere(size: 20))
+                          : Icon(style.icon, size: 14, color: Colors.white),
+                    ),
+                  ),
+                ]),
               ),
-          ]),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (name.isNotEmpty) Text.rich(
+                        key: const ValueKey('notification_name'),
+                        TextSpan(children: [
+                          TextSpan(
+                              text: name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800)),
+                          if (!system &&
+                              (isTrue(n['user_verified']) ||
+                                  familyFlagOf(n)))
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(start: 4),
+                                child: VerifiedMarks(
+                                    verified: isTrue(n['user_verified']),
+                                    family: familyFlagOf(n),
+                                    size: 14),
+                              ),
+                            ),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 15, height: 1.35, color: base),
+                      ),
+                      if (message.isNotEmpty) Text(message,
+                        key: const ValueKey('notification_message'),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 15, height: 1.35, color: base),
+                      ),
+                      if (time != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            relativeTime(context, time),
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight:
+                                    unread ? FontWeight.w700 : FontWeight.w400,
+                                color: unread ? primary : theme.hintColor),
+                          ),
+                        ),
+                    ]),
+              ),
+              if (unread)
+                Container(
+                  key: const ValueKey('unread-dot'),
+                  margin: const EdgeInsetsDirectional.only(start: 8),
+                  width: 11,
+                  height: 11,
+                  decoration:
+                      BoxDecoration(color: primary, shape: BoxShape.circle),
+                ),
+            ]),
+          ),
         ),
       ),
     );

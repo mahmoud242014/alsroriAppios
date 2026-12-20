@@ -64,7 +64,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('notif-delete-cancel')));
       await t.pumpAndSettle();
       expect(calls, 0);
-      expect(find.textContaining('user0'), findsOneWidget);
+      expect(find.text('user0'), findsOneWidget);
     });
   });
 
@@ -87,7 +87,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('notif-delete-confirm')));
       await t.pumpAndSettle();
       expect(calls, 1);
-      expect(find.textContaining('user0'), findsNothing);
+      expect(find.text('user0'), findsNothing);
       expect(find.text('All notifications deleted'), findsOneWidget);
     });
   });
@@ -101,7 +101,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('notif-delete-confirm')));
       await t.pumpAndSettle();
-      expect(find.textContaining('user0'), findsOneWidget);
+      expect(find.text('user0'), findsOneWidget);
       expect(find.text('Could not delete the notifications'), findsOneWidget);
     });
   });
@@ -114,7 +114,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('notif-delete-confirm')));
       await t.pumpAndSettle();
-      expect(find.textContaining('user0'), findsOneWidget);
+      expect(find.text('user0'), findsOneWidget);
       expect(find.text('Could not delete the notifications'), findsOneWidget);
     });
   });

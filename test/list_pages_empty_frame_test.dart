@@ -265,6 +265,13 @@ Future<void> _frame(WidgetTester t, Widget Function() make, String out, String r
     expect(listSpinner, findsNothing,
         reason: 'an answer arrived, so nothing may still be spinning');
   }
+  if (out.endsWith('notifications_populated.png')) {
+    final avatar = t.getRect(find.byKey(const ValueKey('notification_avatar')).first);
+    final name = t.getRect(find.byKey(const ValueKey('notification_name')).first);
+    final message = t.getRect(find.byKey(const ValueKey('notification_message')).first);
+    expect(avatar.left, greaterThan(name.right), reason: 'Arabic puts the avatar on the right');
+    expect(message.top, greaterThanOrEqualTo(name.bottom), reason: 'the name has its own line');
+  }
   if (out.endsWith('search_loading.png')) {
     expect(t.getSize(find.byKey(const Key('search_loading'))), const Size.square(40));
   }
@@ -324,6 +331,18 @@ void main() {
     eventsRequest = (q) => _answer('events/list');
     memoriesRequest = (q) => _answer('profile/memories');
     debugForumsApi = (endpoint, query) => _answer(endpoint);
+  });
+
+  testWidgets('notification avatar mirrors to the left in English', (t) async {
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: NotificationsList(
+      items: const [{
+        'notification_id': 'fixture', 'action': 'comment', 'name': 'Amina Example',
+        'message': 'Added a comment', 'seen': '1',
+      }], onOpen: (_) {},
+    ))));
+    final avatar = t.getRect(find.byKey(const ValueKey('notification_avatar')));
+    final name = t.getRect(find.byKey(const ValueKey('notification_name')));
+    expect(avatar.right, lessThan(name.left));
   });
 
   /* Every list is proved in three states: a request with no answer yet, an answer with nothing to
