@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
+import '../utilities/relative_time.dart';
 import '../screens/feed/post_detail_screen.dart';
 import '../utilities/functions.dart';
 import 'photo_grid.dart';
@@ -67,9 +67,7 @@ class SharedPostOrigin extends StatelessWidget {
                       ),
                       if (time != null)
                         Text(
-                          timeago.format(time,
-                              locale: Localizations.localeOf(context)
-                                  .languageCode),
+                          relativeTime(context, time),
                           style: const TextStyle(
                               fontSize: 11.5, color: Colors.grey),
                         ),

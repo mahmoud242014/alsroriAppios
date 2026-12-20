@@ -9,7 +9,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import '../../common/config.dart';
@@ -24,7 +23,7 @@ import '../../utilities/presence.dart';
 import 'reaction_action.dart';
 import 'chat_reaction_state.dart' show applyChatReaction;
 import '../../utilities/load_state.dart';
-import '../../utilities/timeago_locale/timeago_locale.dart';
+import '../../utilities/relative_time.dart';
 import '../../widgets/error.dart';
 import '../../widgets/family_badge.dart';
 import '../../widgets/message_ticks.dart';
@@ -615,8 +614,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Widget build(BuildContext context) {
     final $system = ref.read(systemProvider);
     final $user = ref.read(userProvider);
-    final languageCode = Localizations.localeOf(context).languageCode;
-    setLocaleMessagesForLocale(languageCode);
     switch (loadState) {
       case LoadState.loading:
         return Loading();
@@ -687,10 +684,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                   ? context.tr("Online")
                                   : ('${widget.user!['user_last_seen'] ?? ''}'.isEmpty
                                       ? '' /* opened from a profile that has no last-seen: show nothing, not a made-up time */
-                                      : timeago.format(
-                                          convertedTime(
-                                              widget.user!['user_last_seen']),
-                                          locale: languageCode)),
+                                      : relativeTime(context, convertedTime(
+                                              widget.user!['user_last_seen']))),
                               style: TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.normal),
                             ),
@@ -747,10 +742,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                         ? context.tr("Online")
                                         : ('${conversation['user_last_seen'] ?? ''}'.isEmpty
                                             ? '' /* no last-seen from the server: show nothing */
-                                            : timeago.format(
-                                                convertedTime(
-                                                    conversation['user_last_seen']),
-                                                locale: languageCode)),
+                                            : relativeTime(context, convertedTime(
+                                                    conversation['user_last_seen']))),
                                     style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.normal),

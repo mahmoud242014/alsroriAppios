@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 
 // Import Third Party Packages
 import 'package:flutter_svg/svg.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import '../../../common/themes.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/presence.dart';
-import '../../../utilities/timeago_locale/timeago_locale.dart';
+import '../../../utilities/relative_time.dart';
 import '../../../widgets/profile_avatar.dart';
 
 class CallItem extends StatelessWidget {
@@ -20,8 +19,6 @@ class CallItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final languageCode = Localizations.localeOf(context).languageCode;
-    setLocaleMessagesForLocale(languageCode);
     return ListTile(
       leading: ProfileAvatar(
         imageUrl: call['caller_receiver']['user_picture'],
@@ -37,7 +34,7 @@ class CallItem extends StatelessWidget {
         children: [
           getCallIcon(call['is_missed_call'], call['is_ingoing']),
           const SizedBox(width: 4),
-          Text(timeago.format(convertedTime(call['created_time']), locale: languageCode)),
+          Text(relativeTime(context, convertedTime(call['created_time']))),
         ],
       ),
       trailing: call['is_video_call'] == true

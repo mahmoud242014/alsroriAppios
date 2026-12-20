@@ -4,8 +4,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
+import '../utilities/relative_time.dart';
 import '../providers/feed_provider.dart';
 import '../providers/user_provider.dart';
 import '../providers/system_provider.dart';
@@ -404,9 +404,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                 if (time != null)
                   Flexible(
                     child: Text(
-                        timeago.format(time,
-                            locale:
-                                Localizations.localeOf(context).languageCode),
+                        relativeTime(context, time),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12)),

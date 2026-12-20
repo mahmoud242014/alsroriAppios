@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 // Import Third Party Packages
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import 'message/message_bubble.dart';
@@ -11,7 +10,7 @@ import '../../../common/themes.dart';
 import '../message_values.dart';
 import '../../../providers/system_provider.dart';
 import '../../../utilities/functions.dart';
-import '../../../utilities/timeago_locale/timeago_locale.dart';
+import '../../../utilities/relative_time.dart';
 import '../../../widgets/profile_avatar.dart';
 import '../../../widgets/message_ticks.dart';
 import '../../../widgets/stickers.dart';
@@ -51,8 +50,6 @@ class ChatMessage extends ConsumerWidget {
        preview field must never stand in for the message itself */
     final chatBody = chatMessageText(Map<String, dynamic>.from(message));
     final $system = ref.read(systemProvider);
-    final languageCode = Localizations.localeOf(context).languageCode;
-    setLocaleMessagesForLocale(languageCode);
     final double avatarRadius = 20;
     final double avatarDiameter = avatarRadius * 2;
     return Padding(
@@ -350,8 +347,7 @@ class ChatMessage extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          timeago.format(convertedTime(message['time']),
-                              locale: languageCode),
+                          relativeTime(context, convertedTime(message['time'])),
                           style: TextStyle(
                             fontSize: 11,
                             color: Colors.grey[600],

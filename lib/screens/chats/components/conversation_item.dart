@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 import 'package:flutter_slidable/flutter_slidable.dart';
 
 // Import App Files
@@ -11,7 +10,7 @@ import '../../../common/themes.dart';
 import '../../../utilities/chat_live.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/presence.dart';
-import '../../../utilities/timeago_locale/timeago_locale.dart';
+import '../../../utilities/relative_time.dart';
 import '../../../routes/router.gr.dart';
 import '../../../widgets/profile_avatar.dart';
 import '../../../widgets/profile_avatars_overlapping.dart';
@@ -48,7 +47,6 @@ class ConversationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final languageCode = Localizations.localeOf(context).languageCode;
-    setLocaleMessagesForLocale(languageCode);
     /* A conversation can arrive with no last message at all (a chat opened but never written in)
        and the site has sent rows where a key is missing. Reading them straight off the map threw,
        and in a release build one such row paints Flutter's grey error box over everything below
@@ -278,7 +276,7 @@ String conversationRowTime(Map conversation, String locale) {
   final text = raw.toString().trim();
   if (text.isEmpty) return '';
   try {
-    return timeago.format(convertedTime(raw), locale: locale);
+    return formatRelativeTime(convertedTime(raw), locale: locale);
   } catch (_) {
     return '';
   }
