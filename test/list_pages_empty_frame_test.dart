@@ -188,11 +188,28 @@ Future<void> _frame(WidgetTester t, Widget Function() make, String out, String r
       }),
     ),
   ));
-  for (var i = 0; i < 60 && find.textContaining(ready).evaluate().isEmpty; i++) {
-    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 30)));
-    await t.pump(const Duration(milliseconds: 60));
+  /* the title is there before the answer is: wait for the answer itself, which is the moment the
+     loading dot gives way to the list or to its empty sentence */
+  /* with no sentence to wait for, give the screen a fixed stretch of real time to draw */
+  if (ready.isEmpty) {
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 80));
+    }
+  }
+  for (var i = 0; i < 80; i++) {
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 40)));
+    await t.pump(const Duration(milliseconds: 80));
+    final spinning = find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+    if (!spinning && (ready.isEmpty || find.textContaining(ready).evaluate().isNotEmpty)) break;
   }
   expect(t.takeException(), isNull, reason: 'an empty list must not throw');
+  expect(find.byType(CircularProgressIndicator), findsNothing,
+      reason: 'an answer arrived, so nothing may still be spinning');
+  if (ready.isNotEmpty) {
+    expect(find.textContaining(ready), findsWidgets,
+        reason: 'a settled empty list says so in words');
+  }
   final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
   await t.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 2.0);
@@ -219,10 +236,11 @@ void main() {
   });
 
   testWidgets('notifications, nothing to show', (t) async {
-    await _frame(t, () => const NotificationsScreen(), '/downloads/notifications_empty.png', 'الإشعارات');
+    await _frame(t, () => const NotificationsScreen(), '/downloads/notifications_empty.png', 'لا توجد إشعارات');
   });
 
   testWidgets('contacts, nothing to show', (t) async {
-    await _frame(t, () => const ContactsScreen(), '/downloads/contacts_empty.png', 'جهات');
+    await _frame(t, () => const ContactsScreen(), '/downloads/contacts_empty.png', 'لم يتم العثور على مستخدمين');
   });
+
 }
