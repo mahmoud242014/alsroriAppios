@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import '../../../utilities/functions.dart';
 import '../../../utilities/presence.dart';
-import '../../../utilities/timeago_locale/timeago_locale.dart';
+import '../../../utilities/relative_time.dart';
 import '../../../routes/router.gr.dart';
 import '../../../widgets/profile_avatar.dart';
 import '../../../widgets/family_badge.dart';
@@ -43,8 +42,6 @@ class ContactItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final languageCode = Localizations.localeOf(context).languageCode;
-    setLocaleMessagesForLocale(languageCode);
     final online = isOnlineNow(user);
     return InkWell(
       onTap: () {
@@ -70,7 +67,7 @@ class ContactItem extends StatelessWidget {
               title: _name(),
               subtitle: (parseLastSeen(user['user_last_seen']) == null)
                   ? const SizedBox.shrink()
-                  : Text(timeago.format(parseLastSeen(user['user_last_seen'])!, locale: languageCode)),
+                  : Text(relativeTime(context, parseLastSeen(user['user_last_seen'])!)),
             ),
     );
   }

@@ -7,13 +7,12 @@ import 'package:easy_localization/easy_localization.dart';
 // Import Third Party Packages
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 
 // Import App Files
 import '../../providers/feed_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
-import '../../utilities/timeago_locale/timeago_locale.dart';
+import '../../utilities/relative_time.dart';
 import '../../utilities/story_from_notification.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/brand_logo.dart';
@@ -208,11 +207,7 @@ const _systemNames = <String>{
 /// The action decides first, and it decides even when the row carries a picture field: the site
 /// timeago speaks English until its messages are registered for the locale. The contacts row does
 /// that; this one did not, so every notification time came out as "hours ago 19" on an Arabic screen.
-String _timeAgo(BuildContext context, DateTime time) {
-  final code = Localizations.localeOf(context).languageCode;
-  setLocaleMessagesForLocale(code);
-  return timeago.format(time, locale: code);
-}
+String _timeAgo(BuildContext context, DateTime time) => relativeTime(context, time);
 
 /// sends its own rows with a `user_picture` that can be a relative path, which no image loader can
 /// fetch, and that left a bare circle on his phone while the widget fixture (empty picture) drew
