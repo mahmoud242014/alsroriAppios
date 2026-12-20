@@ -86,6 +86,13 @@ void main() {
         scrollable: find.byType(Scrollable).last);
     expect(find.byKey(const ValueKey('app_menu_row_games')), findsOneWidget);
     expect(find.text('الألعاب'), findsOneWidget);
+    /* forums has its own screen and a row of its own: it was lost when the dead tabs went, and the
+       drawer test never asserted it, which is how it stayed missing */
+    await t.scrollUntilVisible(
+        find.byKey(const ValueKey('app_menu_row_forums')), 160,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.byKey(const ValueKey('app_menu_row_forums')), findsOneWidget);
+    expect(find.text('المنتديات'), findsOneWidget);
     expect(find.text('ترتيبات'), findsNothing);
 
     /* the frame of the open menu */

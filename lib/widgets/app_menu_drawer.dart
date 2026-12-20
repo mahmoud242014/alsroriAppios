@@ -30,6 +30,7 @@ import '../screens/packages/packages_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/verification_screen.dart';
 import 'account_switcher.dart';
+import '../../screens/feed/forums_screen.dart';
 
 /// The app's menu, drawn the way the site's drawer draws it.
 ///
@@ -186,9 +187,10 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                       onTap: () => _go(const JobsScreen())),
                   _row(key: 'courses', icon: Icons.school_outlined, label: tr('Courses'),
                       onTap: () => _go(const CoursesScreen())),
-                  /* forums and movies are drawn only when their own screens exist: their feed
-                     filters answer 400 on the site, so a row today would open an error or the wrong
-                     tab */
+                  /* forums has its own screen now (forums/list and the board and thread routes), so
+                     the row is back where the site's drawer has it: after the courses */
+                  _row(key: 'forums', icon: Icons.forum_outlined, label: tr('Forums'),
+                      onTap: () => _go(const ForumsScreen())),
 
 
                   /* the site's own drawer has the games row in this list, so the app has it too */

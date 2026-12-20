@@ -27,6 +27,16 @@ Future<Map<String, dynamic>> _read(String endpoint, Map<String, dynamic>? query)
 String myForumsUserId(BuildContext context) =>
     _s(ProviderScope.containerOf(context, listen: false).read(userProvider)['user_id']);
 
+/// The forums screen the drawer opens: the site's own «المنتديات» page, one board tree.
+class ForumsScreen extends StatelessWidget {
+  const ForumsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(tr('Forums'))),
+        body: const ForumsTab(),
+      );
+}
+
 /// Forums: forum tree, a forum's threads and a thread's replies. New threads and replies go
 /// through feed/forums/thread|reply; contract F adds edit/delete on one's own threads and
 /// replies (with a confirm before delete), my-threads, and forums search. No subscribe: the
