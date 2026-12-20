@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alsrori_app/screens/feed/live_room_screen.dart';
 import 'package:alsrori_app/utilities/live_api.dart';
@@ -129,6 +130,9 @@ void main() {
   setUpAll(() async {
     await loadAppFonts();
     await loadIconFont();
+    /* the frequent row is built from real sends, kept on the device: seed two so the frame shows
+       the row the way it looks once he has sent a gift */
+    SharedPreferences.setMockInitialValues({'live_gift_recent': ['2', '5']});
   });
 
   testWidgets('the gift sheet, open', (t) async {

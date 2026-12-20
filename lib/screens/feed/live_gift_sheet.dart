@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utilities/functions.dart' show getGUID;
 import '../../utilities/live_api.dart';
@@ -33,6 +34,8 @@ class LiveGiftSheet extends StatefulWidget {
     this.attemptStore,
     this.accountMarker,
     this.initialGiftId = '',
+    this.recentRead,
+    this.recentWrite,
   });
 
   final String postId;
@@ -64,6 +67,12 @@ class LiveGiftSheet extends StatefulWidget {
   /// leads to one press to send rather than a second search through the list.
   final String initialGiftId;
 
+  /// The gifts this person actually sends, and where that list is kept. The site hands out no
+  /// usage list, so the frequent row is built from real sends on this device; with no history it
+  /// draws nothing rather than a row of guesses. Both are seams so a test can seed a history.
+  final Future<List<String>> Function()? recentRead;
+  final Future<void> Function(List<String>)? recentWrite;
+
   @override
   State<LiveGiftSheet> createState() => LiveGiftSheetState();
 }
@@ -74,6 +83,9 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   @override
   void initState() {
     super.initState();
+    _readRecent().then((ids) {
+      if (mounted && ids.isNotEmpty) setState(() => _recent = ids);
+    });
     _balance = widget.balanceText;
     _balanceRaw = widget.balanceRaw;
     if (widget.initialGiftId.isNotEmpty) {
@@ -87,6 +99,50 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   }
 
   LiveGift? _picked;
+
+  /// Gift ids this person sent, most recent first. Kept on the device: an invented «frequent» row
+  /// would tell him he sends gifts he has never sent.
+  List<String> _recent = const [];
+  bool _editingRecent = false;
+
+  static const _recentKey = 'live_gift_recent';
+
+  Future<List<String>> _readRecent() async {
+    try {
+      final read = widget.recentRead;
+      if (read != null) return read();
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getStringList(_recentKey) ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _writeRecent(List<String> ids) async {
+    try {
+      final write = widget.recentWrite;
+      if (write != null) return write(ids);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentKey, ids);
+    } catch (_) {/* a history that cannot be written costs the row, never the send */}
+  }
+
+  /// The recent ids that this room's catalogue actually carries, newest first.
+  List<LiveGift> get _recentGifts {
+    final out = <LiveGift>[];
+    for (final id in _recent) {
+      for (final g in widget.gifts) {
+        if (g.id == id && !out.any((x) => x.id == id)) out.add(g);
+      }
+    }
+    return out;
+  }
+
+  Future<void> _remember(LiveGift gift) async {
+    final next = [gift.id, ..._recent.where((id) => id != gift.id)].take(8).toList();
+    setState(() => _recent = next);
+    await _writeRecent(next);
+  }
 
   String get _scope => 'live:${widget.postId}';
 
@@ -201,6 +257,7 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
         } catch (_) {
           /* the gift is sent; a key that cannot be cleared is not worth a second message */
         }
+        await _remember(gift);
         final refreshed = await _refreshWallet(fallback: result.balanceText);
         if (!mounted) return;
         setState(() {
@@ -366,6 +423,68 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
             child: Text(_sentNote,
                 key: const ValueKey('live_gift_sent'),
                 style: TextStyle(color: theme.colorScheme.primary)),
+          ),
+        /* the reference's frequent row: what he actually sends, with Edit to take one off */
+        if (_recentGifts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+            child: Row(children: [
+              Text(tr('Frequently sent'),
+                  style: const TextStyle(color: Color(0xFF8A8D91), fontSize: 11)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 34,
+                  child: ListView.separated(
+                    key: const ValueKey('live_gift_recent'),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _recentGifts.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 6),
+                    itemBuilder: (context, i) {
+                      final g = _recentGifts[i];
+                      return GestureDetector(
+                        key: ValueKey('live_gift_recent_${g.id}'),
+                        onTap: _editingRecent
+                            ? () async {
+                                final next = _recent.where((id) => id != g.id).toList();
+                                setState(() => _recent = next);
+                                await _writeRecent(next);
+                              }
+                            : () => setState(() => _picked = g),
+                        child: Container(
+                          padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 0),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _picked?.id == g.id
+                                ? const Color(0xFF3A1220)
+                                : const Color(0xFF1B2029),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                                color: _picked?.id == g.id
+                                    ? const Color(0xFFFF2D6E)
+                                    : const Color(0xFF2A3340)),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(g.name,
+                                style: const TextStyle(color: Colors.white, fontSize: 11)),
+                            if (_editingRecent) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.close, size: 12, color: Color(0xFFFF2D6E)),
+                            ],
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('live_gift_recent_edit'),
+                onPressed: () => setState(() => _editingRecent = !_editingRecent),
+                child: Text(tr(_editingRecent ? 'Done' : 'Edit'),
+                    style: const TextStyle(color: Color(0xFF5E72E4), fontSize: 12)),
+              ),
+            ]),
           ),
         /* the reference's grid: four to a row, the gift over its name and its coin price. A tap
            picks the gift; the row under the grid turns into Send, so a tap never charges twice

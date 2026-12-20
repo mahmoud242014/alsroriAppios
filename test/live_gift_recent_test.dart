@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:alsrori_app/screens/feed/live_gift_sheet.dart';
+import 'package:alsrori_app/utilities/gift_attempt_store.dart';
+import 'package:alsrori_app/utilities/live_api.dart';
+import 'package:alsrori_app/utilities/live_gift_send.dart';
+
+class _Sent implements GiftSendPort {
+  int sends = 0;
+  @override
+  Future<GiftSendResult> send({double? balanceBefore}) async {
+    sends++;
+    return const GiftSendResult(outcome: GiftSendOutcome.sent, balanceText: '95 ج.م');
+  }
+}
+
+const _gifts = [
+  LiveGift(id: '1', name: 'Rose', image: '', price: 5, priceFormatted: '5 ج.م'),
+  LiveGift(id: '2', name: 'Crown', image: '', price: 50, priceFormatted: '50 ج.م'),
+];
+
+Future<void> _pump(WidgetTester t, {required List<String> seed, required List<List<String>> writes, GiftSendPort? sender}) async {
+  await t.pumpWidget(MaterialApp(
+    home: Scaffold(
+      body: LiveGiftSheet(
+        postId: '42',
+        gifts: _gifts,
+        balanceText: '100 ج.م',
+        balanceRaw: 100,
+        attemptStore: MemoryGiftAttemptStore(),
+        accountMarker: () async => 'acct',
+        recentRead: () async => seed,
+        walletRefresh: () async => (raw: 95.0, text: '95 ج.م'),
+        recentWrite: (ids) async => writes.add(List<String>.from(ids)),
+        senderFor: (_, __, ___) => sender ?? _Sent(),
+      ),
+    ),
+  ));
+  await t.pump();
+  await t.pump();
+}
+
+void main() {
+  testWidgets('with no history the frequent row draws nothing', (t) async {
+    await _pump(t, seed: const [], writes: []);
+    expect(find.byKey(const ValueKey('live_gift_recent')), findsNothing,
+        reason: 'no invented frequent gifts: no history, no row');
+  });
+
+  testWidgets('the frequent row shows the gifts this person actually sent', (t) async {
+    await _pump(t, seed: const ['2', '1'], writes: []);
+    expect(find.byKey(const ValueKey('live_gift_recent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_gift_recent_2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_gift_recent_1')), findsOneWidget);
+  });
+
+  testWidgets('a chip picks the gift in the grid, so the send bar follows it', (t) async {
+    final writes = <List<String>>[];
+    await _pump(t, seed: const ['2'], writes: writes);
+    await t.tap(find.byKey(const ValueKey('live_gift_recent_2')));
+    await t.pump();
+    expect(find.textContaining('Crown'), findsWidgets);
+    expect(t.widget<FilledButton>(find.byKey(const ValueKey('live_gift_send'))).onPressed, isNotNull);
+  });
+
+  testWidgets('Edit takes a gift off the row and the list is written back', (t) async {
+    final writes = <List<String>>[];
+    await _pump(t, seed: const ['2', '1'], writes: writes);
+    await t.tap(find.byKey(const ValueKey('live_gift_recent_edit')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('live_gift_recent_2')));
+    await t.pump();
+    expect(writes.last, ['1']);
+    expect(find.byKey(const ValueKey('live_gift_recent_2')), findsNothing);
+  });
+
+  testWidgets('a sent gift becomes the newest entry', (t) async {
+    final writes = <List<String>>[];
+    await _pump(t, seed: const ['2'], writes: writes);
+    await t.tap(find.byKey(const ValueKey('live_gift_1')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('live_gift_send')));
+    for (var i = 0; i < 20 && writes.isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 60));
+    }
+    expect(writes, isNotEmpty, reason: 'a sent gift is remembered');
+    expect(writes.last.first, '1');
+    expect(writes.last, contains('2'));
+  });
+}
