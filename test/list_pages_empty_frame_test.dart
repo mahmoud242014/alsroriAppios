@@ -16,6 +16,10 @@ import 'package:alsrori_app/common/themes.dart';
 import 'package:alsrori_app/providers/user_provider.dart';
 import 'package:alsrori_app/screens/contacts/contacts_screen.dart';
 import 'package:alsrori_app/screens/notifications/notifications_screen.dart';
+import 'package:alsrori_app/screens/feed/events_screen.dart';
+import 'package:alsrori_app/screens/feed/forums_screen.dart';
+import 'package:alsrori_app/screens/feed/profile_memories.dart';
+import 'package:alsrori_app/screens/feed/site_search_screen.dart';
 
 import 'support/app_fonts.dart';
 
@@ -233,6 +237,17 @@ void main() {
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => Directory.systemTemp.createTempSync().path,
     );
+    /* the four screens that reach the site through their own seams: every one answers with nothing,
+       so the question is what each of them draws when there is nothing to show */
+    Map<String, dynamic> empty() => {
+          'statusCode': 200,
+          'body': {'status': 'success', 'data': [], 'has_more': false, 'message': ''}
+        };
+    siteSearchRequest = (q, tab, offset) async => empty();
+    trendingHashtagsRequest = () async => empty();
+    eventsRequest = (q) async => empty();
+    memoriesRequest = (q) async => empty();
+    debugForumsApi = (endpoint, query) async => empty();
   });
 
   testWidgets('notifications, nothing to show', (t) async {
@@ -241,6 +256,24 @@ void main() {
 
   testWidgets('contacts, nothing to show', (t) async {
     await _frame(t, () => const ContactsScreen(), '/downloads/contacts_empty.png', 'لم يتم العثور على مستخدمين');
+  });
+
+  testWidgets('search, nothing to show', (t) async {
+    await _frame(t, () => const SiteSearchScreen(), '/downloads/search_empty.png', '');
+  });
+
+  testWidgets('forums boards, nothing to show', (t) async {
+    /* the boards tab lives inside the feed's scaffold in the app: a bare tab has no Material ancestor
+       and draws its sentence in the test's font instead of the app's */
+    await _frame(t, () => const Scaffold(body: ForumsTab()), '/downloads/forums_empty.png', '');
+  });
+
+  testWidgets('events, nothing to show', (t) async {
+    await _frame(t, () => const EventsScreen(), '/downloads/events_empty.png', '');
+  });
+
+  testWidgets('memories, nothing to show', (t) async {
+    await _frame(t, () => const ProfileMemoriesScreen(userId: '194'), '/downloads/memories_empty.png', '');
   });
 
 }
