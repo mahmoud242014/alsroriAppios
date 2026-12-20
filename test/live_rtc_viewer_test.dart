@@ -70,6 +70,7 @@ void main() {
     expect(peers, isEmpty);
     transport.input.add({'type': 'live:joined', 'roomId': '77', 'hostUid': 10, 'viewers': [10, 20, 30, 40]});
     await join;
+    expect(transport.sent.any((m) => m['type'] == 'live:who'), isTrue);
     transport.input.add({'type': 'live:roster', 'hostUid': 10, 'viewers': [
       {'uid': 10, 'role': 'host'}, {'uid': 20, 'role': 'guest'},
       {'uid': 30, 'role': 'viewer'}, {'uid': 40, 'role': 'viewer'},
@@ -112,6 +113,27 @@ void main() {
     expect(viewer.guestCanPublish, isFalse);
     expect(viewer.streamFor('30'), isNull);
     expect(transport.sent.any((m) => m['type'] == 'live:unpublish'), isTrue);
+  });
+
+  test('the live roster can correct a stale initial approval without a role event', () async {
+    final transport = _Transport();
+    final viewer = LiveRtcViewer('77', transport: () => transport,
+      fetch: (_) async => const LiveRtcCredentials(LiveToken(token: 'test', uid: '30'), []),
+      peerFactory: (_) => _Peer(),
+    );
+    addTearDown(viewer.dispose);
+    viewer.seedGuestApproval(true);
+    final join = viewer.join();
+    await Future<void>.delayed(Duration.zero);
+    transport.input.add({'type': 'live:joined', 'roomId': '77', 'hostUid': 10, 'viewers': [10, 30]});
+    await join;
+    transport.input.add({'type': 'live:roster', 'hostUid': 10, 'viewers': [
+      {'uid': 10, 'role': 'host'}, {'uid': 30, 'role': 'viewer'},
+    ]});
+    await Future<void>.delayed(Duration.zero);
+    expect(viewer.guestCanPublish, isFalse);
+    expect(viewer.publishGuestCamera(Object()), isFalse);
+    expect(transport.sent.any((m) => m['type'] == 'live:publish'), isFalse);
   });
 
 }

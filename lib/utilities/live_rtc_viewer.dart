@@ -33,6 +33,21 @@ class LiveRtcViewer extends ChangeNotifier {
       _liveRoleIsGuest = value == 'guest';
       _sync(room.state, roleChanged: true);
     });
+    _cancelRoster = _socket.on('live:roster', (message) {
+      final viewers = message['viewers'];
+      if (viewers is! List) return;
+      for (final row in viewers.whereType<Map>()) {
+        if ('${row['uid'] ?? ''}' != selfUid) continue;
+        final role = row['role'];
+        if (role != 'guest' && role != 'viewer' && role != 'host') return;
+        final isGuest = role == 'guest';
+        if (_liveRoleIsGuest != isGuest) {
+          _liveRoleIsGuest = isGuest;
+          _sync(room.state, roleChanged: true);
+        }
+        return;
+      }
+    });
     _cancelClose = _socket.on('webrtc:close', (message) {
       final uid = '${message['uid'] ?? ''}';
       _wanted.remove(uid);
@@ -48,6 +63,7 @@ class LiveRtcViewer extends ChangeNotifier {
   late final StreamSubscription<LiveSocketState> _socketSub;
   late final VoidCallback _cancelClose;
   late final VoidCallback _cancelRole;
+  late final VoidCallback _cancelRoster;
   LiveRtcCredentials? _credentials;
   LiveMesh? _mesh;
   StreamSubscription<({String uid, Object stream})>? _mediaSub;
@@ -113,6 +129,7 @@ class LiveRtcViewer extends ChangeNotifier {
     if (credentials == null) return;
     final firstJoin = !_joined;
     _joined = true;
+    if (firstJoin) room.who();
     if (!guestCanPublish && _camera != null) {
       stopGuestCamera();
       return;
@@ -151,6 +168,7 @@ class LiveRtcViewer extends ChangeNotifier {
   void _reset() {
     final needsUpdate = _joined || _streams.isNotEmpty || _camera != null;
     _joined = false;
+    _liveRoleIsGuest = null;
     _camera = null;
     _mediaSub?.cancel();
     _mediaSub = null;
@@ -166,6 +184,7 @@ class LiveRtcViewer extends ChangeNotifier {
     _disposed = true;
     _cancelClose();
     _cancelRole();
+    _cancelRoster();
     _rosterSub.cancel();
     _socketSub.cancel();
     _reset();
