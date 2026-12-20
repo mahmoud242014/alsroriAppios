@@ -207,6 +207,19 @@ class ConversationItem extends StatelessWidget {
                 if (last['post'] != null && '${last['post']}'.isNotEmpty) {
                   return Text(tr('Sent a product'), style: TextStyle(fontWeight: weight));
                 }
+                if (last.isEmpty) {
+                  /* a conversation the site opened before anyone wrote in it: say so in the row
+                     rather than leaving the line blank */
+                  return Text(
+                    tr('No messages yet'),
+                    style: TextStyle(
+                      fontWeight: weight,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF8A8D91)
+                          : const Color(0xFF8A8D91),
+                    ),
+                  );
+                }
                 return Text(
                   '${last['message_orginal_decoded'] ?? ''}',
                   maxLines: 1,

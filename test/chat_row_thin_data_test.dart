@@ -94,8 +94,9 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets('a conversation with no last message draws an empty row instead of throwing', (t) async {
+  testWidgets('a conversation with no last message says so instead of throwing', (t) async {
     await _pumpRow(t, _row(last: null), '/downloads/chat_row_no_last_message.png');
+    expect(find.textContaining('لا رسائل بعد'), findsOneWidget);
   });
 
   testWidgets('a conversation with a partial last message draws', (t) async {
