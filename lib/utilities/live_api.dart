@@ -616,12 +616,29 @@ class LiveApi {
     return raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const [];
   }
 
-  static Future<(List<LiveGift>, Map<String, dynamic>, String)> gifts() async {
+  static Future<(List<LiveGift>, Map<String, dynamic>, String, List<String>)> gifts() async {
     final data = _checked(await liveGet('live/gifts', const {}));
+    return parseGifts(data);
+  }
+
+  /// The gifts answer as a record, kept pure so a test can hand it an older server's answer - one
+  /// with no my_frequent key at all - and prove the app reads it as an empty list.
+  static (List<LiveGift>, Map<String, dynamic>, String, List<String>) parseGifts(
+      Map<String, dynamic> data) {
+    /* my_frequent is the account's own most-sent list, most-sent first then most recent, at most
+       eight. An older server sends no such field at all, which reads the same as an empty one. */
+    final raw = data['my_frequent'];
+    final frequent = raw is List
+        ? [
+            for (final e in raw)
+              if (e is Map) _s(e['gift_id'] ?? e['id']) else _s(e),
+          ].where((id) => id.isNotEmpty).toList()
+        : const <String>[];
     return (
       LiveGift.list(data['gifts']),
       data['wallet'] is Map ? Map<String, dynamic>.from(data['wallet'] as Map) : <String, dynamic>{},
       _s(data['currency']),
+      frequent,
     );
   }
 

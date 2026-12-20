@@ -134,7 +134,7 @@ class LiveGiftSender implements GiftSendPort {
   /// The wallet, read from the site: its raw number for comparison, and its own formatting for the
   /// person looking at it.
   static Future<({double raw, String text})> _defaultWallet() async {
-    final (_, wallet, _) = await LiveApi.gifts();
+    final (_, wallet, _, _) = await LiveApi.gifts();
     final raw = wallet['balance'] ?? wallet['wallet_balance'];
     final text = (wallet['balance_formatted'] ??
             wallet['wallet_balance_formatted'] ??

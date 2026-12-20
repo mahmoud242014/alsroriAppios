@@ -101,6 +101,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   /// Every gift event already drawn or already history, by the event's own id.
   final Set<String> _seenGiftEvents = <String>{};
   final List<LiveGift> _catalog = [];
+
+  /// The site's own most-sent gift ids for this account, kept for the sheet's frequent row.
+  List<String> _frequentGiftIds = const [];
   String _lastCommentId = '';
   String _lastGiftId = '';
   final GiftOverlayController _gifts = GiftOverlayController();
@@ -460,11 +463,14 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     final s = _state;
     var catalog = _catalog;
     var wallet = s?.wallet ?? const <String, dynamic>{};
-    if (catalog.isEmpty) {
+    var frequent = _frequentGiftIds;
+    if (catalog.isEmpty || frequent.isEmpty) {
       try {
-        final (g, w, _) = await LiveApi.gifts();
+        final (g, w, _, f) = await LiveApi.gifts();
         catalog = g;
         wallet = w;
+        frequent = f;
+        _frequentGiftIds = f;
       } catch (_) {}
     }
     if (!mounted) return;
@@ -480,6 +486,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
            person the gift was aimed at, not the room */
         targetUid: _state?.room.hostId ?? '',
         gifts: catalog,
+        /* the account's own most-sent gifts, as the site orders them; the sheet falls back to the
+           device's history only when the site sends none */
+        siteRecentIds: frequent,
         /* the site's own formatting: the balance he reads is the balance he has */
         balanceText: (wallet['balance_formatted'] ?? wallet['wallet_balance_formatted'] ?? '').toString(),
         balanceRaw: raw is num ? raw.toDouble() : double.tryParse('$raw'),

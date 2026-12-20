@@ -883,64 +883,98 @@ class LiveBattleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    /* the reference draws the battle as the top of the two panes: one coloured half per side, the
+       score at its outer end, and the countdown in a pill over the seam between them */
+    return SizedBox(
       key: const ValueKey('live_battle_bar'),
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: const Color(0xE60B0E14),
-        border: Border.all(color: kLiveGold.withValues(alpha: 0.45)),
-      ),
-      child: Row(children: [
-        Expanded(child: _side(aName, aScore, aWins, winner == 'a', Alignment.centerLeft)),
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
+      height: 40,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned.fill(
+          child: Row(children: [
+            Expanded(
+              child: _half(aName, aScore, aWins, winner == 'a', const Color(0xFFFF2D6E), false),
+            ),
+            Expanded(
+              child: _half(bName, bScore, bWins, winner == 'b', const Color(0xFF22B8CF), true),
+            ),
+          ]),
+        ),
+        Align(
+          alignment: Alignment.center,
+          child: Container(
+            key: const ValueKey('live_battle_clock'),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(color: kLivePink, borderRadius: BorderRadius.circular(999)),
-            child: Text(tr('Battle'), style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+            decoration: BoxDecoration(
+              color: const Color(0xF20B0E14),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: Colors.white24),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.timer_outlined, size: 12, color: Colors.white70),
+              const SizedBox(width: 4),
+              Text(_clock,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+            ]),
           ),
-          const SizedBox(height: 3),
-          Text(_clock,
-              key: const ValueKey('live_battle_clock'),
-              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
-          if (host && onEnd != null)
-            GestureDetector(
+        ),
+        if (host && onEnd != null)
+          PositionedDirectional(
+            end: 6,
+            bottom: -16,
+            child: GestureDetector(
               key: const ValueKey('live_battle_end'),
               onTap: onEnd,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(tr('End battle'), style: const TextStyle(color: kLiveName, fontSize: 10.5)),
-              ),
+              child: Text(tr('End battle'),
+                  style: const TextStyle(color: kLiveName, fontSize: 10.5)),
             ),
-        ]),
-        Expanded(child: _side(bName, bScore, bWins, winner == 'b', Alignment.centerRight)),
+          ),
       ]),
     );
   }
 
-  Widget _side(String name, int score, int wins, bool leading, Alignment align) => Column(
-        crossAxisAlignment: align == Alignment.centerLeft ? CrossAxisAlignment.start : CrossAxisAlignment.end,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  color: leading ? kLiveGold : Colors.white,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text('$score',
-              style: TextStyle(
-                  color: leading ? kLiveGold : Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800)),
-          if (wins > 0)
-            Text(tr('live_battle_wins', namedArgs: {'n': '$wins'}),
-                style: const TextStyle(color: kLiveName, fontSize: 10)),
-        ],
-      );
+  /// One half of the bar: the score at the outer edge, the name and the wins beside it, over the
+  /// side's own colour so the two sides read apart at a glance.
+  Widget _half(String name, int score, int wins, bool leading, Color colour, bool endAligned) {
+    final side = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('$score',
+            style: const TextStyle(
+                color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+              if (wins > 0)
+                Text('WIN × $wins',
+                    style: const TextStyle(color: Colors.white70, fontSize: 9)),
+            ],
+          ),
+        ),
+      ],
+    );
+    return Container(
+      margin: EdgeInsetsDirectional.only(end: endAligned ? 0 : 2, start: endAligned ? 2 : 0),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: colour.withValues(alpha: leading ? 0.95 : 0.72),
+        borderRadius: BorderRadius.horizontal(
+          left: Radius.circular(endAligned ? 0 : 8),
+          right: Radius.circular(endAligned ? 8 : 0),
+        ),
+      ),
+      alignment: endAligned ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+      child: side,
+    );
+  }
 }
 
 /// The three seconds between «ابدأ البث» and the picture, in the site's words.

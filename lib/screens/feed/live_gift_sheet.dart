@@ -34,6 +34,7 @@ class LiveGiftSheet extends StatefulWidget {
     this.attemptStore,
     this.accountMarker,
     this.initialGiftId = '',
+    this.siteRecentIds = const [],
     this.recentRead,
     this.recentWrite,
   });
@@ -70,6 +71,11 @@ class LiveGiftSheet extends StatefulWidget {
   /// The gifts this person actually sends, and where that list is kept. The site hands out no
   /// usage list, so the frequent row is built from real sends on this device; with no history it
   /// draws nothing rather than a row of guesses. Both are seams so a test can seed a history.
+  /// The site's own most-sent list for this account, when it sends one. The reference's row
+  /// follows the account, not the phone, so this wins whenever it is non-empty; the device
+  /// history is only the fallback while the site sends nothing.
+  final List<String> siteRecentIds;
+
   final Future<List<String>> Function()? recentRead;
   final Future<void> Function(List<String>)? recentWrite;
 
@@ -85,6 +91,9 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
     super.initState();
     _readRecent().then((ids) {
       if (mounted && ids.isNotEmpty) setState(() => _recent = ids);
+    });
+    _readHidden().then((ids) {
+      if (mounted && ids.isNotEmpty) setState(() => _hidden = ids);
     });
     _balance = widget.balanceText;
     _balanceRaw = widget.balanceRaw;
@@ -118,6 +127,24 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
     }
   }
 
+  static const _hiddenKey = 'live_gift_hidden';
+
+  Future<List<String>> _readHidden() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getStringList(_hiddenKey) ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> _writeHidden(List<String> ids) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_hiddenKey, ids);
+    } catch (_) {}
+  }
+
   Future<void> _writeRecent(List<String> ids) async {
     try {
       final write = widget.recentWrite;
@@ -128,9 +155,28 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   }
 
   /// The recent ids that this room's catalogue actually carries, newest first.
-  List<LiveGift> get _recentGifts {
+  /// The gifts the row would carry, hidden ones included, while Edit is open.
+  List<LiveGift> get _editableRecent {
+    final ids = widget.siteRecentIds.isNotEmpty ? widget.siteRecentIds : _recent;
     final out = <LiveGift>[];
-    for (final id in _recent) {
+    for (final id in ids) {
+      for (final g in widget.gifts) {
+        if (g.id == id && !out.any((x) => x.id == id)) out.add(g);
+      }
+    }
+    return out;
+  }
+
+  /// Gifts hidden on this device. Hiding is a local preference: the ordering always comes from
+  /// whichever list is used, the site's when it sends one.
+  List<String> _hidden = const [];
+
+  List<LiveGift> get _recentGifts {
+    final ids = (widget.siteRecentIds.isNotEmpty ? widget.siteRecentIds : _recent)
+        .where((id) => !_hidden.contains(id))
+        .toList();
+    final out = <LiveGift>[];
+    for (final id in ids) {
       for (final g in widget.gifts) {
         if (g.id == id && !out.any((x) => x.id == id)) out.add(g);
       }
@@ -371,7 +417,7 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   }
 
   static Future<({double raw, String text})> _siteWallet() async {
-    final (_, wallet, _) = await LiveApi.gifts();
+    final (_, wallet, _, _) = await LiveApi.gifts();
     final raw = wallet['balance'] ?? wallet['wallet_balance'];
     final text = (wallet['balance_formatted'] ??
             wallet['wallet_balance_formatted'] ??
@@ -438,20 +484,24 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
                   child: ListView.separated(
                     key: const ValueKey('live_gift_recent'),
                     scrollDirection: Axis.horizontal,
-                    itemCount: _recentGifts.length,
+                    itemCount: _editingRecent ? _editableRecent.length : _recentGifts.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 6),
                     itemBuilder: (context, i) {
-                      final g = _recentGifts[i];
+                      final g = (_editingRecent ? _editableRecent : _recentGifts)[i];
                       return GestureDetector(
                         key: ValueKey('live_gift_recent_${g.id}'),
                         onTap: _editingRecent
                             ? () async {
-                                final next = _recent.where((id) => id != g.id).toList();
-                                setState(() => _recent = next);
-                                await _writeRecent(next);
+                                final next = _hidden.contains(g.id)
+                                    ? _hidden.where((id) => id != g.id).toList()
+                                    : [..._hidden, g.id];
+                                setState(() => _hidden = next);
+                                await _writeHidden(next);
                               }
                             : () => setState(() => _picked = g),
-                        child: Container(
+                        child: Opacity(
+                          opacity: _hidden.contains(g.id) ? 0.45 : 1,
+                          child: Container(
                           padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 0),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
@@ -469,10 +519,14 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
                                 style: const TextStyle(color: Colors.white, fontSize: 11)),
                             if (_editingRecent) ...[
                               const SizedBox(width: 4),
-                              const Icon(Icons.close, size: 12, color: Color(0xFFFF2D6E)),
+                              Icon(_hidden.contains(g.id) ? Icons.add : Icons.close,
+                                  size: 12,
+                                  color: _hidden.contains(g.id)
+                                      ? const Color(0xFF5E72E4)
+                                      : const Color(0xFFFF2D6E)),
                             ],
                           ]),
-                        ),
+                        )),
                       );
                     },
                   ),
