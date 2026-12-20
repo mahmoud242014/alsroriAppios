@@ -158,6 +158,10 @@ void main() {
     }
 
     await t.tap(find.byKey(const ValueKey('live_gift_2')));
+
+    await t.pump();
+
+    await t.tap(find.byKey(const ValueKey('live_gift_send')));
     await settle();
     expect(requests, hasLength(1));
     expect(requests.single.containsKey('wallet_pin'), isFalse,
@@ -193,6 +197,10 @@ void main() {
     expect(sent, ['2']);
 
     await t.tap(find.byKey(const ValueKey('live_gift_2')));
+
+    await t.pump();
+
+    await t.tap(find.byKey(const ValueKey('live_gift_send')));
     await settle();
     expect(find.byKey(const ValueKey('gift_pin_field')), findsNothing);
     expect(requests, hasLength(3));
@@ -257,6 +265,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     await t.tap(find.byKey(const ValueKey('live_gift_2')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('live_gift_send')));
     for (var i = 0; i < 8; i++) {
       await t.pump(const Duration(milliseconds: 60));
     }
@@ -318,6 +328,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     await t.tap(find.byKey(const ValueKey('live_gift_2')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('live_gift_send')));
     for (var i = 0; i < 8; i++) {
       await t.pump(const Duration(milliseconds: 60));
     }

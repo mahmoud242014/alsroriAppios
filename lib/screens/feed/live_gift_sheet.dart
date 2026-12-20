@@ -330,74 +330,133 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final picked = _picked;
+    String price(LiveGift g) => g.priceFormatted.isNotEmpty
+        ? moneyIsolated(g.priceFormatted)
+        : moneyAmount('${g.price}');
     return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(tr('Gifts'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(
+                '${tr('Balance')}: ${_balance.isEmpty ? '-' : _balance}',
+                key: const ValueKey('live_gift_balance'),
+              ),
+            ],
+          ),
+        ),
+        if (_notice.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(tr('Gifts'),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 16)),
-                Text(
-                  '${tr('Balance')}: ${_balance.isEmpty ? '-' : _balance}',
-                  key: const ValueKey('live_gift_balance'),
-                ),
-              ],
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: Text(
+              _notice,
+              key: const ValueKey('live_gift_notice'),
+              style: TextStyle(
+                  color: _noticeIsError ? theme.colorScheme.error : theme.colorScheme.primary),
             ),
           ),
-          if (_notice.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        if (_sentNote.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: Text(_sentNote,
+                key: const ValueKey('live_gift_sent'),
+                style: TextStyle(color: theme.colorScheme.primary)),
+          ),
+        /* the reference's grid: four to a row, the gift over its name and its coin price. A tap
+           picks the gift; the row under the grid turns into Send, so a tap never charges twice
+           by accident. */
+        Flexible(
+          child: GridView.builder(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.78,
+            ),
+            itemCount: widget.gifts.length,
+            itemBuilder: (context, i) {
+              final g = widget.gifts[i];
+              final on = picked?.id == g.id;
+              return GestureDetector(
+                key: ValueKey('live_gift_${g.id}'),
+                onTap: (_locked || _busy)
+                    ? null
+                    : () => setState(() {
+                          _picked = g;
+                          _notice = '';
+                          _noticeIsError = false;
+                        }),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: on ? const Color(0xFF3A1220) : const Color(0xFF1B2029),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: on ? const Color(0xFFFF2D6E) : const Color(0xFF2A3340),
+                        width: on ? 1.5 : 1),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (g.image.isEmpty)
+                      const Icon(Icons.card_giftcard, color: Color(0xFFF5B942), size: 26)
+                    else
+                      Image.network(g.image,
+                          width: 30,
+                          height: 30,
+                          errorBuilder: (_, __, ___) =>
+                              const Icon(Icons.card_giftcard, color: Color(0xFFF5B942), size: 26)),
+                    const SizedBox(height: 5),
+                    Text(g.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 11)),
+                    const SizedBox(height: 2),
+                    Text(price(g),
+                        style: const TextStyle(color: Color(0xFFF5B942), fontSize: 10)),
+                  ]),
+                ),
+              );
+            },
+          ),
+        ),
+        /* the selected cell turns this row into Send, with what is about to be spent on it */
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+          child: Row(children: [
+            Expanded(
               child: Text(
-                _notice,
-                key: const ValueKey('live_gift_notice'),
+                picked == null ? tr('Pick a gift') : '${picked.name} · ${price(picked)}',
+                key: const ValueKey('live_gift_picked'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    color: _noticeIsError
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.primary),
+                    color: picked == null ? const Color(0xFF8A8D91) : Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600),
               ),
             ),
-          if (_sentNote.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-              child: Text(_sentNote,
-                  key: const ValueKey('live_gift_sent'),
-                  style: TextStyle(color: theme.colorScheme.primary)),
+            const SizedBox(width: 10),
+            FilledButton(
+              key: const ValueKey('live_gift_send'),
+              onPressed: (picked == null || _busy || _locked) ? null : () => _send(picked),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFF2D6E),
+                disabledBackgroundColor: const Color(0xFF2A3340),
+                minimumSize: const Size(96, 42),
+              ),
+              child: _busy
+                  ? const SizedBox(
+                      width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(tr('Send')),
             ),
-          for (final g in widget.gifts)
-            ListTile(
-              key: ValueKey('live_gift_${g.id}'),
-              enabled: !_locked && !_busy,
-              selected: _picked?.id == g.id,
-              leading: g.image.isEmpty
-                  ? const Icon(Icons.card_giftcard)
-                  : Image.network(g.image,
-                      width: 32,
-                      height: 32,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.card_giftcard)),
-              title: Text(g.name),
-              /* the site's own formatting, so the price he reads is the price he pays */
-              trailing: Text(g.priceFormatted.isNotEmpty
-                  ? moneyIsolated(g.priceFormatted)
-                  : moneyAmount('${g.price}')),
-              onTap: () => _send(g),
-            ),
-          if (_busy)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: Center(
-                  child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))),
-            ),
-        ],
-      ),
+          ]),
+        ),
+      ]),
     );
   }
 }

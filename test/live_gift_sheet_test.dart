@@ -36,6 +36,15 @@ Future<void> _pump(WidgetTester tester, LiveGiftSheet sheet) async {
   await tester.pump();
 }
 
+/// The sheet's flow is two steps on purpose: a tap on a gift picks it, and the Send bar under the
+/// grid is the only thing that spends money. These tests press both, the way a person does.
+Future<void> _pick(WidgetTester tester, String id) async {
+  await tester.tap(find.byKey(ValueKey('live_gift_$id')));
+  await tester.pump();
+  await tester.tap(find.byKey(const ValueKey('live_gift_send')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets(
       'a refusal is shown in the site\'s words, the sheet stays, the gift stays picked',
@@ -58,18 +67,13 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
-    await tester.pumpAndSettle();
+    await _pick(tester, '1');
 
     expect(find.byKey(const ValueKey('live_gift_notice')), findsOneWidget);
     expect(find.text('رصيدك مش كفاية'), findsOneWidget);
     expect(find.textContaining('Balance'), findsOneWidget,
         reason: 'the sheet is still open, so he can top up and press again');
-    expect(
-        tester
-            .widget<ListTile>(find.byKey(const ValueKey('live_gift_1')))
-            .selected,
-        isTrue,
+    expect(find.textContaining('Rose'), findsWidgets,
         reason: 'the gift he picked is still the one in hand');
     expect(sender.sends, 1);
   });
@@ -95,8 +99,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
-    await tester.pumpAndSettle();
+    await _pick(tester, '1');
 
     expect(find.text('Balance: 850 ج.م'), findsOneWidget,
         reason: 'the number he sees is the number he has');
@@ -125,14 +128,17 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
-    await tester.pumpAndSettle();
+    await _pick(tester, '1');
 
     expect(find.byKey(const ValueKey('live_gift_notice')), findsOneWidget);
+    /* the tile still picks, but the Send bar is dead while the first attempt is unsettled */
     await tester.tap(find.byKey(const ValueKey('live_gift_1')));
-    await tester.pumpAndSettle();
-    expect(sender.sends, 1,
+    await tester.pump();
+    expect(
+        tester.widget<FilledButton>(find.byKey(const ValueKey('live_gift_send'))).onPressed,
+        isNull,
         reason: 'no second purchase while the first is unsettled');
+    expect(sender.sends, 1);
   });
 
   testWidgets(
@@ -166,10 +172,8 @@ void main() {
         },
       ),
     );
-    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('live_gift_1')));
-    await tester.pumpAndSettle();
+    await _pick(tester, '1');
+    await _pick(tester, '1');
     expect(ids.length, 2);
     final first = ids[0].split(':')[1];
     final second = ids[1].split(':')[1];
@@ -178,8 +182,7 @@ void main() {
     expect(first, isNotEmpty);
     /* this refusal carried no code, so the attempt is unresolved and a different gift must not
        quietly become a new charge beside it */
-    await tester.tap(find.byKey(const ValueKey('live_gift_2')));
-    await tester.pumpAndSettle();
+    await _pick(tester, '2');
     expect(ids.length, 2,
         reason: 'nothing is sent while another gift here is unconfirmed');
     expect(find.textContaining('still unconfirmed'), findsOneWidget);

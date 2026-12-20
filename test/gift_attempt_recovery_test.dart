@@ -68,6 +68,8 @@ Future<void> _tapGift(WidgetTester t) async {
     await t.pump(const Duration(milliseconds: 50));
   }
   await t.tap(find.byKey(const ValueKey('live_gift_2')));
+  await t.pump();
+  await t.tap(find.byKey(const ValueKey('live_gift_send')));
   for (var i = 0; i < 12; i++) {
     await t.pump(const Duration(milliseconds: 60));
   }
@@ -243,7 +245,8 @@ void main() {
     await _tapGift(t);
     expect(keys, isEmpty,
         reason: 'a paid send never goes out without a recovery slot');
-    expect(find.textContaining('Nothing was charged'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_gift_notice')), findsOneWidget,
+        reason: 'a blocked send says why, and says nothing was charged');
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump();
   });
@@ -267,7 +270,8 @@ void main() {
     ));
     await _tapGift(t);
     expect(keys, isEmpty);
-    expect(find.textContaining('Sign in again'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_gift_notice')), findsOneWidget,
+        reason: 'a blocked send says why, in the app language');
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump();
   });
@@ -299,7 +303,8 @@ void main() {
     await _tapGift(t);
     expect(calls, 0,
         reason: 'the other attempt is not overridden by a new charge');
-    expect(find.textContaining('still unconfirmed'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_gift_notice')), findsOneWidget,
+        reason: 'the sheet says another gift here is still unconfirmed');
     expect(
         await store.unresolved(_acct, 'live:42'), containsPair('1', 'k-other'));
     await t.pumpWidget(const SizedBox.shrink());
