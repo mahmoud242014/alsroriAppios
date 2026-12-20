@@ -32,6 +32,32 @@ const _px = <int>[
   0x42, 0x60, 0x82,
 ];
 
+/// Which state the list under test is put in: an answer with nothing, no answer at all, or the
+/// site's own answer captured live.
+String _state = 'empty';
+
+/// The site's real answers, captured from alsrori.com on 20 Dec 2026, keyed by endpoint.
+final Map<String, Map<String, dynamic>> _live = {};
+
+/// The site's answer for a URL, or null when the capture has nothing for it.
+Map<String, dynamic>? _liveFor(String url) {
+  for (final e in _live.entries) {
+    if (url.contains(e.key)) return e.value;
+  }
+  return null;
+}
+
+/// The answer a seam gives: nothing to show, never, or the site's own page.
+Future<Map<String, dynamic>> _answer(String endpoint) {
+  if (_state == 'loading') return Completer<Map<String, dynamic>>().future;
+  /* the site's own answer only when the frame is asking for a populated list */
+  final live = _state == 'populated' ? _live[endpoint] : null;
+  return Future.value({
+    'statusCode': 200,
+    'body': live ?? {'status': 'success', 'data': [], 'has_more': false, 'message': ''}
+  });
+}
+
 class _Fake extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) => _FakeClient();
@@ -69,12 +95,14 @@ class _FakeRequest implements HttpClientRequest {
   Future<HttpClientResponse> get done async => _FakeResponse(const [], true);
   @override
   Future<HttpClientResponse> close() async {
-    /* every list answer is empty: what a list page does with nothing to show is the question */
-    final isJson = !url.path.contains('.png') &&
-        !url.path.contains('.jpg') &&
-        !url.path.contains('.webp');
+    /* the site's api lives under /apis/php: everything else on the wire is a picture */
+    final isJson = url.path.contains('apis/php');
+    /* a loading frame is a request the site has not answered yet */
+    if (isJson && _state == 'loading') return Completer<HttpClientResponse>().future;
+    final live = (isJson && _state == 'populated') ? _liveFor(url.path) : null;
     final body = isJson
-        ? utf8.encode('{"status":"success","data":[],"has_more":false,"message":""}')
+        ? utf8.encode(jsonEncode(
+            live ?? {'status': 'success', 'data': [], 'has_more': false, 'message': ''}))
         : _px;
     return _FakeResponse(body, isJson);
   }
@@ -156,7 +184,9 @@ class _OneScreen extends RootStackRouter {
       ];
 }
 
-Future<void> _frame(WidgetTester t, Widget Function() make, String out, String ready) async {
+Future<void> _frame(WidgetTester t, Widget Function() make, String out, String ready,
+    {String state = 'empty', Future<void> Function(WidgetTester)? prep}) async {
+  _state = state;
   t.view.physicalSize = const Size(393 * 3, 853 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -192,6 +222,15 @@ Future<void> _frame(WidgetTester t, Widget Function() make, String out, String r
       }),
     ),
   ));
+  /* the translations load off disk asynchronously: give the screen real time to build before a prep
+     step looks for its field */
+  if (prep != null) {
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 60));
+    }
+    await prep(t);
+  }
   /* the title is there before the answer is: wait for the answer itself, which is the moment the
      loading dot gives way to the list or to its empty sentence */
   /* with no sentence to wait for, give the screen a fixed stretch of real time to draw */
@@ -208,8 +247,13 @@ Future<void> _frame(WidgetTester t, Widget Function() make, String out, String r
     if (!spinning && (ready.isEmpty || find.textContaining(ready).evaluate().isNotEmpty)) break;
   }
   expect(t.takeException(), isNull, reason: 'an empty list must not throw');
-  expect(find.byType(CircularProgressIndicator), findsNothing,
-      reason: 'an answer arrived, so nothing may still be spinning');
+  if (state == 'loading') {
+    expect(find.byType(CircularProgressIndicator), findsWidgets,
+        reason: 'a request with no answer yet must show that it is working');
+  } else {
+    expect(find.byType(CircularProgressIndicator), findsNothing,
+        reason: 'an answer arrived, so nothing may still be spinning');
+  }
   if (ready.isNotEmpty) {
     expect(find.textContaining(ready), findsWidgets,
         reason: 'a settled empty list says so in words');
@@ -220,12 +264,22 @@ Future<void> _frame(WidgetTester t, Widget Function() make, String out, String r
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     await File(out).writeAsBytes(bytes!.buffer.asUint8List());
   });
-  /* the screens poll: take the tree down and let the cancelled timers settle before the test ends */
+  /* let any one-shot timer a row armed fire while the tree is still up, then take the tree down and
+     let the cancelled timers settle */
+  await t.pump(const Duration(seconds: 30));
   await t.pumpWidget(const SizedBox());
   await t.pump(const Duration(seconds: 2));
+  if (state == 'loading') await t.pump(const Duration(seconds: 90));
 }
 
 void main() {
+  /* one test's leftover timer must not land on the next one */
+  tearDown(() {
+    _state = 'empty';
+    imageCache.clear();
+    imageCache.clearLiveImages();
+  });
+
   setUpAll(() async {
     await loadAppFonts();
     await loadIconFont();
@@ -237,43 +291,62 @@ void main() {
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => Directory.systemTemp.createTempSync().path,
     );
-    /* the four screens that reach the site through their own seams: every one answers with nothing,
-       so the question is what each of them draws when there is nothing to show */
-    Map<String, dynamic> empty() => {
-          'statusCode': 200,
-          'body': {'status': 'success', 'data': [], 'has_more': false, 'message': ''}
-        };
-    siteSearchRequest = (q, tab, offset) async => empty();
-    trendingHashtagsRequest = () async => empty();
-    eventsRequest = (q) async => empty();
-    memoriesRequest = (q) async => empty();
-    debugForumsApi = (endpoint, query) async => empty();
+    /* the site's own answers, captured live, so a populated frame carries real rows */
+    final dir = Directory('test/fixtures/list_pages');
+    if (dir.existsSync()) {
+      for (final f in dir.listSync().whereType<File>()) {
+        final m = jsonDecode(f.readAsStringSync()) as Map;
+        _live[m['endpoint'] as String] = Map<String, dynamic>.from(m['body'] as Map);
+      }
+    }
+    /* the four screens that reach the site through their own seams: the seam answers whatever state
+       the frame is asking for */
+    siteSearchRequest = (q, tab, offset) => _answer('feed/search');
+    trendingHashtagsRequest = () => _answer('feed/hashtags/trending');
+    eventsRequest = (q) => _answer('events/list');
+    memoriesRequest = (q) => _answer('profile/memories');
+    debugForumsApi = (endpoint, query) => _answer(endpoint);
   });
 
-  testWidgets('notifications, nothing to show', (t) async {
-    await _frame(t, () => const NotificationsScreen(), '/downloads/notifications_empty.png', 'لا توجد إشعارات');
-  });
+  /* Every list is proved in three states: a request with no answer yet, an answer with nothing to
+     show, and the site's own answer. The loading frame must show that it is working; the empty frame
+     must say so in Arabic and leave nothing spinning. */
+  for (final state in ['loading', 'empty', 'populated']) {
+    testWidgets('notifications, $state', (t) async {
+      await _frame(t, () => const NotificationsScreen(), '/downloads/notifications_$state.png',
+          state == 'populated' ? 'تفاعل مع مشاركتك' : (state == 'empty' ? 'لا توجد إشعارات' : ''),
+          state: state);
+    });
 
-  testWidgets('contacts, nothing to show', (t) async {
-    await _frame(t, () => const ContactsScreen(), '/downloads/contacts_empty.png', 'لم يتم العثور على مستخدمين');
-  });
+    testWidgets('contacts, $state', (t) async {
+      await _frame(t, () => const ContactsScreen(), '/downloads/contacts_$state.png',
+          state == 'populated' ? 'Alyas Alsrori' : (state == 'empty' ? 'لم يتم العثور على مستخدمين' : ''),
+          state: state);
+    });
 
-  testWidgets('search, nothing to show', (t) async {
-    await _frame(t, () => const SiteSearchScreen(), '/downloads/search_empty.png', '');
-  });
+    testWidgets('search, $state', (t) async {
+      await _frame(t, () => const SiteSearchScreen(), '/downloads/search_$state.png',
+          state == 'populated' ? 'Alyas Alsrori' : '', state: state,
+          prep: (t) async {
+            /* results only exist after a query, so every state types one: loading is the wait after
+               the query, empty is a query the site answered with nobody, populated is real people */
+            await t.enterText(find.byType(EditableText).first, 'a');
+            await t.pump(const Duration(milliseconds: 600));
+          });
+    });
 
-  testWidgets('forums boards, nothing to show', (t) async {
-    /* the boards tab lives inside the feed's scaffold in the app: a bare tab has no Material ancestor
-       and draws its sentence in the test's font instead of the app's */
-    await _frame(t, () => const Scaffold(body: ForumsTab()), '/downloads/forums_empty.png', '');
-  });
+    testWidgets('forums boards, $state', (t) async {
+      await _frame(t, () => const Scaffold(body: ForumsTab()), '/downloads/forums_$state.png', '',
+          state: state);
+    });
 
-  testWidgets('events, nothing to show', (t) async {
-    await _frame(t, () => const EventsScreen(), '/downloads/events_empty.png', '');
-  });
+    testWidgets('events, $state', (t) async {
+      await _frame(t, () => const EventsScreen(), '/downloads/events_$state.png', '', state: state);
+    });
 
-  testWidgets('memories, nothing to show', (t) async {
-    await _frame(t, () => const ProfileMemoriesScreen(userId: '194'), '/downloads/memories_empty.png', '');
-  });
-
+    testWidgets('memories, $state', (t) async {
+      await _frame(t, () => const ProfileMemoriesScreen(userId: '194'), '/downloads/memories_$state.png',
+          '', state: state);
+    });
+  }
 }
