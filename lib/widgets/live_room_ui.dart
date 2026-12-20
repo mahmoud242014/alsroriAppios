@@ -86,7 +86,8 @@ class LiveStageGrid extends StatelessWidget {
          never stacked rows, never one picture stretched over both people. */
       return Row(children: [
         for (final t in tiles)
-          Expanded(child: Padding(padding: const EdgeInsets.all(5), child: _cell(context, t))),
+          /* the reference band has no rounded corners and a 2px gap: 1px each side of the split */
+          Expanded(child: Padding(padding: const EdgeInsets.all(1), child: _cell(context, t, radius: 0))),
       ]);
     }
     if (tiles.length == 4) {
@@ -120,11 +121,11 @@ class LiveStageGrid extends StatelessWidget {
     ]);
   }
 
-  Widget _cell(BuildContext context, LiveTile tile) {
+  Widget _cell(BuildContext context, LiveTile tile, {double radius = 12}) {
     final media = tile.media ?? mediaBuilder?.call(tile);
     return ClipRRect(
       key: ValueKey('live_tile_${tile.isHost ? 'host' : tile.id}'),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(radius),
       child: Stack(fit: StackFit.expand, children: [
         ColoredBox(color: const Color(0xFF12151C)),
         if (media != null)
@@ -244,7 +245,7 @@ class LiveStageTopBar extends StatelessWidget {
   const LiveStageTopBar({
     super.key,
     required this.hostName,
-    required this.elapsed,
+    this.elapsed = '',
     required this.viewers,
     this.hostPicture = '',
     this.onClose,

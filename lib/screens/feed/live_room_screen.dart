@@ -707,90 +707,77 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             picture: '${m['picture'] ?? m['user_picture'] ?? ''}',
           ),
     ];
+    /* The reference room reads down as three black bands: the controls, then the picture, then the
+       talk. Nothing floats over the picture except the score row at the band's top, the countdown
+       pill centred in it, and the gifting banner at its lower edge. */
     return Scaffold(
       backgroundColor: kLiveInk,
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(builder: (context, constraints) {
-          /* the picture is the screen: the comments float over its lower third and the input bar
-             sits on top of them, the way the reference room does it. There is no panel under the
-             video and nothing beside it. */
-          final comments = math.max(150.0, constraints.maxHeight * 0.30);
-          return Stack(children: [
-            Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: 58)),
-            Positioned.fill(child: LiveHearts(controller: _hearts)),
-            Positioned.fill(
-              child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts),
+          final band = constraints.maxHeight * 0.44;
+          final body = Column(children: [
+            /* the controls sit on black, above the band */
+            LiveStageTopBar(
+              hostName: room.hostName,
+              hostPicture: room.hostPicture,
+              verified: room.hostVerified,
+              /* the countdown lives in the band's own pill: a second timer up here is a duplicate */
+              elapsed: '',
+              viewers: s.viewers,
+              onClose: () => Navigator.of(context).maybePop(),
             ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Column(children: [
-                LiveStageTopBar(
-                  hostName: room.hostName,
-                  hostPicture: room.hostPicture,
-                  verified: room.hostVerified,
-                  elapsed: _elapsed,
-                  viewers: s.viewers,
-                  onClose: () => Navigator.of(context).maybePop(),
+            _pillRow(s),
+            /* the band: full width, no radius, black behind it */
+            SizedBox(
+              height: band,
+              width: double.infinity,
+              child: Stack(children: [
+                Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: 58)),
+                Positioned.fill(child: LiveHearts(controller: _hearts)),
+                Positioned.fill(
+                  child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts),
                 ),
-                _pillRow(s),
+                if (_battle != null)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: LiveBattleBar(
+                      aName: '${(_battle!['a'] as Map?)?['name'] ?? ''}',
+                      bName: '${(_battle!['b'] as Map?)?['name'] ?? ''}',
+                      aScore: int.tryParse('${(_battle!['a'] as Map?)?['score'] ?? 0}') ?? 0,
+                      bScore: int.tryParse('${(_battle!['b'] as Map?)?['score'] ?? 0}') ?? 0,
+                      aWins: int.tryParse('${(_battle!['a'] as Map?)?['wins'] ?? 0}') ?? 0,
+                      bWins: int.tryParse('${(_battle!['b'] as Map?)?['wins'] ?? 0}') ?? 0,
+                      secondsLeft: _battleSeconds,
+                      winner: '${_battle!['winner'] ?? ''}',
+                      host: _isHost,
+                      onEnd: _isHost ? _endBattle : null,
+                    ),
+                  ),
               ]),
             ),
-            if (_battle != null)
-              Positioned(
-                top: 92,
-                left: 8,
-                right: 8,
-                child: LiveBattleBar(
-                  aName: '${(_battle!['a'] as Map?)?['name'] ?? ''}',
-                  bName: '${(_battle!['b'] as Map?)?['name'] ?? ''}',
-                  aScore: int.tryParse('${(_battle!['a'] as Map?)?['score'] ?? 0}') ?? 0,
-                  bScore: int.tryParse('${(_battle!['b'] as Map?)?['score'] ?? 0}') ?? 0,
-                  aWins: int.tryParse('${(_battle!['a'] as Map?)?['wins'] ?? 0}') ?? 0,
-                  bWins: int.tryParse('${(_battle!['b'] as Map?)?['wins'] ?? 0}') ?? 0,
-                  secondsLeft: _battleSeconds,
-                  winner: '${_battle!['winner'] ?? ''}',
-                  host: _isHost,
-                  onEnd: _isHost ? _endBattle : null,
-                ),
-              ),
-            /* the comments, floating: no box, no border, fading into the picture */
-            Positioned(
-              left: 10,
-              right: 78,
-              bottom: 86,
-              height: comments,
-              child: IgnorePointer(
-                child: ShaderMask(
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Colors.black, Colors.black],
-                    stops: [0, 0.25, 1],
-                  ).createShader(r),
-                  blendMode: BlendMode.dstIn,
-                  child: _chatList(),
-                ),
+            /* the talk sits on black, under the band */
+            Expanded(
+              child: Stack(children: [
+                Positioned.fill(child: _chatList()),
+                if (!_ended)
+                  Positioned(left: 8, right: 8, bottom: 8, child: _inputBar(s)),
+              ]),
+            ),
+          ]);
+          if (!_ended) return body;
+          return Stack(children: [
+            body,
+            Positioned.fill(
+              child: LiveEndCard(
+                title: room.title.isEmpty ? tr('The live ended') : room.title,
+                peak: s.viewers,
+                total: s.viewers,
+                onBack: () => Navigator.of(context).maybePop(),
               ),
             ),
-            if (!_ended)
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 8,
-                child: _inputBar(s),
-              ),
-            if (_ended)
-              Positioned.fill(
-                child: LiveEndCard(
-                  title: room.title.isEmpty ? tr('The live ended') : room.title,
-                  peak: s.viewers,
-                  total: s.viewers,
-                  onBack: () => Navigator.of(context).maybePop(),
-                ),
-              ),
           ]);
         }),
       ),
