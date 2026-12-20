@@ -31,6 +31,8 @@ Future<void> _frame(WidgetTester t, String path) async {
   await t.pump(const Duration(seconds: 1));
 }
 
+Widget _testVideo(LiveRoom room, bool ended) => const ColoredBox(color: Color(0xFF222B39));
+
 void main() {
   setUpAll(() async {
     await loadAppFonts();
@@ -43,37 +45,45 @@ void main() {
     addTearDown(t.view.reset);
 
     var showGift = false;
+    var followed = false;
+    livePost = (path, body) async {
+      expect(path, 'live/follow');
+      expect(body, {'post_id': '367'});
+      followed = true;
+      return wrap({'following': true, 'followers': 6});
+    };
     liveGet = (p, q) async => wrap({
           'room': {
             'post_id': '367',
             'title': 'بث مباشر',
             'host_id': '194',
-            'host_name': 'محمود علي',
+            'host_name': 'سامر مثال',
             'started_at': DateTime.now().subtract(const Duration(minutes: 3)).toIso8601String(),
             'ended': 0,
           },
-          'me_id': '194',
+          'me_id': '501',
+          'follow': {'following': followed, 'followers': 5},
           'viewers': 412,
           'likes': 61,
           'ended': false,
           'members': [
-            {'user_id': '194', 'name': 'محمود علي', 'mode': 'host'},
-            {'user_id': '502', 'name': 'سارة أحمد', 'mode': 'guest'},
+            {'user_id': '194', 'name': 'سامر مثال', 'mode': 'host'},
+            {'user_id': '502', 'name': 'ليلى نموذج', 'mode': 'guest'},
           ],
           'levels': {'194': 'LV7', '502': 'LV3'},
           'comments': [
-            {'id': '11', 'text': 'التحدي حلو', 'user_id': '502', 'name': 'سارة أحمد'},
+            {'id': '11', 'text': 'التحدي حلو', 'user_id': '502', 'name': 'ليلى نموذج'},
           ],
           'battle': {
             'id': '9',
             'state': 'live',
             'seconds_left': 187,
             'winner': '',
-            'a': {'user_id': '194', 'name': 'محمود علي', 'level': 'LV7', 'score': 120, 'wins': 2},
-            'b': {'user_id': '502', 'name': 'سارة أحمد', 'level': 'LV3', 'score': 95, 'wins': 1},
+            'a': {'user_id': '194', 'name': 'سامر مثال', 'level': 'LV7', 'score': 120, 'wins': 2},
+            'b': {'user_id': '502', 'name': 'ليلى نموذج', 'level': 'LV3', 'score': 95, 'wins': 1},
           },
           if (showGift) 'gifts': [
-            {'id': '35', 'gift_id': '1', 'name': 'وردة', 'from': 'سارة أحمد', 'amount': 5},
+            {'id': '35', 'gift_id': '1', 'name': 'وردة', 'from': 'ليلى نموذج', 'amount': 5},
           ],
           'gifts_catalog': [
             {'gift_id': '1', 'name': 'وردة', 'price': 5},
@@ -96,7 +106,7 @@ void main() {
             textDirection: ui.TextDirection.rtl,
             child: RepaintBoundary(
               key: ValueKey('frame'),
-              child: LiveRoomScreen(postId: '367', streamAspect: 9 / 16),
+              child: LiveRoomScreen(postId: '367', streamAspect: 9 / 16, videoBuilder: _testVideo),
             ),
           ),
         );
@@ -127,6 +137,12 @@ void main() {
     expect(guest.right, band.right);
     expect(guest.left - host.right, 2);
     expect(host.width, guest.width);
+    final hostName = t.getRect(find.byKey(const ValueKey('live_tile_name_194')));
+    final guestName = t.getRect(find.byKey(const ValueKey('live_tile_name_502')));
+    expect(hostName.center.dx, inInclusiveRange(host.left, host.right));
+    expect(guestName.center.dx, inInclusiveRange(guest.left, guest.right));
+    expect(hostName.bottom, host.bottom - 18);
+    expect(guestName.bottom, guest.bottom - 18);
     expect(pink.width, closeTo(band.width * 120 / 215, .01));
     expect(clock.center.dx, closeTo(band.center.dx, .01));
     await _frame(t, '/downloads/live_room_battle.png');
@@ -138,7 +154,14 @@ void main() {
     expect(find.byKey(const ValueKey('live_gift_line_35')), findsNothing);
     final banner = t.getRect(gift);
     expect(banner.center.dx, closeTo(band.center.dx, 1));
-    expect(banner.bottom, closeTo(band.bottom - 12, 1));
+    expect(banner.bottom, closeTo(band.bottom - 52, 1));
     await _frame(t, '/downloads/live_room_gift_banner.png');
+    final follow = find.byKey(const ValueKey('live_follow_host'));
+    expect(follow, findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('live_tile_502')), matching: follow), findsNothing);
+    await t.tap(follow);
+    await t.pump();
+    expect(followed, isTrue);
+    expect(t.widget<TextButton>(follow).onPressed, isNull, reason: 'live does not offer unfollow');
   });
 }

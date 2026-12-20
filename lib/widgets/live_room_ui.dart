@@ -44,6 +44,7 @@ class LiveTile {
   /// What fills the cell. Null draws the person's photo, which is what a guest cell shows until
   /// the mesh carries that guest's picture.
   final Widget? media;
+  final Widget? nameAction;
 
   const LiveTile({
     required this.id,
@@ -51,6 +52,7 @@ class LiveTile {
     this.picture = '',
     this.isHost = false,
     this.media,
+    this.nameAction,
   });
 }
 
@@ -66,7 +68,6 @@ class LiveStageGrid extends StatelessWidget {
   /// When set, the person's chip sits this far below the cell's top edge instead, the way the
   /// reference room names the host and the guest under the top bar rather than under the picture.
   final double? chipTop;
-  final bool showChips;
 
   const LiveStageGrid({
     super.key,
@@ -74,7 +75,6 @@ class LiveStageGrid extends StatelessWidget {
     this.mediaBuilder,
     this.chipBottom = 6,
     this.chipTop,
-    this.showChips = true,
   });
 
   @override
@@ -146,16 +146,18 @@ class LiveStageGrid extends StatelessWidget {
               ),
             ),
           ),
-        if (showChips) Positioned(
+        Positioned(
           left: 6,
           right: 6,
           top: chipTop,
           bottom: chipTop == null ? chipBottom : null,
           child: LiveTileChip(
+            key: ValueKey('live_tile_name_${tile.id}'),
             name: tile.name,
             picture: tile.picture,
             isHost: tile.isHost,
             fromTop: chipTop != null,
+            action: tile.nameAction,
           ),
         ),
       ]),
@@ -171,6 +173,7 @@ class LiveTileChip extends StatelessWidget {
 
   /// True when the chip hangs from the top of the cell, so its shadow falls the other way.
   final bool fromTop;
+  final Widget? action;
 
   const LiveTileChip({
     super.key,
@@ -178,6 +181,7 @@ class LiveTileChip extends StatelessWidget {
     this.picture = '',
     this.isHost = false,
     this.fromTop = false,
+    this.action,
   });
 
   @override
@@ -209,7 +213,7 @@ class LiveTileChip extends StatelessWidget {
               : null,
         ),
         const SizedBox(width: 6),
-        Expanded(
+        Flexible(
           child: Text(
             name,
             maxLines: 1,
@@ -218,7 +222,7 @@ class LiveTileChip extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 5),
-        Container(
+        if (action != null) action! else Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
           decoration: BoxDecoration(
             color: isHost ? Colors.white.withValues(alpha: 0.22) : kLivePink.withValues(alpha: 0.9),

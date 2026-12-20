@@ -13,6 +13,40 @@ void main() {
     livePost = (p, b) => throw StateError('no request expected');
   });
 
+  test('the live RTC response only accepts the production socket origin', () async {
+    final body = <String, dynamic>{
+      'uid': 12, 'token': 'fixture', 'expires_in': 3600,
+      'url': 'wss://live.alsrori.com/', 'ice': [{'urls': ['stun:fixture.invalid:3478']}],
+    };
+    liveGet = (path, query) async {
+      expect(path, 'live/rtc');
+      expect(query, {'post_id': '7'});
+      return wrap(body);
+    };
+    final credentials = await LiveApi.rtc('7');
+    expect(credentials.socketToken.uid, '12');
+    expect(credentials.socketToken.expiresIn, 3600);
+    expect(credentials.iceServers.single['urls'], ['stun:fixture.invalid:3478']);
+    for (final address in ['ws://live.alsrori.com/', 'wss://elsewhere.invalid/']) {
+      body['url'] = address;
+      await expectLater(LiveApi.rtc('7'), throwsFormatException);
+    }
+  });
+
+  test('room follow state is the host-only flag and writes use post_id', () async {
+    final current = LiveRoomState.from({'follow': {'following': false, 'followers': 12}});
+    expect(current.followsHost, isFalse);
+    expect(LiveRoomState.from({}).followsHost, isNull);
+    livePost = (path, body) async {
+      expect(path, 'live/follow');
+      expect(body, {'post_id': '7'});
+      return wrap({'following': true, 'followers': 13});
+    };
+    expect(await LiveApi.followHost('7'), isTrue);
+    livePost = (_, __) async => wrap({'self': true, 'following': true});
+    expect(await LiveApi.followHost('7'), isFalse);
+  });
+
   test('the sections answer reads the three rails, the categories and the total', () async {
     liveGet = (path, query) async {
       expect(path, 'live/sections');

@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import '../../utilities/live_api.dart';
 import '../../utilities/live_engine.dart';
+import '../../utilities/live_rtc_viewer.dart';
+import '../../widgets/live_rtc_video.dart';
 import 'live_room_screen.dart';
 
 /// The ask: in as a viewer, or up on the stage as a guest, with a note the host reads.
@@ -104,8 +107,15 @@ class LiveWatchScreen extends StatefulWidget {
 /// What the room's door says to this person. Three different things to look at, so three states.
 enum LiveDoor { open, closed, pending, refused }
 
+/// Keep the mesh route opt-in while native publishing and the browser/native device test are pending.
+bool useLiveRtcWatch = const bool.fromEnvironment('ALSRORI_LIVE_WEBRTC_WATCH');
+LiveRtcViewer Function(String postId) createLiveRtcViewer = LiveRtcViewer.new;
+
 class _LiveWatchScreenState extends State<LiveWatchScreen> {
   LiveEngine? _engine;
+  LiveRtcViewer? _rtcViewer;
+  rtc.MediaStream? _guestCamera;
+  bool _openingGuestCamera = false;
   double? _aspect;
   String? _error;
   bool _joining = true;
@@ -125,6 +135,11 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
   @override
   void dispose() {
     _gate?.cancel();
+    _rtcViewer?.dispose();
+    final camera = _guestCamera;
+    _guestCamera = null;
+    if (camera != null) unawaited(_releaseGuestCamera(camera));
+    _rtcViewer = null;
     final e = _engine;
     _engine = null;
     if (e != null) {
@@ -167,7 +182,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
           await LiveApi.acceptInvite(widget.postId);
         } catch (_) {/* the join below still decides: a refused entry is shown, not guessed */}
       }
-      await _join();
+      await _join(s);
     } on LiveRefused catch (e) {
       /* the site refused the room itself: show its words, and keep the reason in the log */
       debugPrint('live: room refused room=${widget.postId}: $e');
@@ -252,7 +267,70 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
     setState(() => _door = LiveDoor.closed);
   }
 
-  Future<void> _join() async {
+  Future<void> _joinRtc(LiveRoomState initial) async {
+    final viewer = createLiveRtcViewer(widget.postId);
+    viewer.seedGuestApproval(initial.acceptedGuest);
+    _rtcViewer = viewer;
+    try {
+      await viewer.join();
+      if (!mounted) return;
+      viewer.addListener(_onRtcMedia);
+      setState(() => _joining = false);
+    } catch (_) {
+      if (!mounted || _rtcViewer != viewer) return;
+      _rtcViewer = null;
+      viewer.dispose();
+      setState(() {
+        _joining = false;
+        _error = tr('Could not join this live.');
+      });
+    }
+  }
+
+  void _onRtcMedia() {
+    final camera = _guestCamera;
+    if (camera != null && _rtcViewer?.publishing != true) {
+      _guestCamera = null;
+      unawaited(_releaseGuestCamera(camera));
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _releaseGuestCamera(rtc.MediaStream camera) async {
+    for (final track in camera.getTracks()) {
+      try { await track.stop(); } catch (_) {}
+    }
+    try { await camera.dispose(); } catch (_) {}
+  }
+
+  Future<void> _toggleGuestCamera() async {
+    final viewer = _rtcViewer;
+    if (viewer == null || !viewer.guestCanPublish || _openingGuestCamera) return;
+    if (_guestCamera != null) {
+      viewer.stopGuestCamera();
+      return;
+    }
+    setState(() => _openingGuestCamera = true);
+    try {
+      final stream = await rtc.navigator.mediaDevices.getUserMedia({
+        'audio': true, 'video': {'facingMode': 'user'},
+      });
+      if (!mounted || _rtcViewer != viewer || !viewer.publishGuestCamera(stream)) {
+        await _releaseGuestCamera(stream);
+        return;
+      }
+      _guestCamera = stream;
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Could not open camera'))),
+      );
+    } finally {
+      if (mounted) setState(() => _openingGuestCamera = false);
+    }
+  }
+
+  Future<void> _join(LiveRoomState initial) async {
+    if (useLiveRtcWatch) return _joinRtc(initial);
     try {
       final c = await LiveApi.join(widget.postId);
       if (!mounted) return;
@@ -410,6 +488,15 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
     return LiveRoomScreen(
       postId: widget.postId,
       streamAspect: _aspect,
+      realtimeRoom: _rtcViewer?.room,
+      onGuestCamera: _rtcViewer?.guestCanPublish == true ? _toggleGuestCamera : null,
+      guestCameraOn: _guestCamera != null,
+      participantVideo: _rtcViewer == null ? null : (uid, fill) {
+        final stream = _rtcViewer?.streamFor(uid);
+        if (stream is! rtc.MediaStream) return null;
+        return LiveRtcVideo(key: ValueKey('live_media_$uid'), stream: stream, cover: fill, mirror: uid == _rtcViewer?.selfUid,
+          fallback: const Center(child: Icon(Icons.live_tv, color: Colors.white24, size: 36)));
+      },
       videoBuilder: (room, ended) {
         final view = _engine?.remoteView(key: const ValueKey('live_stream'));
         if (view != null) return view;

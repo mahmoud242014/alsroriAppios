@@ -259,11 +259,13 @@ class LiveMesh {
     final peer = _factory(_config.iceServers);
     final entry = _PeerEntry(peer);
     peer.onRemoteStream((stream) {
+      if (!identical(_peers[uid], entry)) return;
       entry.streamArrived = true;
       entry.retry?.cancel();
       if (!_streams.isClosed) _streams.add((uid: uid, stream: stream));
     });
     peer.onIce((candidate) {
+      if (!identical(_peers[uid], entry)) return;
       socket.send('webrtc:ice', {'roomId': _config.roomId, 'to': _int(uid), 'candidate': candidate});
     });
     _peers[uid] = entry;
@@ -305,12 +307,12 @@ class LiveMesh {
     try {
       await entry.peer.setRemote(remoteSdp, type: 'offer');
       await _flushIce(entry);
-      final answer = await entry.peer.createAnswer();
-      await entry.peer.setLocal(answer, type: 'answer');
       if (_publishing && _localStream != null) {
         await entry.peer.addLocalTracks(_localStream!);
         await entry.peer.capVideoBitrate(_config.videoBitrate);
       }
+      final answer = await entry.peer.createAnswer();
+      await entry.peer.setLocal(answer, type: 'answer');
       socket.send('webrtc:answer', {'roomId': _config.roomId, 'to': _int(uid), 'sdp': _sdpPayload(entry.peer, 'answer')});
     } catch (_) {
       _dropPeer(uid);

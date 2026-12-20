@@ -172,6 +172,7 @@ class LiveSocket {
     try {
       if (room != null && room.isNotEmpty) _room = room;
       final token = await tokenFetcher(room: _room.isEmpty ? null : _room);
+      if (_closedByUs) throw StateError('Realtime socket closed');
       if (!token.isUsable) {
         throw StateError('the site issued no realtime token');
       }
@@ -185,6 +186,10 @@ class LiveSocket {
         cancelOnError: false,
       );
       await transport.connect(Uri.parse('${token.url}?token=${Uri.encodeQueryComponent(token.token)}'));
+      if (_closedByUs) {
+        await transport.close();
+        throw StateError('Realtime socket closed');
+      }
       _setState(LiveSocketState.open);
       _attempt = 0;
       _flush();

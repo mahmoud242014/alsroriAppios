@@ -83,6 +83,7 @@ class GiftOverlay extends StatefulWidget {
   final String soundBase;
   final bool muted;
   final bool captionAtBandEdge;
+  final double captionBottom;
 
   const GiftOverlay({
     super.key,
@@ -90,6 +91,7 @@ class GiftOverlay extends StatefulWidget {
     this.soundBase = 'https://alsrori.com',
     this.muted = false,
     this.captionAtBandEdge = false,
+    this.captionBottom = 8,
   });
 
   @override
@@ -129,6 +131,7 @@ class _GiftOverlayState extends State<GiftOverlay> {
         soundBase: widget.soundBase,
         muted: widget.muted,
         captionAtBandEdge: widget.captionAtBandEdge,
+        captionBottom: widget.captionBottom,
         onDone: widget.controller.finished,
       ),
     );
@@ -140,6 +143,7 @@ class _GiftRun extends StatefulWidget {
   final String soundBase;
   final bool muted;
   final bool captionAtBandEdge;
+  final double captionBottom;
   final VoidCallback onDone;
 
   const _GiftRun({
@@ -148,6 +152,7 @@ class _GiftRun extends StatefulWidget {
     required this.soundBase,
     required this.muted,
     required this.captionAtBandEdge,
+    required this.captionBottom,
     required this.onDone,
   });
 
@@ -248,7 +253,7 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
             if (!widget.captionAtBandEdge || widget.event.line.isEmpty) return artwork;
             return Stack(children: [
               Positioned.fill(child: artwork),
-              Positioned(left: 8, right: 8, bottom: 8, child: Center(
+              Positioned(left: 8, right: 8, bottom: widget.captionBottom, child: Center(
                 child: Opacity(opacity: frame.opacity, child: _caption(widget.event.line)),
               )),
             ]);

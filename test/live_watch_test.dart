@@ -53,7 +53,9 @@ void main() {
 
   testWidgets('the app joins the room as a viewer and shows the host picture', (t) async {
     await t.pumpWidget(const MaterialApp(home: LiveWatchScreen(postId: '7')));
-    await t.pumpAndSettle();
+    // The open room polls; advance one frame instead of waiting for all work to stop.
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
 
     expect(engine.joined, isTrue);
     expect(engine.host, isFalse, reason: 'a viewer never publishes');
@@ -65,13 +67,17 @@ void main() {
     expect(find.byKey(const Key('fake-live-remote')), findsNothing);
 
     engine.arrive(aspect: 0.5625);
-    await t.pumpAndSettle();
+    // The open room polls; advance one frame instead of waiting for all work to stop.
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('fake-live-remote')), findsOneWidget);
   });
 
   testWidgets('leaving the screen leaves the channel and tells the site', (t) async {
     await t.pumpWidget(const MaterialApp(home: LiveWatchScreen(postId: '7')));
-    await t.pumpAndSettle();
+    // The open room polls; advance one frame instead of waiting for all work to stop.
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
     await t.pumpWidget(const SizedBox());
     await t.pump();
     expect(engine.calls, contains('leave'));
@@ -81,7 +87,9 @@ void main() {
   testWidgets('a room the site will not hand over says so instead of joining', (t) async {
     livePost = (path, body) async => wrap({'post_id': '7', 'channel': '', 'token': '', 'app_id': ''});
     await t.pumpWidget(const MaterialApp(home: LiveWatchScreen(postId: '7')));
-    await t.pumpAndSettle();
+    // The open room polls; advance one frame instead of waiting for all work to stop.
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const ValueKey('live_watch_error')), findsOneWidget);
     expect(engine.joined, isFalse);
   });

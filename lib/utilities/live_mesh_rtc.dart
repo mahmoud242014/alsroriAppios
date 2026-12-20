@@ -11,24 +11,35 @@ import 'live_mesh.dart';
 /// every video sender before and after negotiation, and a failure to apply it never
 /// takes the call down - a picture that is too big is better than no picture.
 class RtcLivePeer implements LivePeer {
-  RtcLivePeer(this.iceServers);
+  RtcLivePeer(this.iceServers, {this.videoTracksOnly = false});
 
   final List<Map<String, dynamic>> iceServers;
+  final bool videoTracksOnly;
 
   rtc.RTCPeerConnection? _pc;
+  Future<rtc.RTCPeerConnection>? _connecting;
   void Function(Object stream)? _onStream;
   void Function(Map<String, dynamic> candidate)? _onIce;
   String? _localSdp;
   bool _hasRemote = false;
   bool _closed = false;
 
-  Future<rtc.RTCPeerConnection> _connection() async {
+  Future<rtc.RTCPeerConnection> _connection() {
+    if (_closed) return Future.error(StateError('RTC peer closed'));
     final existing = _pc;
-    if (existing != null) return existing;
+    if (existing != null) return Future.value(existing);
+    return _connecting ??= _createConnection();
+  }
+
+  Future<rtc.RTCPeerConnection> _createConnection() async {
     final pc = await rtc.createPeerConnection({
       'iceServers': iceServers,
       'sdpSemantics': 'unified-plan',
     });
+    if (_closed) {
+      await pc.close();
+      throw StateError('RTC peer closed');
+    }
     pc.onIceCandidate = (rtc.RTCIceCandidate candidate) {
       if (candidate.candidate == null) return;
       _onIce?.call({
@@ -38,6 +49,7 @@ class RtcLivePeer implements LivePeer {
       });
     };
     pc.onTrack = (rtc.RTCTrackEvent event) {
+      if (videoTracksOnly && event.track.kind != 'video') return;
       final stream = event.streams.isNotEmpty ? event.streams.first : null;
       if (stream != null) _onStream?.call(stream);
     };

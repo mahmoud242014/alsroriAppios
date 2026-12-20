@@ -235,6 +235,7 @@ Future<Map<String, dynamic>> sendAPIRequest(
   Duration? timeout,
 }) async {
   http.Response response;
+  final sensitiveResponse = endpoint == 'live/rtc';
   Map<String, String> initHeaders = getSecureHeaders();
   initHeaders['x-lang'] = await getSharedPref('x-lang') ?? "";
   if (isAuth) {
@@ -312,9 +313,18 @@ Future<Map<String, dynamic>> sendAPIRequest(
   response = timeout == null ? await perform() : await perform().timeout(timeout);
   if (config.debugEnabled) {
     logger.i('Response Status ➜ ${response.statusCode}');
-    logger.i('Response Body ➜ ${response.body}');
+    if (!sensitiveResponse) logger.i('Response Body ➜ ${response.body}');
   }
-  final decoded = decodeAPIResponse(response);
+  final dynamic decoded;
+  if (sensitiveResponse) {
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw const FormatException('Invalid live RTC response');
+    }
+  } else {
+    decoded = decodeAPIResponse(response);
+  }
   /* reads only: show the site's resized copy where it sends one (never touches writes/uploads) */
   if (method == 'GET') useThumbs(decoded);
   return {

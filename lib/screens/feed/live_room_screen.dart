@@ -28,6 +28,12 @@ class LiveRoomScreen extends StatefulWidget {
   /// Where the video goes. Given the room and whether the room has ended.
   final Widget Function(LiveRoom room, bool ended)? videoBuilder;
 
+  /// A separate surface for each WebRTC publisher, already fitted by its renderer.
+  final Widget? Function(String uid, bool fill)? participantVideo;
+  final socket_room.LiveRoom? realtimeRoom;
+  final VoidCallback? onGuestCamera;
+  final bool guestCameraOn;
+
   /// How often the room is re-read while it is on show.
   final Duration poll;
 
@@ -56,6 +62,10 @@ class LiveRoomScreen extends StatefulWidget {
     super.key,
     required this.postId,
     this.videoBuilder,
+    this.participantVideo,
+    this.realtimeRoom,
+    this.onGuestCamera,
+    this.guestCameraOn = false,
     this.poll = const Duration(seconds: 3),
     this.streamAspect,
     this.hostVideo,
@@ -88,6 +98,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   /// The socket side of the room. The site pushes chat over the socket and polls everything else,
   /// so without this a comment waits for the next poll; with it the line lands as it is said.
   socket_room.LiveRoom? _socketRoom;
+  StreamSubscription<socket_room.LiveRoomState>? _socketChatSub;
   final Set<String> _socketMids = <String>{};
 
   /// The battle's clock, ticking between polls. The server owns the number: this only counts it
@@ -107,6 +118,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   String _lastGiftId = '';
   final GiftOverlayController _gifts = GiftOverlayController();
   bool _firstPoll = true;
+  bool _followBusy = false;
+  bool _followConfirmed = false;
   String _pane = 'chat';
   bool _ended = false;
   bool _loading = true;
@@ -128,8 +141,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   void dispose() {
     _timer?.cancel();
     _battleTick?.cancel();
-    _socketRoom?.leave();
-    _socketRoom?.dispose();
+    _socketChatSub?.cancel();
+    if (widget.realtimeRoom == null) {
+      _socketRoom?.leave();
+      _socketRoom?.dispose();
+    }
     _gifts.dispose();
     _hearts.dispose();
     _scroll.dispose();
@@ -397,38 +413,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   Future<void> _like() async {
     _hearts.beat();
-    setState(() {
-      final s = _state;
-      if (s != null) {
-        _state = LiveRoomState(
-          room: s.room,
-          viewers: s.viewers,
-          likes: s.likes + 1,
-          ended: s.ended,
-          comments: s.comments,
-          gifts: s.gifts,
-          catalog: s.catalog,
-          wallet: s.wallet,
-        );
-      }
-    });
     try {
-      final n = await LiveApi.like(widget.postId, count: 1);
-      if (mounted && n > 0) {
-        final s = _state;
-        if (s != null) {
-          setState(() => _state = LiveRoomState(
-                room: s.room,
-                viewers: s.viewers,
-                likes: n,
-                ended: s.ended,
-                comments: s.comments,
-                gifts: s.gifts,
-                catalog: s.catalog,
-                wallet: s.wallet,
-              ));
-        }
-      }
+      await LiveApi.like(widget.postId, count: 1);
     } catch (_) {
       /* the heart already moved; the next poll carries the site's own count */
     }
@@ -502,9 +488,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   /// comments, so a socket that cannot open makes the room slower, never wrong.
   Future<void> _openSocketChat() async {
     try {
-      final room = (liveSocketRoomFactory ?? socket_room.LiveRoom.new)();
+      final room = widget.realtimeRoom ?? (liveSocketRoomFactory ?? socket_room.LiveRoom.new)();
       _socketRoom = room;
-      room.states.listen((st) {
+      _socketChatSub = room.states.listen((st) {
         if (!mounted || st.chat.isEmpty) return;
         for (final line in st.chat) {
           if (line.mid.isEmpty || !_socketMids.add(line.mid)) continue;
@@ -521,7 +507,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           _toEnd();
         }
       });
-      await room.join(widget.postId);
+      if (widget.realtimeRoom == null) await room.join(widget.postId);
     } catch (_) {/* the poll keeps the room honest when the socket cannot open */}
   }
 
@@ -560,6 +546,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   Widget _hostMedia(LiveRoom room, {bool fill = false}) {
     /* the host watches their own camera in their own tile, and everything else on this screen is
        the room a viewer sees */
+    final rtc = widget.participantVideo?.call(room.hostId, fill);
+    if (rtc != null) return SizedBox.expand(key: const ValueKey('live_stream_frame'), child: rtc);
     final media = widget.hostVideo?.call() ??
         widget.videoBuilder?.call(room, _ended) ??
         (room.cover.isEmpty
@@ -585,6 +573,41 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       child: Center(
         child: AspectRatio(key: const ValueKey('live_stream_frame'), aspectRatio: ratio, child: media),
       ),
+    );
+  }
+
+  Future<void> _followHost() async {
+    if (_followBusy || _followConfirmed) return;
+    setState(() => _followBusy = true);
+    bool confirmed;
+    try {
+      confirmed = await LiveApi.followHost(widget.postId);
+    } catch (_) {
+      confirmed = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _followBusy = false;
+      _followConfirmed = confirmed;
+    });
+    if (!confirmed) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not follow'))));
+    }
+  }
+
+  Widget? _hostFollowControl(LiveRoomState state) {
+    if (state.meId.isEmpty || _isHost || state.followsHost == null) return null;
+    final following = _followConfirmed || state.followsHost!;
+    return TextButton(
+      key: const ValueKey('live_follow_host'),
+      onPressed: following || _followBusy ? null : _followHost,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(42, 28), padding: const EdgeInsets.symmetric(horizontal: 5),
+        foregroundColor: Colors.white, disabledForegroundColor: Colors.white70,
+        side: const BorderSide(color: Colors.white54),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(tr(following ? 'Following' : 'Follow'), style: const TextStyle(fontSize: 11)),
     );
   }
 
@@ -675,6 +698,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       );
     }
     final room = s!.room;
+    // Approved guest rows also exist before a guest connects; keep one tile per ID.
+    final guests = <String, Map>{
+      for (final m in [...s.guests, ...s.members.where((m) => m['mode'] == 'guest')])
+        if ('${m['user_id'] ?? m['id'] ?? ''}'.isNotEmpty && '${m['user_id'] ?? m['id'] ?? ''}' != room.hostId)
+          '${m['user_id'] ?? m['id']}': m,
+    };
     /* who is on the stage: the host, then every member the room marks as a guest */
     final tiles = <LiveTile>[
       LiveTile(
@@ -682,15 +711,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         name: room.hostName,
         picture: room.hostPicture,
         isHost: true,
+        nameAction: _hostFollowControl(s),
         media: _hostMedia(room,
-            fill: s.members.any((m) => '${m['mode'] ?? ''}' == 'guest')),
+            fill: guests.isNotEmpty),
       ),
-      for (final m in s.members)
-        if ('${m['mode'] ?? ''}' == 'guest')
+      for (final m in guests.values)
           LiveTile(
             id: '${m['user_id'] ?? m['id'] ?? ''}',
             name: '${m['name'] ?? m['user_name'] ?? ''}',
             picture: '${m['picture'] ?? m['user_picture'] ?? ''}',
+            media: widget.participantVideo?.call('${m['user_id'] ?? m['id'] ?? ''}', true),
           ),
     ];
     /* The reference room reads down as three black bands: the controls, then the picture, then the
@@ -720,10 +750,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
               height: band,
               width: double.infinity,
               child: Stack(children: [
-                Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: 58, showChips: tiles.length != 2)),
+                Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: tiles.length == 2 ? null : 58, chipBottom: tiles.length == 2 ? 18 : 6)),
                 Positioned.fill(child: LiveHearts(controller: _hearts)),
                 Positioned.fill(
-                  child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts, captionAtBandEdge: true),
+                  child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts, captionAtBandEdge: true, captionBottom: tiles.length == 2 ? 48 : 8),
                 ),
                 if (_battle != null)
                   Positioned(
@@ -852,6 +882,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           if (_isHost && widget.onEndLive != null)
             _barIcon('live_bar_end', Icons.stop_circle, widget.onEndLive!,
                 color: kLivePink.withValues(alpha: 0.22), iconColor: kLivePink),
+          if (widget.onGuestCamera != null)
+            _barIcon('live_guest_camera', widget.guestCameraOn ? Icons.videocam : Icons.videocam_off, widget.onGuestCamera!),
           if (_isHost && widget.onToggleCamera != null)
             _barIcon('live_bar_cam', widget.cameraOn ? Icons.videocam : Icons.videocam_off, widget.onToggleCamera!),
           if (_isHost && widget.onToggleMic != null)

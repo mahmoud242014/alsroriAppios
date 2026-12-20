@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'functions.dart';
 import 'live_gifts.dart';
+import 'live_socket.dart' show LiveToken;
 
 /// The Live section, read from the site's own endpoints under /apis/php.
 ///
@@ -14,6 +15,11 @@ Future<Map<String, dynamic>> Function(String path, Map<String, String> query) li
 
 Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) livePost =
     (path, body) => sendAPIRequest(path, method: 'POST', body: body);
+
+bool? _hostFollowing(Object? value) {
+  if (value is! Map) return null;
+  return switch (value['following']) {true => true, false => false, _ => null};
+}
 
 List<Map> _rows(dynamic raw) => raw is List
     ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
@@ -291,6 +297,12 @@ class LiveRoomState {
   /// The caller's own id, so the feed can mark the host's own lines.
   final String meId;
 
+  /// This caller's follow state for the room host. Unknown on older servers.
+  final bool? followsHost;
+  final List<Map> guests;
+
+  bool get acceptedGuest => queue['state'] == 'accepted' && queue['mode'] == 'guest';
+
   /// People who came in since the cursor: id, user_id, name, picture. The site draws each one as
   /// «<name> انضم للبث» in the feed.
   final List<Map> joins;
@@ -333,6 +345,8 @@ class LiveRoomState {
     this.requests = const [],
     this.members = const [],
     this.meId = '',
+    this.followsHost,
+    this.guests = const [],
     this.joins = const [],
     this.hearts = const [],
     this.heartsTotal = 0,
@@ -352,6 +366,7 @@ class LiveRoomState {
 
   factory LiveRoomState.from(Map<String, dynamic> data) {
     final room = data['room'] is Map ? Map<String, dynamic>.from(data['room'] as Map) : <String, dynamic>{};
+    if (_s(room['host_id']).isEmpty && _s(data['host_id']).isNotEmpty) room['host_id'] = data['host_id'];
     final comments = data['comments'];
     return LiveRoomState(
       room: LiveRoom.from(room),
@@ -370,6 +385,8 @@ class LiveRoomState {
           ? (data['members'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : const [],
       meId: _s(data['me_id'] ?? room['me_id']),
+      followsHost: _hostFollowing(data['follow']),
+      guests: _rows(data['guests']),
       joins: _rows(data['joins']),
       hearts: _rows(data['hearts']),
       heartsTotal: _i(data['hearts_total']),
@@ -433,6 +450,34 @@ class LiveCredentials {
 }
 
 /// The Live endpoints, one function each, named after the routes the site published.
+/// Credentials returned for the site's WebRTC mesh, not an Agora channel token.
+class LiveRtcCredentials {
+  final LiveToken socketToken;
+  final List<Map<String, dynamic>> iceServers;
+
+  const LiveRtcCredentials(this.socketToken, this.iceServers);
+
+  factory LiveRtcCredentials.from(Map<String, dynamic> data) {
+    final url = Uri.tryParse(_s(data['url']));
+    final uid = _s(data['uid']);
+    final token = _s(data['token']);
+    final expiry = _i(data['expires_in']);
+    final ice = data['ice'];
+    // Keep the bearer token on the site's realtime origin, even on a malformed response.
+    if (url == null || url.scheme != 'wss' || url.host != 'live.alsrori.com' ||
+        url.userInfo.isNotEmpty || url.hasPort || url.hasQuery || url.hasFragment ||
+        (url.path.isNotEmpty && url.path != '/') ||
+        token.isEmpty || _i(uid) <= 0 || expiry <= 0 || ice is! List ||
+        ice.any((entry) => entry is! Map || !entry.containsKey('urls'))) {
+      throw const FormatException('Invalid live RTC credentials');
+    }
+    return LiveRtcCredentials(
+      LiveToken(token: token, uid: uid, expiresIn: expiry, url: url.toString()),
+      List.unmodifiable(ice.map((entry) => Map<String, dynamic>.unmodifiable(entry as Map))),
+    );
+  }
+}
+
 class LiveApi {
   LiveApi._();
 
@@ -592,6 +637,17 @@ class LiveApi {
 
   static Future<bool> end(String postId) async =>
       liveOk(await livePost('live/end', {'post_id': postId}));
+
+  static Future<bool> followHost(String postId) async {
+    final data = _checked(await livePost('live/follow', {'post_id': postId}));
+    return data['self'] != true && _hostFollowing(data) == true;
+  }
+
+  static Future<LiveRtcCredentials> rtc(String postId) async {
+    final response = await liveGet('live/rtc', {'post_id': postId});
+    if (!liveOk(response)) throw const FormatException('Unable to obtain live RTC credentials');
+    return LiveRtcCredentials.from(liveData(response));
+  }
 
   static Future<LiveCredentials> join(String postId) async =>
       LiveCredentials.from(_checked(await livePost('live/join', {'post_id': postId})));
