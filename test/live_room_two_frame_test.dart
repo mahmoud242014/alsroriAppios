@@ -96,8 +96,8 @@ void main() {
           );
         }),
       ));
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 45 && find.byKey(const ValueKey('live_tile_host')).evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
         await t.pump(const Duration(milliseconds: 60));
       }
 

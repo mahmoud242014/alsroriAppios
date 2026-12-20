@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +66,7 @@ class LiveStageGrid extends StatelessWidget {
   /// When set, the person's chip sits this far below the cell's top edge instead, the way the
   /// reference room names the host and the guest under the top bar rather than under the picture.
   final double? chipTop;
+  final bool showChips;
 
   const LiveStageGrid({
     super.key,
@@ -72,6 +74,7 @@ class LiveStageGrid extends StatelessWidget {
     this.mediaBuilder,
     this.chipBottom = 6,
     this.chipTop,
+    this.showChips = true,
   });
 
   @override
@@ -84,10 +87,10 @@ class LiveStageGrid extends StatelessWidget {
       /* two people split the stage into two full-height columns side by side, one per person, each
          picture cropped to fill its own column. The reference room does this in every orientation:
          never stacked rows, never one picture stretched over both people. */
-      return Row(children: [
-        for (final t in tiles)
-          /* the reference band has no rounded corners and a 2px gap: 1px each side of the split */
-          Expanded(child: Padding(padding: const EdgeInsets.all(1), child: _cell(context, t, radius: 0))),
+      return Row(textDirection: ui.TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: _cell(context, tiles.first, radius: 0)),
+        const SizedBox(width: 2),
+        Expanded(child: _cell(context, tiles.last, radius: 0)),
       ]);
     }
     if (tiles.length == 4) {
@@ -143,7 +146,7 @@ class LiveStageGrid extends StatelessWidget {
               ),
             ),
           ),
-        Positioned(
+        if (showChips) Positioned(
           left: 6,
           right: 6,
           top: chipTop,
@@ -263,13 +266,13 @@ class LiveStageTopBar extends StatelessWidget {
           colors: [Color(0xB8000000), Color(0x00000000)],
         ),
       ),
-      child: Row(children: [
+      child: Row(textDirection: ui.TextDirection.ltr, children: [
         Expanded(
           child: Container(
             key: const ValueKey('live_host_chip'),
             padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
             decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
+            child: Row(textDirection: ui.TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
               Container(
                 width: 34,
                 height: 34,
@@ -286,7 +289,7 @@ class LiveStageTopBar extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Flexible(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
                       child: Text(hostName,
@@ -887,98 +890,59 @@ class LiveBattleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    /* the reference draws the battle as the top of the two panes: one coloured half per side, the
-       score at its outer end, and the countdown in a pill over the seam between them */
+    final total = math.max(0, aScore) + math.max(0, bScore);
+    final pinkShare = total == 0 ? 0.5 : math.max(0, aScore) / total;
     return SizedBox(
       key: const ValueKey('live_battle_bar'),
-      height: 40,
-      child: Stack(clipBehavior: Clip.none, children: [
-        Positioned.fill(
-          child: Row(children: [
-            Expanded(
-              child: _half(aName, aScore, aWins, winner == 'a', const Color(0xFFFF2D6E), false),
-            ),
-            Expanded(
-              child: _half(bName, bScore, bWins, winner == 'b', const Color(0xFF22B8CF), true),
-            ),
-          ]),
-        ),
-        Align(
-          alignment: Alignment.center,
-          child: Container(
-            key: const ValueKey('live_battle_clock'),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(
-              color: const Color(0xF20B0E14),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.white24),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.timer_outlined, size: 12, color: Colors.white70),
-              const SizedBox(width: 4),
-              Text(_clock,
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
-            ]),
-          ),
-        ),
+      height: 56,
+      child: Stack(children: [
+        Positioned(top: 0, left: 0, right: 0, child: SizedBox(
+          key: const ValueKey('live_battle_track'),
+          height: 5,
+          child: LayoutBuilder(builder: (context, constraints) => Stack(children: [
+            const Positioned.fill(child: ColoredBox(color: Color(0xFF22B8CF))),
+            Positioned(left: 0, top: 0, bottom: 0,
+              width: constraints.maxWidth * pinkShare,
+              child: const ColoredBox(key: ValueKey('live_battle_pink'), color: Color(0xFFFF2D6E))),
+          ])),
+        )),
+        Positioned(top: 7, left: 8, child: _score(aName, aScore, aWins, true)),
+        Positioned(top: 7, right: 8, child: _score(bName, bScore, bWins, false)),
+        Align(alignment: Alignment.topCenter, child: Padding(
+          padding: const EdgeInsets.only(top: 7),
+          child: _chip(_clock, key: const ValueKey('live_battle_clock'),
+            background: const Color(0x8C000000), foreground: Colors.white, size: 11),
+        )),
         if (host && onEnd != null)
-          PositionedDirectional(
-            end: 6,
-            bottom: -16,
-            child: GestureDetector(
-              key: const ValueKey('live_battle_end'),
-              onTap: onEnd,
-              child: Text(tr('End battle'),
-                  style: const TextStyle(color: kLiveName, fontSize: 10.5)),
-            ),
-          ),
+          Positioned(bottom: 0, left: 0, right: 0, child: Center(child: GestureDetector(
+            key: const ValueKey('live_battle_end'),
+            onTap: onEnd,
+            child: Text(tr('End battle'), style: const TextStyle(color: kLiveName, fontSize: 10.5)),
+          ))),
       ]),
     );
   }
 
-  /// One half of the bar: the score at the outer edge, the name and the wins beside it, over the
-  /// side's own colour so the two sides read apart at a glance.
-  Widget _half(String name, int score, int wins, bool leading, Color colour, bool endAligned) {
-    final side = Row(
-      mainAxisSize: MainAxisSize.min,
+  Widget _score(String name, int score, int wins, bool left) => Semantics(
+    label: name,
+    child: Column(
+      crossAxisAlignment: left ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+      textDirection: ui.TextDirection.ltr,
       children: [
-        Text('$score',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
-              if (wins > 0)
-                Text('WIN × $wins',
-                    style: const TextStyle(color: Colors.white70, fontSize: 9)),
-            ],
-          ),
-        ),
+        Text('$score', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800,
+          shadows: [Shadow(color: Colors.black, blurRadius: 4)])),
+        _chip('WIN × $wins', background: const Color(0x73000000), foreground: const Color(0xFFFFD166), size: 10),
       ],
-    );
-    return Container(
-      margin: EdgeInsetsDirectional.only(end: endAligned ? 0 : 2, start: endAligned ? 2 : 0),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: colour.withValues(alpha: leading ? 0.95 : 0.72),
-        borderRadius: BorderRadius.horizontal(
-          left: Radius.circular(endAligned ? 0 : 8),
-          right: Radius.circular(endAligned ? 8 : 0),
-        ),
-      ),
-      alignment: endAligned ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-      child: side,
-    );
-  }
+    ),
+  );
+
+  Widget _chip(String text, {Key? key, required Color background, required Color foreground, required double size}) => Container(
+    key: key,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
+    child: Text(text, textDirection: ui.TextDirection.ltr,
+      style: TextStyle(color: foreground, fontSize: size, fontWeight: FontWeight.w800)),
+  );
 }
 
 /// The three seconds between «ابدأ البث» and the picture, in the site's words.

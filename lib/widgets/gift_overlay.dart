@@ -82,12 +82,14 @@ class GiftOverlay extends StatefulWidget {
   /// Where a bare sound name resolves. The site's own host by default.
   final String soundBase;
   final bool muted;
+  final bool captionAtBandEdge;
 
   const GiftOverlay({
     super.key,
     required this.controller,
     this.soundBase = 'https://alsrori.com',
     this.muted = false,
+    this.captionAtBandEdge = false,
   });
 
   @override
@@ -126,6 +128,7 @@ class _GiftOverlayState extends State<GiftOverlay> {
         event: gift,
         soundBase: widget.soundBase,
         muted: widget.muted,
+        captionAtBandEdge: widget.captionAtBandEdge,
         onDone: widget.controller.finished,
       ),
     );
@@ -136,6 +139,7 @@ class _GiftRun extends StatefulWidget {
   final LiveGiftEvent event;
   final String soundBase;
   final bool muted;
+  final bool captionAtBandEdge;
   final VoidCallback onDone;
 
   const _GiftRun({
@@ -143,6 +147,7 @@ class _GiftRun extends StatefulWidget {
     required this.event,
     required this.soundBase,
     required this.muted,
+    required this.captionAtBandEdge,
     required this.onDone,
   });
 
@@ -225,7 +230,7 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
           animation: Listenable.merge([_in, _out, _float]),
           builder: (context, _) {
             final frame = _frame(box);
-            return Opacity(
+            final artwork = Opacity(
               opacity: frame.opacity,
               child: ImageFiltered(
                 imageFilter: ui.ImageFilter.blur(sigmaX: frame.blur, sigmaY: frame.blur),
@@ -240,6 +245,13 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
                 ),
               ),
             );
+            if (!widget.captionAtBandEdge || widget.event.line.isEmpty) return artwork;
+            return Stack(children: [
+              Positioned.fill(child: artwork),
+              Positioned(left: 8, right: 8, bottom: 8, child: Center(
+                child: Opacity(opacity: frame.opacity, child: _caption(widget.event.line)),
+              )),
+            ]);
           },
         ),
       );
@@ -375,22 +387,21 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
           ),
         ),
       ),
-      if (line.isNotEmpty) ...[
+      if (line.isNotEmpty && !widget.captionAtBandEdge) ...[
         const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: const Color(0x73000000),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(line,
-              key: const ValueKey('gift_line'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-        ),
+        _caption(line),
       ],
     ]));
   }
+
+  Widget _caption(String line) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(color: const Color(0xA6000000), borderRadius: BorderRadius.circular(999)),
+    child: Text(line,
+      key: const ValueKey('gift_line'), maxLines: 1, overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+  );
 }
 
 class _Frame {

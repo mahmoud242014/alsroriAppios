@@ -75,8 +75,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   LiveRoomState? _state;
   final List<LiveComment> _comments = [];
 
-  /// Everything the room says, in the order it said it: comments and gifts in one column, the way
-  /// the site's chat reads.
+  /// Comments and room notices. Gifts have their own banner on the stage.
   final List<Object> _lines = [];
   final LiveHeartsController _hearts = LiveHeartsController();
 
@@ -162,9 +161,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           _lines.add(c);
           _lastCommentId = c.id;
         }
-        /* Gifts already in the room when the screen opens are history: they belong in the chat,
-           not as an animation for somebody who just walked in. The site skips its first poll the
-           same way, so both sides start quiet. */
+        /* Do not replay gifts already in the room when the viewer joins. */
         for (final g in s.events) {
           final n = int.tryParse(g.id) ?? 0;
           final cursor = int.tryParse(_lastGiftId) ?? 0;
@@ -173,7 +170,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
              a poll that answers with the last few again must not draw them twice. The event's own id
              is what makes one send one animation. */
           if (g.id.isEmpty || !_seenGiftEvents.add(g.id)) continue;
-          _lines.add(g);
           if (!_firstPoll) _gifts.push(g);
         }
         /* who came in, and who liked: the site prints both in the same column */
@@ -592,16 +588,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     );
   }
 
-  /// A gift's price in the site's money, never a bare number: «5.00 ج.م».
-  String _priceOf(String giftId) {
-    for (final g in _catalog) {
-      if (g.priceFormatted.isNotEmpty) return moneyIsolated(g.priceFormatted);
-      /* the site prints two decimals everywhere: a gift at 5 is «5.00 ج.م», never «5 ج.م» */
-      if (g.price > 0) return moneyText('', g.price);
-    }
-    return '';
-  }
-
   Map<String, String> get _levels => _state?.levels ?? const {};
 
   bool get _isHost {
@@ -711,7 +697,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
        talk. Nothing floats over the picture except the score row at the band's top, the countdown
        pill centred in it, and the gifting banner at its lower edge. */
     return Scaffold(
-      backgroundColor: kLiveInk,
+      backgroundColor: Colors.black,
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(builder: (context, constraints) {
@@ -730,13 +716,14 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             _pillRow(s),
             /* the band: full width, no radius, black behind it */
             SizedBox(
+              key: const ValueKey('live_stage_band'),
               height: band,
               width: double.infinity,
               child: Stack(children: [
-                Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: 58)),
+                Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: 58, showChips: tiles.length != 2)),
                 Positioned.fill(child: LiveHearts(controller: _hearts)),
                 Positioned.fill(
-                  child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts),
+                  child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts, captionAtBandEdge: true),
                 ),
                 if (_battle != null)
                   Positioned(
@@ -752,18 +739,19 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                       bWins: int.tryParse('${(_battle!['b'] as Map?)?['wins'] ?? 0}') ?? 0,
                       secondsLeft: _battleSeconds,
                       winner: '${_battle!['winner'] ?? ''}',
-                      host: _isHost,
-                      onEnd: _isHost ? _endBattle : null,
                     ),
                   ),
               ]),
             ),
             /* the talk sits on black, under the band */
             Expanded(
-              child: Stack(children: [
-                Positioned.fill(child: _chatList()),
+              child: Column(children: [
+                if (_isHost && _battle != null && !_ended)
+                  TextButton(key: const ValueKey('live_battle_end'), onPressed: _endBattle,
+                    child: Text(tr('End battle'))),
+                Expanded(child: _chatList()),
                 if (!_ended)
-                  Positioned(left: 8, right: 8, bottom: 8, child: _inputBar(s)),
+                  Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: _inputBar(s)),
               ]),
             ),
           ]);
@@ -991,15 +979,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             text: line.text,
             level: _levels[line.userId] ?? '',
             isHost: line.userId.isNotEmpty && line.userId == _state?.room.hostId,
-          );
-        }
-        if (line is LiveGiftEvent) {
-          return LiveGiftLine(
-            id: line.id,
-            from: line.from,
-            gift: line.name,
-            image: line.image,
-            price: _priceOf(line.giftId),
           );
         }
         if (line is Map) {

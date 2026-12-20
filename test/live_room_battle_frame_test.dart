@@ -42,6 +42,7 @@ void main() {
     t.view.devicePixelRatio = 3.0;
     addTearDown(t.view.reset);
 
+    var showGift = false;
     liveGet = (p, q) async => wrap({
           'room': {
             'post_id': '367',
@@ -71,6 +72,9 @@ void main() {
             'a': {'user_id': '194', 'name': 'محمود علي', 'level': 'LV7', 'score': 120, 'wins': 2},
             'b': {'user_id': '502', 'name': 'سارة أحمد', 'level': 'LV3', 'score': 95, 'wins': 1},
           },
+          if (showGift) 'gifts': [
+            {'id': '35', 'gift_id': '1', 'name': 'وردة', 'from': 'سارة أحمد', 'amount': 5},
+          ],
           'gifts_catalog': [
             {'gift_id': '1', 'name': 'وردة', 'price': 5},
           ],
@@ -105,6 +109,36 @@ void main() {
 
     expect(find.byKey(const ValueKey('live_battle_bar')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_battle_clock')), findsOneWidget);
+    final band = t.getRect(find.byKey(const ValueKey('live_stage_band')));
+    final track = t.getRect(find.byKey(const ValueKey('live_battle_track')));
+    final pink = t.getRect(find.byKey(const ValueKey('live_battle_pink')));
+    final clock = t.getRect(find.byKey(const ValueKey('live_battle_clock')));
+    expect(band.height, closeTo(844 * .44, .01));
+    expect(track.top, band.top);
+    expect(track.height, 5);
+    expect(track.width, band.width);
+    final host = t.getRect(find.byKey(const ValueKey('live_tile_host')));
+    final guest = t.getRect(find.byKey(const ValueKey('live_tile_502')));
+    expect(host.top, band.top);
+    expect(guest.top, band.top);
+    expect(host.bottom, band.bottom);
+    expect(guest.bottom, band.bottom);
+    expect(host.left, band.left);
+    expect(guest.right, band.right);
+    expect(guest.left - host.right, 2);
+    expect(host.width, guest.width);
+    expect(pink.width, closeTo(band.width * 120 / 215, .01));
+    expect(clock.center.dx, closeTo(band.center.dx, .01));
     await _frame(t, '/downloads/live_room_battle.png');
+    showGift = true;
+    await t.pump(const Duration(seconds: 5));
+    await t.pump(const Duration(milliseconds: 650));
+    final gift = find.byKey(const ValueKey('gift_line'));
+    expect(gift, findsOneWidget);
+    expect(find.byKey(const ValueKey('live_gift_line_35')), findsNothing);
+    final banner = t.getRect(gift);
+    expect(banner.center.dx, closeTo(band.center.dx, 1));
+    expect(banner.bottom, closeTo(band.bottom - 12, 1));
+    await _frame(t, '/downloads/live_room_gift_banner.png');
   });
 }
