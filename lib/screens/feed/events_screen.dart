@@ -235,7 +235,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
                   padding: const EdgeInsets.only(left: 6),
                   child: ChoiceChip(
                     key: Key('events_type_${t.$1}'),
-                    label: Text(t.$2),
+                    /* the app speaks Arabic: the chip's word comes from the translations */
+                    label: Text(tr(t.$2)),
                     selected: _type == t.$1,
                     onSelected: (_) {
                       setState(() => _type = t.$1);
