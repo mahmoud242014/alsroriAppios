@@ -921,9 +921,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       backgroundColor: kLiveSurface,
       isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(builder: (sheet, setSheet) {
-        return SizedBox(
-          height: MediaQuery.of(context).size.height * 0.6,
-          child: Column(children: [
+        /* as tall as its content, capped at 60% of the screen: two rows should not open a sheet
+           that is mostly empty */
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
             const SizedBox(height: 8),
             Row(children: [
               _paneTab('viewers', tr('Viewers')),
@@ -943,7 +945,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   ),
                 ),
             ]),
-            Expanded(child: _pane == 'members' ? _membersList(s.members) : _viewersList()),
+            /* loose, not tight: the sheet takes the height its rows need and stops there */
+            Flexible(
+              fit: FlexFit.loose,
+              child: _pane == 'members' ? _membersList(s.members) : _viewersList(),
+            ),
           ]),
         );
       }),
@@ -1032,6 +1038,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   /// a person between viewer and guest, or takes a guest off the stage.
   Widget _membersList(List<Map> members) => ListView.builder(
         key: const ValueKey('live_members_list'),
+        shrinkWrap: true,
         itemCount: members.length,
         itemBuilder: (context, i) {
           final m = members[i];
@@ -1056,6 +1063,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   Widget _viewersList() => ListView.builder(
         key: const ValueKey('live_viewers_list'),
+        shrinkWrap: true,
         itemCount: _viewers.length,
         itemBuilder: (context, i) {
           final v = _viewers[i];
