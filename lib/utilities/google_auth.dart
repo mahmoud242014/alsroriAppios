@@ -23,15 +23,23 @@ const String kGoogleWebClientId =
 /// data.token.
 const String kGoogleSignInPath = 'auth/google';
 
-/// iOS needs its own OAuth client, and its ID lives in Info.plist rather than in a define the
-/// build can inject, so the iOS side is off until that client is created and wired: the button
-/// simply does not render there, instead of opening a flow that would fail.
+/// The iOS client initiates the native flow; its reversed ID is the app's callback scheme.
 const String kGoogleIosClientId =
     String.fromEnvironment('GOOGLE_IOS_CLIENT_ID', defaultValue: '');
 
-/// True when this build carries the client ID its platform needs.
-bool get googleSignInReady =>
-    Platform.isIOS ? kGoogleIosClientId.isNotEmpty : kGoogleWebClientId.isNotEmpty;
+/// The two platform IDs have different jobs: iOS native OAuth, and the web/server audience the
+/// site verifies. Android keeps its existing server ID and uses its installed package identity.
+({String? clientId, String serverClientId, bool ready}) googleClientConfiguration({
+  required bool isIOS,
+  String iosClientId = kGoogleIosClientId,
+  String webClientId = kGoogleWebClientId,
+}) => (
+  clientId: isIOS ? iosClientId : null,
+  serverClientId: webClientId,
+  ready: webClientId.isNotEmpty && (!isIOS || iosClientId.isNotEmpty),
+);
+
+bool get googleSignInReady => googleClientConfiguration(isIOS: Platform.isIOS).ready;
 
 /// What went wrong, in the terms the screens have to explain.
 enum GoogleSignInProblem {
@@ -91,11 +99,13 @@ Future<GoogleSignInAccount> Function()? googleAuthenticateOverride;
 
 Future<void>? _initialising;
 
-Future<void> _ensureInitialised() => _initialising ??=
-    GoogleSignIn.instance.initialize(
-      clientId: Platform.isIOS ? kGoogleIosClientId : null,
-      serverClientId: Platform.isIOS ? null : kGoogleWebClientId,
-    );
+Future<void> _ensureInitialised() {
+  final options = googleClientConfiguration(isIOS: Platform.isIOS);
+  return _initialising ??= GoogleSignIn.instance.initialize(
+    clientId: options.clientId,
+    serverClientId: options.serverClientId,
+  );
+}
 
 GoogleSignInOutcome _fromException(GoogleSignInException e) {
   final said = (e.description ?? '').toLowerCase();

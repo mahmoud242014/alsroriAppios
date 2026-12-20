@@ -179,7 +179,7 @@ jobs:
           python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
           python3 tool/generate_brand_assets.py
       - run: flutter pub get
-      - run: flutter build ios --release --no-codesign --dart-define=ADS_LIVE=true --dart-define=LIVE_DOOR=true --dart-define=ALSRORI_LIVE_WEBRTC_WATCH=${{ inputs.live_webrtc_qa }}
+      - run: flutter build ios --release --no-codesign --dart-define=GOOGLE_IOS_CLIENT_ID=814933263679-k98qetc67n8l6sihm0ph3qe60toof0q0.apps.googleusercontent.com --dart-define=GOOGLE_WEB_CLIENT_ID=814933263679-cgchm2kg3hjq0duqvn7admi8t71n3q8c.apps.googleusercontent.com --dart-define=ADS_LIVE=true --dart-define=LIVE_DOOR=true --dart-define=ALSRORI_LIVE_WEBRTC_WATCH=${{ inputs.live_webrtc_qa }}
       - name: Package unsigned IPA (for Sideloadly)
         run: |
           mkdir -p Payload

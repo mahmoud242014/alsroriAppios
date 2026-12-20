@@ -235,7 +235,7 @@ Future<Map<String, dynamic>> sendAPIRequest(
   Duration? timeout,
 }) async {
   http.Response response;
-  final sensitiveResponse = endpoint == 'live/rtc';
+  final sensitiveExchange = endpoint == 'live/rtc' || endpoint == 'auth/google';
   Map<String, String> initHeaders = getSecureHeaders();
   initHeaders['x-lang'] = await getSharedPref('x-lang') ?? "";
   if (isAuth) {
@@ -244,7 +244,7 @@ Future<Map<String, dynamic>> sendAPIRequest(
   Uri uri = Uri.parse('${config.apiBaseURL}/$endpoint').replace(queryParameters: queryParameters);
   if (config.debugEnabled) {
     logger.i('Request ➜ $method $uri');
-    if (body != null) logger.i('Body ➜ ${JsonEncoder.withIndent('  ').convert(body)}');
+    if (body != null && !sensitiveExchange) logger.i('Body ➜ ${JsonEncoder.withIndent('  ').convert(body)}');
   }
   Future<http.Response> perform() async {
   switch (method) {
@@ -313,14 +313,14 @@ Future<Map<String, dynamic>> sendAPIRequest(
   response = timeout == null ? await perform() : await perform().timeout(timeout);
   if (config.debugEnabled) {
     logger.i('Response Status ➜ ${response.statusCode}');
-    if (!sensitiveResponse) logger.i('Response Body ➜ ${response.body}');
+    if (!sensitiveExchange) logger.i('Response Body ➜ ${response.body}');
   }
   final dynamic decoded;
-  if (sensitiveResponse) {
+  if (sensitiveExchange) {
     try {
       decoded = jsonDecode(response.body);
     } on FormatException {
-      throw const FormatException('Invalid live RTC response');
+      throw const FormatException('Invalid response from authentication endpoint');
     }
   } else {
     decoded = decodeAPIResponse(response);

@@ -96,6 +96,22 @@ void main() {
     });
   });
 
+  test('iOS uses both the native OAuth client and the server audience', () {
+    final config = googleClientConfiguration(isIOS: true, iosClientId: 'ios-client', webClientId: 'web-client');
+    expect(config.clientId, 'ios-client');
+    expect(config.serverClientId, 'web-client');
+    expect(config.ready, isTrue);
+    expect(googleClientConfiguration(isIOS: true, iosClientId: 'ios-client', webClientId: '').ready, isFalse);
+    expect(googleClientConfiguration(isIOS: true, iosClientId: '', webClientId: 'web-client').ready, isFalse);
+  });
+
+  test('Android keeps the web/server ID without needing an iOS client', () {
+    final config = googleClientConfiguration(isIOS: false, iosClientId: '', webClientId: 'web-client');
+    expect(config.clientId, isNull);
+    expect(config.serverClientId, 'web-client');
+    expect(config.ready, isTrue);
+  });
+
   test('a build with no client ID cannot run the flow', () async {
     /* the define is absent in the test binary, which is exactly the build state this guards */
     expect(googleSignInReady, isFalse);
