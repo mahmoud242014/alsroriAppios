@@ -37,7 +37,7 @@ const _px = <int>[
 /// site's own answer captured live.
 String _state = 'empty';
 
-/// The site's real answers, captured from alsrori.com on 20 Dec 2026, keyed by endpoint.
+/// Fictional rows using the site response shapes, keyed by endpoint.
 final Map<String, Map<String, dynamic>> _live = {};
 
 /// The site's answer for a URL, or null when the capture has nothing for it.
@@ -194,9 +194,9 @@ Future<void> _frame(WidgetTester t, Widget Function() make, String out, String r
   final container = ProviderContainer();
   addTearDown(container.dispose);
   container.read(userProvider.notifier).set({
-    'user_id': '194',
-    'user_name': 'playreview',
-    'user_fullname': 'Play Review',
+    'user_id': '1000',
+    'user_name': 'fixtureviewer',
+    'user_fullname': 'Fixture Viewer',
     'user_live_messages_counter': '0',
     'user_notifications_counter': '0',
   });
@@ -309,7 +309,7 @@ void main() {
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => Directory.systemTemp.createTempSync().path,
     );
-    /* the site's own answers, captured live, so a populated frame carries real rows */
+    /* Fictional rows exercise the shape without committing anyone's live account data. */
     final dir = Directory('test/fixtures/list_pages');
     if (dir.existsSync()) {
       for (final f in dir.listSync().whereType<File>()) {
@@ -338,16 +338,16 @@ void main() {
 
     testWidgets('contacts, $state', (t) async {
       await _frame(t, () => const ContactsScreen(), '/downloads/contacts_$state.png',
-          state == 'populated' ? 'Alyas Alsrori' : (state == 'empty' ? 'لم يتم العثور على مستخدمين' : ''),
+          state == 'populated' ? 'Amina Example' : (state == 'empty' ? 'لم يتم العثور على مستخدمين' : ''),
           state: state);
     });
 
     testWidgets('search, $state', (t) async {
       await _frame(t, () => const SiteSearchScreen(), '/downloads/search_$state.png',
-          state == 'populated' ? 'Alyas Alsrori' : (state == 'empty' ? 'لا توجد نتائج' : ''), state: state,
+          state == 'populated' ? 'Amina Example' : (state == 'empty' ? 'لا توجد نتائج' : ''), state: state,
           prep: (t) async {
             /* results only exist after a query, so every state types one: loading is the wait after
-               the query, empty is a query the site answered with nobody, populated is real people */
+               the query, empty is an empty answer, populated uses fictional people */
             await t.enterText(find.byType(EditableText).first, 'a');
             await t.pump(const Duration(milliseconds: 600));
           });
@@ -363,7 +363,7 @@ void main() {
     });
 
     testWidgets('memories, $state', (t) async {
-      await _frame(t, () => const ProfileMemoriesScreen(userId: '194'), '/downloads/memories_$state.png',
+      await _frame(t, () => const ProfileMemoriesScreen(userId: '1000'), '/downloads/memories_$state.png',
           state == 'empty' ? 'لا توجد بيانات للعرض' : '', state: state);
     });
   }

@@ -1,1 +1,32 @@
-{"endpoint": "chat/contacts", "body": {"status": "success", "data": [{"user_id": "1", "user_name": "mahmoudali", "user_firstname": "Mahmoud", "user_lastname": "Ali", "user_gender": "1", "user_picture": "https://pub-f9bde456413e4ec4b6452a31dbb0f952.r2.dev/uploads/photos/2026/12/alsrori_22a4e260f9607c9eb390483234648625.jpg", "user_last_seen": "2026-12-20 05:34:55", "user_is_online": "0", "user_fullname": "Mahmoud Ali"}, {"user_id": "196", "user_name": "alyasalsrori", "user_firstname": "Alyas", "user_lastname": "Alsrori", "user_gender": "1", "user_picture": "https://alsrori.com/content/themes/default/images/blank_profile_male.png", "user_last_seen": "2026-12-17 02:09:01", "user_is_online": "0", "user_fullname": "Alyas Alsrori"}], "has_more": false, "timestamp": "2026-12-20 06:15:46"}}
+{
+  "endpoint": "chat/contacts",
+  "body": {
+    "status": "success",
+    "data": [
+      {
+        "user_id": "1001",
+        "user_name": "fixture1001",
+        "user_firstname": "Amina",
+        "user_lastname": "Example",
+        "user_fullname": "Amina Example",
+        "user_gender": "other",
+        "user_picture": "",
+        "user_last_seen": "2026-01-01 00:00:00",
+        "user_is_online": "0"
+      },
+      {
+        "user_id": "1002",
+        "user_name": "fixture1002",
+        "user_firstname": "Fadi",
+        "user_lastname": "Sample",
+        "user_fullname": "Fadi Sample",
+        "user_gender": "other",
+        "user_picture": "",
+        "user_last_seen": "2026-01-01 00:00:00",
+        "user_is_online": "0"
+      }
+    ],
+    "has_more": false,
+    "timestamp": "2026-01-01 00:00:00"
+  }
+}

@@ -62,7 +62,7 @@ void main() {
             home: Directionality(
               textDirection: ui.TextDirection.rtl,
               child: ProfileMemoriesScreen(
-                userId: '194',
+                userId: '1000',
                 onOpenPost: opened.add,
                 imageBuilder: (url) {
                   images.add(url);
