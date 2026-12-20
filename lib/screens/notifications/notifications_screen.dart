@@ -13,6 +13,7 @@ import 'package:timeago_flutter/timeago_flutter.dart' as timeago;
 import '../../providers/feed_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/timeago_locale/timeago_locale.dart';
 import '../../utilities/story_from_notification.dart';
 import '../../utilities/notification_target.dart';
 import '../../widgets/brand_logo.dart';
@@ -205,6 +206,14 @@ const _systemNames = <String>{
 /// True when a notification came from the site itself.
 ///
 /// The action decides first, and it decides even when the row carries a picture field: the site
+/// timeago speaks English until its messages are registered for the locale. The contacts row does
+/// that; this one did not, so every notification time came out as "hours ago 19" on an Arabic screen.
+String _timeAgo(BuildContext context, DateTime time) {
+  final code = Localizations.localeOf(context).languageCode;
+  setLocaleMessagesForLocale(code);
+  return timeago.format(time, locale: code);
+}
+
 /// sends its own rows with a `user_picture` that can be a relative path, which no image loader can
 /// fetch, and that left a bare circle on his phone while the widget fixture (empty picture) drew
 /// the mark. The sender name only decides when there is no picture at all, so a person who happens
@@ -494,9 +503,7 @@ class _NotificationRow extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
                         child: Text(
-                          timeago.format(time,
-                              locale:
-                                  Localizations.localeOf(context).languageCode),
+                          _timeAgo(context, time),
                           style: TextStyle(
                               fontSize: 13,
                               fontWeight:
