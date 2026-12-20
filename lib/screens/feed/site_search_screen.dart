@@ -248,7 +248,7 @@ class _SiteSearchScreenState extends State<SiteSearchScreen> with SingleTickerPr
       ]));
     }
     final t = _trending;
-    if (t == null) return const Center(child: CircularProgressIndicator());
+    if (t == null) return const _SearchLoading();
     if (t.isEmpty) return Center(child: Text(tr('No trending hashtags right now'), key: const Key('trending_empty')));
     return ListView.builder(
       key: const Key('trending_list'),
@@ -279,7 +279,7 @@ class _SiteSearchScreenState extends State<SiteSearchScreen> with SingleTickerPr
       return Center(key: Key('search_hint_$tab'), child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('Search people, pages, groups and events'), textAlign: TextAlign.center)));
     }
     if (s.items.isEmpty) {
-      if (s.loading || !s.loaded && !s.failed) return const Center(child: CircularProgressIndicator());
+      if (s.loading || !s.loaded && !s.failed) return const _SearchLoading();
       if (s.failed) {
         return Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -365,4 +365,21 @@ class _SiteSearchScreenState extends State<SiteSearchScreen> with SingleTickerPr
       body: TabBarView(controller: _tc, children: [for (final t in _tabs) _list(t)]),
     );
   }
+}
+
+class _SearchLoading extends StatelessWidget {
+  const _SearchLoading();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox.square(dimension: 40, child: CircularProgressIndicator(
+        key: const Key('search_loading'), strokeWidth: 4,
+        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: .24),
+        semanticsLabel: tr('Loading'),
+      )),
+      const SizedBox(height: 12),
+      Text(tr('Loading'), style: Theme.of(context).textTheme.labelLarge),
+    ]),
+  );
 }

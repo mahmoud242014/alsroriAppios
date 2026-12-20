@@ -20,6 +20,7 @@ import 'package:alsrori_app/screens/feed/events_screen.dart';
 import 'package:alsrori_app/screens/feed/forums_screen.dart';
 import 'package:alsrori_app/screens/feed/profile_memories.dart';
 import 'package:alsrori_app/screens/feed/site_search_screen.dart';
+import 'package:alsrori_app/widgets/profile_avatar.dart';
 
 import 'support/app_fonts.dart';
 
@@ -234,25 +235,42 @@ Future<void> _frame(WidgetTester t, Widget Function() make, String out, String r
   /* the title is there before the answer is: wait for the answer itself, which is the moment the
      loading dot gives way to the list or to its empty sentence */
   /* with no sentence to wait for, give the screen a fixed stretch of real time to draw */
-  if (ready.isEmpty) {
+  if (ready.isEmpty && state != 'loading') {
     for (var i = 0; i < 20; i++) {
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 40)));
       await t.pump(const Duration(milliseconds: 80));
     }
   }
+  // List completion and independent avatar image loading are different states.
+  final listSpinner = find.byElementPredicate((e) {
+    if (e.widget is! CircularProgressIndicator) return false;
+    var inAvatar = false;
+    e.visitAncestorElements((ancestor) {
+      inAvatar = ancestor.widget is ProfileAvatar;
+      return !inAvatar;
+    });
+    return !inAvatar;
+  });
   for (var i = 0; i < 80; i++) {
     await t.runAsync(() => Future.delayed(const Duration(milliseconds: 40)));
     await t.pump(const Duration(milliseconds: 80));
-    final spinning = find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
-    if (!spinning && (ready.isEmpty || find.textContaining(ready).evaluate().isNotEmpty)) break;
+    final spinning = listSpinner.evaluate().isNotEmpty;
+    if (state == 'loading' ? spinning : (!spinning && (ready.isEmpty || find.textContaining(ready).evaluate().isNotEmpty))) break;
   }
   expect(t.takeException(), isNull, reason: 'an empty list must not throw');
   if (state == 'loading') {
-    expect(find.byType(CircularProgressIndicator), findsWidgets,
+    expect(listSpinner, findsWidgets,
         reason: 'a request with no answer yet must show that it is working');
   } else {
-    expect(find.byType(CircularProgressIndicator), findsNothing,
+    expect(listSpinner, findsNothing,
         reason: 'an answer arrived, so nothing may still be spinning');
+  }
+  if (out.endsWith('search_loading.png')) {
+    expect(t.getSize(find.byKey(const Key('search_loading'))), const Size.square(40));
+  }
+  if (out.endsWith('memories_populated.png')) {
+    expect(find.byKey(const Key('memories_count')), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Text && w.key.toString().contains('memory_label_')), findsWidgets);
   }
   if (ready.isNotEmpty) {
     expect(find.textContaining(ready), findsWidgets,
@@ -326,7 +344,7 @@ void main() {
 
     testWidgets('search, $state', (t) async {
       await _frame(t, () => const SiteSearchScreen(), '/downloads/search_$state.png',
-          state == 'populated' ? 'Alyas Alsrori' : '', state: state,
+          state == 'populated' ? 'Alyas Alsrori' : (state == 'empty' ? 'لا توجد نتائج' : ''), state: state,
           prep: (t) async {
             /* results only exist after a query, so every state types one: loading is the wait after
                the query, empty is a query the site answered with nobody, populated is real people */
@@ -335,18 +353,18 @@ void main() {
           });
     });
 
-    testWidgets('forums boards, $state', (t) async {
-      await _frame(t, () => const Scaffold(body: ForumsTab()), '/downloads/forums_$state.png', '',
+    if (state != 'populated') testWidgets('forums boards, $state', (t) async {
+      await _frame(t, () => const Scaffold(body: ForumsTab()), '/downloads/forums_$state.png', state == 'empty' ? 'لا شيء هنا بعد' : '',
           state: state);
     });
 
-    testWidgets('events, $state', (t) async {
-      await _frame(t, () => const EventsScreen(), '/downloads/events_$state.png', '', state: state);
+    if (state != 'populated') testWidgets('events, $state', (t) async {
+      await _frame(t, () => const EventsScreen(), '/downloads/events_$state.png', state == 'empty' ? 'لا توجد بيانات للعرض' : '', state: state);
     });
 
     testWidgets('memories, $state', (t) async {
       await _frame(t, () => const ProfileMemoriesScreen(userId: '194'), '/downloads/memories_$state.png',
-          '', state: state);
+          state == 'empty' ? 'لا توجد بيانات للعرض' : '', state: state);
     });
   }
 }

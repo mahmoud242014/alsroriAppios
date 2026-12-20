@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../utilities/functions.dart' show sendAPIRequest;
 import 'post_detail_screen.dart';
@@ -143,9 +144,18 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
     if (_items.isEmpty) {
       return Center(child: Text(_word('no_data', tr('There is nothing to show')), key: const Key('memories_empty')));
     }
+    final total = int.tryParse(_s(_paging['total']));
     return RefreshIndicator(
       onRefresh: () => _load(first: true),
       child: CustomScrollView(slivers: [
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text(
+            '${NumberFormat.decimalPattern(context.locale.languageCode).format(total != null && total >= _items.length ? total : _items.length)} ${_word('title', tr('Memories'))}',
+            key: const Key('memories_count'),
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+        )),
         SliverPadding(
           padding: const EdgeInsets.all(2),
           sliver: SliverGrid(
@@ -200,21 +210,37 @@ class _MemoryTile extends StatelessWidget {
        draw the still the site gives them, and the play mark says what happens on tap */
     final image = thumb.isNotEmpty ? thumb : (type == 'photo' ? media : '');
     final id = _s(item['id']);
+    final caption = _s(item['caption']).trim();
+    final date = DateTime.tryParse(_s(item['time']));
+    final label = caption.isNotEmpty
+        ? caption
+        : date == null ? '' : DateFormat.yMMMd(context.locale.languageCode).format(date);
+    final placeholder = ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Icon(type == 'photo' ? Icons.image_outlined : Icons.movie_outlined));
     return InkWell(
       key: Key('memory_${type}_$id'),
-      onTap: onTap,
+      onTap: _s(item['post_id']).isEmpty ? null : onTap,
       child: Stack(fit: StackFit.expand, children: [
         if (image.isNotEmpty)
           (imageBuilder != null
               ? imageBuilder!(image)
               : Image.network(image, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(color: const Color(0xFFE9E9E9))))
+                  errorBuilder: (_, __, ___) => placeholder))
         else
-          Container(color: const Color(0xFFE9E9E9), child: const Icon(Icons.movie_outlined, color: Colors.grey)),
+          placeholder,
         if (type == 'video' || type == 'reel')
           const Center(
             child: Icon(Icons.play_circle_fill, size: 34, color: Colors.white70),
           ),
+        if (label.isNotEmpty)
+          Positioned(left: 0, right: 0, bottom: 0, child: ColoredBox(
+            color: const Color(0xB3000000),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(label, key: Key('memory_label_$id'), maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 12)),
+            ),
+          )),
       ]),
     );
   }

@@ -21,9 +21,9 @@ class _Disk extends AssetLoader {
               .readAsString()) as Map);
 }
 
-/// The five items the live route answered for 194, exactly as it answered them.
+/// Live shape with local fixture artwork: the CDN itself is not part of this widget test.
 Map<String, dynamic> live() => Map<String, dynamic>.from(jsonDecode(
-    File('/downloads/memories_live.json').readAsStringSync()) as Map);
+    File('test/fixtures/list_pages/memories.json').readAsStringSync())['body'] as Map);
 
 void main() {
   setUpAll(() async {
@@ -38,6 +38,10 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
 
+    final images = <String>{};
+    final opened = <String>[];
+    final data = live()['data'] as Map;
+    final rows = (data['items'] as List).cast<Map>();
     memoriesRequest = (q) async => {'statusCode': 200, 'body': live()};
 
     await t.pumpWidget(EasyLocalization(
@@ -59,25 +63,44 @@ void main() {
               textDirection: ui.TextDirection.rtl,
               child: ProfileMemoriesScreen(
                 userId: '194',
-                onOpenPost: (_) {},
-                /* the site's own pictures do not load in a test; the layout is what is drawn */
-                imageBuilder: (url) => Container(
-                  color: url.contains('video') ? const Color(0xFF3A3A6A) : const Color(0xFF204020),
-                ),
+                onOpenPost: opened.add,
+                imageBuilder: (url) {
+                  images.add(url);
+                  return DecoratedBox(
+                    decoration: const BoxDecoration(gradient: LinearGradient(
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                      colors: [Color(0xFF174766), Color(0xFF6D6BAD), Color(0xFF0E2432)],
+                    )),
+                    child: const Align(alignment: Alignment.topCenter, child: Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text('FIXTURE', style: TextStyle(fontSize: 10, color: Colors.white)),
+                    )),
+                  );
+                },
               ),
             ),
           ),
         );
       }),
     ));
-    for (var i = 0; i < 60 && find.byKey(const Key('memory_photo_28')).evaluate().isEmpty; i++) {
+    final video = rows.firstWhere((row) => row['type'] == 'video');
+    final videoTile = find.byKey(Key('memory_video_${video['id']}'));
+    for (var i = 0; i < 60 && videoTile.evaluate().isEmpty; i++) {
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 30)));
       await t.pump(const Duration(milliseconds: 60));
     }
-    expect(find.byKey(const Key('memory_photo_28')), findsOneWidget);
-    expect(find.byKey(const Key('memory_video_24')), findsOneWidget);
-    expect(find.byKey(const Key('memory_reel_21')), findsOneWidget);
+    expect(videoTile, findsOneWidget);
     expect(find.text('ذكريات'), findsOneWidget);
+    expect(find.byKey(const Key('memories_count')), findsOneWidget);
+    for (final row in rows) {
+      final poster = '${row['thumbnail'] ?? ''}';
+      final url = poster.isNotEmpty ? poster : '${row['media']}';
+      expect(images, contains(url));
+      expect(find.byKey(Key('memory_label_${row['id']}')), findsOneWidget);
+    }
+    await t.tap(videoTile);
+    expect(opened, ['${video['post_id']}']);
+    await t.pump(const Duration(milliseconds: 300));
 
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {

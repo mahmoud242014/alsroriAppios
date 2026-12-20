@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alsrori_app/screens/feed/live_gift_sheet.dart';
 import 'package:alsrori_app/utilities/live_api.dart';
@@ -46,6 +47,7 @@ Future<void> _pick(WidgetTester tester, String id) async {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
       'a refusal is shown in the site\'s words, the sheet stays, the gift stays picked',
       (tester) async {
