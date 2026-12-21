@@ -30,6 +30,7 @@ import '../screens/packages/packages_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/verification_screen.dart';
 import 'account_switcher.dart';
+import 'developer_card.dart';
 import '../../screens/feed/forums_screen.dart';
 
 /// The app's menu, drawn the way the site's drawer draws it.
@@ -228,6 +229,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 ),
                 const SizedBox(height: 14),
                 _promoCard(),
+                /* where the site's own dropdown keeps its last entry: just above sign out */
+                _developerRow(),
                 const SizedBox(height: 6),
                 _row(
                   key: 'sign_out_row',
@@ -353,6 +356,36 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
             const SizedBox(width: 14),
             Expanded(
               child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      );
+
+  /// The developer entry: his photo where the row's icon goes, so the row is recognisable before
+  /// it is read.
+  Widget _developerRow() => InkWell(
+        key: const ValueKey('app_menu_row_developer'),
+        onTap: () => showDeveloperCard(context),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset(
+                developerIconAsset,
+                width: 24,
+                height: 24,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(tr('Developer'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),

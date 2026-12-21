@@ -74,7 +74,10 @@ void main() {
     expect(find.byKey(const ValueKey('app_menu_shortcut_saved')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_row_friends')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_more')), findsOneWidget);
-    expect(find.byKey(const ValueKey('app_menu_row_sign_out_row')), findsOneWidget);
+    /* the developer row sits just above sign out, which pushes sign out past the fold on a 390
+       screen: it is still in the menu, and the test looks at the built list rather than the viewport */
+    expect(find.byKey(const ValueKey('app_menu_row_sign_out_row'), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const ValueKey('app_menu_row_developer'), skipOffstage: false), findsOneWidget);
     /* groups and games both have destinations now, and the row I misread is still absent */
     expect(find.byKey(const ValueKey('app_menu_row_groups_row')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_shortcut_groups')), findsOneWidget);
