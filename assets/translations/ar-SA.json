@@ -1,4 +1,7 @@
 {
+  "Call declined": "مرفوضة",
+  "No answer": "لم يتم الرد",
+  "Missed call": "فائتة",
   "Could not open camera": "تعذّر فتح الكاميرا",
   "Could not follow": "تعذّرت المتابعة",
   "Loading": "جارٍ التحميل",
@@ -462,7 +465,6 @@
   "In progress": "قيد المعالجة",
   "Include sub-forums": "تضمين المنتديات الفرعية",
   "Incognito mode": "وضع التخفي",
-  "Incoming": "واردة",
   "Info": "معلومات",
   "Interest": "اهتمام",
   "Interested": "مهتم",
@@ -1503,5 +1505,6 @@
   "Wallet top-up": "شحن المحفظة",
   "No messages yet": "لا رسائل بعد",
   "Pick a gift": "اختر هدية",
-  "Frequently sent": "الأكثر إرسالًا"
+  "Frequently sent": "الأكثر إرسالًا",
+  "Incoming": "واردة"
 }

@@ -845,6 +845,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                             isMultipleRecipients:
                                 conversation['multiple_recipients'],
                             recipientSeen: isRecipientsSeen,
+                            onCall: _startCall,
                             onReact: reactMessage,
                             onCopy: copyMessage,
                             onDelete: deleteMessage,

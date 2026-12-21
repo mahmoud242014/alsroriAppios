@@ -17,6 +17,8 @@ import '../../../widgets/message_ticks.dart';
 import '../../../widgets/stickers.dart';
 import '../../../widgets/video_preview.dart';
 import '../../../widgets/voice_note_player.dart';
+import '../../../widgets/chat_call_row.dart';
+import '../../../utilities/call_message.dart';
 import '../../../widgets/product_preview.dart';
 import '../../../widgets/image_preview.dart';
 import '../../../modals/who_reacts_modal.dart';
@@ -34,6 +36,9 @@ class ChatMessage extends ConsumerWidget {
   final Function? onCopy;
   final Function? onDelete;
 
+  /// Calling back from a call row. Given the kind the row was made with.
+  final void Function(bool video)? onCall;
+
   const ChatMessage({
     super.key,
     required this.message,
@@ -43,12 +48,23 @@ class ChatMessage extends ConsumerWidget {
     required this.onReact,
     this.onCopy,
     this.onDelete,
+    this.onCall,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     /* one reader for the message body: the site fills message_decoded, text or neither, and a
        preview field must never stand in for the message itself */
+    /* a call is its own row, not an empty bubble: the site writes one for every call it places,
+       answered or not, and the row says how it ended */
+    final call = CallLog.from(message, outgoing: isCurrentUser);
+    if (call != null) {
+      return ChatCallRow(
+        log: call,
+        isCurrentUser: isCurrentUser,
+        onCall: onCall == null ? null : () => onCall!(call.kind == CallKind.video),
+      );
+    }
     final chatBody = chatMessageText(Map<String, dynamic>.from(message));
     final $system = ref.read(systemProvider);
     final double avatarRadius = 20;

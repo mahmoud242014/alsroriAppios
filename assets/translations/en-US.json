@@ -1,4 +1,7 @@
 {
+  "Call declined": "Declined",
+  "No answer": "No answer",
+  "Missed call": "Missed call",
   "Could not open camera": "Could not open camera",
   "Could not follow": "Could not follow",
   "Loading": "Loading",
@@ -415,7 +418,6 @@
   "In progress": "In progress",
   "Include sub-forums": "Include sub-forums",
   "Incognito mode": "Incognito mode",
-  "Incoming": "Incoming",
   "Info": "Info",
   "Interest": "Interest",
   "Interested": "Interested",
@@ -1508,5 +1510,6 @@
   "Wallet top-up": "Wallet top-up",
   "No messages yet": "No messages yet",
   "Pick a gift": "Pick a gift",
-  "Frequently sent": "Frequently sent"
+  "Frequently sent": "Frequently sent",
+  "Incoming": "Incoming"
 }
