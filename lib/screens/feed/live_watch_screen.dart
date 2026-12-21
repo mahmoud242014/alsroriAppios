@@ -116,6 +116,9 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
   LiveRtcViewer? _rtcViewer;
   rtc.MediaStream? _guestCamera;
   bool _openingGuestCamera = false;
+  /// True once this approval has had its camera attempt. Reset when the stage is taken away, so a
+  /// second approval gets its own attempt.
+  bool _autoCameraTried = false;
   double? _aspect;
   String? _error;
   bool _joining = true;
@@ -292,6 +295,18 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
     if (camera != null && _rtcViewer?.publishing != true) {
       _guestCamera = null;
       unawaited(_releaseGuestCamera(camera));
+    }
+    final viewer = _rtcViewer;
+    if (viewer != null) {
+      if (!viewer.guestCanPublish) {
+        /* off the stage: the next approval starts over */
+        _autoCameraTried = false;
+      } else if (!_autoCameraTried && _guestCamera == null && !_openingGuestCamera) {
+        /* the site's own rule: an approved guest publishes without being asked twice. Waiting for
+           the camera button left the guest on a black tile with the room thinking they were live. */
+        _autoCameraTried = true;
+        unawaited(_toggleGuestCamera());
+      }
     }
     if (mounted) setState(() {});
   }

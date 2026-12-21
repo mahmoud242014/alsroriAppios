@@ -546,7 +546,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   Widget _hostMedia(LiveRoom room, {bool fill = false}) {
     /* the host watches their own camera in their own tile, and everything else on this screen is
        the room a viewer sees */
-    final rtc = widget.participantVideo?.call(room.hostId, fill);
+    /* never cover: the picture fits its tile instead of losing its edges to it */
+    final rtc = widget.participantVideo?.call(room.hostId, false);
     if (rtc != null) return SizedBox.expand(key: const ValueKey('live_stream_frame'), child: rtc);
     final media = widget.hostVideo?.call() ??
         widget.videoBuilder?.call(room, _ended) ??
@@ -561,7 +562,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     if (fill) {
       return SizedBox.expand(
         key: const ValueKey('live_stream_frame'),
-        child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(
+        child: FittedBox(fit: BoxFit.contain, clipBehavior: Clip.hardEdge, child: SizedBox(
           width: ratio * 1000,
           height: 1000,
           child: media,
@@ -720,7 +721,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             id: '${m['user_id'] ?? m['id'] ?? ''}',
             name: '${m['name'] ?? m['user_name'] ?? ''}',
             picture: '${m['picture'] ?? m['user_picture'] ?? ''}',
-            media: widget.participantVideo?.call('${m['user_id'] ?? m['id'] ?? ''}', true),
+            media: widget.participantVideo?.call('${m['user_id'] ?? m['id'] ?? ''}', false),
           ),
     ];
     /* The reference room reads down as three black bands: the controls, then the picture, then the

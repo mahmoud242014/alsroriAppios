@@ -84,14 +84,26 @@ class LiveStageGrid extends StatelessWidget {
       return _cell(context, tiles.first);
     }
     if (tiles.length == 2) {
-      /* two people split the stage into two full-height columns side by side, one per person, each
-         picture cropped to fill its own column. The reference room does this in every orientation:
-         never stacked rows, never one picture stretched over both people. */
-      return Row(textDirection: ui.TextDirection.ltr, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: _cell(context, tiles.first, radius: 0)),
-        const SizedBox(width: 2),
-        Expanded(child: _cell(context, tiles.last, radius: 0)),
-      ]);
+      /* two people, two equal squares side by side, centred in the band. The site settled on equal
+         square tiles after cutting the top off a column; a square that fits the picture beats a
+         column that fills it and loses the edges. */
+      return Row(
+        textDirection: ui.TextDirection.ltr,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final (i, tile) in tiles.indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: _cell(context, tile, radius: 12),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
     }
     if (tiles.length == 4) {
       final top = tiles.take(2).toList();
