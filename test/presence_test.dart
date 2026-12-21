@@ -28,18 +28,26 @@ void main() {
     }
   });
 
-  test('the server flag saying offline wins over a fresh last seen', () {
-    final seen = srv(now.subtract(const Duration(seconds: 30)));
-    expect(isOnlineNow({'user_last_seen': seen, 'user_is_online': '0'}, now: now),
-        isFalse);
+  test('the site flag is the answer, both ways', () {
+    final fresh = srv(now.subtract(const Duration(seconds: 30)));
+    expect(isOnlineNow({'user_last_seen': fresh, 'user_is_online': '0'}, now: now), isFalse);
+    expect(isOnlineNow({'user_last_seen': fresh, 'user_is_online': 0}, now: now), isFalse);
+    // the flag wins even when the last seen would have said otherwise: the site owns presence now
+    expect(isOnlineNow({'user_is_online': '1'}, now: now), isTrue);
+    expect(isOnlineNow({'user_is_online': 1}, now: now), isTrue);
+    expect(
+        isOnlineNow(
+            {'user_is_online': '1', 'user_last_seen': srv(now.subtract(const Duration(hours: 9)))},
+            now: now),
+        isTrue);
   });
 
-  test('the server flag alone never makes someone online', () {
-    expect(isOnlineNow({'user_is_online': '1'}, now: now), isFalse);
-    expect(
-        isOnlineNow({'user_is_online': '1', 'user_last_seen': srv(now.subtract(const Duration(hours: 9)))},
-            now: now),
-        isFalse);
+  test('a payload without the field still falls back to the last activity', () {
+    // contacts, blocked users, reactions and call rows carry no flag
+    expect(isOnlineNow({'user_last_seen': srv(now.subtract(const Duration(seconds: 30)))}, now: now),
+        isTrue);
+    expect(isOnlineNow({'user_is_online': ''}, now: now), isFalse,
+        reason: 'an empty field is not a flag, and there is no last seen to fall back on');
   });
 
   test('a last seen far in the future is not evidence', () {

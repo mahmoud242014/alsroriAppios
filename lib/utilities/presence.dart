@@ -1,10 +1,14 @@
-/// Who is online, decided here rather than taken from the server's `user_is_online` flag.
+/// Who is online: the site's own `user_is_online` field, read rather than worked out here.
 ///
-/// The site's flag comes back set for accounts that are closed or were active days ago, so the
-/// app cannot trust it on its own. The rule the app follows: an account is online only while its
-/// last activity is inside [onlineWindow] and the account is active. A closed or deactivated
-/// account is never online, however fresh its last activity. Everything else shows the real
-/// last seen, in Arabic, and nothing at all when the server sent no last seen.
+/// The field is on every row of GET /chat/conversations and on every message in GET /chat/messages,
+/// carrying that sender's value, so the list, the chat header and the site all read the same answer
+/// instead of two of them deriving it and drifting apart. A deactivated account that must never read
+/// online is the site's rule, enforced inside its own user_online(); the app does not second-guess
+/// the flag.
+///
+/// Payloads that carry no such field - a contact, a blocked user, a reaction, a call row - fall back
+/// to the last-activity rule: inside [onlineWindow], account active, and the last seen usable. That
+/// fallback is all those screens have, and it stays only for them.
 library;
 
 /// How long after its last activity an account still counts as online.
@@ -97,10 +101,11 @@ DateTime? parseLastSeen(dynamic raw) {
   return utc.toLocal();
 }
 
-/// Online only when the account is active and its last activity is inside [onlineWindow]. When the
-/// payload also carries the server's own flag, a clear "not online" from it still wins, so a
-/// recent last seen left behind by a sign-out does not read as online.
+/// Online, from the site's flag when the payload has it, otherwise from the last activity.
 bool isOnlineNow(Map user, {DateTime? now}) {
+  /* the site's field is the answer: 1 or 0, on the conversation row and on every message */
+  final flag = user['user_is_online'];
+  if (flag != null && flag.toString().trim().isNotEmpty) return _flagTrue(flag);
   if (accountIsClosed(user)) return false;
   final seen = parseLastSeen(user['user_last_seen']);
   if (seen == null) return false;
@@ -108,8 +113,5 @@ bool isOnlineNow(Map user, {DateTime? now}) {
   final age = at.difference(seen);
   if (age > onlineWindow) return false;
   if (age < -presenceSkew) return false; // a last seen far in the future is not evidence
-  if (user.containsKey('user_is_online') && _flagFalse(user['user_is_online'])) {
-    return false;
-  }
   return true;
 }

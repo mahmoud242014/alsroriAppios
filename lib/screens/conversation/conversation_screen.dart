@@ -318,9 +318,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               }
             }
             /* check single user's chat status (online|offline) */
-            /* presence is decided from the last activity (utilities/presence.dart), so the
-               last seen has to move on every poll, not only when the online flag flips: the
-               server's flag sticks at 1, and a stale last seen would read as offline */
+            /* presence is the site's own user_is_online flag (utilities/presence.dart), carried on
+               every poll of this conversation; the last seen still moves with it so a surface that
+               has no flag can fall back to the real time he was last here */
             if (!isTrue(conversation['multiple_recipients'])) {
               if (userIsOnline != null) {
                 conversation['user_is_online'] = userIsOnline;
