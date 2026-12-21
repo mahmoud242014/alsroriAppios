@@ -1,0 +1,97 @@
+name: Play upload (manual)
+
+# Manual only, by design: this workflow can put a bundle on a Play track, so nothing here runs on
+# push, on a tag, or on a schedule. It authenticates with no key at all - GitHub's OIDC token is
+# exchanged for the play-uploader service account through workload identity federation, and the
+# impersonation is pinned to this repository and branch on the Google side.
+#
+# Two modes, and the safe one is the default:
+#   read   - authenticate, open an edit, list the tracks, throw the edit away. Proves the identity.
+#   upload - the same, then upload Alsrori-<version>-play.aab from release v<version> to the closed
+#            testing track. A version code Play already has fails, which is the check we want.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published version, e.g. 2.2.67 (reads Alsrori-<version>-play.aab from release v<version>)'
+        required: true
+        type: string
+      mode:
+        description: 'read = list the tracks only; upload = also put the bundle on closed testing'
+        required: true
+        type: choice
+        default: read
+        options:
+          - read
+          - upload
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: play-upload
+  cancel-in-progress: false
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE: site.alsrori.app
+      API: https://androidpublisher.googleapis.com/androidpublisher/v3
+      TRACK: alpha
+    steps:
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/814933263679/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-uploader@alsrori-8c4ec.iam.gserviceaccount.com
+          token_format: access_token
+
+      # The identity check. Nothing is written: an edit is opened, the tracks are read, the edit is
+      # deleted, and the tracks are printed for the run log.
+      - name: Who am I, and which tracks does Play show
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          echo "access token length: ${#TOKEN}"
+          EDIT=$(curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits" | jq -r '.id')
+          echo "edit: $EDIT"
+          curl -sS -f -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT/tracks" > tracks.json
+          jq -r '.tracks[] | "track \(.track): " + ([.releases[]? | "\(.name) vc=\(.versionCodes|join(",")) status=\(.status)"] | join(" | "))' tracks.json
+          curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
+          echo "edit deleted"
+
+      - name: Upload the bundle to closed testing
+        if: ${{ inputs.mode == 'upload' }}
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" --repo "${{ github.repository }}" \
+            --pattern "Alsrori-$VERSION-play.aab" --dir bundle
+          AAB="bundle/Alsrori-$VERSION-play.aab"
+          ls -l "$AAB"
+          sha256sum "$AAB"
+          EDIT=$(curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits" | jq -r '.id')
+          echo "edit: $EDIT"
+          CODE=$(curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary "@$AAB" \
+            "$API/applications/$PACKAGE/edits/$EDIT/bundles?uploadType=media" | jq -r '.versionCode')
+          echo "uploaded version code: $CODE"
+          curl -sS -f -X PUT -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "{\"releases\":[{\"versionCodes\":[\"$CODE\"],\"status\":\"completed\"}]}" \
+            "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" > /dev/null
+          curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT:commit" > commit.json
+          jq -r '.id' commit.json
+          echo "committed version code $CODE to $TRACK"
