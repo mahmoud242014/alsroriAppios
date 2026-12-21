@@ -56,7 +56,7 @@ class CallFlowScreen extends StatefulWidget {
   State<CallFlowScreen> createState() => _CallFlowScreenState();
 }
 
-class _CallFlowScreenState extends State<CallFlowScreen> {
+class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObserver {
   CallStage _stage = CallStage.outgoing;
   CallSession? _session;
   CallTicket? _ticket;
@@ -69,10 +69,16 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   ValueListenable<bool>? _remoteWatch;
   String? _error;
   bool _video = false;
+  /// Closing a call is idempotent: the button, a back gesture, the app going to the background and
+  /// the route going away can all land on the same call, and the site must hear it once.
+  bool _closing = false;
 
   @override
   void initState() {
     super.initState();
+    /* the app going to the background has to end the call on the server, not only on this screen:
+       otherwise the other side keeps ringing or keeps the call up until the site times the row out */
+    WidgetsBinding.instance.addObserver(this);
     _video = widget.video;
     _ticket = widget.ticket;
     /* The dedicated call gift route is used only when the server says it has it. Until that answer
@@ -93,6 +99,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _gifts.dispose();
     /* Leaving the screen any other way than the end button - a system back, a route replacement -
        still has to end the call: otherwise the engine and the heartbeat keep running until the
@@ -100,12 +107,30 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     unawaited(stopCallRing());
     if (_stage != CallStage.ended) {
       final s = _session;
-      if (s != null) unawaited(s.hangUp());
+      if (s != null) {
+        unawaited(s.hangUp());
+      } else if (_stage == CallStage.incoming && _ticket != null) {
+        /* a ring this screen never joined: the caller is still ringing, so close the row instead of
+           only closing the screen */
+        unawaited(_decline());
+      }
     }
     _poll?.cancel();
     _remoteWatch?.removeListener(_onRemoteChanged);
     _remoteWatch = null;
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    /* paused/hidden, never inactive: inactive fires for the control centre, the iOS call banner, a
+       permission dialog and the accept transition, and ending a call there would drop live calls */
+    if (state != AppLifecycleState.paused && state != AppLifecycleState.hidden) return;
+    if (_stage == CallStage.ended) return;
+    final s = _session;
+    /* a ring with no session is left alone on purpose: he can still answer it from the
+       notification, and the site closes an unanswered row itself */
+    if (s != null) unawaited(s.hangUp());
   }
 
   void _watchRemote(CallEngine? engine) {
@@ -208,7 +233,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
     final t = _ticket;
     if (t == null) return;
     try {
-      await stopCallRing();
+      /* the caller stops ringing because the site says answered, so the answer goes out first and
+         the local ring is torn down alongside it: waiting for the audio to stop before answering
+         left the caller ringing */
+      unawaited(stopCallRing());
       final answered = await answerCall(t.callId, uidFallback: widget.selfUid);
       if (!mounted) return;
       var ticket = answered ?? t;
@@ -228,15 +256,18 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   }
 
   Future<void> _decline() async {
-    await stopCallRing();
+    if (_closing) return;
+    _closing = true;
+    /* the caller stops ringing because of the server's row, not because of this screen's audio, so
+       the decline goes out first and the ring is torn down alongside it instead of in front of it */
     final t = _ticket;
-    if (t != null) {
-      try {
-        await declineCall(t.callId);
-      } catch (_) {
-        /* declining locally still has to close the screen */
-      }
-    }
+    final told = t == null
+        ? Future<void>.value()
+        : declineCall(t.callId).then((_) {}).catchError((_) {
+            /* declining locally still has to close the screen */
+          });
+    unawaited(stopCallRing());
+    await told;
     /* mark the call closed and let that land in a frame before popping: the pop must not
        read as abandoning a live call */
     if (mounted) setState(() => _stage = CallStage.ended);
@@ -300,6 +331,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
   }
 
   Future<void> _hangUp() async {
+    if (_closing) return;
+    _closing = true;
     _poll?.cancel();
     await _session?.hangUp();
     if (!mounted) return;
@@ -341,6 +374,12 @@ class _CallFlowScreenState extends State<CallFlowScreen> {
       canPop: _stage == CallStage.ended,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        /* backing out of a ring means refusing it: the caller has to stop ringing now, not at the
+           site's own timeout */
+        if (_stage == CallStage.incoming && _session == null) {
+          _decline();
+          return;
+        }
         _hangUp();
       },
       child: Stack(children: [
