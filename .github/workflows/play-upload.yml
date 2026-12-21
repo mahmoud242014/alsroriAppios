@@ -47,6 +47,9 @@ jobs:
           workload_identity_provider: projects/814933263679/locations/global/workloadIdentityPools/github/providers/github-actions
           service_account: play-uploader@alsrori-8c4ec.iam.gserviceaccount.com
           token_format: access_token
+          # the cloud-platform scope the auth action asks for by default does not cover the Play
+          # API, which wants androidpublisher
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
       # The identity check. Nothing is written: an edit is opened, the tracks are read, the edit is
       # deleted, and the tracks are printed for the run log.
@@ -56,11 +59,16 @@ jobs:
         run: |
           set -euo pipefail
           echo "access token length: ${#TOKEN}"
-          EDIT=$(curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
-            "$API/applications/$PACKAGE/edits" | jq -r '.id')
+          # never -f here: a refusal's body is the whole explanation, and it goes in the log
+          curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits" -o edit.json -w 'edits: %{http_code}\n'
+          cat edit.json; echo
+          EDIT=$(jq -r '.id // empty' edit.json)
+          test -n "$EDIT" || { echo "no edit was created"; exit 1; }
           echo "edit: $EDIT"
-          curl -sS -f -H "Authorization: Bearer $TOKEN" \
-            "$API/applications/$PACKAGE/edits/$EDIT/tracks" > tracks.json
+          curl -sS -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT/tracks" -o tracks.json -w 'tracks: %{http_code}\n'
+          cat tracks.json; echo
           jq -r '.tracks[] | "track \(.track): " + ([.releases[]? | "\(.name) vc=\(.versionCodes|join(",")) status=\(.status)"] | join(" | "))' tracks.json
           curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" \
             "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
