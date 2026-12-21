@@ -69,7 +69,9 @@ jobs:
           curl -sS -H "Authorization: Bearer $TOKEN" \
             "$API/applications/$PACKAGE/edits/$EDIT/tracks" -o tracks.json -w 'tracks: %{http_code}\n'
           cat tracks.json; echo
-          jq -r '.tracks[] | "track \(.track): " + ([.releases[]? | "\(.name) vc=\(.versionCodes|join(",")) status=\(.status)"] | join(" | "))' tracks.json
+          # a track with no release carries no releases array at all, and a release can carry no
+          # version code: neither is an error worth failing a read on
+          jq -r '.tracks[] | "track \(.track): " + ([(.releases // [])[] | "\(.name) vc=\((.versionCodes // [])|join(",")) status=\(.status)"] | if length == 0 then "(no release)" else join(" | ") end)' tracks.json
           curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" \
             "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
           echo "edit deleted"
