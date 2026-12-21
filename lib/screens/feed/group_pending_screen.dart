@@ -52,6 +52,16 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
   }
 
   Future<void> _load() async {
+    /* feed/posts answers 400 for `group_id=0`, and the site means it: an id that is not a positive
+       integer is not a group. Nothing is sent for one. */
+    if (!RegExp(r'^[1-9][0-9]*$').hasMatch(widget.groupId)) {
+      setState(() {
+        _loading = false;
+        _rows = const [];
+        _error = '';
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = '';

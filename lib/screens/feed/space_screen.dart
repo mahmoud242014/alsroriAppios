@@ -66,7 +66,10 @@ final _spaceProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, S
         ? Map<String, dynamic>.from(gd['group'] as Map)
         : (gd is Map ? Map<String, dynamic>.from(gd) : <String, dynamic>{});
     Map<String, dynamic> wall = const {};
-    final w = await _groupRead('feed/posts', {'group_id': p[1], 'offset': '0'});
+    /* an id that is not a positive integer would be a 400 from feed/posts, so it is not asked for */
+    final w = isSpaceId(p[1])
+        ? await _groupRead('feed/posts', {'group_id': p[1], 'offset': '0'})
+        : <String, dynamic>{'statusCode': 400};
     if (w['statusCode'] == 200 && w['body']?['data'] is Map) {
       wall = Map<String, dynamic>.from(w['body']['data'] as Map);
     }

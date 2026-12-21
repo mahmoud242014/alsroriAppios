@@ -23,6 +23,11 @@ Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic> body
 
 const kAccountEndpoint = 'feed/settings/account';
 
+/// The site's own password route. GET feed/settings/account documents it, fields and all:
+/// `{"password": {"endpoint": "POST /feed/settings/password", "fields": ["current","new","confirm"]}}`.
+/// The account route never took a password change, and asking it to was one of the 400s.
+const kPasswordEndpoint = 'feed/settings/password';
+
 class AccountSecurityScreen extends StatefulWidget {
   const AccountSecurityScreen({super.key});
 
@@ -73,10 +78,12 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     }
   }
 
-  Future<bool> _send(Map<String, dynamic> body) async {
+  Future<bool> _send(Map<String, dynamic> body) => _sendTo(kAccountEndpoint, body);
+
+  Future<bool> _sendTo(String endpoint, Map<String, dynamic> body) async {
     setState(() => _saving = true);
     try {
-      final r = await accountWriter(kAccountEndpoint, body);
+      final r = await accountWriter(endpoint, body);
       if (!mounted) return false;
       final code = r['statusCode'];
       final b = r['body'];
@@ -119,7 +126,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (v == null) return;
     final pw = await _askPassword(key: 'acct_username_password');
     if (pw == null) return;
-    await _send({'section': 'username', 'user_name': v, 'current_password': pw});
+    /* the site's field names, proven against the live route: `user_name` is not one of them, and a
+       body carrying only unknown keys answers 400 «لا يوجد ما يتم تحديثه» */
+    await _send({'username': v, 'password': pw});
   }
 
   Future<void> _editEmail() async {
@@ -127,7 +136,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (v == null) return;
     final pw = await _askPassword(key: 'acct_email_password');
     if (pw == null) return;
-    await _send({'section': 'email', 'user_email': v, 'current_password': pw});
+    await _send({'email': v, 'password': pw});
   }
 
   Future<void> _editPhone() async {
@@ -135,7 +144,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (v == null) return;
     final pw = await _askPassword(key: 'acct_phone_password');
     if (pw == null) return;
-    await _send({'section': 'phone', 'user_phone': v, 'current_password': pw});
+    await _send({'phone': v, 'password': pw});
   }
 
   Future<void> _editPassword() async {
@@ -143,13 +152,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     if (pw == null) return;
     final next = await _askPassword(key: 'acct_password_new', title: tr('New password'));
     if (next == null) return;
-    await _send({'section': 'password', 'current_password': pw, 'new_password': next});
-  }
-
-  Future<void> _toggleTwoFactor(bool on) async {
-    final pw = await _askPassword(key: 'acct_two_factor_password');
-    if (pw == null) return;
-    await _send({'section': 'two_factor', 'two_factor_enabled': on ? '1' : '0', 'current_password': pw});
+    await _sendTo(kPasswordEndpoint, {'current': pw, 'new': next, 'confirm': next});
   }
 
   Future<String?> _askText({required String title, required String key, TextInputType? keyboard}) =>
@@ -210,12 +213,17 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _saving ? null : _editPassword,
                   ),
+                  /* feed/settings/account does not take two-factor at all: every shape of that
+                     request answers 400 «لا يوجد ما يتم تحديثه», and the settings payload documents
+                     no other route. So the row reports the state and says where it is set instead of
+                     sending a request the site is certain to refuse. */
                   SwitchListTile(
                     key: const Key('acct_two_factor'),
                     secondary: const Icon(Icons.verified_user_outlined),
                     title: Text(tr('Two-factor authentication')),
+                    subtitle: Text(tr('Managed on the site')),
                     value: twoFactor,
-                    onChanged: _saving ? null : _toggleTwoFactor,
+                    onChanged: null,
                   ),
                 ]),
     );

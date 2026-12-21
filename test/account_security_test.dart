@@ -30,7 +30,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('a username change posts the section and the current password', (t) async {
+  testWidgets('a username change posts the site\'s own field names', (t) async {
     await pump(t);
     expect(find.text('mahmoud'), findsOneWidget);
     await t.tap(find.byKey(const Key('acct_row_username')));
@@ -43,9 +43,33 @@ void main() {
     await t.pumpAndSettle();
     expect(writes.length, 1);
     expect(writes.first.key, 'feed/settings/account');
-    expect(writes.first.value['section'], 'username');
-    expect(writes.first.value['user_name'], 'mahmoud2');
-    expect(writes.first.value['current_password'], 'secret123');
+    /* the live route answers 400 «لا يوجد ما يتم تحديثه» to `user_name` and `current_password`:
+       the names it reads are `username` and `password` */
+    expect(writes.first.value, {'username': 'mahmoud2', 'password': 'secret123'});
+  });
+
+  testWidgets('a password change goes to the password route the site documents', (t) async {
+    await pump(t);
+    await t.tap(find.byKey(const Key('acct_row_password')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('acct_password_current')), 'oldpass1');
+    await t.tap(find.byKey(const Key('acct_password_current_ok')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('acct_password_new')), 'newpass1');
+    await t.tap(find.byKey(const Key('acct_password_new_ok')));
+    await t.pumpAndSettle();
+    expect(writes.length, 1);
+    expect(writes.first.key, 'feed/settings/password');
+    expect(writes.first.value, {'current': 'oldpass1', 'new': 'newpass1', 'confirm': 'newpass1'});
+  });
+
+  testWidgets('the two-factor row reports the state and sends nothing', (t) async {
+    await pump(t);
+    await t.tap(find.byKey(const Key('acct_two_factor')));
+    await t.pumpAndSettle();
+    /* feed/settings/account has no two-factor write at all: every shape of it answers 400 */
+    expect(writes, isEmpty);
+    expect(find.text('Managed on the site'), findsOneWidget);
   });
 
   testWidgets('a site without the route says so instead of pretending to save', (t) async {

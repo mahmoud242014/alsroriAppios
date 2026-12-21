@@ -19,6 +19,22 @@ void main() {
     debugGroupDecline = null;
   });
 
+  testWidgets('a group id that is not a positive integer sends nothing', (t) async {
+    /* feed/posts answers 400 for group_id=0, so the screen does not ask: an id like that is not a
+       group, and a 400 in the site's log is not a defect worth keeping */
+    final asked = <String>[];
+    debugGroupReader = (path, query) async {
+      asked.add(path);
+      return wrap({'posts': <dynamic>[]});
+    };
+    for (final id in <String>['0', '', 'abc']) {
+      await t.pumpWidget(MaterialApp(home: GroupPendingScreen(groupId: id)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(asked, isEmpty);
+  });
+
   testWidgets('the queue asks pending=1 and lists what is waiting', (t) async {
     final asked = <String>[];
     debugGroupReader = (path, query) async {
