@@ -83,7 +83,8 @@ void main() {
     final row = find.byKey(const ValueKey('app_menu_row_developer'));
     await t.scrollUntilVisible(row, 160, scrollable: find.byType(Scrollable).last);
     expect(row, findsOneWidget);
-    expect(find.text('المطور'), findsOneWidget);
+    // the row's label is his own wording, exactly
+    expect(find.text(developerName), findsOneWidget);
     // the item it replaced is not in this app's menu at all
     expect(find.text('اختصارات لوحة المفاتيح'), findsNothing);
 
@@ -103,7 +104,13 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
 
     expect(find.byKey(const ValueKey('developer_card')), findsOneWidget);
-    expect(find.text(developerName), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('developer_card')),
+            matching: find.text(developerName)),
+        findsOneWidget);
+    // the row behind the card carries the same words, so both read the same
+    expect(find.text(developerName), findsNWidgets(2));
 
     boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {

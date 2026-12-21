@@ -385,7 +385,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(tr('Developer'),
+              /* the label is his own wording, in English, exactly as he wrote it */
+              child: Text(developerName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
