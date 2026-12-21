@@ -24,13 +24,14 @@ class _Disk extends AssetLoader {
               .readAsString()) as Map);
 }
 
-Map<String, dynamic> _row({Object? last = const {'message_orginal_decoded': 'مرحبا', 'image': '', 'video': '', 'voice_note': ''}, Object? picture = 'https://example.invalid/a.jpg'}) => {
+Map<String, dynamic> _row({Object? last = const {'message_orginal_decoded': 'مرحبا', 'image': '', 'video': '', 'voice_note': ''}, Object? picture = 'https://example.invalid/a.jpg', bool verified = false}) => {
       'conversation_id': '77',
       'name': 'Nada Hany',
       'picture': picture,
       'seen': '1',
       'unread_messages': 0,
       'multiple_recipients': false,
+      'user_verified': verified ? '1' : '0',
       'last_message': last,
       'time': '2026-12-20 04:00:00',
     };
@@ -111,4 +112,19 @@ void main() {
     await _pumpRow(t, _row(last: const {'image': 'x', 'video': '', 'voice_note': '', 'message_orginal_decoded': ''}), '/downloads/chat_row_photo.png');
     expect(find.textContaining('صورة'), findsOneWidget);
   });
+  testWidgets('a verified account keeps its blue check beside its name in the list', (t) async {
+    await _pumpRow(t, _row(verified: true), '/downloads/chat_row_verified.png');
+    expect(find.byIcon(Icons.verified), findsOneWidget);
+    final name = t.getRect(find.text('Nada Hany'));
+    final tick = t.getRect(find.byIcon(Icons.verified));
+    expect(tick.center.dy, closeTo(name.center.dy, 4),
+        reason: 'the check sits on the name line, not under it');
+    expect((tick.center.dx - name.center.dx).abs(), lessThan(120));
+  });
+
+  testWidgets('an unverified account shows no check at all', (t) async {
+    await _pumpRow(t, _row(), '/downloads/chat_row_unverified.png');
+    expect(find.byIcon(Icons.verified), findsNothing);
+  });
+
 }

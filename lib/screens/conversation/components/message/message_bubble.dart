@@ -8,6 +8,26 @@ import 'package:audioplayers/audioplayers.dart';
 import 'hero_dialog_route.dart';
 import 'hero_dialog_message.dart';
 
+/// The long-press tick. One player for the whole app, opened the first time a bubble is held:
+/// a player per bubble meant a native player for every message in a conversation, created whether
+/// or not anything was ever pressed, and it made the bubble non-immutable as well.
+AudioPlayer? _bubbleSound;
+
+Future<void> playBubbleSound() async {
+  try {
+    await (_bubbleSound ??= AudioPlayer()).play(AssetSource('sounds/bubble.mp3'));
+  } catch (_) {/* a sound that will not play must not stop the sheet */}
+}
+
+/// Drops the shared player, so a test or a closed conversation does not keep a decoder open.
+Future<void> releaseBubbleSound() async {
+  final player = _bubbleSound;
+  _bubbleSound = null;
+  try {
+    await player?.dispose();
+  } catch (_) {}
+}
+
 class MessageBubble extends StatelessWidget {
   final Map<String, dynamic> message;
   final bool isCurrentUser;
@@ -18,7 +38,6 @@ class MessageBubble extends StatelessWidget {
   final Function? onCopy;
   final Function? onDelete;
   final GlobalKey bubbleKey = GlobalKey();
-  final AudioPlayer player = AudioPlayer();
 
   MessageBubble({
     super.key,
@@ -41,7 +60,7 @@ class MessageBubble extends StatelessWidget {
         final Offset originalPosition = renderBox?.localToGlobal(Offset.zero) ?? Offset.zero;
         final Size originalSize = renderBox?.size ?? Size.zero;
         HapticFeedback.lightImpact();
-        await player.play(AssetSource('sounds/bubble.mp3'));
+        await playBubbleSound();
         Navigator.of(context).push(
           HeroDialogRoute(
             builder: (context) => HeroDialogMessage(
