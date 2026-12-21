@@ -2,9 +2,13 @@
 ///
 /// The field is on every row of GET /chat/conversations and on every message in GET /chat/messages,
 /// carrying that sender's value, so the list, the chat header and the site all read the same answer
-/// instead of two of them deriving it and drifting apart. A deactivated account that must never read
-/// online is the site's rule, enforced inside its own user_online(); the app does not second-guess
-/// the flag.
+/// instead of two of them deriving it and drifting apart.
+///
+/// The flag is read, not overruled, but it is not taken on trust alone: 0 is offline, and 1 is
+/// online only when the row also says the account is active. A closed account reading as online is
+/// the bug that was reported, and until the site enforces that rule inside its own user_online(),
+/// the app keeps its own check. When the site's fix lands both conditions agree and the check costs
+/// nothing.
 ///
 /// Payloads that carry no such field - a contact, a blocked user, a reaction, a call row - fall back
 /// to the last-activity rule: inside [onlineWindow], account active, and the last seen usable. That
@@ -103,10 +107,11 @@ DateTime? parseLastSeen(dynamic raw) {
 
 /// Online, from the site's flag when the payload has it, otherwise from the last activity.
 bool isOnlineNow(Map user, {DateTime? now}) {
-  /* the site's field is the answer: 1 or 0, on the conversation row and on every message */
+  if (accountIsClosed(user)) return false;
+  /* the site's field decides when it is there: 0 is offline, 1 is online, and neither needs the
+     last seen to agree */
   final flag = user['user_is_online'];
   if (flag != null && flag.toString().trim().isNotEmpty) return _flagTrue(flag);
-  if (accountIsClosed(user)) return false;
   final seen = parseLastSeen(user['user_last_seen']);
   if (seen == null) return false;
   final at = now ?? DateTime.now();

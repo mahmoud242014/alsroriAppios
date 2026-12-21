@@ -35,6 +35,10 @@ void main() {
     // the flag wins even when the last seen would have said otherwise: the site owns presence now
     expect(isOnlineNow({'user_is_online': '1'}, now: now), isTrue);
     expect(isOnlineNow({'user_is_online': 1}, now: now), isTrue);
+    // 1 is not taken on trust: a closed account is offline whatever the flag says
+    expect(isOnlineNow({'user_is_online': '1', 'user_status': 'deactivated'}, now: now), isFalse);
+    expect(isOnlineNow({'user_is_online': 1, 'user_is_active': '0'}, now: now), isFalse);
+    expect(isOnlineNow({'user_is_online': '0', 'user_status': 'deactivated'}, now: now), isFalse);
     expect(
         isOnlineNow(
             {'user_is_online': '1', 'user_last_seen': srv(now.subtract(const Duration(hours: 9)))},
