@@ -35,7 +35,7 @@ import 'components/chat_message.dart';
 import 'components/chat_composer.dart';
 import 'call_flow_screen.dart' show startChatCall, callPeer;
 import 'refresh_gate.dart';
-import '../../widgets/voice_note.dart';
+import '../../utilities/voice_clips.dart';
 
 /// A message is a repeat only when it has a valid id (non-empty, not "null") that is already in the
 /// list. Messages with a missing/empty id are never collapsed; same text with different ids stays.
@@ -587,7 +587,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     receiptsTimer?.cancel();
     scrollController.removeListener(onScroll);
     scrollController.dispose();
-    VoiceNotesControllerManager.disposeAllControllers();
+    VoiceClips.disposeAll();
   }
 
   /// The header's handset and camera. Both go through the site first: it decides whether the call

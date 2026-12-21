@@ -12,10 +12,11 @@ import '../../../providers/system_provider.dart';
 import '../../../utilities/functions.dart';
 import '../../../utilities/relative_time.dart';
 import '../../../widgets/profile_avatar.dart';
+import '../../../widgets/family_badge.dart';
 import '../../../widgets/message_ticks.dart';
 import '../../../widgets/stickers.dart';
 import '../../../widgets/video_preview.dart';
-import '../../../widgets/voice_note.dart';
+import '../../../widgets/voice_note_player.dart';
 import '../../../widgets/product_preview.dart';
 import '../../../widgets/image_preview.dart';
 import '../../../modals/who_reacts_modal.dart';
@@ -65,13 +66,33 @@ class ChatMessage extends ConsumerWidget {
               padding: EdgeInsets.only(bottom: 2, left: avatarDiameter + 10),
               child: Column(
                 children: [
-                  Text(
-                    '${message['user_fullname']}',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        color: Colors.black87),
-                  ),
+                  /* the sender's name carries the same marks it carries everywhere else: the blue
+                     check for a verified account and the A for a verified family member */
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(
+                      child: Text(
+                        '${message['user_fullname']}',
+                        key: const Key('chat_sender_name'),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.white
+                                : Colors.black87),
+                      ),
+                    ),
+                    if (isTrue(message['user_verified']) ||
+                        familyFlagOf(message)) ...[
+                      const SizedBox(width: 3),
+                      VerifiedMarks(
+                        verified: isTrue(message['user_verified']),
+                        family: familyFlagOf(message),
+                        size: 13,
+                        color: const Color(0xFF1877F2),
+                      ),
+                    ],
+                  ]),
                   SizedBox(height: 4),
                 ],
               ),
@@ -193,71 +214,22 @@ class ChatMessage extends ConsumerWidget {
                                     top: (chatBody.isNotEmpty)
                                         ? 5
                                         : 0),
-                                child: VoiceNote(
+                                child: VoiceNotePlayer(
                                   audioSrc:
                                       "${$system['system_uploads']}/${message['voice_note']}",
-                                  maxDuration: Duration(
-                                      seconds: voiceNotesMaxSeconds($system)),
                                   isCurrentUser: isCurrentUser,
-                                  context: context,
-                                  innerPadding: 12,
-                                  cornerRadius: 18,
-                                  backgroundColor: isCurrentUser
+                                  background: isCurrentUser
                                       ? xPrimaryColor
                                       : Theme.of(context).brightness ==
                                               Brightness.dark
                                           ? const Color(0xFF3a3b3b)
                                           : Colors.grey.shade200,
-                                  activeSliderColor: isCurrentUser
+                                  foreground: isCurrentUser
                                       ? Colors.white
                                       : Theme.of(context).brightness ==
                                               Brightness.dark
                                           ? Colors.white
                                           : Colors.black,
-                                  circlesColor: isCurrentUser
-                                      ? xPrimaryColor
-                                      : Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? const Color(0xFF3a3b3b)
-                                          : Colors.grey.shade200,
-                                  playIcon: Icon(
-                                    Icons.play_arrow_rounded,
-                                    color: isCurrentUser
-                                        ? Colors.white
-                                        : Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Colors.white
-                                            : Colors.black,
-                                  ),
-                                  pauseIcon: Icon(
-                                    Icons.pause_rounded,
-                                    color: isCurrentUser
-                                        ? Colors.white
-                                        : Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Colors.white
-                                            : Colors.black,
-                                  ),
-                                  size: 40,
-                                  counterTextStyle: TextStyle(
-                                    color: isCurrentUser
-                                        ? Colors.white
-                                        : Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Colors.white
-                                            : Colors.black,
-                                    fontSize: 10,
-                                  ),
-                                  circlesTextStyle: TextStyle(
-                                    color: isCurrentUser
-                                        ? Colors.white
-                                        : Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Colors.white
-                                            : Colors.black,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                  ),
                                 ),
                               ),
                             // Product Message
