@@ -105,6 +105,32 @@ void main() {
     expect(find.text('أدخل كلمة المرور الحالية للحفظ.'), findsOneWidget);
   });
 
+  testWidgets('the country refusal sends the member to the field that holds it', (t) async {
+    /* the site now refuses a name or phone change before writing when the country it holds is
+       missing or unusable: that is a field on the profile to fill, not a save to retry */
+    answer = () => {
+          'statusCode': 400,
+          'body': {'status': 'error', 'message': 'حدد بلد صالح'},
+        };
+    await pump(t);
+    await t.enterText(find.byKey(const Key('account_password')), 'secret123');
+    await t.tap(find.byKey(const Key('account_save')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+
+    expect(saved.length, 1, reason: 'the save is not retried on its own');
+    expect(find.text('حدد بلد صالح'), findsOneWidget, reason: 'the site speaks, not us');
+    expect(find.byKey(const Key('account_country')), findsOneWidget);
+    expect(find.text('تعديل الملف الشخصي'), findsOneWidget);
+
+    /* a save that goes through clears the country notice */
+    answer = () => ok({'status': 'success'});
+    await t.tap(find.byKey(const Key('account_save')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('account_country')), findsNothing);
+  });
+
   testWidgets('a save sends the site\'s own field names', (t) async {
     await pump(t);
     await t.enterText(find.byKey(const Key('account_password')), 'secret123');

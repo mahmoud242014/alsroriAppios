@@ -1,7 +1,10 @@
+import 'dart:ui' as ui show TextDirection;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart' show sendAPIRequest;
+import '../feed/profile_basic_edit_screen.dart';
 import 'verification_screen.dart';
 
 /// The site's own account settings, as GET feed/settings/account describes it and as
@@ -49,7 +52,10 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   final _cur = TextEditingController();
   final _new = TextEditingController();
   final _confirm = TextEditingController();
-  String _countryCode = '';
+  /// True after the site's country refusal («Select valid country»): the country the site holds
+  /// for this member is missing or unusable, and it is set on the profile's basic information, not
+  /// on this form. The screen says so and offers that field instead of retrying the save.
+  bool _countryMissing = false;
   String _phoneHint = '';
   bool _emailVerified = false;
   bool _phoneVerified = false;
@@ -112,7 +118,6 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         _badgeResets = d['verified_badge_resets_on_change'] == true;
         _email.text = _s(d['email']);
         _phone.text = _s(d['phone']);
-        _countryCode = _s(d['phone_country_code']);
         _phoneHint = _s(d['phone_hint']);
         _loadedEmail = _s(d['email']);
         _loadedPhone = _s(d['phone']);
@@ -164,19 +169,25 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         'password': _password.text,
         if (_email.text.trim() != _loadedEmail) 'email': _email.text.trim(),
         if (_phone.text.trim() != _loadedPhone) 'phone': _phone.text.trim(),
-        if (_countryCode.isNotEmpty) 'country_code': _countryCode,
       };
       final r = await accountSaveRequest(payload);
       final body = r['body'] is Map ? r['body'] as Map : const {};
       final ok = body['status'] == 'success';
       final message = _s(body['message']);
       if (!mounted) return;
+      /* the site refuses before writing anything when the country it holds is missing or unusable.
+         That is a field elsewhere to fill, not this save failing: the site's sentence stands and
+         the way to its country field is offered, and the save is never retried on its own. */
+      final needsCountry = !ok &&
+          (message.trim() == tr('Select valid country') ||
+              message.toLowerCase().contains('country'));
       setState(() {
         _saving = false;
         /* the site's own sentence on a refusal, never a sentence of ours */
         _notice = ok ? tr('Saved') : (message.isEmpty ? tr('Could not save') : message);
         _noticeIsError = !ok;
-        if (ok) _password.clear();
+        if (needsCountry) _countryMissing = true;
+        if (ok) { _password.clear(); _countryMissing = false; }
       });
       if (ok) await _load();
     } catch (_) {
@@ -303,10 +314,13 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
             TextField(
               key: const Key('account_phone'),
               controller: _phone,
+              /* a dialled number reads left to right even in an Arabic form, or the plus jumps
+                 to the end of the digits */
+              textDirection: ui.TextDirection.ltr,
+              textAlign: TextAlign.right,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(
                 labelText: tr('Phone number'),
-                prefixText: _countryCode.isEmpty ? null : '$_countryCode ',
                 helperText: _phoneHint.isEmpty ? null : _phoneHint,
                 border: const OutlineInputBorder(),
               ),
@@ -336,6 +350,17 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     key: const Key('account_notice'),
                     style: TextStyle(
                         color: _noticeIsError ? Colors.red : Colors.green)),
+              ),
+            if (_countryMissing)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const Key('account_country'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const ProfileBasicEditScreen())),
+                  icon: const Icon(Icons.public, size: 18),
+                  label: Text(tr('Edit profile')),
+                ),
               ),
             const SizedBox(height: 14),
             FilledButton(
