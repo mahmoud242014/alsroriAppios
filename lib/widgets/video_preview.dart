@@ -16,6 +16,15 @@ class VideoPreview extends StatefulWidget {
   final double? height;
   final BorderRadius? borderRadius;
 
+  /// Draw exactly the box it was given. The minimum sizes below exist so a video never collapses in
+  /// a feed; a card that is 152 wide is a deliberate size, not a collapsed one, and clamping it to
+  /// 220 was what pushed a story card out of its bubble.
+  final bool exact;
+
+  /// The play circle, so a card can carry the site's 44 white one instead of the feed's blue 40.
+  final double playButtonSize;
+  final Color playButtonColor;
+
   const VideoPreview({
     super.key,
     required this.videoUrl,
@@ -23,6 +32,9 @@ class VideoPreview extends StatefulWidget {
     this.width,
     this.height,
     this.borderRadius,
+    this.exact = false,
+    this.playButtonSize = 40,
+    this.playButtonColor = Colors.blue,
   });
 
   @override
@@ -119,6 +131,9 @@ class _VideoPreviewState extends State<VideoPreview> {
   }
 
   Size _calculateDimensions() {
+    if (widget.exact && widget.width != null && widget.height != null) {
+      return Size(widget.width!, widget.height!);
+    }
     const double defaultWidth = 220;
     const double defaultHeight = 160;
     const double minWidth = 220;
@@ -235,16 +250,16 @@ class _VideoPreviewState extends State<VideoPreview> {
               // play button overlay
               Center(
                 child: Container(
-                  width: 40,
-                  height: 40,
+                  width: widget.playButtonSize,
+                  height: widget.playButtonSize,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.blue.withValues(alpha: 0.6),
+                    color: widget.playButtonColor.withValues(alpha: 0.85),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.play_arrow,
                     color: Colors.white,
-                    size: 32,
+                    size: widget.playButtonSize * 0.8,
                   ),
                 ),
               ),

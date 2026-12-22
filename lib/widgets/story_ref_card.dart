@@ -23,7 +23,9 @@ Map<String, dynamic>? storyCardOf(Map message) {
   final raw = message['story_card'];
   if (raw is! Map) return null;
   final card = Map<String, dynamic>.from(raw);
-  if ('${card['source'] ?? ''}'.trim().isEmpty) return null;
+  final source = '${card['source'] ?? ''}'.trim();
+  /* a text story has no file behind it: the text is the card. A card with neither is not a card. */
+  if (source.isEmpty && '${card['text'] ?? ''}'.trim().isEmpty) return null;
   return card;
 }
 
@@ -70,7 +72,7 @@ class StoryRefCard extends StatelessWidget {
   /// The site's expired state: the story greyed out and washed back, so it reads as a thing that
   /// was there rather than a picture the app failed to load.
   Widget _faded(Widget child) => Opacity(
-        opacity: 0.5,
+        opacity: 0.4,
         child: ColorFiltered(
           colorFilter: const ColorFilter.matrix(<double>[
             0.2126, 0.7152, 0.0722, 0, 0, //
@@ -89,43 +91,67 @@ class StoryRefCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final owner = '${card['owner_name'] ?? ''}'.trim();
     final expired = storyCardExpired(card);
-    final captionColor = isCurrentUser ? Colors.white70 : Colors.black54;
+    /* the site's caption is 11.5 at 80% of the bubble's text colour, and 60% once the story is
+       past its day */
+    final baseCaption = isCurrentUser ? Colors.white : Colors.black87;
+    final captionColor = baseCaption.withValues(alpha: expired ? 0.6 : 0.8);
+    final text = '${card['text'] ?? ''}'.trim();
+    final hasMedia = '${card['source'] ?? ''}'.trim().isNotEmpty;
     final thumb = ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             child: SizedBox(
               width: width,
               height: height,
-              child: _isVideo
-                  ? VideoPreview(
-                      videoUrl: _url,
-                      width: width,
-                      height: height,
-                    )
-                  : GestureDetector(
-                      key: const ValueKey('story_ref_image'),
-                      onTap: () => showDialog(
-                        context: context,
-                        builder: (context) => Dialog(
-                          insetPadding: EdgeInsets.zero,
-                          child: ImagePreview(imageUrl: _url),
-                        ),
+              child: !hasMedia
+                  ? Container(
+                      key: const ValueKey('story_ref_text'),
+                      padding: const EdgeInsets.all(12),
+                      alignment: Alignment.center,
+                      color: const Color(0xFF1F2430),
+                      child: Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        maxLines: 7,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.35),
                       ),
-                      child: (imageProvider ?? storyRefImageProvider) != null
-                          ? Image(
-                              image: (imageProvider ?? storyRefImageProvider)!(_url),
-                              fit: BoxFit.cover)
-                          : CachedNetworkImage(
-                              imageUrl: _url,
-                              fit: BoxFit.cover,
-                              placeholder: (context, url) =>
-                                  Container(color: Colors.black12),
-                              errorWidget: (context, url, error) => Container(
-                                color: Colors.black12,
-                                child: const Icon(Icons.image_not_supported_outlined,
-                                    size: 18),
-                              ),
+                    )
+                  : _isVideo
+                      ? VideoPreview(
+                          videoUrl: _url,
+                          width: width,
+                          height: height,
+                          exact: true,
+                          borderRadius: BorderRadius.circular(12),
+                          /* the site's own circle: 44 white, not the feed's blue 40 */
+                          playButtonSize: 44,
+                          playButtonColor: Colors.white24,
+                        )
+                      : GestureDetector(
+                          key: const ValueKey('story_ref_image'),
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (context) => Dialog(
+                              insetPadding: EdgeInsets.zero,
+                              child: ImagePreview(imageUrl: _url),
                             ),
-                    ),
+                          ),
+                          child: (imageProvider ?? storyRefImageProvider) != null
+                              ? Image(
+                                  image: (imageProvider ?? storyRefImageProvider)!(_url),
+                                  fit: BoxFit.cover)
+                              : CachedNetworkImage(
+                                  imageUrl: _url,
+                                  fit: BoxFit.cover,
+                                  placeholder: (context, url) =>
+                                      Container(color: Colors.black12),
+                                  errorWidget: (context, url, error) => Container(
+                                    color: Colors.black12,
+                                    child: const Icon(Icons.image_not_supported_outlined,
+                                        size: 18),
+                                  ),
+                                ),
+                        ),
             ),
           );
     return Padding(
@@ -154,7 +180,7 @@ class StoryRefCard extends StatelessWidget {
               Text(
                 expired ? 'قصة منتهية' : 'قصة',
                 key: const ValueKey('story_ref_caption'),
-                style: TextStyle(fontSize: 12, color: captionColor),
+                style: TextStyle(fontSize: 11.5, color: captionColor),
               ),
               if (owner.isNotEmpty)
                 Flexible(
@@ -162,7 +188,7 @@ class StoryRefCard extends StatelessWidget {
                     ' · $owner',
                     key: const ValueKey('story_ref_owner'),
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: captionColor),
+                    style: TextStyle(fontSize: 11.5, color: captionColor),
                   ),
                 ),
             ],

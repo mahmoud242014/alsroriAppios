@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -142,4 +145,73 @@ void main() {
     /* the two cases the contract allows: the media was deleted, or the story is an ad */
     expect(storyCardOf({'story_ref': null, 'story_card': null}), isNull);
   });
+
+  testWidgets('a text story is the card, with no file behind it', (t) async {
+    final card = storyCardOf({
+      'story_card': {
+        'media_id': 0,
+        'story_id': 35,
+        'source': '',
+        'is_video': false,
+        'text': 'كنت هنا',
+        'owner_name': 'أحمد سالم',
+        'alive': true,
+      }
+    });
+    expect(card, isNotNull);
+
+    await t.pumpWidget(_host(StoryRefCard(
+      card: card!,
+      uploads: 'https://alsrori.com/content/uploads',
+    )));
+    await t.pump();
+
+    expect(find.byKey(const ValueKey('story_ref_text')), findsOneWidget);
+    expect(find.text('كنت هنا'), findsOneWidget);
+    expect(find.text('قصة'), findsOneWidget);
+  });
+
+  testWidgets('the card is the site\'s 152 by 196 and nothing overflows at phone width', (t) async {
+    final card = storyCardOf({'story_card': _card()})!;
+    await t.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: SizedBox(
+            width: 390,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: StoryRefCard(
+                card: card,
+                uploads: 'https://alsrori.com/content/uploads',
+                imageProvider: (_) => MemoryImage(_onePixelPng),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await t.pump();
+
+    final box = t.getSize(find.byKey(const ValueKey('story_ref_image')));
+    expect(box.width, 152);
+    expect(box.height, 196);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('an expired card is held at the site\'s 40%', (t) async {
+    final card = storyCardOf({'story_card': _card(alive: false)})!;
+    await t.pumpWidget(_host(StoryRefCard(
+      card: card,
+      uploads: 'https://alsrori.com/content/uploads',
+    )));
+    await t.pump();
+    final faded = t.widget<Opacity>(find.byType(Opacity).first);
+    expect(faded.opacity, 0.4);
+  });
 }
+
+/// A 1x1 transparent PNG, so a card can be laid out with a real image provider and no network.
+final Uint8List _onePixelPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
