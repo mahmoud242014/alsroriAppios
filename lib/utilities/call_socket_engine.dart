@@ -20,6 +20,19 @@ import 'live_socket.dart';
 /// Kept behind [socketCallsEnabled] until a real two-phone call is proven: the signalling
 /// is tested against the server code, the media is not, and a call that connects and
 /// carries no picture is worse than the Agora path it replaces.
+/// The ICE servers every call is offered.
+///
+/// The site ships this exact public STUN list on every page (`window.ALR_RTC_ICE` in the site's
+/// home page, refreshed from `includes/ajax/chat/rtc_ice.php`), and its own comment says what
+/// that buys: a call connects on the same network and fails across NAT. Public STUN alone is not
+/// enough for phone networks, so a TURN entry goes here before calls leave Agora. One list, one
+/// place, so the app and the site cannot drift apart on it.
+List<Map<String, dynamic>> callIceServers = <Map<String, dynamic>>[
+  {'urls': 'stun:stun.l.google.com:19302'},
+  {'urls': 'stun:stun1.l.google.com:19302'},
+  {'urls': 'stun:stun.cloudflare.com:3478'},
+];
+
 class SocketCallEngine implements CallEngine {
   SocketCallEngine({LiveSocket? socket}) : _socket = socket;
 
@@ -53,6 +66,7 @@ class SocketCallEngine implements CallEngine {
       socket: socket,
       peerFactory: rtcPeerFactory,
       getMedia: _getMedia,
+      iceServers: callIceServers,
     );
     _call = call;
     call.remoteStreams.listen((stream) {
