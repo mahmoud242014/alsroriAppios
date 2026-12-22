@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 import 'support/exception_drain.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -13,7 +14,7 @@ import 'package:alsrori_app/screens/feed/market_browse_screen.dart';
 
 // Local render of the market and forums screens in Arabic RTL at 320 px (no device proof).
 Future<void> _loadFonts() async {
-  final root = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
+  final root = materialFontsDir();
   Future<ByteData> bd(String f) async => ByteData.sublistView(await File('$root/$f').readAsBytes());
   await (FontLoader('Roboto')
         ..addFont(bd('Roboto-Regular.ttf'))

@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 // LOCAL ONLY - M43 pixel captures (page admin write entry, album manage entry, comment photo/voice attach, group chat compose). Not pushed to the repo.
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -20,7 +21,7 @@ import 'package:alsrori_app/screens/conversation/components/chat_composer.dart';
 import 'package:alsrori_app/widgets/post_engagement.dart';
 
 Future<void> _loadFonts() async {
-  final root = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
+  final root = materialFontsDir();
   Future<ByteData> bd(String f) async => ByteData.sublistView(await File('$root/$f').readAsBytes());
   await (FontLoader('Roboto')..addFont(bd('Roboto-Regular.ttf'))..addFont(bd('Roboto-Medium.ttf'))..addFont(bd('Roboto-Bold.ttf'))).load();
   await (FontLoader('MaterialIcons')..addFont(bd('MaterialIcons-Regular.otf'))).load();

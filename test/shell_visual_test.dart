@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 import 'support/exception_drain.dart';
 import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
@@ -24,7 +25,7 @@ class _U extends UserNotifier {
 }
 
 Future<void> _loadFonts() async {
-  final root = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
+  final root = materialFontsDir();
   Future<ByteData> bd(String f) async => ByteData.sublistView(await File('$root/$f').readAsBytes());
   await (FontLoader('Roboto')..addFont(bd('Roboto-Regular.ttf'))..addFont(bd('Roboto-Medium.ttf'))..addFont(bd('Roboto-Bold.ttf'))).load();
   await (FontLoader('MaterialIcons')..addFont(bd('MaterialIcons-Regular.otf'))).load();

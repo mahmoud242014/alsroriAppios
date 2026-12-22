@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 // Renders for the notification deep-link batch (Gap A + photo resolve): each
 // scenario taps a real notification row and captures the screen it opens.
 import 'dart:convert';
@@ -66,7 +67,7 @@ void main() {
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Regular.ttf').readAsBytes().then(tj))
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Bold.ttf').readAsBytes().then(tj)))
         .load();
-    final mi = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+    final mi = materialIconsFontPath();
     await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(tj))).load();
   });
 

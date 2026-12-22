@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -56,7 +57,7 @@ void main() {
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Bold.ttf').readAsBytes().then(bd)))
         .load();
     final mi =
-        '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+        materialIconsFontPath();
     await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(bd))).load();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),

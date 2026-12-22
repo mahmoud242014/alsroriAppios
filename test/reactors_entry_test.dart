@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
@@ -16,7 +17,7 @@ import 'package:alsrori_app/screens/feed/reactors_sheet.dart';
 /// Run: flutter test test/strip_viewer_render_test.dart --update-goldens   (then inspect the PNGs)
 Future<void> _loadFonts() async {
   final root =
-      '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
+      materialFontsDir();
   Future<ByteData> bd(String f) async =>
       ByteData.sublistView(await File('$root/$f').readAsBytes());
   await (FontLoader('Roboto')

@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -32,7 +33,7 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     await EasyLocalization.ensureInitialized();
     final root =
-        '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
+        materialFontsDir();
     Future<ByteData> bd(String f) async =>
         ByteData.sublistView(await File('$root/$f').readAsBytes());
     await (FontLoader('Roboto')..addFont(bd('Roboto-Regular.ttf'))).load();

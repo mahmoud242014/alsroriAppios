@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 import 'support/exception_drain.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -11,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/screens/feed/feed_screen.dart';
 
 Future<void> _loadFonts() async {
-  final root = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts';
+  final root = materialFontsDir();
   Future<ByteData> bd(String f) async => ByteData.sublistView(await File('$root/$f').readAsBytes());
   await (FontLoader('Roboto')
         ..addFont(bd('Roboto-Regular.ttf'))

@@ -1,3 +1,4 @@
+import 'support/material_font.dart';
 import 'support/exception_drain.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -20,7 +21,7 @@ void main() {
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Regular.ttf').readAsBytes().then((b) => tj(b)))
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Bold.ttf').readAsBytes().then((b) => tj(b))))
         .load();
-    final mi = '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+    final mi = materialIconsFontPath();
     await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then((b) => tj(b)))).load();
   });
 
