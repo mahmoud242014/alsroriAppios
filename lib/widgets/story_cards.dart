@@ -14,6 +14,27 @@ Widget _net(String url) => CachedNetworkImage(
       placeholder: (_, __) => const ColoredBox(color: Color(0xFF3A3B3C)),
     );
 
+/// The site's own ring colours for the four states a story card can be in.
+///
+/// A story not yet seen carries the blue ring, a seen one the grey, and a sponsored story not yet
+/// seen the amber ring that marks it as an ad before it is opened. A seen ad falls back to the same
+/// grey as any other seen story and keeps its own frame and badge.
+const Color kStoryRingNew = Color(0xFF1877F2);
+const Color kStoryRingSeen = Color(0xFF8d949e);
+const Color kStoryRingAd = Color(0xFFf59e0b);
+
+/// Whether a story group in the bar is a sponsored one. The site flags it two ways - `is_ad` or
+/// `is_ads` - and an id that starts with `ad_` carries the campaign number.
+bool isAdStoryGroup(Map group) =>
+    group['is_ad'] == true || group['is_ads'] == true || '${group['id'] ?? ''}'.startsWith('ad_');
+
+/// The ring a card wears: amber for an unseen ad, blue for an unseen story, grey once seen.
+Color storyRingColor(Map group) {
+  final seen = group['seen'] == true;
+  if (seen) return kStoryRingSeen;
+  return isAdStoryGroup(group) ? kStoryRingAd : kStoryRingNew;
+}
+
 /// Cover for a story group: the first photo item, else the author's picture.
 String storyCoverUrl(Map group) {
   final items = group['items'];
@@ -94,10 +115,12 @@ class StoryCardsRow extends StatelessWidget {
           }
           final g = groups[index - 1] as Map;
           final seen = g['seen'] == true;
-          final label = g['is_me'] == true ? tr('Your story') : g['is_ad'] == true ? tr('Sponsored') : (g['name'] ?? '').toString();
+          final ad = isAdStoryGroup(g);
+          final label = g['is_me'] == true ? tr('Your story') : ad ? tr('Sponsored') : (g['name'] ?? '').toString();
           return _CardShell(
             key: ValueKey('story-card-${index - 1}'),
             onTap: () => onOpen(index - 1),
+            frame: ad ? kStoryRingAd : null,
             child: Stack(fit: StackFit.expand, children: [
               img(storyCoverUrl(g)),
               const DecoratedBox(
@@ -109,17 +132,32 @@ class StoryCardsRow extends StatelessWidget {
                 top: 8,
                 start: 8,
                 child: Container(
+                  key: ValueKey('story-ring-${index - 1}'),
                   padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(width: 3, color: seen ? Colors.grey : const Color(0xFF5e72e4))),
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(width: 3, color: storyRingColor(g))),
                   child: ClipOval(
                     child: SizedBox(
                       width: 32,
                       height: 32,
-                      child: (g['photo'] ?? '').toString().isEmpty ? ColoredBox(color: scheme.surfaceContainerHighest) : img(g['photo'].toString()),
+                      /* a seen story's author goes grey, which is the second thing the site does
+                         to a card that has been watched */
+                      child: seen ? _grey(_avatar(g, img, scheme)) : _avatar(g, img, scheme),
                     ),
                   ),
                 ),
               ),
+              if (ad)
+                PositionedDirectional(
+                  top: 8,
+                  end: 8,
+                  child: Container(
+                    key: ValueKey('story-ad-badge-${index - 1}'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: kStoryRingAd, borderRadius: BorderRadius.circular(20)),
+                    child: Text(tr('Sponsored'),
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                  ),
+                ),
               PositionedDirectional(
                 bottom: 8,
                 start: 8,
@@ -134,11 +172,32 @@ class StoryCardsRow extends StatelessWidget {
   }
 }
 
+Widget _avatar(Map g, StoryImageBuilder img, ColorScheme scheme) {
+  final photo = (g['photo'] ?? '').toString();
+  return photo.isEmpty ? ColoredBox(color: scheme.surfaceContainerHighest) : img(photo);
+}
+
+/// The site greys a seen story's author, so a card that has been watched reads as watched at a
+/// glance and not only from its ring.
+Widget _grey(Widget child) => ColorFiltered(
+      colorFilter: const ColorFilter.matrix(<double>[
+        0.2126, 0.7152, 0.0722, 0, 0,
+        0.2126, 0.7152, 0.0722, 0, 0,
+        0.2126, 0.7152, 0.0722, 0, 0,
+        0, 0, 0, 1, 0,
+      ]),
+      child: child,
+    );
+
 class _CardShell extends StatelessWidget {
   final Widget child;
   final Widget? overlay;
   final VoidCallback onTap;
-  const _CardShell({super.key, required this.child, required this.onTap, this.overlay});
+  const _CardShell({super.key, required this.child, required this.onTap, this.overlay, this.frame});
+
+  /// A ring drawn around the whole card, which is how a sponsored story reads as an ad before it is
+  /// opened: the site's amber, the same colour its ring uses.
+  final Color? frame;
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -149,7 +208,15 @@ class _CardShell extends StatelessWidget {
           width: StoryCardsRow.cardWidth,
           height: StoryCardsRow.cardHeight,
           child: Stack(children: [
-            Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(16), child: child)),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: frame == null ? null : Border.all(color: frame!, width: 2),
+                ),
+                child: ClipRRect(borderRadius: BorderRadius.circular(16), child: child),
+              ),
+            ),
             if (overlay != null) overlay!,
           ]),
         ),
