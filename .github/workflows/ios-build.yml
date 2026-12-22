@@ -1,0 +1,70 @@
+name: iOS build
+run-name: iOS build ${{ inputs.version }} attempt ${{ inputs.attempt }}
+
+# The iOS build on its own, away from the Android release run. The macOS runner has been pulled
+# while it was still being provisioned three times, and each time it left the release run red and
+# the IPA missing. Here a pulled runner only costs its own run: ios-retry.yml dispatches the next
+# attempt on the next macOS image, and the IPA joins the release the Android build already made.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version label for the run name only; the tag is read from pubspec
+        type: string
+        required: false
+        default: ''
+      attempt:
+        description: Attempt number, set by the retry watcher
+        type: string
+        required: false
+        default: '1'
+      runner:
+        description: macOS runner image
+        type: string
+        required: false
+        default: macos-15
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          channel: stable
+          cache: true
+      - name: Generate brand assets (icons, launch images, logo) from the site logo
+        run: |
+          python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
+          python3 tool/generate_brand_assets.py
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --dart-define=GOOGLE_IOS_CLIENT_ID=814933263679-k98qetc67n8l6sihm0ph3qe60toof0q0.apps.googleusercontent.com --dart-define=GOOGLE_WEB_CLIENT_ID=814933263679-cgchm2kg3hjq0duqvn7admi8t71n3q8c.apps.googleusercontent.com --dart-define=ADS_LIVE=true --dart-define=LIVE_DOOR=true --dart-define=ALSRORI_LIVE_WEBRTC_WATCH=false
+      - name: Package unsigned IPA (for Sideloadly)
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Alsrori-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v6
+        with:
+          name: alsrori-ios-unsigned-ipa
+          path: Alsrori-unsigned.ipa
+      - name: Add the IPA to the release the Android build published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
+          VERSION_ONLY="${VERSION%%+*}"
+          TAG="v$VERSION_ONLY"
+          cp Alsrori-unsigned.ipa "Alsrori-$VERSION_ONLY-unsigned.ipa"
+          sha256sum "Alsrori-$VERSION_ONLY-unsigned.ipa"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "Alsrori-$VERSION_ONLY-unsigned.ipa" --clobber
+            echo "IPA added to $(gh release view "$TAG" --json url -q .url)"
+          else
+            echo "release $TAG does not exist yet; the IPA stays on this run's artifacts"
+          fi

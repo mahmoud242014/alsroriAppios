@@ -168,37 +168,11 @@ jobs:
         run: |
           rm -f android/key.properties "$RUNNER_TEMP/alsrori-release.jks"
 
-  ios:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: 3.38.10
-          channel: stable
-          cache: true
-      - name: Generate brand assets (icons, launch images, logo) from the site logo
-        run: |
-          python3 -m pip install --break-system-packages "pillow==11.3.0" || python3 -m pip install "pillow==11.3.0"
-          python3 tool/generate_brand_assets.py
-      - run: flutter pub get
-      - run: flutter build ios --release --no-codesign --dart-define=GOOGLE_IOS_CLIENT_ID=814933263679-k98qetc67n8l6sihm0ph3qe60toof0q0.apps.googleusercontent.com --dart-define=GOOGLE_WEB_CLIENT_ID=814933263679-cgchm2kg3hjq0duqvn7admi8t71n3q8c.apps.googleusercontent.com --dart-define=ADS_LIVE=true --dart-define=LIVE_DOOR=true --dart-define=ALSRORI_LIVE_WEBRTC_WATCH=${{ inputs.live_webrtc_qa }}
-      - name: Package unsigned IPA (for Sideloadly)
-        run: |
-          mkdir -p Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry Alsrori-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v6
-        with:
-          name: alsrori-ios-unsigned-ipa
-          path: Alsrori-unsigned.ipa
-
   # Publishes the files the app is handed out as, taken from this run's own artifacts, so no file is
-  # ever added by hand. It waits for the Android build only: the bundle that reaches testers comes
-  # from Android, and the macOS runner has been cancelled twice while it was still being provisioned,
-  # so gating the release on it stopped work for no reason. The IPA joins the same release from the
-  # job below when iOS does succeed. It never replaces a published file: a tag that exists with a
-  # different build in it fails the run instead.
+  # ever added by hand. This workflow is Android only: the iOS build lives in ios-build.yml, which
+  # retries itself and adds its IPA to the same release when it lands, so a macOS runner that gets
+  # pulled can never hold the Android release or turn this run red. This job never replaces a
+  # published file: a tag that exists with a different build in it fails the run instead.
   publish:
     if: ${{ !inputs.live_webrtc_qa && needs.android.result == 'success' }}
     needs: [android]
@@ -287,30 +261,3 @@ jobs:
               --title "Alsrori $VERSION_ONLY" --notes "$NOTES" --latest
           fi
           echo "published: $(gh release view "$TAG" --json url -q .url)"
-
-  # The IPA, added to the release the Android build already created. iOS is an attempt, not a gate:
-  # when the macOS runner is cancelled this job does nothing and the release stands with Android.
-  publish-ios:
-    if: ${{ !inputs.live_webrtc_qa && needs.publish.result == 'success' && needs.ios.result == 'success' }}
-    needs: [ios, publish]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v6
-        with:
-          name: alsrori-ios-unsigned-ipa
-          path: dist/ios
-      - name: Add the IPA to the release the Android build published
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
-          VERSION_ONLY="${VERSION%%+*}"
-          TAG="v$VERSION_ONLY"
-          cp dist/ios/Alsrori-unsigned.ipa "Alsrori-$VERSION_ONLY-unsigned.ipa"
-          sha256sum "Alsrori-$VERSION_ONLY-unsigned.ipa"
-          gh release upload "$TAG" "Alsrori-$VERSION_ONLY-unsigned.ipa" --clobber
-          echo "IPA added to $(gh release view "$TAG" --json url -q .url)"
