@@ -1,51 +1,59 @@
 name: iOS retry
-run-name: iOS retry after ${{ github.event.workflow_run.name }}
+run-name: iOS retry sweep
 
-# Watches the iOS build. When a macOS runner is pulled or the build fails, this dispatches the next
-# attempt on the next macOS image, three attempts in total, and then stops and says so. It never
-# touches the Android release run.
+# Keeps the iOS build alive without a person watching it.
+#
+# It cannot hang off workflow_run: a run dispatched with GITHUB_TOKEN does not raise events, so a
+# chain of "watcher dispatches build, build fails, watcher fires again" dies after the first hop.
+# A schedule has no such limit, so this sweep looks at the last few iOS build runs every 15 minutes
+# and dispatches the next attempt when the newest one is cancelled or failed.
+#
+# Rules: one attempt at a time, at most three attempts, nothing started when no attempt was started,
+# and nothing after three hours of quiet. macos-15 is the only macOS image this account can use
+# (macos-14 is rejected: "The configuration 'macos-14-arm64-us-default' is not supported").
 on:
-  workflow_run:
-    workflows: ["iOS build"]
-    types: [completed]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 permissions:
   actions: write
   contents: read
 
 jobs:
-  retry:
-    if: ${{ github.event.workflow_run.conclusion != 'success' }}
+  sweep:
     runs-on: ubuntu-latest
     steps:
-      - name: Dispatch the next attempt, at most three in total
+      - name: Dispatch the next iOS attempt when the last one did not land
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NAME: ${{ github.event.workflow_run.name }}
           REPO: ${{ github.repository }}
-          REF: ${{ github.event.workflow_run.head_branch }}
-          URL: ${{ github.event.workflow_run.html_url }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          REF: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
+          RUNS=$(gh api "repos/$REPO/actions/workflows/ios-build.yml/runs?per_page=20")
+          # one attempt at a time
+          BUSY=$(printf '%s' "$RUNS" | jq '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress")] | length')
+          if [ "$BUSY" -gt 0 ]; then echo "an iOS attempt is already running; nothing to do"; exit 0; fi
+          # newest attempt, and how many there are in the last three hours
+          NEWEST=$(printf '%s' "$RUNS" | jq -r '[.workflow_runs[] | select(.name|test("attempt [0-9]+"))] | sort_by(.created_at) | last | "\(.name)|\(.conclusion)|\(.created_at)|\(.head_branch)"')
+          if [ -z "$NEWEST" ] || [ "$NEWEST" = "null|||" ]; then echo "no iOS attempt has been started; nothing to do"; exit 0; fi
+          NAME=${NEWEST%%|*}; REST=${NEWEST#*|}
+          CONCLUSION=${REST%%|*}; REST=${REST#*|}
+          CREATED=${REST%%|*}; BRANCH=${REST#*|}
           ATTEMPT=$(printf '%s' "$NAME" | sed -nE 's/.*attempt ([0-9]+).*/\1/p' | tail -1)
-          ATTEMPT=${ATTEMPT:-1}
           VERSION=$(printf '%s' "$NAME" | sed -nE 's/^iOS build ([0-9][0-9.]*) attempt.*/\1/p')
-          echo "finished run: $URL ($CONCLUSION), attempt $ATTEMPT, version '$VERSION', ref '$REF'"
-          if [ "$ATTEMPT" -ge 3 ]; then
-            echo "::error::iOS build failed three times; stopping. Last run: $URL"
-            exit 0
-          fi
+          echo "newest attempt: '$NAME' attempt=$ATTEMPT conclusion=$CONCLUSION created=$CREATED branch=$BRANCH"
+          if [ "$CONCLUSION" = "success" ]; then echo "the newest attempt succeeded; nothing to do"; exit 0; fi
+          AGE=$(( $(date +%s) - $(date -d "$CREATED" +%s) ))
+          if [ "$AGE" -gt 10800 ]; then echo "the newest attempt is $AGE seconds old; not restarting old work"; exit 0; fi
+          if [ "$ATTEMPT" -ge 3 ]; then echo "::error::iOS build has failed three times; stopping and leaving it to a person"; exit 0; fi
           NEXT=$((ATTEMPT + 1))
-          # macos-14 is not available to this account: a job labelled macos-14 is cancelled within
-          # two seconds with "The configuration 'macos-14-arm64-us-default' is not supported".
-          # macos-15 is the only macOS image here, so every attempt stays on it.
-          RUNNER=macos-15
-          BODY=$(jq -n --arg ref "$REF" --arg a "$NEXT" --arg v "$VERSION" --arg r "$RUNNER" \
+          BODY=$(jq -n --arg ref "$BRANCH" --arg a "$NEXT" --arg v "$VERSION" --arg r macos-15 \
             '{ref:$ref, inputs:{attempt:$a, version:$v, runner:$r}}')
           curl -sS -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPO/actions/workflows/ios-build.yml/dispatches" \
             -d "$BODY"
-          echo "dispatched attempt $NEXT on $RUNNER"
+          echo "dispatched attempt $NEXT of $VERSION on macos-15 to $BRANCH"
