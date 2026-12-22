@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -617,18 +618,18 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
        the room a viewer sees */
     /* never cover: the picture fits its tile instead of losing its edges to it */
     final rtc = widget.participantVideo?.call(room.hostId, false);
-    if (rtc != null) return SizedBox.expand(key: const ValueKey('live_stream_frame'), child: rtc);
-    final media = widget.hostVideo?.call() ??
-        widget.videoBuilder?.call(room, _ended) ??
-        (room.cover.isEmpty
-            ? const ColoredBox(
-                color: Colors.black,
-                child: Center(child: Icon(Icons.live_tv, color: Colors.white24, size: 64)),
-              )
-            : Image.network(room.cover,
-                fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black)));
+    Widget cover() => room.cover.isEmpty
+        ? const ColoredBox(
+            color: Colors.black,
+            child: Center(child: Icon(Icons.live_tv, color: Colors.white24, size: 64)),
+          )
+        : Image.network(room.cover,
+            fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black));
     final ratio = (widget.streamAspect != null && widget.streamAspect! > 0) ? widget.streamAspect! : 9 / 16;
     if (fill) {
+      /* side by side, each person fills their square */
+      if (rtc != null) return SizedBox.expand(key: const ValueKey('live_stream_frame'), child: rtc);
+      final media = widget.hostVideo?.call() ?? widget.videoBuilder?.call(room, _ended) ?? cover();
       return SizedBox.expand(
         key: const ValueKey('live_stream_frame'),
         child: FittedBox(fit: BoxFit.contain, clipBehavior: Clip.hardEdge, child: SizedBox(
@@ -638,11 +639,27 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         )),
       );
     }
-    return ColoredBox(
-      color: Colors.black,
-      child: Center(
-        child: AspectRatio(key: const ValueKey('live_stream_frame'), aspectRatio: ratio, child: media),
-      ),
+    /* alone in the room the picture keeps its own shape, and the room's cover fills the rest
+       behind it, blurred: two black bars either side of a portrait camera is what the site had
+       before it did the same. The stream itself cannot be drawn twice - it is one texture - so the
+       fill is the room's own still. */
+    final media = rtc ?? widget.hostVideo?.call() ?? widget.videoBuilder?.call(room, _ended) ?? cover();
+    return Stack(
+      key: const ValueKey('live_single_stage'),
+      fit: StackFit.expand,
+      children: [
+        if (room.cover.isNotEmpty)
+          ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.clamp),
+            child: Image.network(room.cover, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black)),
+          )
+        else
+          const ColoredBox(color: Colors.black),
+        Center(
+          child: AspectRatio(key: const ValueKey('live_stream_frame'), aspectRatio: ratio, child: media),
+        ),
+      ],
     );
   }
 
@@ -793,34 +810,29 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             media: widget.participantVideo?.call('${m['user_id'] ?? m['id'] ?? ''}', false),
           ),
     ];
-    /* The reference room reads down as three black bands: the controls, then the picture, then the
-       talk. Nothing floats over the picture except the score row at the band's top, the countdown
-       pill centred in it, and the gifting banner at its lower edge. */
+    /* The picture comes first, the way the site's room reads: whatever is pressed or read sits
+       under the video, and only what moves as an effect stays on it - hearts, gifts, the score row
+       and the hand-over note. The name, the viewers, the close button and the whole action bar are
+       all below the band now, on solid black. */
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(builder: (context, constraints) {
-          final band = constraints.maxHeight * 0.44;
+          /* two people are two squares side by side, so the band is exactly as tall as one of
+             them: a fixed 44% band left a third of the screen black between the picture and the
+             header that now sits under it */
+          final band = tiles.length == 2
+              ? math.min(constraints.maxWidth / 2, constraints.maxHeight * 0.44)
+              : constraints.maxHeight * 0.44;
           final body = Column(children: [
-            /* the controls sit on black, above the band */
-            LiveStageTopBar(
-              hostName: room.hostName,
-              hostPicture: room.hostPicture,
-              verified: room.hostVerified,
-              /* the countdown lives in the band's own pill: a second timer up here is a duplicate */
-              elapsed: '',
-              viewers: s.viewers,
-              onClose: () => Navigator.of(context).maybePop(),
-            ),
-            _pillRow(s),
-            /* the band: full width, no radius, black behind it */
+            /* the band: full width, no radius, black behind it, at the top of the room */
             SizedBox(
               key: const ValueKey('live_stage_band'),
               height: band,
               width: double.infinity,
               child: Stack(children: [
-                Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: tiles.length == 2 ? null : 58, chipBottom: tiles.length == 2 ? 18 : 6)),
+                Positioned.fill(child: LiveStageGrid(tiles: tiles, chipTop: tiles.length == 2 ? null : 12, chipBottom: tiles.length == 2 ? 18 : 6)),
                 Positioned.fill(child: LiveHearts(controller: _hearts)),
                 Positioned.fill(
                   child: GiftOverlay(key: const ValueKey('live_gift_overlay'), controller: _gifts, captionAtBandEdge: true, captionBottom: tiles.length == 2 ? 48 : 8),
@@ -864,6 +876,19 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   ),
               ]),
             ),
+            /* the header: who is hosting, how many are watching, and the way out - under the video */
+            LiveStageTopBar(
+              key: const ValueKey('live_room_header'),
+              hostName: room.hostName,
+              hostPicture: room.hostPicture,
+              verified: room.hostVerified,
+              /* the countdown lives in the band's own pill: a second timer up here is a duplicate */
+              elapsed: '',
+              viewers: s.viewers,
+              onClose: () => Navigator.of(context).maybePop(),
+              flat: true,
+            ),
+            _pillRow(s),
             /* the talk sits on black, under the band */
             Expanded(
               child: Column(children: [

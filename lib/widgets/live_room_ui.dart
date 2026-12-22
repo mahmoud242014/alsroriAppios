@@ -261,6 +261,10 @@ class LiveStageTopBar extends StatelessWidget {
   final VoidCallback? onClose;
   final bool verified;
 
+  /// Flat is the row under the picture: the header belongs below the video, where it is read and
+  /// pressed, not over it. The gradient exists only for the version drawn on top of a picture.
+  final bool flat;
+
   const LiveStageTopBar({
     super.key,
     required this.hostName,
@@ -269,19 +273,22 @@ class LiveStageTopBar extends StatelessWidget {
     this.hostPicture = '',
     this.onClose,
     this.verified = false,
+    this.flat = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xB8000000), Color(0x00000000)],
-        ),
-      ),
+      padding: flat ? const EdgeInsets.fromLTRB(12, 8, 12, 8) : const EdgeInsets.fromLTRB(14, 12, 14, 22),
+      decoration: flat
+          ? const BoxDecoration(color: kLiveSurface)
+          : const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xB8000000), Color(0x00000000)],
+              ),
+            ),
       child: Row(textDirection: ui.TextDirection.ltr, children: [
         Expanded(
           child: Container(
@@ -359,7 +366,12 @@ class LiveStageTopBar extends StatelessWidget {
   Widget _pill({Key? key, required Widget child}) => Container(
         key: key,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),
+        decoration: BoxDecoration(
+          color: flat
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(999),
+        ),
         child: child,
       );
 }
