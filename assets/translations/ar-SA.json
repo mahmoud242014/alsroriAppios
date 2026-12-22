@@ -1625,5 +1625,17 @@
   "What the campaign is for": "الحملة هدفها إيه",
   "Who sees it": "مين هيشوفه",
   "Women": "نساء",
-  "Your session ended. Sign in again.": "جلستك انتهت. سجّل الدخول تاني."
+  "Your session ended. Sign in again.": "جلستك انتهت. سجّل الدخول تاني.",
+  "Ad overview": "نظرة عامة على الإعلانات",
+  "Yesterday": "إمبارح",
+  "Best day": "أحسن يوم",
+  "Weakest day": "أضعف يوم",
+  "Daily spend": "المصروف اليومي",
+  "days with figures": "يوم فيه أرقام",
+  "Needs attention": "محتاجة انتباه",
+  "Nothing needs a decision right now.": "مفيش حاجة محتاجة قرار دلوقتي.",
+  "All campaigns": "كل الحملات",
+  "Declined by the site": "مرفوضة من الموقع",
+  "It cannot serve today: its daily limit is used up or its budget is spent": "مش هتشتغل النهارده: الحد اليومي خلص أو الميزانية اتصرفت",
+  "Waiting for the site's review": "مستنية مراجعة الموقع"
 }

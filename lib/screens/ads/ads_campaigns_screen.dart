@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/ads_api.dart';
 import '../../utilities/functions.dart';
 import 'ads_campaign_screen.dart';
+import 'ads_dashboard_screen.dart';
 import 'ads_create_screen.dart';
 import 'ads_wallet_screen.dart';
 
@@ -54,7 +55,20 @@ class _AdsCampaignsScreenState extends State<AdsCampaignsScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('My ad campaigns'))),
+      appBar: AppBar(
+        title: Text(tr('My ad campaigns')),
+        actions: [
+          IconButton(
+            key: const ValueKey('ads-open-dashboard'),
+            tooltip: tr('Ad overview'),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdsDashboardScreen()));
+              if (mounted) _reload();
+            },
+            icon: const Icon(Icons.insights),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('ads-new-campaign'),
         onPressed: _openCreate,
