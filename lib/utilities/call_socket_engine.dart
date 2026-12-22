@@ -53,8 +53,13 @@ const List<Map<String, dynamic>> callIceFallback = <Map<String, dynamic>>[
 /// say why on the phone itself, because nobody is holding a console.
 final ValueNotifier<List<String>> callDiagnostics = ValueNotifier<List<String>>(<String>[]);
 
+/// True once a call has lost its connection for good, so the screen can say the call dropped
+/// rather than the ordinary end. Set by the engine's log, cleared when the next call starts.
+final ValueNotifier<bool> callDropped = ValueNotifier<bool>(false);
+
 /// Keep the last [limit] lines, so a long call cannot grow the log without end.
 void noteCallDiagnostic(String line, {int limit = 12}) {
+  if (line == 'ice: gave up') callDropped.value = true;
   final next = List<String>.from(callDiagnostics.value)..add(line);
   callDiagnostics.value = next.length > limit ? next.sublist(next.length - limit) : next;
 }
@@ -174,12 +179,27 @@ class SocketCallEngine implements CallEngine {
     final socket = _socket ?? chatPush?.socket ?? LiveSocket();
     await socket.connect();
     final ice = await _iceServers();
+    callDropped.value = false;
     noteCallDiagnostic('call ${callId.isEmpty ? '?' : callId} to ${peerUid.isEmpty ? '?' : peerUid}');
-    final call = SocketCall(
+    final states = StreamController<String>.broadcast();
+    late SocketCall call;
+    call = SocketCall(
       socket: socket,
       peerFactory: rtcPeerFactory,
       getMedia: _getMedia,
       iceServers: ice,
+      log: noteCallDiagnostic,
+      peerStates: states.stream,
+      onPeerReady: (peer) {
+        /* the plugin's connection state drives the grace window and the ICE restart inside the
+           signalling, which is where the socket also lives */
+        if (peer is RtcLivePeer) peer.onConnectionState(states.add);
+      },
+      restartOffer: () async {
+        final peer = call.peer;
+        if (peer is RtcLivePeer) return peer.restartIceOffer();
+        throw StateError('this peer cannot restart ICE');
+      },
       onLocalCandidate: (candidate) {
         /* a relay candidate is the proof the TURN credential is doing something: without one the
            media is going straight between the two phones or not at all */

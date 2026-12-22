@@ -24,6 +24,12 @@ class SocketCall {
     this.videoBitrate = 900000,
     this.getMedia,
     this.onLocalCandidate,
+    this.peerStates,
+    this.onPeerReady,
+    this.restartOffer,
+    this.log,
+    this.graceWindow = const Duration(seconds: 8),
+    this.maxRestarts = 2,
   });
 
   final LiveSocket socket;
@@ -33,6 +39,27 @@ class SocketCall {
 
   /// Gets the local camera and microphone. Injected so a test never asks for hardware.
   final Future<Object?> Function(bool video)? getMedia;
+
+  /// The peer connection's own state changes, as plain words ('connected', 'disconnected',
+  /// 'failed'). Injected so the grace window and the restart can be proven without a network.
+  final Stream<String>? peerStates;
+
+  /// Called with the peer once it exists, so a caller can attach its own listeners.
+  final void Function(LivePeer peer)? onPeerReady;
+
+  /// A fresh offer with new ICE credentials, from whoever owns the peer connection. Null when the
+  /// peer cannot restart ICE, in which case the call ends rather than pretending to recover.
+  final Future<String> Function()? restartOffer;
+
+  /// Where the call writes what happened to it. The engine points this at the in-app log.
+  final void Function(String line)? log;
+
+  /// How long a call waits for a dropped connection to come back before restarting ICE. The
+  /// site's own client waits the same eight seconds, so both ends give up together.
+  final Duration graceWindow;
+
+  /// How many restarts before the call is over.
+  final int maxRestarts;
 
   /// Every local ICE candidate, before it goes to the peer. The engine watches this for a relay
   /// candidate, which is the only proof that a TURN credential is in the path.
@@ -163,10 +190,21 @@ class SocketCall {
     if (!socket.isOpen) await socket.connect();
   }
 
+  Timer? _grace;
+  StreamSubscription<String>? _peerStateSub;
+  int _restarts = 0;
+
+  void _log(String line) => log?.call(line);
+
   Future<void> _buildPeer() async {
     if (_peer != null) return;
     final peer = peerFactory(iceServers);
     _peer = peer;
+    onPeerReady?.call(peer);
+    final states = peerStates;
+    if (states != null) {
+      _peerStateSub = states.listen(_onPeerState);
+    }
     peer.onRemoteStream((stream) {
       if (!_remoteStream.isClosed) _remoteStream.add(stream);
       _setState(SocketCallState.connected);
@@ -180,6 +218,69 @@ class SocketCall {
       _localStream = media;
       await peer.addLocalTracks(media);
     }
+  }
+
+  /// A call that loses its network gets [graceWindow] to come back before the ICE credentials are
+  /// renewed, and two renewals before it is over. This is the site's own behaviour, and the reason
+  /// it exists: a phone that switches between Wi-Fi and mobile data would otherwise end the call.
+  void _onPeerState(String state) {
+    if (_closed) return;
+    switch (state) {
+      case 'connected':
+      case 'completed':
+        _grace?.cancel();
+        _grace = null;
+        _log('ice: connected');
+        break;
+      case 'failed':
+        _log('ice: failed');
+        _restart();
+        break;
+      case 'disconnected':
+        _log('ice: disconnected');
+        _grace?.cancel();
+        _grace = Timer(graceWindow, _restart);
+        break;
+    }
+  }
+
+  void _restart() {
+    _grace?.cancel();
+    _grace = null;
+    if (_closed) return;
+    if (_restarts >= maxRestarts) {
+      _log('ice: gave up');
+      _finish();
+      return;
+    }
+    _restarts++;
+    _log('ice: restart $_restarts');
+    final makeOffer = restartOffer;
+    if (makeOffer == null) {
+      _log('ice: this peer cannot restart');
+      _finish();
+      return;
+    }
+    makeOffer().then((sdp) async {
+      if (_closed) return;
+      if (sdp.isEmpty) {
+        _log('ice: the restart produced no offer');
+        _finish();
+        return;
+      }
+      try {
+        await _peer?.setLocal(sdp, type: 'offer');
+        _send('offer', {'sdp': sdp});
+        /* the same window again, and then the count above decides */
+        _grace = Timer(graceWindow, _restart);
+      } catch (_) {
+        _log('ice: the restart could not be sent');
+        _finish();
+      }
+    }).catchError((Object _) {
+      _log('ice: the restart failed');
+      _finish();
+    });
   }
 
   Future<void> _sendOffer(LivePeer peer) async {
@@ -270,6 +371,10 @@ class SocketCall {
     if (_closed) return;
     _closed = true;
     if (notify) _setState(SocketCallState.ended);
+    _grace?.cancel();
+    _grace = null;
+    _peerStateSub?.cancel();
+    _peerStateSub = null;
     for (final cancel in _cancels) {
       cancel();
     }

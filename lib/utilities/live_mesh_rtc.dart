@@ -20,6 +20,7 @@ class RtcLivePeer implements LivePeer {
   Future<rtc.RTCPeerConnection>? _connecting;
   void Function(Object stream)? _onStream;
   void Function(Map<String, dynamic> candidate)? _onIce;
+  void Function(String state)? _onConnection;
   String? _localSdp;
   bool _hasRemote = false;
   bool _closed = false;
@@ -53,8 +54,28 @@ class RtcLivePeer implements LivePeer {
       final stream = event.streams.isNotEmpty ? event.streams.first : null;
       if (stream != null) _onStream?.call(stream);
     };
+    pc.onIceConnectionState = (rtc.RTCIceConnectionState state) {
+      /* the plugin's enum as a plain word: connected, disconnected, failed, closed. What to do
+         about each is the caller's decision, not this file's. */
+      _onConnection?.call(state.toString().split('.').last);
+    };
     _pc = pc;
     return pc;
+  }
+
+  /// Watch the connection itself, so a call can survive the network changing under it.
+  void onConnectionState(void Function(String state) handler) {
+    _onConnection = handler;
+  }
+
+  /// A fresh offer with new ICE credentials: what reconnects a call after the network under it
+  /// changed. The caller sends the returned SDP to the other side as a new offer.
+  Future<String> restartIceOffer() async {
+    final pc = await _connection();
+    final offer = await pc.createOffer({'iceRestart': true});
+    await pc.setLocalDescription(offer);
+    _localSdp = offer.sdp;
+    return offer.sdp ?? '';
   }
 
   @override

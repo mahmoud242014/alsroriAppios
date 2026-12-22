@@ -5,7 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
 
-import '../../utilities/call_socket_engine.dart' show callDiagnostics;
+import '../../utilities/call_socket_engine.dart' show callDiagnostics, callDropped;
 import '../../utilities/functions.dart' show absoluteImageUrl;
 import '../../widgets/family_badge.dart' show VerifiedMarks;
 
@@ -168,7 +168,9 @@ class _CallScreenState extends State<CallScreen> {
         CallStage.incoming => '$_kindLabel · ${tr('Incoming')}',
         CallStage.outgoing => '$_kindLabel · ${tr('Calling…')}',
         CallStage.connected => _timer,
-        CallStage.ended => tr('Call ended'),
+        /* a call that lost its connection for good says that, not the ordinary end: the person on
+           the phone needs to know whether they hung up or the network did */
+        CallStage.ended => callDropped.value ? 'انقطعت المكالمة' : tr('Call ended'),
       };
 
   void _toggleCamera() {
