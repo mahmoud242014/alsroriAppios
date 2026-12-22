@@ -437,7 +437,11 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
       final state = await LiveApi.room(widget.postId);
       if (!mounted || _engine != engine) return;
       final mine = state.meId;
+      /* the host uid counts as on stage: a guest who was handed the broadcast is no longer a
+         guest in the room's lists, and reading only the guest lists stopped his own picture the
+         moment he became the host */
       final onStage = state.acceptedGuest ||
+          (mine.isNotEmpty && state.room.hostId == mine) ||
           (mine.isNotEmpty &&
               state.guests.any((g) => '${g['user_id'] ?? g['id'] ?? ''}' == mine));
       if (onStage && !engine.publishing) {
@@ -449,6 +453,23 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
     } catch (e) {
       debugPrint('live: stage read failed room=${widget.postId}: $e');
     }
+  }
+
+  /// Ending the broadcast from the side that was handed it: the guest who became the host closes
+  /// the room on the site, the same call the studio's own end button makes.
+  Future<void> _endAsHost() async {
+    try {
+      await LiveApi.end(widget.postId);
+    } catch (e) {
+      debugPrint('live: the handed-over host could not end the room=${widget.postId}: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..removeCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(tr('The live was not closed on the site.'))));
+        return;
+      }
+    }
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   /// Tries the room again from the top, which is what a refusal that was a stale state needs.
@@ -583,6 +604,9 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
       postId: widget.postId,
       streamAspect: _aspect,
       realtimeRoom: _rtcViewer?.room,
+      /* a guest who was handed the broadcast becomes the host of the room he is watching: the end
+         button is drawn only while the room's own read names this account as the host */
+      onEndLive: _endAsHost,
       onGuestCamera: _rtcViewer?.guestCanPublish == true ? _toggleGuestCamera : null,
       guestCameraOn: _guestCamera != null,
       participantVideo: (uid, fill) {

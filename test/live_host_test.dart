@@ -11,6 +11,29 @@ Map<String, dynamic> wrap(Object? data) => {
       'body': {'status': 'success', 'data': data, 'timestamp': 1}
     };
 
+/// The host screen asks two routes: the category list for the form, and the room itself once the
+/// live body is up. The room is the screen the host sits in now, so its read has to answer too.
+Map<String, dynamic> hostGet(String path) => path == 'live/room'
+    ? wrap({
+        'room': {'post_id': '42', 'title': 'ليلة', 'host_id': '7', 'host_name': 'أنا', 'ended': 0},
+        'me_id': '7',
+        'viewers': 0,
+        'likes': 0,
+        'members': [],
+        'comments': [],
+        'gifts_catalog': [],
+        'wallet': {},
+      })
+    : wrap({
+        'live_now': [],
+        'top': [],
+        'following': [],
+        'categories': [
+          {'category_id': '3', 'name': 'ألعاب'}
+        ],
+        'total': 0,
+      });
+
 void main() {
   tearDown(() {
     liveGet = (p, q) => throw StateError('no request expected');
@@ -21,15 +44,7 @@ void main() {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
-    liveGet = (p, q) async => wrap({
-          'live_now': [],
-          'top': [],
-          'following': [],
-          'categories': [
-            {'category_id': '3', 'name': 'ألعاب'}
-          ],
-          'total': 0,
-        });
+    liveGet = (p, q) async => hostGet(p);
     await t.pumpWidget(MaterialApp(home: LiveHostScreen(coverCapture: capture)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
@@ -69,8 +84,7 @@ void main() {
     expect(sent!['tips'], '1');
     expect(sent!['cover'], 'AQIDBA==');
     // the live controls replace the form
-    expect(find.byKey(const ValueKey('live_host_timer')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_end')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_bar_end')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_title')), findsNothing);
   });
 
@@ -88,15 +102,7 @@ void main() {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
-    liveGet = (p, q) async => wrap({
-          'live_now': [],
-          'top': [],
-          'following': [],
-          'categories': [
-            {'category_id': '3', 'name': 'ألعاب'}
-          ],
-          'total': 0,
-        });
+    liveGet = (p, q) async => hostGet(p);
     await t.pumpWidget(MaterialApp(
       home: LiveHostScreen(onStarted: (c) {
         asked++;
@@ -113,7 +119,7 @@ void main() {
     expect(asked, 1);
     expect(find.text('You are live'), findsNothing,
         reason: 'the site said yes and the camera has not; that is not being on air');
-    expect(find.byKey(const ValueKey('live_host_timer')), findsNothing);
+    expect(find.byKey(const ValueKey('live_bar_end')), findsNothing);
     expect(find.byKey(const ValueKey('live_title')), findsOneWidget,
         reason: 'the form stays, and with it the phone camera the channel is about to take');
 
@@ -121,7 +127,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.text('You are live'), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_host_timer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_bar_end')), findsOneWidget);
   });
 
   testWidgets('a camera that never publishes is one state with a retry, not two screens', (t) async {
@@ -135,15 +141,7 @@ void main() {
     t.view.physicalSize = const Size(800, 1600);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
-    liveGet = (p, q) async => wrap({
-          'live_now': [],
-          'top': [],
-          'following': [],
-          'categories': [
-            {'category_id': '3', 'name': 'ألعاب'}
-          ],
-          'total': 0,
-        });
+    liveGet = (p, q) async => hostGet(p);
     await t.pumpWidget(MaterialApp(
       home: LiveHostScreen(onStarted: (c) async => publishing),
     ));
@@ -181,7 +179,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('live_go')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    await t.tap(find.byKey(const ValueKey('live_end')));
+    await t.tap(find.byKey(const ValueKey('live_bar_end')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(posted, contains('live/end'));

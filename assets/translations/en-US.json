@@ -1513,5 +1513,10 @@
   "Frequently sent": "Frequently sent",
   "Incoming": "Incoming",
   "Developer": "Developer",
-  "Instagram": "Instagram"
+  "Instagram": "Instagram",
+  "Hand over": "Hand over",
+  "You are the host now": "You are the host now",
+  "The broadcast was handed over - the guest is the host now": "The broadcast was handed over - the guest is the host now",
+  "Could not hand over the broadcast. Try again.": "Could not hand over the broadcast. Try again.",
+  "The broadcast was handed to the guest": "The broadcast was handed to the guest"
 }

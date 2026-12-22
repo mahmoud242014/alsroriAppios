@@ -58,6 +58,11 @@ class LiveRoomScreen extends StatefulWidget {
   final bool micOn;
   final bool cameraOn;
 
+  /// The broadcast changed hands. Both sides hear it here: the old host as [onDemoted] (it has to
+  /// stop publishing and loses the host controls) and the guest who took over as [onPromoted].
+  final VoidCallback? onDemoted;
+  final VoidCallback? onPromoted;
+
   const LiveRoomScreen({
     super.key,
     required this.postId,
@@ -75,6 +80,8 @@ class LiveRoomScreen extends StatefulWidget {
     this.onFlipCamera,
     this.micOn = true,
     this.cameraOn = true,
+    this.onDemoted,
+    this.onPromoted,
   });
 
   @override
@@ -127,6 +134,13 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   Timer? _timer;
   final _text = TextEditingController();
 
+  /// Who the room says the host is, kept from the previous poll so a change of hands is seen once.
+  /// The room read is the site's own answer, so it is what both sides are judged by here.
+  bool _hostKnown = false;
+  bool _wasHost = false;
+  String _hostNote = '';
+  Timer? _hostNoteTimer;
+
   @override
   void initState() {
     super.initState();
@@ -141,6 +155,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   void dispose() {
     _timer?.cancel();
     _battleTick?.cancel();
+    _hostNoteTimer?.cancel();
     _socketChatSub?.cancel();
     if (widget.realtimeRoom == null) {
       _socketRoom?.leave();
@@ -206,6 +221,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         _error = null;
         _loading = false;
       });
+      _watchHostRole(s);
       if (_ended) _timer?.cancel();
     } catch (_) {
       if (!mounted) return;
@@ -214,6 +230,38 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         _loading = false;
       });
     }
+  }
+
+  /// A change of hands, seen once per change: the room read names the host, and the screen is what
+  /// turns that into the two things a person notices - the host's tools leaving, and the guest's
+  /// tools arriving.
+  void _watchHostRole(LiveRoomState s) {
+    final nowHost = s.meId.isNotEmpty && s.meId == s.room.hostId;
+    if (!_hostKnown) {
+      _hostKnown = true;
+      _wasHost = nowHost;
+      return;
+    }
+    if (_wasHost == nowHost) return;
+    _wasHost = nowHost;
+    _showHostNote(nowHost
+        ? tr('You are the host now')
+        : tr('The broadcast was handed over - the guest is the host now'));
+    if (nowHost) {
+      widget.onPromoted?.call();
+    } else {
+      widget.onDemoted?.call();
+    }
+  }
+
+  /// The site's own line, shown over the picture for a few seconds and then gone.
+  void _showHostNote(String note) {
+    if (!mounted || note.isEmpty) return;
+    _hostNoteTimer?.cancel();
+    setState(() => _hostNote = note);
+    _hostNoteTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _hostNote = '');
+    });
   }
 
   /// Who is at a closed room's door. The host accepts or refuses each one, and can invite somebody
@@ -302,6 +350,24 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           } catch (_) {/* stays on the list until the site says otherwise */}
         }
 
+        /* Handing the broadcast over is the site's own socket op, not a room edit: the guest keeps
+           his seat, the host uid moves to him, and this side stays in the room as a viewer. */
+        void handOver(Map row) {
+          final uid = '${row['user_id'] ?? ''}';
+          if (uid.isEmpty) return;
+          final room = _socketRoom;
+          if (room == null) {
+            ScaffoldMessenger.of(context)
+              ..removeCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(tr('Could not hand over the broadcast. Try again.'))));
+            return;
+          }
+          room.handover(uid);
+          ScaffoldMessenger.of(context)
+            ..removeCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(tr('The broadcast was handed to the guest'))));
+        }
+
         return Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -326,6 +392,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   /* only a guest who is on the stage can be the other side of a round */
                   if ('${row['mode'] ?? 'viewer'}' == 'guest' && _battle == null)
                     (label: tr('Battle'), key: ValueKey('live_battle_start_${row['user_id']}'), filled: true, tap: () => _startBattle('${row['user_id']}')),
+                  /* the site offers the hand-over on a guest, and only the host can give it */
+                  if (_isHost && '${row['mode'] ?? 'viewer'}' == 'guest')
+                    (label: tr('Hand over'), key: ValueKey('live_handover_${row['user_id']}'), filled: false, tap: () => handOver(row)),
                   (label: tr('Remove'), key: ValueKey('live_member_remove_${row['user_id']}'), filled: false, tap: () => remove(row)),
                 ],
               ),
@@ -772,6 +841,27 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                       winner: '${_battle!['winner'] ?? ''}',
                     ),
                   ),
+                /* the site's own sentence when the room changes hands, over the picture */
+                if (_hostNote.isNotEmpty)
+                  Positioned(
+                    key: const ValueKey('live_host_note'),
+                    top: 12,
+                    left: 16,
+                    right: 16,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF101016).withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                        ),
+                        child: Text(_hostNote,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ),
               ]),
             ),
             /* the talk sits on black, under the band */
@@ -936,8 +1026,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const SizedBox(height: 8),
             Row(children: [
-              _paneTab('viewers', tr('Viewers')),
-              if (s.members.isNotEmpty) _paneTab('members', tr('Members')),
+              _paneTab('viewers', tr('Viewers'), setSheet),
+              if (s.members.isNotEmpty) _paneTab('members', tr('Members'), setSheet),
               if (s.requests.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(left: 10, right: 10),
@@ -964,11 +1054,19 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     );
   }
 
-  Widget _paneTab(String key, String label) => Expanded(
+  /// The sheet's own tabs. The pane lives on the screen, but the sheet is a route of its own: a
+  /// screen setState never repaints it, so the host's member list could not be reached at all until
+  /// the sheet's own setter was handed in here.
+  Widget _paneTab(String key, String label, [StateSetter? setSheet]) => Expanded(
         child: InkWell(
           key: ValueKey('live_tab_$key'),
           onTap: () {
-            setState(() => _pane = key);
+            void apply() => _pane = key;
+            if (setSheet != null) {
+              setSheet(apply);
+            } else {
+              setState(apply);
+            }
             if (key == 'viewers') _loadViewers();
           },
           child: Container(

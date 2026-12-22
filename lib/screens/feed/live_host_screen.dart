@@ -32,6 +32,9 @@ class LiveHostScreen extends StatefulWidget {
   /// not a broadcast.
   final Future<bool> Function(LiveCredentials credentials)? onStarted;
 
+  /// The room was handed to somebody else: this side stops being the host. The studio owns the
+  /// channel, so it is the studio that stops publishing; this screen only stops its clocks.
+  final VoidCallback? onDemoted;
   /// The camera's own width divided by its height, as the media surface reports it. The preview is
   /// shaped to it and letterboxed inside its box, never stretched or cropped to a fixed frame.
   final double? streamAspect;
@@ -44,6 +47,7 @@ class LiveHostScreen extends StatefulWidget {
     this.onLive,
     this.onStarted,
     this.streamAspect,
+    this.onDemoted,
   });
 
   @override
@@ -444,6 +448,12 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         streamAspect: widget.streamAspect,
         participantVideo: widget.participantVideo,
         onEndLive: _end,
+        onDemoted: () {
+          /* not the host any more: the clock and the viewer count belong to the host's screen */
+          _ticker?.cancel();
+          _viewersTimer?.cancel();
+          widget.onDemoted?.call();
+        },
         onToggleMic: () => setState(() => _micOn = !_micOn),
         onToggleCamera: () => setState(() => _cameraOn = !_cameraOn),
         onFlipCamera: () => setState(() => _front = !_front),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
@@ -108,6 +110,20 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     if (mounted && a != _aspect) setState(() => _aspect = a);
   }
 
+  /// After a handover this phone is no longer the broadcaster: it stops sending its picture and
+  /// keeps watching, which is the state the site's demoted host lands in.
+  Future<void> _stopPublishingAsDemotedHost() async {
+    final e = _engine;
+    if (e == null || !e.publishing) return;
+    try {
+      await e.stopPublishing();
+    } catch (err) {
+      /* logged rather than swallowed: a demoted host that keeps publishing is the defect the site
+         had, and the only way to know it happened is this line */
+      debugPrint('live: the demoted host could not stop publishing: $err');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return LiveHostScreen(
@@ -128,6 +144,10 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       },
       coverCapture: () async => await _engine?.captureCover() ?? '',
       onStarted: _started,
+      /* the room changed hands: the old host stops publishing but stays in the room as a viewer.
+         Leaving or closing the screen would end the broadcast, which is exactly what the site
+         fixed on its own room page. */
+      onDemoted: () => unawaited(_stopPublishingAsDemotedHost()),
       onLive: (postId) {
         /* the host can look at their own room the way a viewer sees it */
         Navigator.of(context).push(MaterialPageRoute(

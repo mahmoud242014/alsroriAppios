@@ -107,6 +107,11 @@ class LiveRoomState {
   bool get isHost => myRole == LiveRole.host;
   bool get isGuest => myRole == LiveRole.guest;
 
+  /// The room's own answer about who hosts it, independent of this side's role line: a handover
+  /// moves the host uid, and the old host is no longer the host the moment the roster names
+  /// somebody else - the site's room page reads the same roster for the same reason.
+  bool get iAmHost => myUid.isNotEmpty && hostUid.isNotEmpty && myUid == hostUid;
+
   /// Everyone who can put a picture on the stage, host first.
   List<LiveMember> get publishers {
     final out = members.where((m) => m.role != LiveRole.viewer).toList()
@@ -255,11 +260,16 @@ class LiveRoom {
         }
       }
       final mine = list.where((m2) => m2.uid == socket.uid).toList();
+      final host = _s(m['hostUid']).isEmpty ? _state.hostUid : _s(m['hostUid']);
+      var role = mine.isNotEmpty ? mine.first.role : _state.myRole;
+      /* a handover moves the host uid: this side stops being the host as soon as the roster names
+         somebody else, even when its own role line has not arrived yet */
+      if (role == LiveRole.host && host.isNotEmpty && host != socket.uid) role = LiveRole.viewer;
       _emit(_state.copyWith(
         members: list,
-        hostUid: _s(m['hostUid']).isEmpty ? _state.hostUid : _s(m['hostUid']),
+        hostUid: host,
         count: _i(m['count']),
-        myRole: mine.isNotEmpty ? mine.first.role : _state.myRole,
+        myRole: role,
         /* the roster is the room's truth: if this side is in it and we were waiting,
            the door opened without us catching live:approved */
         phase: _state.phase == LivePhase.waiting && mine.isNotEmpty && !_isClosedDoor
@@ -350,6 +360,13 @@ class LiveRoom {
 
   void promote(String uid, LiveRole role) => socket.send(
       'live:promote', {'roomId': _roomId, 'uid': _int(uid), 'role': role == LiveRole.guest ? 'guest' : 'viewer'});
+
+  /// Hand the broadcast to a guest (host only).
+  ///
+  /// The message is the site's own, read from its shipped room script: `live:handover` carrying the
+  /// room id and the uid of the person taking over. The server drops the op without a room id, and
+  /// answers both sides with `live:role` plus a roster that carries the new host uid.
+  void handover(String uid) => socket.send('live:handover', {'roomId': _roomId, 'uid': _int(uid)});
 
   void who() => socket.send('live:who', {'roomId': _roomId});
 

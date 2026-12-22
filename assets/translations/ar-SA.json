@@ -1508,5 +1508,10 @@
   "Frequently sent": "الأكثر إرسالًا",
   "Incoming": "واردة",
   "Developer": "المطور",
-  "Instagram": "إنستجرام"
+  "Instagram": "إنستجرام",
+  "Hand over": "سلّم الاستضافة",
+  "You are the host now": "بقيت انت المضيف",
+  "The broadcast was handed over - the guest is the host now": "خرجت من الاستضافة — الضيف بقى هو المضيف",
+  "Could not hand over the broadcast. Try again.": "مقدرتش أسلّم الاستضافة. جرّب تاني.",
+  "The broadcast was handed to the guest": "اتسلّمت الاستضافة للضيف"
 }
