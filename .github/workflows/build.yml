@@ -193,12 +193,15 @@ jobs:
           name: alsrori-ios-unsigned-ipa
           path: Alsrori-unsigned.ipa
 
-  # Publishes the three files the app is handed out as, taken from this run's own artifacts, so no
-  # file is ever added by hand. It runs only when both builds are green, and it never replaces a
-  # published file: a tag that exists with a different build in it fails the run instead.
+  # Publishes the files the app is handed out as, taken from this run's own artifacts, so no file is
+  # ever added by hand. It waits for the Android build only: the bundle that reaches testers comes
+  # from Android, and the macOS runner has been cancelled twice while it was still being provisioned,
+  # so gating the release on it stopped work for no reason. The IPA joins the same release from the
+  # job below when iOS does succeed. It never replaces a published file: a tag that exists with a
+  # different build in it fails the run instead.
   publish:
-    if: ${{ !inputs.live_webrtc_qa }}
-    needs: [android, ios]
+    if: ${{ !inputs.live_webrtc_qa && needs.android.result == 'success' }}
+    needs: [android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -208,7 +211,10 @@ jobs:
         with:
           name: alsrori-android-apks
           path: dist/android
+      # the IPA is not a condition of publishing any more: when iOS did not run, there is simply
+      # nothing to add here and the job carries on
       - uses: actions/download-artifact@v6
+        continue-on-error: true
         with:
           name: alsrori-ios-unsigned-ipa
           path: dist/ios
@@ -230,7 +236,11 @@ jobs:
           mkdir -p dist/out
           cp dist/android/app-release.apk dist/out/app-release.apk
           cp dist/android/app-arm64-v8a-release.apk "dist/out/Alsrori-$VERSION_ONLY-build$BUILD-arm64.apk"
-          cp dist/ios/Alsrori-unsigned.ipa "dist/out/Alsrori-$VERSION_ONLY-unsigned.ipa"
+          if [ -f dist/ios/Alsrori-unsigned.ipa ]; then
+            cp dist/ios/Alsrori-unsigned.ipa "dist/out/Alsrori-$VERSION_ONLY-unsigned.ipa"
+          else
+            echo "no IPA in this run: the iOS build did not finish, so the release carries Android only"
+          fi
           cp dist/bundle/app-release.aab "dist/out/Alsrori-$VERSION_ONLY-play.aab"
           cd dist/out
           ls -l
@@ -273,8 +283,34 @@ jobs:
           else
             gh release create "$TAG" app-release.apk \
               "Alsrori-$VERSION_ONLY-build$BUILD-arm64.apk" \
-              "Alsrori-$VERSION_ONLY-unsigned.ipa" \
               "Alsrori-$VERSION_ONLY-play.aab" \
               --title "Alsrori $VERSION_ONLY" --notes "$NOTES" --latest
           fi
           echo "published: $(gh release view "$TAG" --json url -q .url)"
+
+  # The IPA, added to the release the Android build already created. iOS is an attempt, not a gate:
+  # when the macOS runner is cancelled this job does nothing and the release stands with Android.
+  publish-ios:
+    if: ${{ !inputs.live_webrtc_qa && needs.publish.result == 'success' && needs.ios.result == 'success' }}
+    needs: [ios, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: alsrori-ios-unsigned-ipa
+          path: dist/ios
+      - name: Add the IPA to the release the Android build published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -1)
+          VERSION_ONLY="${VERSION%%+*}"
+          TAG="v$VERSION_ONLY"
+          cp dist/ios/Alsrori-unsigned.ipa "Alsrori-$VERSION_ONLY-unsigned.ipa"
+          sha256sum "Alsrori-$VERSION_ONLY-unsigned.ipa"
+          gh release upload "$TAG" "Alsrori-$VERSION_ONLY-unsigned.ipa" --clobber
+          echo "IPA added to $(gh release view "$TAG" --json url -q .url)"
