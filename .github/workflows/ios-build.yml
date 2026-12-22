@@ -62,9 +62,18 @@ jobs:
           TAG="v$VERSION_ONLY"
           cp Alsrori-unsigned.ipa "Alsrori-$VERSION_ONLY-unsigned.ipa"
           sha256sum "Alsrori-$VERSION_ONLY-unsigned.ipa"
+          # The Android build creates the release, and this job can finish first: wait for it
+          # instead of leaving the IPA behind on the run's artifacts (which is what happened on
+          # 2.2.79 - the release did not exist yet when this step ran).
+          for i in $(seq 1 30); do
+            if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+            echo "waiting for release $TAG ($i/30)"
+            sleep 30
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "Alsrori-$VERSION_ONLY-unsigned.ipa" --clobber
             echo "IPA added to $(gh release view "$TAG" --json url -q .url)"
           else
-            echo "release $TAG does not exist yet; the IPA stays on this run's artifacts"
+            echo "::error::release $TAG never appeared; the IPA is on this run's artifacts only"
+            exit 1
           fi
