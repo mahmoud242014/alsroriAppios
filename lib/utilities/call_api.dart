@@ -1,3 +1,4 @@
+import 'call_switch.dart';
 import 'functions.dart';
 
 /// Calls, from the site's own endpoints under /apis/php.
@@ -85,7 +86,16 @@ class CallTicket {
         createdTime: createdTime,
       );
 
-  bool get isUsable => callId.isNotEmpty && room.isNotEmpty && token.isNotEmpty && appId.isNotEmpty;
+  /// Whether the site's answer is enough to start this call.
+  ///
+  /// On Agora the room, the token and the app id are the whole call: without them there is nowhere
+  /// to join. On the site's own signalling they are Agora's fields and mean nothing, because the
+  /// call is addressed by its id and by the person at the other end. [socketCallsEnabled] decides
+  /// which of the two the app is doing, so a screen never refuses a call over a field the engine
+  /// will not read. The Agora rule stays exactly as it was while the switch is off.
+  bool get isUsable => socketCallsEnabled
+      ? callId.isNotEmpty && (callerId.isNotEmpty || toUserId.isNotEmpty)
+      : callId.isNotEmpty && room.isNotEmpty && token.isNotEmpty && appId.isNotEmpty;
 
   factory CallTicket.from(Map m, {String uidFallback = ''}) => CallTicket(
         callId: _s(m['call_id']),

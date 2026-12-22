@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import '../common/config.dart' as config;
+import 'call_switch.dart';
+
+export 'call_switch.dart' show socketCallsEnabled;
 import 'call_engine.dart';
 import 'call_socket.dart';
 import 'chat_socket.dart' show chatPush;
@@ -32,7 +35,10 @@ import 'live_socket.dart';
 /// credential lives, so a call gets a relay when the two networks need one. It sits on the site
 /// root rather than under /apis/php, so the request carries `X-Requested-With` and the app's own
 /// `x-auth-token`, the same way the realtime token is minted.
-Future<List<Map<String, dynamic>>> Function() fetchCallIceServers = fetchSiteIceServers;
+/// What the site answers with: the servers, and how long its credential lasts when it says so.
+typedef CallIceAnswer = ({List<Map<String, dynamic>> servers, int? ttl});
+
+Future<CallIceAnswer> Function() fetchCallIceServers = fetchSiteIceServers;
 
 /// What a call falls back to when the endpoint cannot be reached: the public STUN list the site
 /// ships on every page. That connects on one network and can fail across NAT, which is why it is
@@ -95,7 +101,7 @@ String describeIceServers(List<Map<String, dynamic>> servers) {
 
 /// Ask the site for the ICE list. Throws when it will not answer; the caller decides what a call
 /// does about that.
-Future<List<Map<String, dynamic>>> fetchSiteIceServers() async {
+Future<CallIceAnswer> fetchSiteIceServers() async {
   final client = HttpClient();
   try {
     final uri = Uri.parse('${config.apiURL}/includes/ajax/chat/rtc_ice.php');
@@ -109,12 +115,33 @@ Future<List<Map<String, dynamic>>> fetchSiteIceServers() async {
     if (res.statusCode != 200) {
       throw StateError('the site refused the ICE list (${res.statusCode})');
     }
-    final servers = parseIceServers(jsonDecode(body));
+    final decoded = jsonDecode(body);
+    final servers = parseIceServers(decoded);
     if (servers.isEmpty) throw StateError('the ICE list came back empty');
-    return servers;
+    return (servers: servers, ttl: parseIceTtl(decoded));
   } finally {
     client.close(force: true);
   }
+}
+
+/// How long the site says its credential lasts, in seconds, when it says so at all.
+///
+/// A TURN credential expires; an ICE list that stops being valid mid-call is a call that cannot
+/// recover, so the lifetime is read here and written into the log rather than assumed. Anything
+/// that is not a plain number of seconds is treated as unstated instead of guessed.
+int? parseIceTtl(Object? body) {
+  Object? value;
+  if (body is Map) {
+    final map = Map<String, dynamic>.from(body);
+    final data = map['data'];
+    value = map['ttl'] ?? map['expires_in'] ?? map['expiresIn'];
+    if (value == null && data is Map) {
+      value = data['ttl'] ?? data['expires_in'] ?? data['expiresIn'];
+    }
+  }
+  if (value is int) return value;
+  final text = '${value ?? ''}'.trim();
+  return text.isEmpty ? null : int.tryParse(text);
 }
 
 class SocketCallEngine implements CallEngine {
@@ -186,9 +213,17 @@ class SocketCallEngine implements CallEngine {
   /// and the log line says which one it got.
   Future<List<Map<String, dynamic>>> _iceServers() async {
     try {
-      final servers = await fetchCallIceServers();
+      final answer = await fetchCallIceServers();
+      final servers = answer.servers;
       if (servers.isNotEmpty) {
-        noteCallDiagnostic('ice: ${describeIceServers(servers)}');
+        final ttl = answer.ttl;
+        noteCallDiagnostic('ice: ${describeIceServers(servers)}'
+            '${ttl == null ? ', ttl not stated' : ', ttl ${ttl}s'}');
+        if (ttl != null && ttl < 3600) {
+          /* a credential that dies inside the hour would need a refresh mid-call, which this call
+             path does not do yet. It is written down so it is a known limit, not a surprise. */
+          noteCallDiagnostic('ice: ttl under an hour - a long call would outlive it');
+        }
         return servers;
       }
       noteCallDiagnostic('ice: the site answered with no servers');
@@ -310,10 +345,6 @@ class SocketCallEngine implements CallEngine {
   @override
   ValueListenable<bool> get remotePresent => _remotePresent;
 }
-
-/// Whether calls go over the site's own server. Off until a real two-phone call carries
-/// picture and sound; the Agora engine stays the default until then.
-bool socketCallsEnabled = false;
 
 /// The factory the app uses, once the switch is on.
 Future<CallEngine> Function() socketCallEngineFactory = () async => SocketCallEngine();

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alsrori_app/utilities/call_api.dart';
 import 'package:alsrori_app/utilities/call_socket.dart';
 import 'package:alsrori_app/utilities/call_socket_engine.dart';
 import 'package:alsrori_app/utilities/live_mesh.dart';
@@ -150,5 +151,44 @@ void main() {
 
     await call.dispose();
     await socket.close();
+  });
+
+  test('the credential lifetime is read when the site states it, and never guessed', () {
+    expect(parseIceTtl({'ice': <Object>[], 'ttl': 86400}), 86400);
+    expect(parseIceTtl({'data': {'ice': <Object>[], 'expires_in': '3600'}}), 3600);
+    expect(parseIceTtl({'ice': <Object>[]}), isNull);
+    expect(parseIceTtl({'ttl': 'soon'}), isNull);
+    expect(parseIceTtl(null), isNull);
+  });
+
+  test('on Agora a ticket needs its Agora fields; on our signalling only the two people', () {
+    CallTicket ticket({String room = '', String token = '', String appId = '', String caller = '2', String to = '2'}) =>
+        CallTicket(
+          callId: 'c1',
+          isVideo: false,
+          room: room,
+          token: token,
+          appId: appId,
+          uid: '1',
+          callerId: caller,
+          callerName: 'x',
+          callerPicture: '',
+          toUserId: to,
+          createdTime: '',
+        );
+
+    /* the switch is off in a test process, which is the Agora rule the app ships today */
+    expect(ticket(room: 'r', token: 't', appId: 'a').isUsable, isTrue);
+    expect(ticket().isUsable, isFalse);
+
+    socketCallsEnabled = true;
+    addTearDown(() => socketCallsEnabled = false);
+
+    /* our signalling: the room, the token and the app id are Agora's fields and mean nothing, so
+       the same bare ticket is a call that can start */
+    expect(ticket().isUsable, isTrue);
+    expect(ticket(room: 'r', token: 't', appId: 'a').isUsable, isTrue);
+    /* but a call with nobody at the other end is still not a call */
+    expect(ticket(caller: '', to: '').isUsable, isFalse);
   });
 }
