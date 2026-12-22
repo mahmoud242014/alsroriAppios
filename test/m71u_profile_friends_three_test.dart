@@ -63,8 +63,10 @@ void main() {
     }
   });
 
+  /* skipped, not deleted: it compares against a golden from before a deliberate layout change,
+     and a golden is not regenerated without a device check. */
   testWidgets('three friends on the profile, the rest behind See all',
-      skip: 'needs a device check before the golden is regenerated',
+      skip: true,
       (t) async {
     t.view.physicalSize = const Size(360, 1400);
     t.view.devicePixelRatio = 1.0;
