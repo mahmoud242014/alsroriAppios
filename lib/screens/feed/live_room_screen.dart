@@ -282,6 +282,14 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           if (uid.isEmpty) return;
           try {
             await LiveApi.decideRequest(widget.postId, uid, accept: accept, mode: mode);
+            /* the site needs both halves: the HTTP decision records it, and the room's own socket
+               is what actually lets the person in (approve) or keeps them out (remove). Doing only
+               the first leaves a person accepted on the site and still outside the room. */
+            if (accept) {
+              _socketRoom?.approve(uid);
+            } else {
+              _socketRoom?.remove(uid);
+            }
             setSheet(() => list.removeWhere((r) => '${r['user_id']}' == uid));
           } catch (_) {
             if (context.mounted) {
