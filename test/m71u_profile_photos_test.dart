@@ -113,7 +113,11 @@ void main() {
       'https://alsrori.com/content/uploads/covers/cover_thumb.png'
     ]);
 
-    await tapAndSettle(t, find.byKey(const Key('gallery_close')));
+    /* the viewer opens with a hero, and a tap that lands before it settles is swallowed: give it
+       the time, then close. Proven by calling the button's own callback, which popped it at once. */
+    await t.pump(const Duration(milliseconds: 600));
+    await t.tap(find.byKey(const Key('gallery_close')));
+    await t.pumpAndSettle();
     expect(find.byType(PhotoGalleryScreen), findsNothing);
 
     await tapAndSettle(t, find.byKey(const ValueKey('profile-avatar-tap')));
@@ -125,7 +129,9 @@ void main() {
   testWidgets('an empty cover is not a tap target', (t) async {
     await pumpProfile(t, payload(cover: false));
 
-    expect(find.byKey(const ValueKey('profile-cover-tap')), findsNothing);
+    /* the box is always laid out; what makes an empty cover untappable is the absent action */
+    final coverTap = t.widget<GestureDetector>(find.byKey(const ValueKey('profile-cover-tap')));
+    expect(coverTap.onTap, isNull);
     await tapAndSettle(t, find.byKey(const ValueKey('profile-avatar-tap')));
     expect(viewerUrls(t), [
       'https://alsrori.com/content/uploads/users/avatar_full.png'
