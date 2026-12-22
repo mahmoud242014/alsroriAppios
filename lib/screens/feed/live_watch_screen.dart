@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import '../../utilities/live_api.dart';
 import '../../utilities/live_engine.dart';
+import '../../utilities/live_sfu_engine.dart';
 import '../../utilities/live_rtc_viewer.dart';
 import '../../widgets/live_rtc_video.dart';
 import 'live_room_screen.dart';
@@ -124,6 +126,10 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
   bool _joining = true;
   LiveDoor _door = LiveDoor.open;
   Timer? _gate;
+  /// On the SFU the guest's role comes from the room read: approval starts the publish and losing
+  /// the stage stops it, without a socket in the media path.
+  Timer? _stage;
+  List<String> _diag = const [];
   bool _asking = false;
 
   /// How many people asked before this one, from the room's own queue block. Zero hides the line.
@@ -138,6 +144,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
   @override
   void dispose() {
     _gate?.cancel();
+    _stage?.cancel();
     _rtcViewer?.dispose();
     final camera = _guestCamera;
     _guestCamera = null;
@@ -368,6 +375,15 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         _aspect = e.streamAspect.value;
         _joining = false;
       });
+      /* the SFU carries the room's picture: who may publish is still the room's answer, read here
+         on a slow clock instead of a socket */
+      if (e is SfuLiveEngine) {
+        e.diagnostics.addListener(_onDiag);
+        _diag = e.diagnostics.value;
+        _stage?.cancel();
+        _stage = Timer.periodic(const Duration(seconds: 4), (_) => _checkStage());
+        unawaited(_checkStage());
+      }
     } on LiveRefused catch (e) {
       debugPrint('live: join refused room=${widget.postId}: $e');
       if (mounted) {
@@ -377,15 +393,61 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         });
       }
     } catch (e, st) {
-      /* the engine, not the site: a token that will not verify, an app id that does not match, a
-         camera another app holds. The screen keeps one Arabic sentence; the reason goes to the log */
+      /* the engine, not the site: the SFU will not answer, a session will not open, a camera
+         another app holds. The room falls back to peer-to-peer in the same place the engine is
+         chosen, and only if that fails too does the person see a sentence */
       debugPrint('live: engine join failed room=${widget.postId}: $e\n$st');
+      final engine = _engine;
+      if (engine is SfuLiveEngine) {
+        await engine.dispose();
+        _engine = null;
+        if (mounted) {
+          setState(() {
+            _diag = ['sfu join failed: $e'];
+          });
+          try {
+            await _joinRtc(initial);
+            return;
+          } catch (e2) {
+            debugPrint('live: p2p fallback failed room=${widget.postId}: $e2');
+          }
+        }
+      }
       if (mounted) {
         setState(() {
           _joining = false;
-          _error = tr('Could not join this live.');
+          _error = tr('The live could not open on our server.');
         });
       }
+    }
+  }
+
+  void _onDiag() {
+    final e = _engine;
+    if (!mounted || e is! SfuLiveEngine) return;
+    setState(() => _diag = e.diagnostics.value);
+  }
+
+  /// Reads the room's own answer about this person and publishes or stops accordingly. A failure
+  /// here changes nothing on screen: the picture simply stays as it is.
+  Future<void> _checkStage() async {
+    final engine = _engine;
+    if (engine is! SfuLiveEngine || !mounted) return;
+    try {
+      final state = await LiveApi.room(widget.postId);
+      if (!mounted || _engine != engine) return;
+      final mine = state.meId;
+      final onStage = state.acceptedGuest ||
+          (mine.isNotEmpty &&
+              state.guests.any((g) => '${g['user_id'] ?? g['id'] ?? ''}' == mine));
+      if (onStage && !engine.publishing) {
+        await engine.startPublishing();
+      } else if (!onStage && engine.publishing) {
+        await engine.stopPublishing();
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('live: stage read failed room=${widget.postId}: $e');
     }
   }
 
@@ -495,6 +557,23 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
                 onPressed: () => Navigator.of(context).maybePop(),
                 child: Text(tr('Close'), style: const TextStyle(color: Colors.white70)),
               ),
+              /* what the phone saw, in the app: on a device there is no console, and the first
+                 session id and the real track keys are what explain a room that will not open */
+              if (_diag.isNotEmpty)
+                ExpansionTile(
+                  key: const ValueKey('live_diag'),
+                  title: Text(tr('Details'),
+                      style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                  children: [
+                    for (final line in _diag)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                        child: Text(line,
+                            textDirection: ui.TextDirection.ltr,
+                            style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                      ),
+                  ],
+                ),
             ]),
           ),
         ),
@@ -506,7 +585,15 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
       realtimeRoom: _rtcViewer?.room,
       onGuestCamera: _rtcViewer?.guestCanPublish == true ? _toggleGuestCamera : null,
       guestCameraOn: _guestCamera != null,
-      participantVideo: _rtcViewer == null ? null : (uid, fill) {
+      participantVideo: (uid, fill) {
+        final e = _engine;
+        if (e != null) {
+          if (uid == _rtcViewer?.selfUid) {
+            return e.localView(key: ValueKey('live_self_$uid'));
+          }
+          if (e is SfuLiveEngine) return e.remoteViewFor(uid, key: ValueKey('live_media_$uid'));
+          return e.remoteView(key: ValueKey('live_media_$uid'));
+        }
         final stream = _rtcViewer?.streamFor(uid);
         if (stream is! rtc.MediaStream) return null;
         return LiveRtcVideo(key: ValueKey('live_media_$uid'), stream: stream, cover: fill, mirror: uid == _rtcViewer?.selfUid,

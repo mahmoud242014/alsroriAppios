@@ -74,6 +74,17 @@ class SfuLiveEngine implements LiveEngine {
   bool _negotiating = false;
   bool _loggedTrackShape = false;
 
+  /// The first answer of each kind, kept where a screen can show them: on a phone there is no
+  /// console to read, and the first session id and the real track keys are what explains a room
+  /// that will not open.
+  final ValueNotifier<List<String>> diagnostics = ValueNotifier<List<String>>([]);
+
+  void _note(String line) {
+    final next = [...diagnostics.value, line];
+    diagnostics.value = next.length > 12 ? next.sublist(next.length - 12) : next;
+    debugPrint('live: $line');
+  }
+
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   final ValueNotifier<double?> _aspect = ValueNotifier<double?>(null);
 
@@ -135,6 +146,7 @@ class SfuLiveEngine implements LiveEngine {
     final session = await sfuCall('session', {'post_id': _postId});
     _pubSession = '${session['sessionId'] ?? ''}';
     if (_pubSession.isEmpty) throw StateError('the sfu opened no session');
+    _note('publish session $_pubSession');
 
     final pc = await rtc.createPeerConnection({
       'iceServers': sfuIceServers,
@@ -183,7 +195,7 @@ class SfuLiveEngine implements LiveEngine {
          as if it were alive is exactly how a room looks connected while nothing is published */
       sfuCall('keep', {'post_id': _postId}).then((r) {
         if (r['ok'] == false) {
-          debugPrint('live: sfu keep refused, the session is gone room=$_postId session=$_pubSession');
+          _note('keep refused: the session is gone');
           t.cancel();
           _keep = null;
         }
@@ -330,7 +342,7 @@ class SfuLiveEngine implements LiveEngine {
          from what actually arrives rather than assumed; the first answer is logged once */
       if (!_loggedTrackShape) {
         _loggedTrackShape = true;
-        debugPrint('live: sfu track row keys=${row.keys.toList()} room=$_postId');
+        _note('track row keys ${row.keys.toList()}');
       }
       final mid = '${row['mid'] ?? row['trackMid'] ?? ''}';
       final sid = '${row['sessionId'] ?? row['session_id'] ?? ''}';
@@ -523,6 +535,7 @@ class SfuLiveEngine implements LiveEngine {
   Future<void> dispose() async {
     _disposed = true;
     await leave();
+    diagnostics.dispose();
     _remote.dispose();
     _aspect.dispose();
   }
