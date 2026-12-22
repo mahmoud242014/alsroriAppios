@@ -130,14 +130,27 @@ jobs:
           curl -sS -H "Authorization: Bearer $TOKEN" \
             "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" -o before.json -w 'track before: %{http_code}\n'
           cat before.json; echo
+          # a track takes one completed release, so the new one supersedes the old; a draft that is
+          # already open is left where it is
           jq --arg code "$CODE" \
-            '{releases: (((.releases // []) | map(select((.versionCodes // []) | length > 0))) + [{versionCodes: [$code], status: "completed"}])}' \
+            '{releases: (((.releases // []) | map(select(.status == "draft"))) + [{versionCodes: [$code], status: "completed"}])}' \
             before.json > after.json
           cat after.json; echo
-          curl -sS -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+          STATUS=$(curl -sS -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
             --data-binary @after.json \
-            "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" -o put.json -w 'track update: %{http_code}\n'
+            "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" -o put.json -w '%{http_code}')
           cat put.json; echo
+          if [ "$STATUS" != "200" ] && grep -qi 'draft' put.json; then
+            echo "the open draft was refused; sending the release alone"
+            jq --arg code "$CODE" '{releases: [{versionCodes: [$code], status: "completed"}]}' \
+              before.json > after.json
+            cat after.json; echo
+            STATUS=$(curl -sS -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+              --data-binary @after.json \
+              "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" -o put.json -w '%{http_code}')
+            cat put.json; echo
+          fi
+          echo "track update: $STATUS"
           jq -e --arg code "$CODE" '[.releases[] | select((.versionCodes // []) | index($code))] | length > 0' put.json > /dev/null \
             || { echo "STOP: the track did not take the release. Not committing."; curl -sS -X DELETE -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null; exit 1; }
 
