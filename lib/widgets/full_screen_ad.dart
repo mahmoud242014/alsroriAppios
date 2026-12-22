@@ -22,7 +22,11 @@ class FullScreenAd extends StatefulWidget {
   /// Billing placement the site records ('stories' | 'reels'). Null means display only.
   final String? placement;
 
-  const FullScreenAd({super.key, required this.ad, this.onTap, this.onClose, this.imageBuilder, this.active = true, this.placement});
+  /// The words on the one call to action. A story ad says «اعرف أكتر» on the site, whatever the
+  /// campaign's own CTA field holds; left null, the campaign's CTA (or the app's own wording) is used.
+  final String? ctaLabel;
+
+  const FullScreenAd({super.key, required this.ad, this.onTap, this.onClose, this.imageBuilder, this.active = true, this.placement, this.ctaLabel});
 
   @override
   State<FullScreenAd> createState() => _FullScreenAdState();
@@ -66,7 +70,7 @@ class _FullScreenAdState extends State<FullScreenAd> {
     final ad = widget.ad;
     final image = (ad['image'] ?? '').toString();
     final video = (ad['video'] ?? '').toString();
-    final cta = adCta(ad);
+    final cta = widget.ctaLabel ?? adCta(ad);
     final rawTap = widget.onTap ?? ((ad['url'] ?? '').toString().isEmpty ? null : () => openAdTarget(ad, context));
     final tap = rawTap == null
         ? null

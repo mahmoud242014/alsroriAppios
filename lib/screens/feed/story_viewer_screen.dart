@@ -249,6 +249,7 @@ class _StoryGroupPageState extends State<_StoryGroupPage> {
   /* the floating burst: a counter the chrome watches, so tapping the same reaction twice plays twice */
   int _burst = 0;
   String _burstType = 'love';
+  // ignore: unused_field
   bool _replyEnabled = false;
   bool _replyOpen = false;
 
@@ -885,11 +886,13 @@ class _StoryAdPageState extends State<_StoryAdPage> {
     super.dispose();
   }
 
+  // ignore: unused_field
   bool _replyEnabled = false;
   bool _askedReply = false;
 
   /* The site switch decides whether a sponsored story can be answered at all. Read once, before
      showing the pill, so the pill is absent rather than opening an empty sheet. */
+  // ignore: unused_element
   void _readReplySwitch() {
     if (_askedReply) return;
     _askedReply = true;
@@ -900,6 +903,7 @@ class _StoryAdPageState extends State<_StoryAdPage> {
 
   /* The sheet is a route on top of the viewer, so the ad's own 5 s advance is held while someone
      types and resumes when the sheet closes - the same pause a real story makes. */
+  // ignore: unused_element
   void _openReplySheet(String campaignId) {
     _timer?.cancel();
     openAdStoryReplySheet(context,
@@ -912,6 +916,19 @@ class _StoryAdPageState extends State<_StoryAdPage> {
 
   @override
   Widget build(BuildContext context) {
+    /* One page, one button: a sponsored story carries no reply pill and no reactions on the site,
+       so the only thing a person can do here is the call to action, which bills the click. */
+    return FullScreenAd(
+      ad: widget.ad,
+      onClose: widget.onFinished,
+      active: widget.current && !_covered,
+      placement: 'stories',
+      ctaLabel: tr('Find out more'),
+    );
+  }
+
+  // ignore: unused_element
+  Widget _replyPillBuild(BuildContext context) {
     final campaignId =
         (widget.ad['campaign_id'] ?? widget.ad['id'] ?? '').toString();
     return Stack(children: [
@@ -947,6 +964,7 @@ class _StoryAdPageState extends State<_StoryAdPage> {
 
 /// The message pill on a campaign ad story. The page owns the sheet, so the ad's advance timer
 /// can be held while the sheet is open.
+// ignore: unused_element
 class _AdReplyPill extends StatelessWidget {
   final VoidCallback onTap;
   const _AdReplyPill({required this.onTap});
@@ -999,6 +1017,7 @@ class _AdStoryCardState extends State<_AdStoryCard> {
   VideoPlayerController? _vc;
   bool _ready = false;
   bool _failed = false;
+  // ignore: unused_field
   bool _replyEnabled = false;
   bool _askedReply = false;
 
@@ -1006,6 +1025,7 @@ class _AdStoryCardState extends State<_AdStoryCard> {
       '${widget.group['campaign_id'] ?? widget.group['story_id'] ?? ''}';
 
   /* Same site switch as every other reply: absent pill rather than an empty sheet. */
+  // ignore: unused_element
   void _readReplySwitch() {
     if (_askedReply) return;
     _askedReply = true;
