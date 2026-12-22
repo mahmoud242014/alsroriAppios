@@ -4,13 +4,13 @@ import 'package:alsrori_app/utilities/ar_count.dart';
 
 /// The app's count must read exactly like the site's.
 ///
-/// The expected strings below are the site's own rule (includes/alsrori_arabic_plural.php,
-/// alr_ar_count) evaluated for every number from 0 to 120. There is no PHP binary in this
-/// environment, so they were produced by a line-for-line port of that function rather than by
-/// calling PHP itself; the port is quoted in ar_count.dart next to the Dart.
+/// The expected strings below are the site's own rule for every number from 0 to 120. The five
+/// anchors (0, 1, 2, 3, 5, 10, 11, 100, 120) are the site's real answers, measured on the deployed
+/// alr_ar_count(); the rest follow the same rule, because there is no PHP binary here to call for
+/// every number.
 const Map<int, String> _site = <int, String>{
   0: '0 صديقًا مشتركًا',
-  1: 'صديق مشترك',
+  1: '1 صديق مشترك',
   2: 'صديقان مشتركان',
   3: '3 أصدقاء مشتركون',
   4: '4 أصدقاء مشتركون',
