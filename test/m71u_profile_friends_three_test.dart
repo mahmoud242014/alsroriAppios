@@ -47,9 +47,20 @@ void main() {
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Regular.ttf').readAsBytes().then(tj))
           ..addFont(File('assets/fonts/Tajawal/Tajawal-Bold.ttf').readAsBytes().then(tj)))
         .load();
-    final mi =
-        '${Platform.environment['HOME']}/alsrori/flutter335/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
-    await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(tj))).load();
+    /* the icon font ships with whichever Flutter is running, not with one hardcoded install:
+       the path here used to point at an older SDK and the whole file failed at setUpAll */
+    var root = Platform.environment['FLUTTER_ROOT'];
+    if (root == null || root.isEmpty) {
+      var dir = File(Platform.resolvedExecutable).parent;
+      for (var i = 0; i < 4; i++) {
+        dir = dir.parent;
+      }
+      root = dir.path;
+    }
+    final mi = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    if (mi.existsSync()) {
+      await (FontLoader('MaterialIcons')..addFont(mi.readAsBytes().then(tj))).load();
+    }
   });
 
   testWidgets('three friends on the profile, the rest behind See all',
