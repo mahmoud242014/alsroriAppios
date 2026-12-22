@@ -100,10 +100,7 @@ class ProfileDetails extends StatelessWidget {
       rows.add(_row(context, Icons.link, tr('Links'), tr('Private'), 'links', private: true));
     }
 
-    final social = <String>[
-      for (final e in a.social.entries) '${e.key}: ${e.value}',
-    ];
-    if (v.social && social.isNotEmpty) {
+    if (v.social && a.social.isNotEmpty) {
       /* Each way of reaching him gets its own full-width line: a stored link opens inside
          the app, a handle that is not a link stays plain text rather than pretending to be
          one. Full width keeps a handle like facebook.com/alsrori from being cut off. */
@@ -112,10 +109,18 @@ class ProfileDetails extends StatelessWidget {
         key: const Key('about_row_contact'),
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final line in social)
+          /* a stored link opens inside the app and a handle that is not a link stays plain text:
+             this is what the row said it did before a later repair replaced the rows with plain
+             lines and quietly dropped the tap */
+          for (final e in a.social.entries)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Text(line, style: TextStyle(color: color, fontSize: 13)),
+              child: _linkTarget(e.value) != null
+                  ? _linkText(context, '${e.key}: ${_shownLink(e.value)}', _linkTarget(e.value)!,
+                      key: 'about_contact_${e.key}')
+                  : Text('${e.key}: ${e.value}',
+                      key: Key('about_contact_${e.key}_plain'),
+                      style: TextStyle(color: color, fontSize: 13)),
             ),
         ]),
       ));
