@@ -356,6 +356,130 @@ String adsAvailable(Map<String, dynamic> campaign) {
   return (budget - spend).toStringAsFixed(2);
 }
 
+/// One campaign as the create route takes it, built in one place so a test can compare the body the
+/// form sends with a body the site has already accepted.
+///
+/// The rules the module enforces, each of them a way a campaign silently lands at the wrong time or
+/// is refused:
+/// - dates are the site's wall clock, `YYYY-MM-DD HH:MM:SS`, Africa/Cairo, never UTC, never ISO;
+/// - `ads_image`/`ads_video` are the relative path the upload route answered, never a full URL;
+/// - `audience_countries` is a list of string ids;
+/// - `ads_allow_messages` is the string "1" or "0", not a boolean;
+/// - the two budgets are numbers, not the text of a field.
+class AdsDraft {
+  final String title;
+  final String description;
+  final String objective;
+  final String bidding;
+  final String adsType;
+  final String placement;
+  final String url;
+  final String postUrl;
+  final String targetId;
+  final String image;
+  final String video;
+  final DateTime? start;
+  final DateTime? end;
+  final num? budget;
+  final num? dailyBudget;
+  final List<String> countries;
+  final String gender;
+  final String relationship;
+  final String cities;
+  final String interests;
+  final num ageMin;
+  final num ageMax;
+  final bool allowMessages;
+
+  const AdsDraft({
+    required this.title,
+    this.description = '',
+    required this.objective,
+    required this.bidding,
+    required this.adsType,
+    required this.placement,
+    this.url = '',
+    this.postUrl = '',
+    this.targetId = '',
+    this.image = '',
+    this.video = '',
+    this.start,
+    this.end,
+    this.budget,
+    this.dailyBudget,
+    this.countries = const [],
+    this.gender = 'all',
+    this.relationship = 'all',
+    this.cities = '',
+    this.interests = '',
+    this.ageMin = 0,
+    this.ageMax = 0,
+    this.allowMessages = true,
+  });
+
+  Map<String, dynamic> toJson() {
+    final body = <String, dynamic>{
+      'campaign_title': title,
+      'campaign_start_date': adsSiteStamp(start),
+      'campaign_end_date': adsSiteStamp(end, endOfDay: true),
+      'campaign_budget': budget,
+      'campaign_daily_budget': dailyBudget,
+      'campaign_bidding': bidding,
+      'campaign_objective': objective,
+      'ads_type': adsType,
+      'ads_placement': placement,
+      'ads_title': title,
+      'ads_description': description,
+      'ads_image': image,
+      'ads_video': video,
+      'audience_countries': countries,
+      'audience_gender': gender,
+      'audience_relationship': relationship,
+      'audience_age_min': ageMin,
+      'audience_age_max': ageMax,
+      'audience_cities': cities,
+      'audience_interests': interests,
+      'ads_allow_messages': allowMessages ? '1' : '0',
+    };
+    switch (adsType) {
+      case 'url':
+        body['ads_url'] = url;
+        break;
+      case 'post':
+        body['ads_post_url'] = postUrl.isNotEmpty ? postUrl : targetId;
+        break;
+      case 'page':
+        body['ads_page'] = targetId;
+        break;
+      case 'group':
+        body['ads_group'] = targetId;
+        break;
+      case 'event':
+        body['ads_event'] = targetId;
+        break;
+    }
+    /* an empty file field is not "no file": the module reads the key, so it is left out instead.
+       The same goes for the two free-text audience fields, which the reference body does not carry
+       at all when nothing was typed. */
+    body.removeWhere((k, v) =>
+        const {'ads_image', 'ads_video', 'audience_cities', 'audience_interests'}.contains(k) &&
+        '$v'.trim().isEmpty);
+    return body;
+  }
+}
+
+/// A date as the site's own clock prints it: `YYYY-MM-DD HH:MM:SS`, Africa/Cairo.
+///
+/// The date comes from a picker, so the day is the day a person chose; the time is the edge of that
+/// day in the site's timezone. Converting from the phone's timezone is what moves a campaign by the
+/// offset when the phone is not in Cairo.
+String adsSiteStamp(DateTime? day, {bool endOfDay = false}) {
+  if (day == null) return '';
+  String two(int n) => n.toString().padLeft(2, '0');
+  final y = day.year.toString().padLeft(4, '0');
+  return '$y-${two(day.month)}-${two(day.day)} ${endOfDay ? '23:59:59' : '00:00:00'}';
+}
+
 /// The site's own wall-clock now, in Africa/Cairo, as `YYYY-MM-DD HH:MM:SS`.
 ///
 /// The module parses that format and reads it in the site's timezone, so the app must send the

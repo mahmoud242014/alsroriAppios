@@ -171,6 +171,7 @@ class _GalleryPostFooterState extends State<GalleryPostFooter> {
                     color: _reaction != null ? visuals.$3 : Colors.white,
                     lead: _reaction != null
                         ? reactionFace(_reaction!, 24,
+                            play: _reaction == 'like',
                             fallback: Icon(visuals.$1, size: 22))
                         : null),
               );

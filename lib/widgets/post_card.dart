@@ -1029,7 +1029,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                     lead: _reacted
                         ? reactionFace(_reaction ?? 'like', 24,
                             verified: _iAmVerified,
-
+                            play: _reaction == 'like',
                             fallback: Icon(visuals.$1, size: 22))
                         : null),
               );

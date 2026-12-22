@@ -258,58 +258,34 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
     if (path != null && mounted) setState(() => _image = path);
   }
 
-  List<String> _csv(TextEditingController c) =>
-      [for (final part in c.text.split(',')) if (part.trim().isNotEmpty) part.trim()];
 
-  Map<String, dynamic> _body() {
-    String stamp(DateTime? d, {bool endOfDay = false}) {
-      if (d == null) return '';
-      final at = DateTime(d.year, d.month, d.day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0);
-      return adsSiteNow(now: at.toUtc().subtract(const Duration(hours: 2)));
-    }
+  AdsDraft _draft() => AdsDraft(
+        title: _title.text.trim(),
+        description: _description.text.trim(),
+        objective: _objective,
+        bidding: _bidding,
+        adsType: _adsType,
+        placement: _placement,
+        url: _url.text.trim(),
+        postUrl: _postUrl.text.trim(),
+        targetId: _targetId.text.trim(),
+        image: _image,
+        video: _video,
+        start: _start,
+        end: _end,
+        budget: num.tryParse(_budget.text.trim()),
+        dailyBudget: num.tryParse(_dailyBudget.text.trim()),
+        countries: _pickedCountries.toList(),
+        gender: _gender,
+        relationship: _relationship,
+        cities: _cities.text.trim(),
+        interests: _interests.text.trim(),
+        ageMin: _ageMin,
+        ageMax: _ageMax,
+        allowMessages: _allowMessages,
+      );
 
-    final b = <String, dynamic>{
-      'campaign_title': _title.text.trim(),
-      'campaign_start_date': stamp(_start),
-      'campaign_end_date': stamp(_end, endOfDay: true),
-      'campaign_budget': _budget.text.trim(),
-      'campaign_daily_budget': _dailyBudget.text.trim(),
-      'campaign_bidding': _bidding,
-      'campaign_objective': _objective,
-      'ads_type': _adsType,
-      'ads_placement': _placement,
-      'ads_title': _title.text.trim(),
-      'ads_description': _description.text.trim(),
-      'audience_countries': _pickedCountries.toList(),
-      'audience_gender': _gender,
-      'audience_relationship': _relationship,
-      'audience_age_min': '$_ageMin',
-      'audience_age_max': '$_ageMax',
-      'audience_cities': _csv(_cities),
-      'audience_interests': _csv(_interests),
-      'ads_allow_messages': _allowMessages ? '1' : '0',
-    };
-    if (_image.isNotEmpty) b['ads_image'] = _image;
-    if (_video.isNotEmpty) b['ads_video'] = _video;
-    switch (_adsType) {
-      case 'url':
-        b['ads_url'] = _url.text.trim();
-        break;
-      case 'post':
-        b['ads_post_url'] = _postUrl.text.trim().isNotEmpty ? _postUrl.text.trim() : _targetId.text.trim();
-        break;
-      case 'page':
-        b['ads_page'] = _targetId.text.trim();
-        break;
-      case 'group':
-        b['ads_group'] = _targetId.text.trim();
-        break;
-      case 'event':
-        b['ads_event'] = _targetId.text.trim();
-        break;
-    }
-    return b;
-  }
+  Map<String, dynamic> _body() => _draft().toJson();
 
   String? _validate() {
     if (_title.text.trim().isEmpty) return tr('Give the campaign a title.');

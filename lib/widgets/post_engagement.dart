@@ -1274,6 +1274,7 @@ class _CommentActionsState extends State<CommentActions> {
         icon: _reaction == null
             ? Icon(look.$1, size: 15, color: look.$3)
             : reactionFace(_reaction!, 15,
+                play: _reaction == 'like',
                 fallback: Icon(look.$1, size: 15, color: look.$3)),
         style: TextButton.styleFrom(
             minimumSize: const Size(0, 28),
