@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../utilities/functions.dart';
 import 'space_create_screen.dart';
 import 'space_screen.dart';
+import '../../utilities/ar_count.dart';
 
 /// Test seam: replaces the GET feed/directory first-page call (type, scope).
 @visibleForTesting

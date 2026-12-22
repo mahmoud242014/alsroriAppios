@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../utilities/arabic_digits.dart';
 import '../utilities/profile_about.dart';
+import '../utilities/ar_count.dart';
 
 /// A labelled block of the profile: one heading, its rows, and See more when the list continues.
 ///
@@ -181,6 +182,10 @@ class ProfileMutualFriendsRow extends StatelessWidget {
   final VoidCallback? onTap;
   final String Function(String)? translate;
 
+  /// Whether to count in Arabic. Null asks the screen's own locale; a test says it outright, since
+  /// the harness has no Arabic localisations loaded.
+  final bool? arabic;
+
   const ProfileMutualFriendsRow({
     super.key,
     required this.count,
@@ -188,16 +193,8 @@ class ProfileMutualFriendsRow extends StatelessWidget {
     this.imageProvider,
     this.onTap,
     this.translate,
+    this.arabic,
   });
-
-  /// Arabic counts the shared friends by number: one friend, two friends, three to ten friends,
-  /// and eleven or more each take a different form.
-  String _phrase(String Function(String) t) {
-    if (count == 1) return t('mutual friend one');
-    if (count == 2) return t('mutual friend two');
-    if (count <= 10) return t('mutual friends few');
-    return t('mutual friends many');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +238,15 @@ class ProfileMutualFriendsRow extends StatelessWidget {
           if (faces.isNotEmpty) const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '${formatCount(count)} ${_phrase(t)}',
+              /* the site's own rule, so the number reads the same in both places */
+              arCount(count,
+                  arabic: arabic ?? (Localizations.localeOf(context).languageCode == 'ar'),
+                  one: t('mutual friend one'),
+                  two: t('mutual friend two'),
+                  few: t('mutual friends few'),
+                  many: t('mutual friends many'),
+                  plural: t('mutual friends'),
+                  number: formatCount),
               key: const ValueKey('profile-mutual-text'),
               style: theme.textTheme.bodyMedium
                   ?.copyWith(fontSize: 13.5, color: muted),

@@ -11,6 +11,7 @@ import 'space_screen.dart';
 import '../../widgets/post_engagement.dart' show decodeHtml;
 import 'explore_screen.dart' show stripTags;
 import '../../widgets/family_badge.dart';
+import '../../utilities/ar_count.dart';
 
 /// Site-wide search over GET /feed/search (read-only). Tabs follow the server's own `tab` switch in
 /// the search trait: users, posts, pages, groups, events, blogs, plus hashtags (contract C:

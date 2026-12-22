@@ -62,7 +62,7 @@ void main() {
 
   testWidgets('the shared-friends row counts in the site\'s own digits and the right plural', (t) async {
     await t.pumpWidget(
-        _host(const ProfileMutualFriendsRow(count: 7, avatars: ['a', 'b', 'c'], translate: _t)));
+        _host(const ProfileMutualFriendsRow(count: 7, avatars: ['a', 'b', 'c'], translate: _t, arabic: true)));
     final text = t.widget<Text>(find.byKey(const ValueKey('profile-mutual-text'))).data!;
     /* the site prints Western digits on every count and the app follows it on purpose
        (utilities/arabic_digits.dart), so the number is 7 and not ٧ */

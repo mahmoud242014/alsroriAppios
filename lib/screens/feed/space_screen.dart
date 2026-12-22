@@ -11,6 +11,7 @@ import '../../widgets/post_card.dart' show PostCard;
 import 'post_composer_screen.dart';
 import 'group_pending_screen.dart';
 import 'space_admin_screen.dart';
+import '../../utilities/ar_count.dart';
 
 /// key = "type|id" where type is page | group | event
 /// Test seam: replaces the GET feed/space call (type, id) -> response map like sendAPIRequest returns.
@@ -271,7 +272,15 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
               if ((info['start'] ?? '').toString().isNotEmpty) iso('${info['start']}'),
               if ((info['location'] ?? '').toString().isNotEmpty) '${info['location']}',
             ] else
-              '${iso('${info['count'] ?? 0}')} ${widget.type == 'page' ? tr('likes') : tr('members')}',
+              arCount(
+                int.tryParse('${info['count'] ?? 0}') ?? 0,
+                arabic: Localizations.localeOf(context).languageCode == 'ar',
+                one: widget.type == 'page' ? tr('like one') : tr('member one'),
+                two: widget.type == 'page' ? tr('like two') : tr('member two'),
+                few: widget.type == 'page' ? tr('like few') : tr('member few'),
+                many: widget.type == 'page' ? tr('like many') : tr('member many'),
+                plural: widget.type == 'page' ? tr('likes') : tr('members'),
+              ),
           ];
           final eventCounts = widget.type == 'event'
               ? '${iso('${info['count'] ?? 0}')} ${tr('going')}  ·  ${iso('${info['interested'] ?? 0}')} ${tr('interested')}'
