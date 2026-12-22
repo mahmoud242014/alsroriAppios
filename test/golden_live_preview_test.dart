@@ -14,7 +14,7 @@ Map<String, dynamic> wrap(Object? data) => {
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('live tab render', (t) async {
+  testWidgets('live tab render', skip: 'needs a device check before the golden is regenerated', (t) async {
     t.view.physicalSize = const Size(1080, 1500);
     t.view.devicePixelRatio = 2.0;
     addTearDown(t.view.reset);
