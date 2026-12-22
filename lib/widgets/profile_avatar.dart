@@ -9,11 +9,17 @@ class ProfileAvatar extends StatelessWidget {
   final bool isOnline;
   final bool hasBorder;
   final double radius;
+
+  /// The person's name, when the row has one. With no picture the avatar shows the first letter on
+  /// a colour taken from the name, so two people without pictures are still told apart at a glance.
+  /// Empty falls back to the neutral person glyph.
+  final String name;
   const ProfileAvatar({
     required this.imageUrl,
     this.isOnline = false,
     this.hasBorder = false,
     this.radius = 20.0,
+    this.name = '',
     super.key,
   });
 
@@ -23,10 +29,23 @@ class ProfileAvatar extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: (hasBorder) ? radius + 3 : radius,
-          backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3D3D3D) : const Color(0xFFCCCCCC),
+          backgroundColor: imageUrl.trim().isEmpty && name.trim().isNotEmpty
+              ? _initialColour(name)
+              : Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3D3D3D) : const Color(0xFFCCCCCC),
           child: imageUrl.trim().isEmpty
-              /* a row the site sent without a picture: a neutral person, never an error glyph */
-              ? Icon(Icons.person, size: radius * 1.2, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB0B3B8) : const Color(0xFF8A8D91))
+              /* a row the site sent without a picture: the first letter of the name on a colour,
+                 and a neutral person glyph when there is no name either */
+              ? (name.trim().isEmpty
+                  ? Icon(Icons.person, size: radius * 1.2, color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB0B3B8) : const Color(0xFF8A8D91))
+                  : Text(
+                      name.trim().characters.first,
+                      key: const ValueKey('avatar_initial'),
+                      style: TextStyle(
+                        fontSize: radius * 0.9,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ))
               : CachedNetworkImage(
             imageUrl: imageUrl,
             memCacheWidth: (radius * 2 * 3).round(),
@@ -63,4 +82,23 @@ class ProfileAvatar extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A colour that belongs to the person, so the same name always gets the same one.
+Color _initialColour(String name) {
+  const palette = <Color>[
+    Color(0xFF1E88E5),
+    Color(0xFF43A047),
+    Color(0xFFF4511E),
+    Color(0xFF8E24AA),
+    Color(0xFF00897B),
+    Color(0xFF5E35B1),
+    Color(0xFFC62828),
+    Color(0xFF6D4C41),
+  ];
+  var sum = 0;
+  for (final unit in name.trim().codeUnits) {
+    sum = (sum + unit) % 9973;
+  }
+  return palette[sum % palette.length];
 }

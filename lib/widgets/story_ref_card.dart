@@ -15,16 +15,25 @@ import 'video_preview.dart';
 
 /// The card worth drawing, or null when there is nothing to draw.
 ///
-/// Kept as a plain function so the decision is testable without a widget: no card, a card whose
-/// story expired, and a card with no media all mean "draw the message as it always was".
+/// Kept as a plain function so the decision is testable without a widget: no card at all, and a
+/// card with no media, both mean "draw the message as it always was". An expired story is still a
+/// card: the site keeps it in the thread, faded, saying the story is over, and the app does the same
+/// so a thread does not change shape as its stories age out.
 Map<String, dynamic>? storyCardOf(Map message) {
   final raw = message['story_card'];
   if (raw is! Map) return null;
   final card = Map<String, dynamic>.from(raw);
-  if (!_truthy(card['alive'])) return null;
   if ('${card['source'] ?? ''}'.trim().isEmpty) return null;
   return card;
 }
+
+/// Whether the story behind the card is past its day. The site shows the same card faded with the
+/// words «قصة منتهية»; the reply underneath is untouched.
+bool storyCardExpired(Map<String, dynamic> card) => !_truthy(card['alive']);
+
+/// Where a card's pixels come from. Null in the app, which loads the site's URL; a test points this
+/// at its own image so a whole thread can be rendered without a network.
+ImageProvider Function(String url)? storyRefImageProvider;
 
 bool _truthy(Object? value) => value == true || value == 1 || value == '1';
 
@@ -58,20 +67,30 @@ class StoryRefCard extends StatelessWidget {
 
   bool get _isVideo => _truthy(card['is_video']);
 
+  /// The site's expired state: the story greyed out and washed back, so it reads as a thing that
+  /// was there rather than a picture the app failed to load.
+  Widget _faded(Widget child) => Opacity(
+        opacity: 0.5,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            0.2126, 0.7152, 0.0722, 0, 0, //
+            0.2126, 0.7152, 0.0722, 0, 0, //
+            0.2126, 0.7152, 0.0722, 0, 0, //
+            0, 0, 0, 1, 0,
+          ]),
+          child: child,
+        ),
+      );
+
   /* the site builds the same URL the same way: $system['system_uploads'] . '/' . source */
   String get _url => '$uploads/${card['source']}';
 
   @override
   Widget build(BuildContext context) {
     final owner = '${card['owner_name'] ?? ''}'.trim();
+    final expired = storyCardExpired(card);
     final captionColor = isCurrentUser ? Colors.white70 : Colors.black54;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
+    final thumb = ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
               width: width,
@@ -91,8 +110,10 @@ class StoryRefCard extends StatelessWidget {
                           child: ImagePreview(imageUrl: _url),
                         ),
                       ),
-                      child: imageProvider != null
-                          ? Image(image: imageProvider!(_url), fit: BoxFit.cover)
+                      child: (imageProvider ?? storyRefImageProvider) != null
+                          ? Image(
+                              image: (imageProvider ?? storyRefImageProvider)!(_url),
+                              fit: BoxFit.cover)
                           : CachedNetworkImage(
                               imageUrl: _url,
                               fit: BoxFit.cover,
@@ -106,19 +127,32 @@ class StoryRefCard extends StatelessWidget {
                             ),
                     ),
             ),
-          ),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          /* a story past its day is still the story this message answered, so it stays in the
+             thread, faded, instead of disappearing and leaving the reply hanging */
+          expired ? _faded(thumb) : thumb,
           const SizedBox(height: 4),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                _isVideo ? Icons.play_circle_outline : Icons.circle_outlined,
+                expired
+                    ? Icons.history_toggle_off
+                    : _isVideo
+                        ? Icons.play_circle_outline
+                        : Icons.circle_outlined,
                 size: 12,
                 color: captionColor,
               ),
               const SizedBox(width: 4),
               Text(
-                'قصة',
+                expired ? 'قصة منتهية' : 'قصة',
                 key: const ValueKey('story_ref_caption'),
                 style: TextStyle(fontSize: 12, color: captionColor),
               ),

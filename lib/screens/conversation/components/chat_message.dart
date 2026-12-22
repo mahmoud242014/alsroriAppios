@@ -123,6 +123,7 @@ class ChatMessage extends ConsumerWidget {
                 ProfileAvatar(
                   imageUrl: message['user_picture'],
                   radius: avatarRadius,
+                  name: '${message['user_fullname'] ?? ''}',
                 ),
                 SizedBox(width: 10),
               ],

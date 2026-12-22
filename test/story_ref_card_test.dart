@@ -34,12 +34,32 @@ Widget _host(Widget child) => MaterialApp(
     );
 
 void main() {
-  test('a message without a card, or with a story that expired, draws nothing', () {
+  test('no card and no media draw nothing; an expired story still draws, faded', () {
     expect(storyCardOf({'text': 'hi'}), isNull);
     expect(storyCardOf({'story_card': null}), isNull);
-    expect(storyCardOf({'story_card': _card(alive: false)}), isNull);
     expect(storyCardOf({'story_card': _card(source: '')}), isNull);
     expect(storyCardOf({'story_card': _card()}), isNotNull);
+
+    final expired = storyCardOf({'story_card': _card(alive: false)})!;
+    expect(storyCardExpired(expired), isTrue);
+    expect(storyCardExpired(storyCardOf({'story_card': _card()})!), isFalse);
+  });
+
+  testWidgets('an expired story says so instead of vanishing', (t) async {
+    final card = storyCardOf({'story_card': _card(alive: false)})!;
+    await t.pumpWidget(_host(StoryRefCard(
+      card: card,
+      uploads: 'https://alsrori.com/content/uploads',
+    )));
+    await t.pump();
+
+    expect(find.text('قصة منتهية'), findsOneWidget);
+    expect(find.text('قصة'), findsNothing);
+    /* faded and greyed, the way the site leaves it */
+    expect(find.byType(Opacity), findsOneWidget);
+    expect(find.byType(ColorFiltered), findsOneWidget);
+    expect(find.byIcon(Icons.history_toggle_off), findsOneWidget);
+    expect(find.text(' · أحمد سالم'), findsOneWidget);
   });
 
   test('an alive story keeps its media and its owner', () {
