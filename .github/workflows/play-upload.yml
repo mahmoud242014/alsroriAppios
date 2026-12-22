@@ -47,6 +47,8 @@ jobs:
     env:
       PACKAGE: site.alsrori.app
       API: https://androidpublisher.googleapis.com/androidpublisher/v3
+      # media uploads live under /upload/; without it the API parses the bundle as JSON
+      API_UPLOAD: https://androidpublisher.googleapis.com/upload/androidpublisher/v3
       TRACK: alpha
     steps:
       - id: auth
@@ -107,7 +109,7 @@ jobs:
 
           curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/octet-stream" --data-binary "@$AAB" \
-            "$API/applications/$PACKAGE/edits/$EDIT/bundles?uploadType=media" \
+            "$API_UPLOAD/applications/$PACKAGE/edits/$EDIT/bundles?uploadType=media" \
             -o bundle.json -w 'bundle upload: %{http_code}\n'
           cat bundle.json; echo
           CODE=$(jq -r '.versionCode // empty' bundle.json)
