@@ -92,6 +92,22 @@ class HighlightWriteResult {
   });
 }
 
+/// The media id of one story inside a highlight.
+///
+/// The site writes it with the prefix that says where the media came from — `s:` a story, `p:` a
+/// photo, `v:` a video — so `s:62` is media 62. Reading it as a plain number gave 0, the parser
+/// skipped the story, the list came back empty, and `visibleHighlights` then dropped the highlight:
+/// no highlight rendered on any profile at all.
+int _mediaIdOf(dynamic v) {
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  final text = '${v ?? ''}'.trim();
+  if (text.isEmpty) return 0;
+  final colon = text.indexOf(':');
+  final digits = colon >= 0 ? text.substring(colon + 1) : text;
+  return int.tryParse(digits.trim()) ?? 0;
+}
+
 int _asInt(dynamic v) {
   if (v is int) return v;
   if (v is num) return v.toInt();
@@ -114,7 +130,7 @@ StoryHighlight _parseHighlight(dynamic raw) {
   if (list is List) {
     for (final s in list) {
       if (s is! Map) continue;
-      final mediaId = _asInt(s['media_id']);
+      final mediaId = _mediaIdOf(s['media_id']);
       if (mediaId <= 0) continue;
       stories.add(HighlightStory(
         mediaId: mediaId,
