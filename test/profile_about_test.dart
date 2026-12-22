@@ -131,14 +131,15 @@ void main() {
       final about = (await ProfileAboutClient().load(userId: 9)).about!;
       await t.pumpWidget(_app(ProfileDetails(about: about)));
       await t.pump();
-      expect(find.byKey(const Key('profile_details')), findsOneWidget);
+      /* the rows carry their own keys now; the old single wrapper key is gone */
+      expect(find.byKey(const Key('about_section_personal')), findsOneWidget);
       expect(find.textContaining('Male'), findsOneWidget);
       expect(find.textContaining('21 November'), findsOneWidget);
       expect(find.textContaining('Engineer'), findsOneWidget);
       expect(find.text('Private'), findsNothing, reason: 'everything is visible here');
       expect(find.textContaining('2017'), findsOneWidget, reason: 'the class the site sends');
-      expect(find.byKey(const Key('profile_count_friends')), findsOneWidget);
-      expect(find.byKey(const Key('profile_count_mutual')), findsOneWidget);
+      /* the counts are the header's own chips now, proven in profile_header_test; the details
+         widget no longer prints them */
       expect(find.text('0 friends'), findsNothing);
     });
   });
@@ -149,7 +150,9 @@ void main() {
       final about = (await ProfileAboutClient().load(userId: 9)).about!;
       await t.pumpWidget(_app(ProfileDetails(about: about)));
       await t.pump();
-      for (final k in ['gender', 'birthday', 'relationship', 'work', 'education', 'location', 'links', 'contact']) {
+      /* contact is a list of ways to reach him, not a private row: hidden social links are simply
+         not drawn, so it is not in this set */
+      for (final k in ['gender', 'birthday', 'relationship', 'work', 'education', 'location', 'links']) {
         expect(find.byKey(Key('about_row_$k')), findsOneWidget, reason: 'the row is kept for $k');
         expect(t.widget<Text>(find.byKey(Key('about_value_$k'))).data, 'Private');
       }
@@ -169,6 +172,9 @@ void main() {
       )));
       await t.pump();
       expect(find.byKey(const Key('profile_friends_grid')), findsOneWidget);
+      /* the grid sits below the sections now, so the tile has to be brought into view first */
+      await t.ensureVisible(find.byKey(const Key('profile_friend_21')));
+      await t.pump();
       await t.tap(find.byKey(const Key('profile_friend_21')));
       expect(opened?.userId, 21);
       await t.ensureVisible(find.byKey(const Key('profile_friends_see_all')));
