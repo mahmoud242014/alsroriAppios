@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../utilities/functions.dart' show sendAPIRequest;
 import 'post_detail_screen.dart';
@@ -14,13 +13,14 @@ Future<Map<String, dynamic>> Function(Map<String, String> query) memoriesRequest
 
 /// The member's media archive: their photos, videos and reels in one grid, newest first.
 ///
-/// `GET profile/memories?user_id=|username=&page=` answers one row shape for all three types —
-/// `{type, id, post_id, media, thumbnail, time, url}` — with the page's own `words`, its paging
-/// and `needs_subscription`. A photo carries no thumbnail on the site, so its `media` is drawn; a
-/// video and a reel carry a thumbnail and open in the post, which is where they play.
+/// The route is the one the site built for its `/username/memories` page:
+/// `GET profile/memories?user_id=|username=&offset=` answers
+/// `{items: [{type, post_id, media_id, source, thumbnail, time, url}], has_more, next_offset}`.
+/// `type` is `photo`, `video` or `reel` and decides the badge; a photo carries no thumbnail, so its
+/// `source` is drawn instead; `next_offset` is what the next read asks for.
 ///
-/// Nothing here decides who may see what: the route already applies the site's own sources and
-/// visibility rules, and a paid-plan gate arrives as `needs_subscription` rather than as a guess.
+/// Nothing here decides who may see what: the route applies the site's own sources and visibility
+/// rules, so the grid draws exactly what the profile page would.
 class ProfileMemoriesScreen extends StatefulWidget {
   /// One of the two identifies the member; the site accepts either.
   final String userId;
@@ -47,11 +47,12 @@ class ProfileMemoriesScreen extends StatefulWidget {
 class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
   final _items = <Map>[];
   Map<String, dynamic> _words = const {};
-  Map<String, dynamic> _paging = const {};
   bool _loading = true;
   bool _failed = false;
   bool _busy = false;
   bool _gated = false;
+  int _nextOffset = 0;
+  bool _hasMore = false;
 
   String _word(String key, String fallback) {
     final v = _s(_words[key]).trim();
@@ -77,18 +78,30 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
       final query = <String, String>{
         if (widget.userId.isNotEmpty) 'user_id': widget.userId,
         if (widget.username.isNotEmpty) 'username': widget.username,
-        'page': first ? '1' : '${((_paging['page'] as num?)?.toInt() ?? 1) + 1}',
+        'offset': '${first ? 0 : _nextOffset}',
       };
       final res = await memoriesRequest(query);
       final body = res['body'] is Map ? res['body'] as Map : const {};
       final data = body['data'] is Map ? body['data'] as Map : const {};
+      /* the route answers at data; a route that answers at the root is read the same way rather
+         than shown as an empty archive */
+      final payload = data.isNotEmpty ? data : body;
       if (!mounted) return;
       setState(() {
-        if (first) _items.clear();
-        _words = data['words'] is Map ? Map<String, dynamic>.from(data['words'] as Map) : const {};
-        _paging = data['paging'] is Map ? Map<String, dynamic>.from(data['paging'] as Map) : const {};
-        _gated = data['needs_subscription'] == true;
-        _items.addAll(((data['items'] as List?) ?? const []).whereType<Map>());
+        if (first) {
+          _items.clear();
+          _nextOffset = 0;
+        }
+        _words = payload['words'] is Map ? Map<String, dynamic>.from(payload['words'] as Map) : const {};
+        _gated = payload['needs_subscription'] == true;
+        final rows = ((payload['items'] as List?) ?? const []).whereType<Map>().toList();
+        _items.addAll(rows);
+        _hasMore = payload['has_more'] == true;
+        final next = payload['next_offset'];
+        _nextOffset = next is num
+            ? next.toInt()
+            : int.tryParse('${next ?? ''}') ?? (_items.length + rows.length);
+        if (!_hasMore) _nextOffset = _items.length;
         _loading = false;
       });
     } catch (_) {
@@ -142,20 +155,25 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
       );
     }
     if (_items.isEmpty) {
-      return Center(child: Text(_word('no_data', tr('There is nothing to show')), key: const Key('memories_empty')));
+      /* the site's own words for a member with no media, not an empty grid and not an error */
+      return Center(
+        child: Text(
+          _word('no_data',
+              context.locale.languageCode == 'ar' ? 'مفيش ذكريات لسه' : 'No memories yet'),
+          key: const Key('memories_empty'),
+        ),
+      );
     }
-    final total = int.tryParse(_s(_paging['total']));
     return RefreshIndicator(
       onRefresh: () => _load(first: true),
-      child: CustomScrollView(slivers: [
-        SliverToBoxAdapter(child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Text(
-            '${NumberFormat.decimalPattern(context.locale.languageCode).format(total != null && total >= _items.length ? total : _items.length)} ${_word('title', tr('Memories'))}',
-            key: const Key('memories_count'),
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-        )),
+      child: NotificationListener<ScrollNotification>(
+        /* the archive pages the way every other tab does: the next read starts before the end is
+           reached, so the grid never shows a button where a phone expects a scroll to continue */
+        onNotification: (n) {
+          if (_hasMore && !_busy && n.metrics.extentAfter < 400) _load();
+          return false;
+        },
+        child: CustomScrollView(slivers: [
         SliverPadding(
           padding: const EdgeInsets.all(2),
           sliver: SliverGrid(
@@ -174,22 +192,15 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
             ),
           ),
         ),
-        if (_paging['has_more'] == true)
-          SliverToBoxAdapter(
+        if (_busy)
+          const SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Center(
-                child: TextButton(
-                  key: const Key('memories_more'),
-                  onPressed: _busy ? null : () => _load(),
-                  child: Text(_busy
-                      ? tr('Loading')
-                      : _word('see_more', tr('See more'))),
-                ),
-              ),
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: CircularProgressIndicator(key: Key('memories_more_loading'))),
             ),
           ),
       ]),
+      ),
     );
   }
 }
@@ -204,12 +215,12 @@ class _MemoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = _s(item['type']);
-    final media = _s(item['media']);
+    final source = _s(item['source']);
     final thumb = _s(item['thumbnail']);
-    /* a photo has no thumbnail on the site, so its own file is the picture; a video and a reel
-       draw the still the site gives them, and the play mark says what happens on tap */
-    final image = thumb.isNotEmpty ? thumb : (type == 'photo' ? media : '');
-    final id = _s(item['id']);
+    /* a photo carries no thumbnail, so its own file is the picture; a video and a reel draw the
+       still the route gives them and fall back to the source when it sends none */
+    final image = thumb.isNotEmpty ? thumb : source;
+    final id = _s(item['media_id']);
     final caption = _s(item['caption']).trim();
     final date = DateTime.tryParse(_s(item['time']));
     final label = caption.isNotEmpty
@@ -228,10 +239,29 @@ class _MemoryTile extends StatelessWidget {
                   errorBuilder: (_, __, ___) => placeholder))
         else
           placeholder,
-        if (type == 'video' || type == 'reel')
+        if (type == 'video' || type == 'reel') ...[
           const Center(
-            child: Icon(Icons.play_circle_fill, size: 34, color: Colors.white70),
+            child: Icon(Icons.play_circle_fill, size: 30, color: Colors.white70),
           ),
+          /* the badge says what the square is: a reel is a reel, a video is a video, a photo
+             needs no word */
+          Positioned(
+            top: 4,
+            left: 4,
+            child: Container(
+              key: Key('memory_badge_$id'),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: const Color(0xB3000000),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                type == 'reel' ? tr('Reel') : tr('Video'),
+                style: const TextStyle(color: Colors.white, fontSize: 10),
+              ),
+            ),
+          ),
+        ],
         if (label.isNotEmpty)
           Positioned(left: 0, right: 0, bottom: 0, child: ColoredBox(
             color: const Color(0xB3000000),

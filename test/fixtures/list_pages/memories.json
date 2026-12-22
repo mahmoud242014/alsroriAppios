@@ -3,57 +3,46 @@
   "body": {
     "status": "success",
     "data": {
-      "user_id": 1000,
-      "needs_subscription": false,
       "items": [
         {
           "type": "photo",
-          "id": "2001",
           "post_id": "3001",
-          "media": "https://fixture.invalid/2001-media",
-          "thumbnail": "",
+          "media_id": "2001",
+          "source": "https://fixture.invalid/2001-source",
+          "thumbnail": null,
           "time": "2026-01-01 12:00:00",
           "url": "https://fixture.invalid/post/3001"
         },
         {
           "type": "video",
-          "id": "2002",
           "post_id": "3002",
-          "media": "https://fixture.invalid/2002-media",
+          "media_id": "2002",
+          "source": "https://fixture.invalid/2002-source",
           "thumbnail": "https://fixture.invalid/2002-poster",
           "time": "2026-01-02 12:00:00",
           "url": "https://fixture.invalid/post/3002"
         },
         {
           "type": "reel",
-          "id": "2003",
           "post_id": "3003",
-          "media": "https://fixture.invalid/2003-media",
+          "media_id": "2003",
+          "source": "https://fixture.invalid/2003-source",
           "thumbnail": "https://fixture.invalid/2003-poster",
           "time": "2026-01-03 12:00:00",
           "url": "https://fixture.invalid/post/3003"
         },
         {
           "type": "photo",
-          "id": "2004",
           "post_id": "3004",
-          "media": "https://fixture.invalid/2004-media",
-          "thumbnail": "",
+          "media_id": "2004",
+          "source": "https://fixture.invalid/2004-source",
+          "thumbnail": null,
           "time": "2026-01-04 12:00:00",
           "url": "https://fixture.invalid/post/3004"
         }
       ],
-      "paging": {
-        "page": 1,
-        "offset": 0,
-        "results": 4,
-        "total": 4,
-        "has_more": false
-      },
-      "words": {
-        "title": "ذكريات",
-        "no_data": "لا توجد بيانات للعرض"
-      }
+      "has_more": true,
+      "next_offset": 20
     },
     "has_more": false,
     "timestamp": "2026-01-01 00:00:00"

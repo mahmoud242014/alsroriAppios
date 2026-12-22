@@ -84,19 +84,18 @@ void main() {
       }),
     ));
     final video = rows.firstWhere((row) => row['type'] == 'video');
-    final videoTile = find.byKey(Key('memory_video_${video['id']}'));
+    final videoTile = find.byKey(Key('memory_video_${video['media_id']}'));
     for (var i = 0; i < 60 && videoTile.evaluate().isEmpty; i++) {
       await t.runAsync(() => Future.delayed(const Duration(milliseconds: 30)));
       await t.pump(const Duration(milliseconds: 60));
     }
     expect(videoTile, findsOneWidget);
     expect(find.text('ذكريات'), findsOneWidget);
-    expect(find.byKey(const Key('memories_count')), findsOneWidget);
     for (final row in rows) {
       final poster = '${row['thumbnail'] ?? ''}';
-      final url = poster.isNotEmpty ? poster : '${row['media']}';
+      final url = poster.isNotEmpty ? poster : '${row['source']}';
       expect(images, contains(url));
-      expect(find.byKey(Key('memory_label_${row['id']}')), findsOneWidget);
+      expect(find.byKey(Key('memory_label_${row['media_id']}')), findsOneWidget);
     }
     await t.tap(videoTile);
     expect(opened, ['${video['post_id']}']);
