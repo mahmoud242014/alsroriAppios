@@ -103,6 +103,15 @@ class _Body extends ConsumerWidget {
                 child: SignInForm(),
               ),
             ),
+            /* The Google door sits straight under the form, which is where the site puts it
+               inside the same sign-in block. It follows the site's own google_login_enabled
+               switch and nothing else: the site draws it with social_login_enabled off, so
+               gating it behind the social block (and behind a config flag that was never set)
+               is what kept a finished flow off the screen. */
+            if (isTrue($system['google_login_enabled']) && googleSignInReady) ...[
+              const SizedBox(height: 12),
+              const GoogleSignInButton(),
+            ],
             const SizedBox(height: 12),
             (socialLoginEnabled &&
                     isTrue($system['social_login_enabled']) &&
@@ -128,16 +137,6 @@ class _Body extends ConsumerWidget {
                                       image: 'assets/images/icons/social/facebook.svg',
                                       onTap: () {},
                                     ),
-                                    SizedBox(height: 15),
-                                  ],
-                                )
-                              : const SizedBox(height: 0),
-                          /* Google login: the native flow itself, shown only when the site
-                             enables it and this build carries a client ID */
-                          (isTrue($system['google_login_enabled']) && googleSignInReady)
-                              ? Column(
-                                  children: [
-                                    const GoogleSignInButton(),
                                     SizedBox(height: 15),
                                   ],
                                 )
