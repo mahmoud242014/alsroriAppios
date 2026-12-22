@@ -41,6 +41,8 @@ void main() {
     t.view.devicePixelRatio = 3.0;
     addTearDown(t.view.reset);
 
+    liveCoverImage = (_) => MemoryImage(File('test/fixtures_frame_thumb.png').readAsBytesSync());
+    addTearDown(() => liveCoverImage = null);
     liveGet = (p, q) async => wrap({
           'room': {
             'post_id': '367',
@@ -49,7 +51,9 @@ void main() {
             'host_name': 'محمود علي',
             'host_verified': 1,
             'started_at': '2026-12-22 12:00:00',
-            'cover': '',
+            /* a local still stands in for the room's cover, so the blurred fill behind the
+               picture can be looked at without a network in the harness */
+            'cover': 'local://cover',
           },
           'me_id': '194',
           'viewers': 1284,

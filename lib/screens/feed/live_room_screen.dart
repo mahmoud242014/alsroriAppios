@@ -23,6 +23,10 @@ import 'live_gift_sheet.dart';
 /// Test seam: the socket room the screen listens to for chat. Null builds the real one.
 socket_room.LiveRoom Function()? liveSocketRoomFactory;
 
+/// Where the room's cover picture comes from. A test points this at a local image so the blurred
+/// fill behind a single tile can be looked at without a network; the app uses the site's URL.
+ImageProvider Function(String url)? liveCoverImage;
+
 class LiveRoomScreen extends StatefulWidget {
   final String postId;
 
@@ -618,13 +622,27 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
        the room a viewer sees */
     /* never cover: the picture fits its tile instead of losing its edges to it */
     final rtc = widget.participantVideo?.call(room.hostId, false);
+    Widget coverImage({required double blur}) {
+      final provider = (liveCoverImage ?? (u) => NetworkImage(u))(room.cover);
+      final image = Image(
+        image: provider,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+      );
+      return blur > 0
+          ? ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+              child: image,
+            )
+          : image;
+    }
+
     Widget cover() => room.cover.isEmpty
         ? const ColoredBox(
             color: Colors.black,
             child: Center(child: Icon(Icons.live_tv, color: Colors.white24, size: 64)),
           )
-        : Image.network(room.cover,
-            fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black));
+        : coverImage(blur: 0);
     final ratio = (widget.streamAspect != null && widget.streamAspect! > 0) ? widget.streamAspect! : 9 / 16;
     if (fill) {
       /* side by side, each person fills their square */
@@ -649,11 +667,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       fit: StackFit.expand,
       children: [
         if (room.cover.isNotEmpty)
-          ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.clamp),
-            child: Image.network(room.cover, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black)),
-          )
+          coverImage(blur: 24)
         else
           const ColoredBox(color: Colors.black),
         Center(
