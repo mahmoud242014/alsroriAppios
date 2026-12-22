@@ -112,4 +112,34 @@ void main() {
     expect(image.bottom, lessThanOrEqualTo(caption.top));
     expect(caption.bottom, lessThanOrEqualTo(reply.top));
   });
+
+  testWidgets('a highlight card with no owner name and story_id 0 still draws', (t) async {
+    /* p: and v: highlights come from the member's own media, so story_id is 0 and the owner name
+       can be empty: the card is still the story, it just has no name to show */
+    final card = storyCardOf({
+      'story_card': <String, dynamic>{
+        'media_id': 91,
+        'story_id': 0,
+        'source': 'highlights/91.jpg',
+        'is_video': false,
+        'text': '',
+        'owner_name': '',
+        'owner_url': '',
+        'alive': true,
+      },
+    })!;
+    await t.pumpWidget(_host(StoryRefCard(
+      card: card,
+      uploads: 'https://alsrori.com/content/uploads',
+    )));
+    await t.pump();
+
+    expect(find.text('قصة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('story_ref_owner')), findsNothing);
+  });
+
+  test('a card the server sent as null draws nothing at all', () {
+    /* the two cases the contract allows: the media was deleted, or the story is an ad */
+    expect(storyCardOf({'story_ref': null, 'story_card': null}), isNull);
+  });
 }
