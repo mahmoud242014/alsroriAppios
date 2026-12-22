@@ -9,6 +9,9 @@ name: Play upload (manual)
 #   read   - authenticate, open an edit, list the tracks, throw the edit away. Proves the identity.
 #   upload - the same, then upload Alsrori-<version>-play.aab from release v<version> to the closed
 #            testing track. A version code Play already has fails, which is the check we want.
+#
+# The upload never replaces what the track already holds: the releases it finds are kept, an empty
+# draft is dropped, and the new release is added. Other tracks are never written.
 on:
   workflow_dispatch:
     inputs:
@@ -24,6 +27,11 @@ on:
         options:
           - read
           - upload
+      expect_version_code:
+        description: 'Upload only: the version code the bundle must carry. Mismatch stops before the track is touched.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -82,26 +90,72 @@ jobs:
           TOKEN: ${{ steps.auth.outputs.access_token }}
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          EXPECT: ${{ inputs.expect_version_code }}
         run: |
           set -euo pipefail
           gh release download "v$VERSION" --repo "${{ github.repository }}" \
             --pattern "Alsrori-$VERSION-play.aab" --dir bundle
           AAB="bundle/Alsrori-$VERSION-play.aab"
-          ls -l "$AAB"
+          echo "bundle: $(stat -c %s "$AAB") bytes"
           sha256sum "$AAB"
-          EDIT=$(curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
-            "$API/applications/$PACKAGE/edits" | jq -r '.id')
+
+          EDIT=$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits" -o edit.json -w '%{http_code}' )
+          test "$EDIT" = "200" || { echo "edit failed"; cat edit.json; exit 1; }
+          EDIT=$(jq -r '.id' edit.json)
           echo "edit: $EDIT"
-          CODE=$(curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
-            -H "Content-Type: application/octet-stream" \
-            --data-binary "@$AAB" \
-            "$API/applications/$PACKAGE/edits/$EDIT/bundles?uploadType=media" | jq -r '.versionCode')
-          echo "uploaded version code: $CODE"
-          curl -sS -f -X PUT -H "Authorization: Bearer $TOKEN" \
-            -H "Content-Type: application/json" \
-            --data "{\"releases\":[{\"versionCodes\":[\"$CODE\"],\"status\":\"completed\"}]}" \
-            "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" > /dev/null
-          curl -sS -f -X POST -H "Authorization: Bearer $TOKEN" \
-            "$API/applications/$PACKAGE/edits/$EDIT:commit" > commit.json
-          jq -r '.id' commit.json
-          echo "committed version code $CODE to $TRACK"
+
+          curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/octet-stream" --data-binary "@$AAB" \
+            "$API/applications/$PACKAGE/edits/$EDIT/bundles?uploadType=media" \
+            -o bundle.json -w 'bundle upload: %{http_code}\n'
+          cat bundle.json; echo
+          CODE=$(jq -r '.versionCode // empty' bundle.json)
+          test -n "$CODE" || { echo "the bundle was refused"; curl -sS -X DELETE -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null; exit 1; }
+          echo "version code Play read from the bundle: $CODE"
+          if [ -n "$EXPECT" ] && [ "$CODE" != "$EXPECT" ]; then
+            echo "STOP: the bundle carries $CODE, not $EXPECT. The track is untouched."
+            curl -sS -X DELETE -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
+            exit 1
+          fi
+
+          # what the edit actually holds, before anything is written to a track
+          curl -sS -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT/bundles" -o edit-bundles.json -w 'edit bundles: %{http_code}\n'
+          cat edit-bundles.json; echo
+
+          # keep what the track already has, drop an empty draft, add this release
+          curl -sS -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" -o before.json -w 'track before: %{http_code}\n'
+          cat before.json; echo
+          jq --arg code "$CODE" \
+            '{releases: (((.releases // []) | map(select((.versionCodes // []) | length > 0))) + [{versionCodes: [$code], status: "completed"}])}' \
+            before.json > after.json
+          cat after.json; echo
+          curl -sS -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            --data-binary @after.json \
+            "$API/applications/$PACKAGE/edits/$EDIT/tracks/$TRACK" -o put.json -w 'track update: %{http_code}\n'
+          cat put.json; echo
+          jq -e --arg code "$CODE" '[.releases[] | select((.versionCodes // []) | index($code))] | length > 0' put.json > /dev/null \
+            || { echo "STOP: the track did not take the release. Not committing."; curl -sS -X DELETE -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null; exit 1; }
+
+          curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT:commit" -o commit.json -w 'commit: %{http_code}\n'
+          cat commit.json; echo
+          echo "committed $CODE to $TRACK"
+
+      - name: What Play holds now
+        if: ${{ inputs.mode == 'upload' }}
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          EDIT=$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits" | jq -r '.id')
+          curl -sS -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT/tracks" -o now.json
+          cat now.json; echo
+          jq -r '.tracks[] | "track \(.track): " + ([(.releases // [])[] | "\(.name) vc=\((.versionCodes // [])|join(",")) status=\(.status)"] | if length == 0 then "(no release)" else join(" | ") end)' now.json
+          curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
+          echo "read edit deleted"
