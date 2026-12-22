@@ -37,6 +37,7 @@ class StoryRefCard extends StatelessWidget {
     this.isCurrentUser = false,
     this.width = 152,
     this.height = 196,
+    this.imageProvider,
   });
 
   /// The card from [storyCardOf].
@@ -50,6 +51,10 @@ class StoryRefCard extends StatelessWidget {
 
   final double width;
   final double height;
+
+  /// Where the thumbnail's pixels come from. Null in the app, which loads the site's URL; a test
+  /// hands in its own provider so a render can show a real picture without a network.
+  final ImageProvider Function(String url)? imageProvider;
 
   bool get _isVideo => _truthy(card['is_video']);
 
@@ -86,15 +91,19 @@ class StoryRefCard extends StatelessWidget {
                           child: ImagePreview(imageUrl: _url),
                         ),
                       ),
-                      child: CachedNetworkImage(
-                        imageUrl: _url,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(color: Colors.black12),
-                        errorWidget: (context, url, error) => Container(
-                          color: Colors.black12,
-                          child: const Icon(Icons.image_not_supported_outlined, size: 18),
-                        ),
-                      ),
+                      child: imageProvider != null
+                          ? Image(image: imageProvider!(_url), fit: BoxFit.cover)
+                          : CachedNetworkImage(
+                              imageUrl: _url,
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) =>
+                                  Container(color: Colors.black12),
+                              errorWidget: (context, url, error) => Container(
+                                color: Colors.black12,
+                                child: const Icon(Icons.image_not_supported_outlined,
+                                    size: 18),
+                              ),
+                            ),
                     ),
             ),
           ),
