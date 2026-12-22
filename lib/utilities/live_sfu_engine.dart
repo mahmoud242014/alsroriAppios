@@ -1,0 +1,484 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
+
+import 'live_api.dart';
+import 'live_engine.dart';
+
+/// The live room's media on the site's own SFU, behind the same [LiveEngine] the screens already
+/// use.
+///
+/// The site's browser client is the reference and this file follows it step for step: one
+/// publishing connection per publisher, one receiving connection per viewer, and the app secret
+/// never leaves the server. Everything here is transport only - who may publish, who is host and
+/// what the room shows are the room's business, not this engine's.
+///
+/// The seven calls are the site's own (`live/sfu-session`, `sfu-publish`, `sfu-keep`, `sfu-close`,
+/// `sfu-room`, `sfu-subscribe`, `sfu-answer`), reached through [sfuCall] so a test can answer them
+/// without a network.
+
+/// One SFU call: the action name, the body the site expects, and its answer.
+typedef SfuCall = Future<Map<String, dynamic>> Function(String action, Map<String, dynamic> body,
+    {bool get});
+
+/// The real one: the site's own live actions, with the app's session.
+Future<Map<String, dynamic>> _siteSfuCall(String action, Map<String, dynamic> body,
+    {bool get = false}) async {
+  final response = get
+      ? await liveGet('live/sfu-$action', body.map((k, v) => MapEntry(k, '$v')))
+      : await livePost('live/sfu-$action', body);
+  return liveData(response);
+}
+
+/// Swapped in tests; the site's actions otherwise.
+SfuCall sfuCall = _siteSfuCall;
+
+/// The site's own ICE list when it offers one, Cloudflare's STUN when it does not. TURN is the
+/// server's business: the SFU hands out its own candidates.
+List<Map<String, dynamic>> sfuIceServers = const [
+  {'urls': 'stun:stun.cloudflare.com:3478'},
+];
+
+/// A live room on the SFU.
+class SfuLiveEngine implements LiveEngine {
+  SfuLiveEngine({this.pollInterval = const Duration(seconds: 5)});
+
+  /// How often the room's published tracks are re-read while watching. The site asks on demand;
+  /// the app has no roster hook in the engine, so it asks on a slow clock instead.
+  final Duration pollInterval;
+
+  String _postId = '';
+  String _selfUid = '';
+  bool _publishing = false;
+  bool _disposed = false;
+
+  rtc.MediaStream? _local;
+  rtc.RTCVideoRenderer? _localRenderer;
+  rtc.RTCPeerConnection? _pubPc;
+  String _pubSession = '';
+  Timer? _keep;
+
+  rtc.RTCPeerConnection? _subPc;
+  String _subSession = '';
+  final Map<String, int> _midOwner = {}; // mid -> uid, from sfu-subscribe
+  final Map<int, rtc.RTCVideoRenderer> _renderers = {};
+  final Map<int, rtc.MediaStream> _streams = {};
+  final Set<int> _wanted = {};
+  Timer? _poll;
+  bool _negotiating = false;
+
+  final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
+  final ValueNotifier<double?> _aspect = ValueNotifier<double?>(null);
+
+  @override
+  ValueListenable<bool> get remotePresent => _remote;
+
+  @override
+  ValueListenable<double?> get streamAspect => _aspect;
+
+  @override
+  bool get publishing => _publishing;
+
+  /// True while a receiving connection is up and carries at least one picture.
+  bool get watching => _subPc != null;
+
+  @override
+  Future<void> join({required LiveCredentials credentials, required bool host}) async {
+    /* the SFU is keyed by the room, and the person is the site's own uid: an empty one gets a
+       session nobody can match against the roster */
+    if (credentials.postId.isEmpty) {
+      throw StateError('live room without a post id');
+    }
+    _postId = credentials.postId;
+    _selfUid = credentials.uid;
+    if (host) await startPublishing();
+    _startPolling();
+  }
+
+  @override
+  Future<void> startPublishing() async {
+    if (_disposed || _publishing) return;
+    final media = await rtc.navigator.mediaDevices.getUserMedia({
+      'audio': true,
+      'video': {'facingMode': 'user'},
+    });
+    _local = media;
+    try {
+      await _openPublisher(media);
+    } catch (e) {
+      /* a publish that did not open leaves no half session behind: the camera goes back and the
+         caller sees the failure, which is what the screen's fallback is for */
+      await _closePublisher(unpublish: true);
+      for (final t in media.getTracks()) {
+        try {
+          await t.stop();
+        } catch (_) {}
+      }
+      try {
+        await media.dispose();
+      } catch (_) {}
+      _local = null;
+      rethrow;
+    }
+    _publishing = true;
+    debugPrint('live: sfu publishing room=$_postId uid=$_selfUid');
+  }
+
+  Future<void> _openPublisher(rtc.MediaStream media) async {
+    final session = await sfuCall('session', {'post_id': _postId});
+    _pubSession = '${session['sessionId'] ?? ''}';
+    if (_pubSession.isEmpty) throw StateError('the sfu opened no session');
+
+    final pc = await rtc.createPeerConnection({
+      'iceServers': sfuIceServers,
+      'sdpSemantics': 'unified-plan',
+    });
+    _pubPc = pc;
+    for (final track in media.getTracks()) {
+      await pc.addTrack(track, media);
+    }
+    final offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await _waitForIce(pc);
+
+    /* the site's own track names: camera for the picture, mic for the sound */
+    final tracks = <Map<String, String>>[];
+    for (final tr in await pc.getTransceivers()) {
+      final mid = tr.mid;
+      final kind = tr.sender.track?.kind ?? '';
+      if (mid.isEmpty || kind.isEmpty) continue;
+      tracks.add({'mid': mid, 'name': kind == 'video' ? 'camera' : 'mic'});
+    }
+    if (tracks.isEmpty) throw StateError('no track to publish');
+
+    final local = await pc.getLocalDescription();
+    final answer = await sfuCall('publish', {
+      'post_id': _postId,
+      'session_id': _pubSession,
+      'sdp': local?.sdp ?? '',
+      'tracks': jsonEncode(tracks),
+    });
+    final sdp = '${answer['sessionDescription'] ?? ''}';
+    if (sdp.isEmpty) throw StateError('the sfu answered nothing');
+    await pc.setRemoteDescription(rtc.RTCSessionDescription(sdp, 'answer'));
+
+    /* the session dies if it is not kept alive, and a dead session drops every viewer */
+    _keep?.cancel();
+    _keep = Timer.periodic(const Duration(seconds: 30), (t) {
+      if (!_publishing || _disposed) return;
+      sfuCall('keep', {'post_id': _postId}).catchError((Object _) => <String, dynamic>{});
+    });
+  }
+
+  @override
+  Future<void> stopPublishing() async {
+    if (!_publishing && _pubPc == null) return;
+    _publishing = false;
+    await _closePublisher(unpublish: true);
+    final media = _local;
+    _local = null;
+    if (media != null) {
+      for (final t in media.getTracks()) {
+        try {
+          await t.stop();
+        } catch (_) {}
+      }
+      try {
+        await media.dispose();
+      } catch (_) {}
+    }
+    debugPrint('live: sfu stopped publishing room=$_postId uid=$_selfUid');
+  }
+
+  /// The call that actually ends a publish. It is awaited and its failure is logged, never
+  /// skipped: on the site this was a call that did not exist behind an `if`, so a handed-over host
+  /// kept publishing and nobody noticed.
+  Future<void> _closePublisher({required bool unpublish}) async {
+    _keep?.cancel();
+    _keep = null;
+    final session = _pubSession;
+    _pubSession = '';
+    final pc = _pubPc;
+    _pubPc = null;
+    if (pc != null) {
+      try {
+        await pc.close();
+      } catch (_) {}
+    }
+    if (session.isEmpty) return;
+    try {
+      await sfuCall('close', {
+        'post_id': _postId,
+        'session_id': session,
+        if (unpublish) 'unpublish': '1',
+      });
+    } catch (e) {
+      debugPrint('live: sfu close failed session=$session room=$_postId: $e');
+    }
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(pollInterval, (t) => unawaited(_syncPublishers()));
+    unawaited(_syncPublishers());
+  }
+
+  /// Subscribes to whoever is publishing and nobody else. The SFU's own list is the truth: a host
+  /// who handed over disappears from it, which is how the old host's tile goes dark without the
+  /// room having to tell the engine anything.
+  Future<void> _syncPublishers() async {
+    if (_disposed || _postId.isEmpty) return;
+    if (_negotiating) return;
+    _negotiating = true;
+    try {
+      final room = await sfuCall('room', {'post_id': _postId}, get: true);
+      final pubs = (room['pubs'] as List? ?? const []).whereType<Map>();
+      final wanted = <int>{};
+      for (final p in pubs) {
+        final uid = int.tryParse('${p['uid'] ?? ''}') ?? 0;
+        final tracks = (p['tracks'] as List? ?? const []);
+        if (uid == 0 || uid.toString() == _selfUid) continue;
+        if (tracks.isEmpty) continue;
+        wanted.add(uid);
+      }
+      if (wanted.isEmpty) {
+        if (_wanted.isNotEmpty) {
+          _wanted.clear();
+          await _resetSubscriber();
+          _remote.value = false;
+        }
+        return;
+      }
+      if (setEquals(wanted, _wanted) && _subPc != null) return;
+      await _subscribe(wanted);
+    } catch (e) {
+      debugPrint('live: sfu room read failed room=$_postId: $e');
+    } finally {
+      _negotiating = false;
+    }
+  }
+
+  Future<void> _subscribe(Set<int> uids) async {
+    /* one receiving connection carries every publisher: a second tracks/new that lands while the
+       first exchange is open comes back 406, so the session is rebuilt instead of patched */
+    await _resetSubscriber();
+    final session = await sfuCall('session', {'post_id': _postId});
+    final sessionId = '${session['sessionId'] ?? ''}';
+    if (sessionId.isEmpty) return;
+    _subSession = sessionId;
+
+    final room = await sfuCall('room', {'post_id': _postId}, get: true);
+    final pubs = (room['pubs'] as List? ?? const []).whereType<Map>();
+    final ask = <Map<String, String>>[];
+    final owner = <String, int>{}; // "sessionId|trackName" -> uid
+    for (final p in pubs) {
+      final uid = int.tryParse('${p['uid'] ?? ''}') ?? 0;
+      if (!uids.contains(uid)) continue;
+      final sid = '${p['sessionId'] ?? ''}';
+      for (final name in (p['tracks'] as List? ?? const [])) {
+        ask.add({'sessionId': sid, 'trackName': '$name'});
+        owner['$sid|$name'] = uid;
+      }
+    }
+    if (ask.isEmpty) {
+      _wanted.clear();
+      return;
+    }
+
+    final pc = await rtc.createPeerConnection({
+      'iceServers': sfuIceServers,
+      'sdpSemantics': 'unified-plan',
+    });
+    _subPc = pc;
+    final answer = await sfuCall('subscribe', {
+      'post_id': _postId,
+      'session_id': sessionId,
+      'pubs': jsonEncode(ask),
+    });
+    final sdp = '${answer['sessionDescription'] ?? ''}';
+    if (sdp.isEmpty) throw StateError('the sfu sent no offer');
+
+    /* the mids come back in the order the tracks were asked for, each named after its publisher */
+    for (final row in (answer['tracks'] as List? ?? const []).whereType<Map>()) {
+      final mid = '${row['mid'] ?? ''}';
+      final sid = '${row['sessionId'] ?? ''}';
+      final name = '${row['trackName'] ?? ''}';
+      final uid = owner['$sid|$name'] ?? 0;
+      if (mid.isNotEmpty && uid != 0) _midOwner[mid] = uid;
+    }
+
+    pc.onTrack = (event) async {
+      final uid = _midOwner['${event.transceiver?.mid ?? ''}'] ?? 0;
+      if (uid == 0) return;
+      final stream = event.streams.isNotEmpty ? event.streams.first : null;
+      if (stream == null) return;
+      _streams[uid] = stream;
+      final renderer = _renderers.putIfAbsent(uid, () => rtc.RTCVideoRenderer());
+      try {
+        await renderer.initialize();
+      } catch (_) {}
+      renderer.srcObject = stream;
+      _remote.value = true;
+      _notifyAspect(uid, stream);
+      debugPrint('live: sfu track from uid=$uid room=$_postId');
+    };
+
+    await pc.setRemoteDescription(rtc.RTCSessionDescription(sdp, 'offer'));
+    final local = await pc.createAnswer();
+    await pc.setLocalDescription(local);
+    await _waitForIce(pc);
+    final mine = await pc.getLocalDescription();
+    await sfuCall('answer', {
+      'post_id': _postId,
+      'session_id': sessionId,
+      'sdp': mine?.sdp ?? '',
+    });
+    _wanted
+      ..clear()
+      ..addAll(uids);
+  }
+
+  void _notifyAspect(int uid, rtc.MediaStream stream) {
+    final track = stream.getVideoTracks().isNotEmpty ? stream.getVideoTracks().first : null;
+    if (track == null) return;
+    final w = track.getSettings()['width'];
+    final h = track.getSettings()['height'];
+    final width = w is num ? w.toDouble() : 0;
+    final height = h is num ? h.toDouble() : 0;
+    if (width > 0 && height > 0) _aspect.value = width / height;
+  }
+
+  Future<void> _resetSubscriber() async {
+    final pc = _subPc;
+    _subPc = null;
+    final session = _subSession;
+    _subSession = '';
+    _midOwner.clear();
+    if (pc != null) {
+      try {
+        await pc.close();
+      } catch (_) {}
+    }
+    if (session.isNotEmpty) {
+      try {
+        await sfuCall('close', {'post_id': _postId, 'session_id': session});
+      } catch (e) {
+        debugPrint('live: sfu close subscriber failed: $e');
+      }
+    }
+  }
+
+  Future<void> _waitForIce(rtc.RTCPeerConnection pc) async {
+    /* the site waits 3 seconds and sends what it has: an SFU takes the candidates it needs from
+       the SDP, and waiting for "complete" can hang on a phone */
+    final done = Completer<void>();
+    final timer = Timer(const Duration(seconds: 3), () {
+      if (!done.isCompleted) done.complete();
+    });
+    pc.onIceGatheringState = (rtc.RTCIceGatheringState state) {
+      if (state == rtc.RTCIceGatheringState.RTCIceGatheringStateComplete && !done.isCompleted) {
+        done.complete();
+      }
+    };
+    await done.future;
+    timer.cancel();
+  }
+
+  @override
+  Future<void> leave() async {
+    _poll?.cancel();
+    _poll = null;
+    await stopPublishing();
+    await _resetSubscriber();
+    for (final r in _renderers.values) {
+      try {
+        await r.dispose();
+      } catch (_) {}
+    }
+    _renderers.clear();
+    final localRenderer = _localRenderer;
+    _localRenderer = null;
+    if (localRenderer != null) {
+      try {
+        await localRenderer.dispose();
+      } catch (_) {}
+    }
+    _streams.clear();
+    _wanted.clear();
+    _remote.value = false;
+    _aspect.value = null;
+  }
+
+  @override
+  Future<void> setMuted(bool muted) async {
+    for (final t in _local?.getAudioTracks() ?? const <rtc.MediaStreamTrack>[]) {
+      t.enabled = !muted;
+    }
+  }
+
+  @override
+  Future<void> setCameraEnabled(bool on) async {
+    for (final t in _local?.getVideoTracks() ?? const <rtc.MediaStreamTrack>[]) {
+      t.enabled = on;
+    }
+  }
+
+  @override
+  Future<void> switchCamera() async {
+    /* the phone flips its own camera: with the camera plugin that is a track switch, and the
+       sender keeps sending the new track */
+    final pc = _pubPc;
+    final media = _local;
+    if (pc == null || media == null) return;
+    final tracks = media.getVideoTracks();
+    if (tracks.isEmpty) return;
+    await rtc.Helper.switchCamera(tracks.first);
+  }
+
+  /// This phone's own picture, while it publishes.
+  @override
+  Widget? localView({Key? key}) {
+    final media = _local;
+    if (!_publishing || media == null) return null;
+    final renderer = _localRenderer ??= rtc.RTCVideoRenderer();
+    if (renderer.srcObject != media) {
+      unawaited(renderer.initialize().then((_) {
+        renderer.srcObject = media;
+      }).catchError((Object _) {}));
+    }
+    return rtc.RTCVideoView(renderer,
+        key: key, mirror: true, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
+  }
+
+  /// The first remote picture: the room's main tile keeps working exactly as it did.
+  @override
+  Widget? remoteView({Key? key}) {
+    final uid = _streams.keys.isEmpty ? 0 : _streams.keys.first;
+    return uid == 0 ? null : remoteViewFor('$uid', key: key);
+  }
+
+  /// One publisher's picture, by the site's uid. The room's guest tile asks for its own.
+  Widget? remoteViewFor(String uid, {Key? key}) {
+    final id = int.tryParse(uid) ?? 0;
+    final renderer = _renderers[id];
+    if (id == 0 || renderer == null) return null;
+    return rtc.RTCVideoView(renderer, key: key, mirror: false, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitContain);
+  }
+
+  /// True while this uid has a picture.
+  bool hasRemote(String uid) => _streams.containsKey(int.tryParse(uid) ?? 0);
+
+  @override
+  Future<String> captureCover({int uid = 0}) async => '';
+
+  @override
+  Future<void> dispose() async {
+    _disposed = true;
+    await leave();
+    _remote.dispose();
+    _aspect.dispose();
+  }
+}

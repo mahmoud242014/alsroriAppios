@@ -24,8 +24,21 @@ abstract class LiveEngine {
   /// The room's picture: the host's stream, once they are in the channel.
   Widget? remoteView({Key? key});
 
-  /// The host's own camera. Null for a viewer.
+  /// This phone's own camera. Null while it is not publishing: a viewer, or a guest whose host has
+  /// not approved them yet.
   Widget? localView({Key? key});
+
+  /// True while this phone publishes into the room's channel: the host always, and a guest from
+  /// the moment the host approves them.
+  bool get publishing;
+
+  /// A guest takes the stage: the same room, now publishing too, which is how the host's room
+  /// receives the guest's camera. The site's rule is that an approved guest publishes without
+  /// being asked twice, so this is called on approval.
+  Future<void> startPublishing();
+
+  /// Off the stage: stop publishing and keep watching. The room does not end.
+  Future<void> stopPublishing();
 
   ValueListenable<bool> get remotePresent;
 
@@ -50,6 +63,7 @@ class AgoraLiveEngine implements LiveEngine {
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   final ValueNotifier<double?> _aspect = ValueNotifier<double?>(null);
   bool _host = false;
+  bool _publishing = false;
   String _channel = '';
   Completer<String>? _snapshot;
 
@@ -111,6 +125,7 @@ class AgoraLiveEngine implements LiveEngine {
       throw StateError('live room without a numeric uid from the site: ${credentials.uid}');
     }
     _host = host;
+    _publishing = host;
     _channel = credentials.channel;
     final engine = await _init(credentials.appId);
     await engine.setClientRole(
@@ -161,6 +176,44 @@ class AgoraLiveEngine implements LiveEngine {
   }
 
   @override
+  bool get publishing => _publishing;
+
+  @override
+  Future<void> startPublishing() async {
+    final engine = _engine;
+    if (engine == null || _publishing) return;
+    await engine.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
+    await engine.enableVideo();
+    await engine.startPreview();
+    await engine.muteLocalVideoStream(false);
+    await engine.updateChannelMediaOptions(ChannelMediaOptions(
+      channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+      clientRoleType: ClientRoleType.clientRoleBroadcaster,
+      publishCameraTrack: true,
+      publishMicrophoneTrack: true,
+      autoSubscribeAudio: true,
+      autoSubscribeVideo: true,
+    ));
+    _publishing = true;
+  }
+
+  @override
+  Future<void> stopPublishing() async {
+    final engine = _engine;
+    if (engine == null || !_publishing) return;
+    await engine.updateChannelMediaOptions(ChannelMediaOptions(
+      channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+      clientRoleType: ClientRoleType.clientRoleAudience,
+      publishCameraTrack: false,
+      publishMicrophoneTrack: false,
+      autoSubscribeAudio: true,
+      autoSubscribeVideo: true,
+    ));
+    await engine.setClientRole(role: ClientRoleType.clientRoleAudience);
+    _publishing = false;
+  }
+
+  @override
   Future<void> leave() async {
     try {
       await _engine?.leaveChannel();
@@ -168,6 +221,7 @@ class AgoraLiveEngine implements LiveEngine {
     _remoteUid = 0;
     _remote.value = false;
     _aspect.value = null;
+    _publishing = false;
   }
 
   @override
@@ -195,7 +249,7 @@ class AgoraLiveEngine implements LiveEngine {
 
   @override
   Widget? localView({Key? key}) {
-    if (_engine == null || !_host) return null;
+    if (_engine == null || !_publishing) return null;
     return AgoraVideoView(
       key: key,
       controller: VideoViewController(rtcEngine: _engine!, canvas: const VideoCanvas(uid: 0)),
@@ -241,6 +295,7 @@ class FakeLiveEngine implements LiveEngine {
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   final ValueNotifier<double?> _aspect = ValueNotifier<double?>(null);
   bool host = false;
+  bool _publishing = false;
   String channel = '';
   bool joined = false;
 
@@ -258,13 +313,17 @@ class FakeLiveEngine implements LiveEngine {
   @override
   Future<void> join({required LiveCredentials credentials, required bool host}) async {
     this.host = host;
+    _publishing = host;
     channel = credentials.channel;
     joined = true;
     calls.add('join:${host ? 'host' : 'viewer'}:${credentials.channel}');
   }
 
   @override
-  Future<void> leave() async => calls.add('leave');
+  Future<void> leave() async {
+    _publishing = false;
+    calls.add('leave');
+  }
 
   @override
   Future<void> setMuted(bool muted) async => calls.add('muted:$muted');
@@ -279,7 +338,23 @@ class FakeLiveEngine implements LiveEngine {
   Widget? remoteView({Key? key}) => _remote.value ? const SizedBox(key: Key('fake-live-remote')) : null;
 
   @override
-  Widget? localView({Key? key}) => host ? const SizedBox(key: Key('fake-live-local')) : null;
+  bool get publishing => _publishing;
+
+  @override
+  Future<void> startPublishing() async {
+    _publishing = true;
+    calls.add('publish:on');
+  }
+
+  @override
+  Future<void> stopPublishing() async {
+    _publishing = false;
+    calls.add('publish:off');
+  }
+
+  @override
+  Widget? localView({Key? key}) =>
+      _publishing ? const SizedBox(key: Key('fake-live-local')) : null;
 
   @override
   Future<String> captureCover({int uid = 0}) async => 'Y292ZXI=';
