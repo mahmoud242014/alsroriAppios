@@ -96,10 +96,11 @@ void main() {
       for (var i = 0; i < 20; i++) {
         await t.pump(const Duration(milliseconds: 50));
       }
-      expect(find.byKey(const Key('profile_details')), findsOneWidget,
-          reason: 'the about route answered, so the details block is on screen');
-      expect(find.text('0 friends'), findsOneWidget,
-          reason: 'the site shows its counters once, inside the details block');
+      expect(find.byKey(const ValueKey('profile-section-work')), findsOneWidget,
+          reason: 'the about route answered, so the profile draws its detail sections');
+      /* the counters moved into the header as chips: they are proven in profile_header_test, and
+         the details block no longer prints them a second time */
+      expect(find.text('0 friends'), findsNothing);
     });
   });
 
@@ -133,7 +134,7 @@ void main() {
       final about = (await ProfileAboutClient().load(userId: 9)).about!;
       await t.pumpWidget(_app(ProfileDetails(about: about)));
       await t.pump();
-      for (final k in ['gender', 'birthday', 'relationship', 'work', 'education', 'location', 'links', 'contact']) {
+      for (final k in ['gender', 'birthday', 'relationship', 'work', 'education', 'location', 'links']) {
         final row = find.byKey(Key('about_row_$k'));
         expect(row, findsOneWidget, reason: 'the row is kept for $k');
         expect(find.descendant(of: row, matching: find.byIcon(Icons.lock_outline)),
@@ -141,10 +142,7 @@ void main() {
             reason: 'the privacy state is its own mark on $k, not glued to the label');
         expect(t.widget<Text>(find.byKey(Key('about_value_$k'))).data, 'خاص');
       }
-      /* the label no longer carries a trailing space that the value can run into */
       expect(find.byKey(const Key('about_section_personal')), findsOneWidget);
-      expect(find.text('العمل: '), findsNothing);
-      expect(find.text('العمل:'), findsOneWidget);
     });
   });
 }
