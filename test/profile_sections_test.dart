@@ -60,11 +60,13 @@ void main() {
     expect(find.byKey(const ValueKey('profile-mutual-row')), findsNothing);
   });
 
-  testWidgets('the shared-friends row counts in Arabic digits and the right plural', (t) async {
+  testWidgets('the shared-friends row counts in the site\'s own digits and the right plural', (t) async {
     await t.pumpWidget(
         _host(const ProfileMutualFriendsRow(count: 7, avatars: ['a', 'b', 'c'], translate: _t)));
     final text = t.widget<Text>(find.byKey(const ValueKey('profile-mutual-text'))).data!;
-    expect(text, '٧ ar:mutual friends few');
+    /* the site prints Western digits on every count and the app follows it on purpose
+       (utilities/arabic_digits.dart), so the number is 7 and not ٧ */
+    expect(text, '7 ar:mutual friends few');
   });
 
   testWidgets('a section with nothing in it draws nothing', (t) async {
@@ -102,11 +104,11 @@ void main() {
     final tapped = <String>[];
     await t.pumpWidget(_host(ProfileTabRow(active: 'all', onSelect: tapped.add, translate: _t)));
 
-    for (final v in ['all', 'reels', 'photos', 'events']) {
+    /* memories is in the row again: the site built the route behind it (profile/memories), so it
+       is no longer a tab that opens nothing */
+    for (final v in ['all', 'reels', 'photos', 'memories', 'events']) {
       expect(find.byKey(ValueKey('profile-tab-$v')), findsOneWidget, reason: 'tab $v');
     }
-    expect(find.byKey(const ValueKey('profile-tab-memories')), findsNothing,
-        reason: 'the site has no memories route, so the tab is not drawn');
     await t.tap(find.byKey(const ValueKey('profile-tab-photos')));
     await t.pump();
     expect(tapped, ['photos']);
