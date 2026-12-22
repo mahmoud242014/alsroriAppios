@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/live_api.dart';
 import '../../utilities/live_engine.dart';
+import '../../utilities/live_sfu_engine.dart';
 import '../../utilities/live_site.dart';
 import '../../widgets/live_camera_preview.dart';
 import 'live_host_screen.dart';
@@ -117,6 +118,13 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         /* the live exists but the channel has not taken over yet: the phone's own camera keeps the
            studio looking like the site's */
         return LiveCameraPreview(key: _preview);
+      },
+      participantVideo: (uid, fill) {
+        final engine = _engine;
+        if (engine is SfuLiveEngine) {
+          return engine.remoteViewFor(uid, key: ValueKey('live_media_$uid'));
+        }
+        return engine?.remoteView(key: ValueKey('live_media_$uid'));
       },
       coverCapture: () async => await _engine?.captureCover() ?? '',
       onStarted: _started,

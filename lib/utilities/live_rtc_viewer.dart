@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'live_api.dart';
+import 'live_engine.dart';
 import 'live_mesh.dart';
 import 'live_mesh_rtc.dart';
 import 'live_room.dart' as wire;
@@ -66,6 +67,11 @@ class LiveRtcViewer extends ChangeNotifier {
   late final VoidCallback _cancelRoster;
   LiveRtcCredentials? _credentials;
   LiveMesh? _mesh;
+
+  /// Where the picture goes when the room is on the site's SFU. Set, the viewer keeps the room,
+  /// the roster and the roles - which is all the site's own client keeps too - and the media is the
+  /// engine's business instead of a mesh of peers.
+  LiveEngine? mediaEngine;
   StreamSubscription<({String uid, Object stream})>? _mediaSub;
   final _wanted = <String>{};
   final _streams = <String, Object>{};
@@ -85,6 +91,16 @@ class LiveRtcViewer extends ChangeNotifier {
   Object? streamFor(String uid) => uid == selfUid ? _camera : _streams[uid];
 
   bool publishGuestCamera(Object stream) {
+    final engine = mediaEngine;
+    if (engine != null) {
+      if (_disposed || !guestCanPublish) return false;
+      _camera = stream;
+      engine.startPublishing().catchError((Object e) {
+        debugPrint('live: sfu publish failed room=$postId: $e');
+      });
+      notifyListeners();
+      return true;
+    }
     final mesh = _mesh;
     if (_disposed || !guestCanPublish || mesh == null) return false;
     _camera = stream;
@@ -98,6 +114,16 @@ class LiveRtcViewer extends ChangeNotifier {
   void stopGuestCamera() {
     if (_camera == null) return;
     _camera = null;
+    final engine = mediaEngine;
+    if (engine != null) {
+      /* the call that actually stops the publish: awaited, and a failure is logged rather than
+         swallowed, because a handed-over host that keeps publishing is the bug the site had */
+      engine.stopPublishing().catchError((Object e) {
+        debugPrint('live: sfu unpublish failed room=$postId: $e');
+      });
+      notifyListeners();
+      return;
+    }
     _mesh?.unpublish();
     // Unpublishing closes peers. Retain our seat and restore incoming video subscriptions.
     _wanted.clear();
@@ -136,6 +162,11 @@ class LiveRtcViewer extends ChangeNotifier {
     }
     final self = credentials.socketToken.uid;
     final wanted = {state.hostUid, ...state.guestUids}..removeAll(['', self]);
+    if (mediaEngine != null) {
+      /* the engine discovers publishers from the SFU itself; the room only decides the roles */
+      if (roleChanged || firstJoin) notifyListeners();
+      return;
+    }
     final mesh = _mesh ??= _openMesh(credentials);
     var changed = roleChanged || firstJoin;
     for (final uid in _wanted.difference(wanted)) {

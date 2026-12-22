@@ -10,6 +10,8 @@ import 'package:easy_localization/easy_localization.dart';
 // Import App Files
 import 'utilities/dev/http_overrides.dart';
 import 'utilities/call_engine.dart' show createCallEngine;
+import 'utilities/live_engine.dart' show createLiveEngine;
+import 'utilities/live_sfu_engine.dart' show liveEngineFactory;
 import 'utilities/call_socket_engine.dart';
 import 'utilities/functions.dart';
 import 'utilities/country_detect.dart';
@@ -42,6 +44,9 @@ Future<void> main() async {
   if (socketCallsEnabled) {
     createCallEngine = socketCallEngineFactory;
   }
+  /* the live room's picture is on the site's own SFU: one line flips the engine, and the room
+     screens keep working because they only know the interface */
+  createLiveEngine = liveEngineFactory;
   await EasyLocalization.ensureInitialized();
   /* the zone the site would read from a browser: asked once, and a failure changes nothing */
   await initLocalTimeZone();

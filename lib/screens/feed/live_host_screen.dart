@@ -15,6 +15,10 @@ import 'live_room_screen.dart';
 class LiveHostScreen extends StatefulWidget {
   final Widget Function(bool live)? previewBuilder;
 
+  /// A guest's picture, by the site's uid. Without it the host's own room drew an empty guest
+  /// tile: the guest was publishing and the host had nothing to put in the tile.
+  final Widget? Function(String uid, bool fill)? participantVideo;
+
   /// Captures the current preview frame as base64 JPEG. Null when the SDK is not in yet, in which
   /// case the site starts the live without a cover rather than with a wrong one.
   final Future<String?> Function()? coverCapture;
@@ -35,6 +39,7 @@ class LiveHostScreen extends StatefulWidget {
   const LiveHostScreen({
     super.key,
     this.previewBuilder,
+    this.participantVideo,
     this.coverCapture,
     this.onLive,
     this.onStarted,
@@ -437,6 +442,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
               child: const Icon(Icons.videocam, color: Colors.white24, size: 56),
             ),
         streamAspect: widget.streamAspect,
+        participantVideo: widget.participantVideo,
         onEndLive: _end,
         onToggleMic: () => setState(() => _micOn = !_micOn),
         onToggleCamera: () => setState(() => _cameraOn = !_cameraOn),

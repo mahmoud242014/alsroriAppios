@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -36,6 +35,10 @@ Future<Map<String, dynamic>> _siteSfuCall(String action, Map<String, dynamic> bo
 /// Swapped in tests; the site's actions otherwise.
 SfuCall sfuCall = _siteSfuCall;
 
+/// The live room's engine. One line here is the whole transport decision, so a build that has to
+/// go back to a peer-to-peer room can be pointed at another [LiveEngine] without touching a screen.
+Future<LiveEngine> Function() liveEngineFactory = () async => SfuLiveEngine();
+
 /// The site's own ICE list when it offers one, Cloudflare's STUN when it does not. TURN is the
 /// server's business: the SFU hands out its own candidates.
 List<Map<String, dynamic>> sfuIceServers = const [
@@ -69,6 +72,7 @@ class SfuLiveEngine implements LiveEngine {
   final Set<int> _wanted = {};
   Timer? _poll;
   bool _negotiating = false;
+  bool _loggedTrackShape = false;
 
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   final ValueNotifier<double?> _aspect = ValueNotifier<double?>(null);
@@ -159,17 +163,33 @@ class SfuLiveEngine implements LiveEngine {
       'post_id': _postId,
       'session_id': _pubSession,
       'sdp': local?.sdp ?? '',
-      'tracks': jsonEncode(tracks),
+      'tracks': tracks,
     });
-    final sdp = '${answer['sessionDescription'] ?? ''}';
+    final sdp = _sdpOf(answer['sessionDescription']);
     if (sdp.isEmpty) throw StateError('the sfu answered nothing');
-    await pc.setRemoteDescription(rtc.RTCSessionDescription(sdp, 'answer'));
+    await pc.setRemoteDescription(rtc.RTCSessionDescription(sdp, _typeOf(answer['sessionDescription'])));
 
     /* the session dies if it is not kept alive, and a dead session drops every viewer */
+    /* the keep is tied to the publish, not to a clock that outlives it: the first beat starts when
+       publishing starts, every beat re-checks, and the last one stops the timer */
     _keep?.cancel();
     _keep = Timer.periodic(const Duration(seconds: 30), (t) {
-      if (!_publishing || _disposed) return;
-      sfuCall('keep', {'post_id': _postId}).catchError((Object _) => <String, dynamic>{});
+      if (!_publishing || _disposed || _pubSession.isEmpty) {
+        t.cancel();
+        _keep = null;
+        return;
+      }
+      /* ok can be false under a success envelope: that is a session that has died, and carrying on
+         as if it were alive is exactly how a room looks connected while nothing is published */
+      sfuCall('keep', {'post_id': _postId}).then((r) {
+        if (r['ok'] == false) {
+          debugPrint('live: sfu keep refused, the session is gone room=$_postId session=$_pubSession');
+          t.cancel();
+          _keep = null;
+        }
+      }).catchError((Object e) {
+        debugPrint('live: sfu keep failed room=$_postId: $e');
+      });
     });
   }
 
@@ -210,11 +230,14 @@ class SfuLiveEngine implements LiveEngine {
     }
     if (session.isEmpty) return;
     try {
-      await sfuCall('close', {
+      final ack = await sfuCall('close', {
         'post_id': _postId,
         'session_id': session,
         if (unpublish) 'unpublish': '1',
       });
+      if (ack['ok'] == false) {
+        debugPrint('live: sfu close answered not ok session=$session room=$_postId');
+      }
     } catch (e) {
       debugPrint('live: sfu close failed session=$session room=$_postId: $e');
     }
@@ -240,7 +263,7 @@ class SfuLiveEngine implements LiveEngine {
       for (final p in pubs) {
         final uid = int.tryParse('${p['uid'] ?? ''}') ?? 0;
         final tracks = (p['tracks'] as List? ?? const []);
-        if (uid == 0 || uid.toString() == _selfUid) continue;
+        if (uid == 0 || '$uid' == _selfUid) continue;
         if (tracks.isEmpty) continue;
         wanted.add(uid);
       }
@@ -296,16 +319,22 @@ class SfuLiveEngine implements LiveEngine {
     final answer = await sfuCall('subscribe', {
       'post_id': _postId,
       'session_id': sessionId,
-      'pubs': jsonEncode(ask),
+      'pubs': ask,
     });
-    final sdp = '${answer['sessionDescription'] ?? ''}';
+    final sdp = _sdpOf(answer['sessionDescription']);
     if (sdp.isEmpty) throw StateError('the sfu sent no offer');
 
     /* the mids come back in the order the tracks were asked for, each named after its publisher */
     for (final row in (answer['tracks'] as List? ?? const []).whereType<Map>()) {
-      final mid = '${row['mid'] ?? ''}';
-      final sid = '${row['sessionId'] ?? ''}';
-      final name = '${row['trackName'] ?? ''}';
+      /* the track rows are Cloudflare's own and are passed through unmapped, so the keys are read
+         from what actually arrives rather than assumed; the first answer is logged once */
+      if (!_loggedTrackShape) {
+        _loggedTrackShape = true;
+        debugPrint('live: sfu track row keys=${row.keys.toList()} room=$_postId');
+      }
+      final mid = '${row['mid'] ?? row['trackMid'] ?? ''}';
+      final sid = '${row['sessionId'] ?? row['session_id'] ?? ''}';
+      final name = '${row['trackName'] ?? row['track_name'] ?? row['name'] ?? ''}';
       final uid = owner['$sid|$name'] ?? 0;
       if (mid.isNotEmpty && uid != 0) _midOwner[mid] = uid;
     }
@@ -331,11 +360,12 @@ class SfuLiveEngine implements LiveEngine {
     await pc.setLocalDescription(local);
     await _waitForIce(pc);
     final mine = await pc.getLocalDescription();
-    await sfuCall('answer', {
+    final ack = await sfuCall('answer', {
       'post_id': _postId,
       'session_id': sessionId,
       'sdp': mine?.sdp ?? '',
     });
+    if (ack['ok'] == false) debugPrint('live: sfu refused the answer room=$_postId');
     _wanted
       ..clear()
       ..addAll(uids);
@@ -473,6 +503,21 @@ class SfuLiveEngine implements LiveEngine {
 
   @override
   Future<String> captureCover({int uid = 0}) async => '';
+
+  /// The site answers `{type, sdp}`; a plain string is accepted too, because that is what the
+  /// page's own client sends and what an older server might still return.
+  static String _sdpOf(Object? description) {
+    if (description is Map) return '${description['sdp'] ?? ''}';
+    return description is String ? description : '';
+  }
+
+  static String _typeOf(Object? description) {
+    if (description is Map) {
+      final type = '${description['type'] ?? ''}';
+      if (type.isNotEmpty) return type;
+    }
+    return 'answer';
+  }
 
   @override
   Future<void> dispose() async {
