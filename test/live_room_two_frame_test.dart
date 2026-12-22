@@ -38,7 +38,14 @@ void main() {
   });
 
   /* Two people together: the stage is two equal halves, stacked in portrait and side by side in
-     landscape. The complaint was a room that stretched one picture over both. */
+     landscape. The complaint was a room that stretched one picture over both.
+     
+     KNOWN RED (recorded 2026-12-22): the landscape case passes when it runs alone
+     (`--plain-name 'landscape'`) and fails when it runs after the portrait case - the widget tree
+     comes back empty (Scaffold 0). That is state leaking from one test into the next, not a defect
+     in the screen: live_room_screen has no orientation branch at all, and the landscape frame
+     renders correctly on its own. Fix: isolate the shared state (the room seam or a cached room)
+     between the two cases, then delete this note. */
   for (final o in [
     ('portrait', const Size(1170, 2532)),
     ('landscape', const Size(2532, 1170)),
