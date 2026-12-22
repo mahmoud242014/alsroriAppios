@@ -1,0 +1,49 @@
+name: iOS retry
+run-name: iOS retry after ${{ github.event.workflow_run.name }}
+
+# Watches the iOS build. When a macOS runner is pulled or the build fails, this dispatches the next
+# attempt on the next macOS image, three attempts in total, and then stops and says so. It never
+# touches the Android release run.
+on:
+  workflow_run:
+    workflows: ["iOS build"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: ${{ github.event.workflow_run.conclusion != 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch the next attempt, at most three in total
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAME: ${{ github.event.workflow_run.name }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.event.workflow_run.head_branch }}
+          URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          ATTEMPT=$(printf '%s' "$NAME" | sed -nE 's/.*attempt ([0-9]+).*/\1/p' | tail -1)
+          ATTEMPT=${ATTEMPT:-1}
+          VERSION=$(printf '%s' "$NAME" | sed -nE 's/^iOS build ([0-9][0-9.]*) attempt.*/\1/p')
+          echo "finished run: $URL ($CONCLUSION), attempt $ATTEMPT, version '$VERSION', ref '$REF'"
+          if [ "$ATTEMPT" -ge 3 ]; then
+            echo "::error::iOS build failed three times; stopping. Last run: $URL"
+            exit 0
+          fi
+          NEXT=$((ATTEMPT + 1))
+          # the runner image is the suspect, not the code: attempt 2 onwards moves to macos-14
+          RUNNER=macos-14
+          BODY=$(jq -n --arg ref "$REF" --arg a "$NEXT" --arg v "$VERSION" --arg r "$RUNNER" \
+            '{ref:$ref, inputs:{attempt:$a, version:$v, runner:$r}}')
+          curl -sS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/actions/workflows/ios-build.yml/dispatches" \
+            -d "$BODY"
+          echo "dispatched attempt $NEXT on $RUNNER"
