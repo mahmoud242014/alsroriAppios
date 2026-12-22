@@ -1,30 +1,54 @@
-import 'dart:io';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/ads_api.dart';
-import '../../utilities/chunk_upload.dart';
+import '../../utilities/ads_countries.dart';
 import '../../utilities/functions.dart';
 import '../feed/ad_campaign_screens.dart' show adsWriteClosed, showUnavailable;
 
 /// Test seams. Replaceable in tests.
 Future<AdsCampaigns> Function() adsFormPricingLoader = fetchAdsCampaigns;
+Future<List<AdsCountry>> Function() adsCountriesLoader = fetchAdsCountries;
 Future<AdsWriteResult> Function(Map<String, dynamic> body) adsCreate = createAdsCampaign;
 Future<AdsWriteResult> Function(Map<String, dynamic> body) adsEdit = editAdsCampaign;
 Future<String?> Function(BuildContext, void Function(bool)) adsImageUpload = _pickAndUploadImage;
+Future<String?> Function(BuildContext, void Function(bool)) adsVideoUpload = _pickAndUploadVideo;
 
+/// A picture through the site's own upload handler: `type=photos`, `handle=x-image`, one file.
+/// The answer's `data` is the stored path, which is what `ads_image` takes.
 Future<String?> _pickAndUploadImage(BuildContext context, void Function(bool) busy) async {
   final x = await ImagePicker().pickImage(source: ImageSource.gallery);
   if (x == null) return null;
+  return uploadImage(context: context, file: x, handle: 'x-image', multiple: false, setUploadingState: busy);
+}
+
+/// A video through the same handler: `type=video`, `handle=x-video`, one request, up to 100 MB.
+/// The answer's `data` is the stored path, which is what `ads_video` takes.
+Future<String?> _pickAndUploadVideo(BuildContext context, void Function(bool) busy) async {
+  final x = await ImagePicker().pickVideo(source: ImageSource.gallery);
+  if (x == null) return null;
   busy(true);
   try {
-    return await uploadChunked(
-      file: File(x.path),
-      type: 'image',
-      send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+    final response = await sendAPIRequest(
+      'data/upload',
+      method: 'UPLOAD',
+      body: <String, String>{
+        'type': 'video',
+        'handle': 'x-video',
+        'multiple': 'false',
+        'name': x.name,
+        'guid': getGUID(),
+      },
+      files: [x.path],
     );
+    final data = response['body'] is Map ? response['body']['data'] : null;
+    if (response['statusCode'] == 200 && data is String && data.isNotEmpty) return data;
+    final message = response['body'] is Map ? response['body']['message'] : null;
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${message ?? tr('The video did not upload')}')));
+    }
+    return null;
   } finally {
     busy(false);
   }
@@ -112,6 +136,8 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
   String _image = '';
   String _video = '';
   bool _uploading = false;
+  List<AdsCountry> _countries = const [];
+  final Set<String> _pickedCountries = {};
   bool _saving = false;
   String? _error;
 
@@ -145,6 +171,12 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       _allowMessages = adsBool(target, 'allow_messages');
       _start = _parseSiteDate('${c['start_date'] ?? ''}');
       _end = _parseSiteDate('${c['end_date'] ?? ''}');
+      final countries = audience['countries'];
+      if (countries is List) {
+        for (final c in countries) {
+          if (c != null) _pickedCountries.add('$c');
+        }
+      }
       _cities.text = audience['cities'] is List ? (audience['cities'] as List).join(', ') : '${audience['cities'] ?? ''}';
       _interests.text = audience['interests'] is List ? (audience['interests'] as List).join(', ') : '${audience['interests'] ?? ''}';
     }
@@ -168,7 +200,14 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
   Future<void> _load() async {
     try {
       final all = await adsFormPricingLoader();
+      List<AdsCountry> countries = const [];
+      try {
+        countries = await adsCountriesLoader();
+      } catch (_) {
+        /* the picker stays empty and the form says so; nothing else on the screen depends on it */
+      }
       if (!mounted) return;
+      setState(() => _countries = countries);
       setState(() {
         _pricing = all.pricing;
         if (_objective.isEmpty) {
@@ -184,6 +223,20 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       if (mounted) setState(() => _loadError = e.message);
     } catch (e) {
       if (mounted) setState(() => _loadError = '$e');
+    }
+  }
+
+  Future<void> _pickCountries() async {
+    final picked = await showDialog<Set<String>>(
+      context: context,
+      builder: (c) => _CountryPicker(countries: _countries, selected: _pickedCountries),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _pickedCountries
+          ..clear()
+          ..addAll(picked);
+      });
     }
   }
 
@@ -227,7 +280,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       'ads_placement': _placement,
       'ads_title': _title.text.trim(),
       'ads_description': _description.text.trim(),
-      'audience_countries': const <String>[],
+      'audience_countries': _pickedCountries.toList(),
       'audience_gender': _gender,
       'audience_relationship': _relationship,
       'audience_age_min': '$_ageMin',
@@ -387,7 +440,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       'ads_placement': '${c['placement'] ?? ''}',
       'ads_title': '${creative['title'] ?? ''}',
       'ads_description': '${creative['description'] ?? ''}',
-      'audience_countries': const <String>[],
+      'audience_countries': _pickedCountries.toList(),
       'audience_gender': '${audience['gender'] ?? ''}',
       'audience_relationship': '${audience['relationship'] ?? ''}',
       'audience_age_min': '${(adsNum(audience, 'age_min') ?? 0).toInt()}',
@@ -495,6 +548,25 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                   if (_image.isNotEmpty)
                     Expanded(child: Text(_image, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.outline))),
                 ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('ads-pick-video'),
+                    onPressed: _uploading
+                        ? null
+                        : () async {
+                            final path = await adsVideoUpload(context, (v) {
+                              if (mounted) setState(() => _uploading = v);
+                            });
+                            if (path != null && mounted) setState(() => _video = path);
+                          },
+                    icon: const Icon(Icons.videocam_outlined),
+                    label: Text(_video.isEmpty ? tr('Add a video') : tr('Change the video')),
+                  ),
+                  const SizedBox(width: 8),
+                  if (_video.isNotEmpty)
+                    Expanded(child: Text(_video, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.outline))),
+                ]),
                 const SizedBox(height: 16),
                 _section(tr('Budget and duration')),
                 Row(children: [
@@ -577,10 +649,19 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                   onChanged: (v) => setState(() => _allowMessages = v),
                   title: Text(tr('Allow messages from the ad')),
                 ),
-                Text(
-                  tr('Countries: worldwide for now. Picking single countries needs the site\'s own country list.'),
-                  style: TextStyle(fontSize: 12, color: scheme.outline),
-                ),
+                Row(children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('ads-pick-countries'),
+                    onPressed: _countries.isEmpty ? null : _pickCountries,
+                    icon: const Icon(Icons.public),
+                    label: Text(_pickedCountries.isEmpty
+                        ? tr('All countries')
+                        : '${_pickedCountries.length} ${tr('countries')}'),
+                  ),
+                ]),
+                if (_countries.isEmpty)
+                  Text(tr('The country list could not be read. The campaign will run in all countries.'),
+                      style: TextStyle(fontSize: 12, color: scheme.outline)),
                 const SizedBox(height: 20),
                 if (_error != null)
                   Padding(
@@ -623,4 +704,71 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
             onSelected: (_) => onPick(v),
           ),
       ]);
+}
+
+
+/// The site's own country list, searchable, with the ones already picked kept in place.
+class _CountryPicker extends StatefulWidget {
+  final List<AdsCountry> countries;
+  final Set<String> selected;
+  const _CountryPicker({required this.countries, required this.selected});
+
+  @override
+  State<_CountryPicker> createState() => _CountryPickerState();
+}
+
+class _CountryPickerState extends State<_CountryPicker> {
+  late final Set<String> _chosen = {...widget.selected};
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final shown = _query.isEmpty
+        ? widget.countries
+        : [for (final c in widget.countries) if (c.label(arabic).toLowerCase().contains(_query.toLowerCase())) c];
+    return AlertDialog(
+      title: Text(tr('Countries')),
+      content: SizedBox(
+        width: 360,
+        height: 420,
+        child: Column(children: [
+          TextField(
+            key: const ValueKey('ads-country-search'),
+            decoration: InputDecoration(hintText: tr('Search'), prefixIcon: const Icon(Icons.search)),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: shown.length,
+              itemBuilder: (c, i) {
+                final country = shown[i];
+                final on = _chosen.contains(country.id);
+                return CheckboxListTile(
+                  key: ValueKey('ads-country-${country.id}'),
+                  dense: true,
+                  value: on,
+                  title: Text(country.label(arabic)),
+                  onChanged: (v) => setState(() => v == true ? _chosen.add(country.id) : _chosen.remove(country.id)),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('ads-countries-all'),
+          onPressed: () => setState(_chosen.clear),
+          child: Text(tr('All countries')),
+        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+        FilledButton(
+          key: const ValueKey('ads-countries-done'),
+          onPressed: () => Navigator.pop(context, _chosen),
+          child: Text(tr('Done')),
+        ),
+      ],
+    );
+  }
 }

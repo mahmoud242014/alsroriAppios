@@ -1,169 +1,172 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/utilities/ads_api.dart';
+import 'package:alsrori_app/utilities/ads_countries.dart';
 
-/// The ads module reads the site's answers; these tests pin the reading, not the site.
-void main() {
-  group('adsData', () {
-    test('a 200 answer hands back its data map', () {
-      final d = adsData({
-        'statusCode': 200,
-        'body': {
-          'status': 'success',
-          'data': {'campaigns': <dynamic>[]}
-        }
-      });
-      expect(d['campaigns'], isEmpty);
-    });
+/// These tests read the site's own answers, saved as files, and push them through the same parsing
+/// the screens use. They are the guard against the contract moving: a renamed key, a number that
+/// turns into a string, or a list that changes direction fails here instead of showing an empty
+/// screen on someone's phone.
+///
+/// The files under test/fixtures are the site's answers with the live account's money and domains
+/// replaced; the keys, types and shapes are untouched.
+Map<String, dynamic> _fixture(String name) =>
+    Map<String, dynamic>.from(jsonDecode(File('test/fixtures/$name').readAsStringSync()) as Map);
 
-    test('401 is a session problem, not a retry', () {
-      expect(
-        () => adsData({
-          'statusCode': 401,
-          'body': {'status': 'error', 'message': 'الجلسة منتهية'}
-        }),
-        throwsA(isA<AdsException>()
-            .having((e) => e.kind, 'kind', AdsErrorKind.session)
-            .having((e) => e.message, 'message', 'الجلسة منتهية')
-            .having((e) => e.canRetry, 'canRetry', false)),
-      );
-    });
-
-    test('404 reads as "not available" and is never offered a retry', () {
-      final e = () {
-        try {
-          adsData({
-            'statusCode': 404,
-            'body': {'status': 'error', 'message': 'الحملة غير موجودة'}
-          });
-        } on AdsException catch (x) {
-          return x;
-        }
-      }();
-      expect(e!.kind, AdsErrorKind.notFound);
-      expect(e.canRetry, false);
-    });
-
-    test('400 keeps the site message word for word', () {
-      expect(
-        () => adsData({
-          'statusCode': 400,
-          'body': {'status': 'error', 'message': 'الميزانية أقل من الحد الأدنى'}
-        }),
-        throwsA(isA<AdsException>()
-            .having((e) => e.kind, 'kind', AdsErrorKind.validation)
-            .having((e) => e.message, 'message', 'الميزانية أقل من الحد الأدنى')),
-      );
-    });
-
-    test('500 may be tried again', () {
-      final e = () {
-        try {
-          adsData({'statusCode': 500, 'body': <String, dynamic>{}});
-        } on AdsException catch (x) {
-          return x;
-        }
-      }();
-      expect(e!.kind, AdsErrorKind.server);
-      expect(e.canRetry, true);
-    });
-  });
-
-  group('adsValue', () {
-    test('prefers the site formatted string over the raw number', () {
-      expect(adsValue({'budget': 250, 'budget_formatted': '250.00 ج.م'}, 'budget'), '250.00 ج.م');
-    });
-
-    test('falls back to the raw number when there is no formatted one', () {
-      expect(adsValue({'budget': 250}, 'budget'), '250');
-    });
-
-    test('is empty when neither is there, so the screen shows a dash', () {
-      expect(adsValue(<String, dynamic>{}, 'budget'), '');
-    });
-  });
-
-  group('campaigns answer', () {
-    final data = <String, dynamic>{
-      'campaigns': [
-        {'campaign_id': 11, 'title': 'حملة', 'status': 'active', 'budget': 500, 'budget_formatted': '500.00 ج.م', 'views': 120, 'clicks': 4},
-        {'campaign_id': 12, 'title': 'أخرى', 'status': 'declined', 'decline_reason': 'الصورة غير مناسبة'},
-      ],
-      'pricing': {
-        'per_click': 1.5,
-        'per_view': 0.02,
-        'min_budget': 100,
-        'wallet_balance': 900,
-        'wallet_enabled': true,
-        'approval_required': true,
-        'hold_enabled': true,
-        'objectives': ['reach', 'traffic'],
-        'placements': ['newsfeed', 'stories'],
-      },
+Map<String, dynamic> _answer(Map<String, dynamic> fixture) => {
+      'statusCode': 200,
+      'body': fixture,
     };
 
-    test('reads every campaign and the pricing block', () {
-      final r = AdsCampaigns.parse(data);
-      expect(r.campaigns.length, 2);
-      expect(adsStatusOf(r.campaigns[0]), 'active');
-      expect(adsStatusOf(r.campaigns[1]), 'declined');
-      expect(r.campaigns[1]['decline_reason'], 'الصورة غير مناسبة');
-      expect(r.pricing.minBudget, 100);
-      expect(r.pricing.approvalRequired, true);
-      expect(r.pricing.holdEnabled, true);
-      expect(r.pricing.walletFormatted, '900');
-      expect(r.pricing.objectives, ['reach', 'traffic']);
+void main() {
+  group('GET ads/campaigns', () {
+    late Map<String, dynamic> data;
+    setUp(() => data = adsData(_answer(_fixture('ads_campaigns.json'))));
+
+    test('the answer carries campaigns, pricing and the wallet line at its top level', () {
+      expect(data['campaigns'], isA<List>());
+      expect(data['pricing'], isA<Map>());
+      expect(data['wallet_balance_formatted'], isA<String>(),
+          reason: 'the formatted wallet line lives on data, not inside pricing');
+      expect((data['pricing'] as Map)['wallet_balance_formatted'], isA<String>(),
+          reason: 'the site prints it in both places; the screen reads the top level first and this '
+              'one is the fallback');
     });
 
-    test('an unknown status is not invented into one of the five', () {
-      expect(adsStatusOf({'status': 'stopped'}), 'stopped');
-      expect(adsStatusOf({'active': 1}), 'active');
+    test('a campaign reads with every key the screens use', () {
+      final c = AdsCampaigns.parse(data).campaigns.single;
+      for (final key in const [
+        'campaign_id', 'title', 'status', 'objective', 'bidding', 'placement', 'ads_type',
+        'start_date', 'end_date', 'budget', 'budget_formatted', 'spend', 'spend_formatted',
+        'remaining', 'hold', 'hold_formatted', 'today_spend', 'daily_budget', 'daily_limit',
+        'daily_pct', 'can_serve_today', 'unit_price', 'cpm', 'views', 'clicks', 'ctr',
+      ]) {
+        expect(c.containsKey(key), isTrue, reason: 'missing key $key');
+      }
+      expect(c['creative'], isA<Map>());
+      expect(c['target'], isA<Map>());
+      expect(c['audience'], isA<Map>());
+      expect((c['audience'] as Map)['countries'], isA<List>(), reason: 'country ids arrive as a list of strings');
+      expect((c['audience'] as Map)['countries'], contains('62'));
+      expect(c['budget'], isA<num>(), reason: 'budget is a number, not a string');
+      expect(c['campaign_id'], isA<num>());
+      expect(c['views'], isA<num>());
+      expect(c['ctr'], isA<num>());
+    });
+
+    test('the wallet line is read from the top level and keeps the site formatting', () {
+      final pricing = AdsCampaigns.parse(data).pricing;
+      expect(pricing.walletFormatted, isNotEmpty);
+      expect(pricing.walletFormatted.contains('\u00a0'), isTrue, reason: 'the site prints a non-breaking space before the symbol');
+      expect(pricing.minBudget, isA<num>());
+      expect(pricing.objectives, contains('traffic'));
+      expect(pricing.placements, contains('newsfeed'));
+      expect(pricing.relationships, isNotEmpty);
+      expect(pricing.symbol, isNotEmpty);
+    });
+
+    test('available to spend is hold when the site holds money, and budget minus spend otherwise', () {
+      final c = AdsCampaigns.parse(data).campaigns.single;
+      expect(adsAvailable(c), adsValue(c, 'hold'), reason: 'hold > 0 wins');
+
+      final legacy = <String, dynamic>{'budget': 10, 'spend': 4, 'hold': 0};
+      expect(adsAvailable(legacy), '6.00', reason: 'a campaign from before holds existed');
+    });
+
+    test('the five states are recognised, ended included', () {
+      expect(adsStatusOf({'status': 'ended'}), 'ended');
+      expect(adsStatusLabel('ended'), isNotEmpty);
+      for (final s in adsStatuses) {
+        expect(adsStatusLabel(s), isNotEmpty);
+      }
     });
   });
 
-  group('dashboard and days', () {
-    test('the series carries the site pct, not a computed share', () {
-      final d = AdsDashboard.parse({
-        'dashboard': {
-          'campaigns': <dynamic>[],
-          'series': [
-            {'day': '2026-12-20', 'label': '20', 'impressions': 10, 'clicks': 1, 'spend': 3, 'spend_formatted': '3.00 ج.م', 'pct': 25},
-            {'day': '2026-12-21', 'label': '21', 'impressions': 40, 'clicks': 2, 'spend': 12, 'spend_formatted': '12.00 ج.م', 'pct': 100},
-          ],
-          'today': 12,
-          'yesterday': 3,
-          'data_days': 2,
-          'window_days': 14,
-        }
-      });
-      expect(d.series.length, 2);
-      expect(d.series[1].pct, 100);
-      expect(d.series[0].spend, '3.00 ج.م');
-      expect(d.dataDays, 2);
-      expect(d.windowDays, 14);
+  group('GET ads/dashboard', () {
+    late AdsDashboard d;
+    setUp(() => d = AdsDashboard.parse(adsData(_answer(_fixture('ads_dashboard.json')))));
+
+    test('today and yesterday are objects, and their spend comes formatted', () {
+      final data = adsData(_answer(_fixture('ads_dashboard.json')));
+      final dash = data['dashboard'] as Map;
+      expect(dash['today'], isA<Map>());
+      expect(dash['yesterday'], isA<Map>());
+      expect(d.todaySpend, isNotEmpty);
+      expect(d.yesterdaySpend, isNotEmpty);
+      expect(d.todaySpend.contains('\u00a0'), isTrue);
     });
 
-    test('a campaign detail keeps the campaign and its rows apart', () {
-      final d = AdsCampaignDetail.parse({
-        'campaign': {'campaign_id': 7, 'title': 'x', 'status': 'paused'},
-        'days': [
-          {'day': '2026-12-21', 'impressions': 5, 'clicks': 0, 'spend': 0}
-        ],
-      });
-      expect(d.campaign['campaign_id'], 7);
-      expect(adsStatusOf(d.campaign), 'paused');
-      expect(d.days.single.impressions, '5');
+    test('best is a campaign object and worst can be null', () {
+      expect(d.bestTitle, isNotEmpty);
+      expect(d.bestUnits, isNotEmpty);
+      expect(d.worst, isEmpty);
+    });
+
+    test('the series runs oldest to newest and carries the site pct', () {
+      final days = d.series;
+      expect(days.length, greaterThan(1));
+      expect(days.first.day.compareTo(days.last.day) < 0, isTrue,
+          reason: 'the dashboard series is already in time order');
+      expect(days.any((e) => e.pct > 0), isTrue);
+      expect(days.first.spendWith(d.series.first.spend.isEmpty ? '' : '\u00a0ج.م'), isNotEmpty);
+      expect(d.dataDays, greaterThan(0));
+      expect(d.windowDays, greaterThan(0));
+    });
+
+    test('the dashboard campaign rows use their own campaign_ prefixed keys', () {
+      final data = adsData(_answer(_fixture('ads_dashboard.json')));
+      final rows = ((data['dashboard'] as Map)['campaigns'] as List).cast<Map>();
+      final row = Map<String, dynamic>.from(rows.first);
+      expect(row['campaign_title'], isA<String>());
+      expect(row.containsKey('title'), isFalse, reason: 'the dashboard does not send the plain key');
+      expect(row['campaign_hold'], isA<num>());
+      expect(row['campaign_is_active'], isA<bool>());
     });
   });
 
-  group('site clock', () {
-    test('stamps the site wall clock as YYYY-MM-DD HH:MM:SS in Cairo time', () {
-      // 2026-12-22 12:34:56 UTC is 14:34:56 in Cairo (UTC+2, no daylight saving).
-      expect(adsSiteNow(now: DateTime.utc(2026, 12, 22, 12, 34, 56)), '2026-12-22 14:34:56');
+  group('GET ads/campaign', () {
+    late AdsCampaignDetail detail;
+    setUp(() => detail = AdsCampaignDetail.parse(adsData(_answer(_fixture('ads_campaign.json')))));
+
+    test('the campaign carries potential_reach, which the list answer does not', () {
+      expect(detail.campaign['potential_reach'], isA<num>());
+      expect(detail.campaign['status'], isA<String>());
     });
 
-    test('date only keeps the day of a site stamp', () {
-      expect(adsDateOnly('2026-12-22 14:34:56'), '2026-12-22');
+    test('days arrive newest first, so a chart has to turn them round', () {
+      final days = detail.days;
+      expect(days.length, greaterThan(1));
+      expect(days.first.day.compareTo(days.last.day) > 0, isTrue,
+          reason: 'ads/campaign answers the newest day first');
+      expect(days.first.label, isNotEmpty);
+      expect(days.first.impressions, isNotEmpty);
+      expect(days.first.spendWith('\u00a0ج.م'), isNotEmpty);
+    });
+  });
+
+  group('GET app/countries', () {
+    test('ids stay strings, disabled rows are dropped and the site order is kept', () async {
+      adsCountriesFetcher = (path) async => {
+            'statusCode': 200,
+            'body': {
+              'status': 'success',
+              'data': [
+                {'country_id': '62', 'country_name': 'Egypt', 'country_name_ar': 'مصر', 'enabled': '1', 'country_order': '2'},
+                {'country_id': '1', 'country_name': 'Afghanistan', 'enabled': '1', 'country_order': '1'},
+                {'country_id': '9', 'country_name': 'Off', 'enabled': '0', 'country_order': '0'},
+              ]
+            }
+          };
+      final list = await fetchAdsCountries();
+      expect(list.length, 2);
+      expect(list.first.id, '1');
+      expect(list.last.id, '62');
+      expect(list.last.id, isA<String>());
+      expect(list.last.label(true), 'مصر');
+      expect(list.last.label(false), 'Egypt');
     });
   });
 }

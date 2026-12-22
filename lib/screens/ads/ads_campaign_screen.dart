@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/ads_api.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/money_text.dart';
 import 'ads_create_screen.dart';
 
 /// Test seams. Replaceable in tests.
@@ -245,8 +246,7 @@ class _Figures extends StatelessWidget {
     final pairs = <List<String>>[
       [tr('Budget'), adsValue(campaign, 'budget')],
       [tr('Spent'), adsValue(campaign, 'spend')],
-      [tr('Remaining'), adsValue(campaign, 'remaining')],
-      [tr('Held'), adsValue(campaign, 'hold')],
+      [tr('Available to spend'), adsAvailable(campaign)],
       [tr('Today'), adsValue(campaign, 'today_spend')],
       [tr('Daily limit'), adsValue(campaign, 'daily_limit')],
       [tr('Views'), '${campaign['views'] ?? 0}'],
@@ -286,7 +286,9 @@ class _SpendBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final shown = days.length > 30 ? days.sublist(days.length - 30) : days;
+    /* ads/campaign answers its days newest first; a bar chart reads left to right in time */
+    final ordered = days.reversed.toList();
+    final shown = ordered.length > 30 ? ordered.sublist(ordered.length - 30) : ordered;
     return SizedBox(
       key: const ValueKey('ads-spend-bars'),
       height: 96,
@@ -298,7 +300,7 @@ class _SpendBars extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
                 child: Tooltip(
-                  message: '${d.label} — ${d.spend.isEmpty ? '0' : d.spend}',
+                  message: '${d.label} — ${d.spendWith(MoneyFormat.symbol)}',
                   child: Container(
                     height: 4 + (92 * (d.pct.clamp(0, 100)) / 100),
                     decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(3)),
@@ -319,7 +321,8 @@ class _DaysTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final rows = days.reversed.toList();
+    /* the site sends the newest day first, which is the order a table wants */
+    final rows = days;
     return Container(
       key: const ValueKey('ads-days-table'),
       decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(16)),
@@ -338,7 +341,7 @@ class _DaysTable extends StatelessWidget {
               Expanded(flex: 3, child: Text(d.label, style: const TextStyle(fontSize: 13))),
               Expanded(flex: 2, child: Text(d.impressions, textAlign: TextAlign.end, style: const TextStyle(fontSize: 13))),
               Expanded(flex: 2, child: Text(d.clicks, textAlign: TextAlign.end, style: const TextStyle(fontSize: 13))),
-              Expanded(flex: 3, child: Text(d.spend.isEmpty ? '-' : d.spend, textAlign: TextAlign.end, style: const TextStyle(fontSize: 13))),
+              Expanded(flex: 3, child: Text(d.spendWith(MoneyFormat.symbol), textAlign: TextAlign.end, style: const TextStyle(fontSize: 13))),
             ]),
           ),
       ]),

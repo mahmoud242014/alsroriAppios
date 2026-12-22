@@ -1637,5 +1637,14 @@
   "All campaigns": "كل الحملات",
   "Declined by the site": "مرفوضة من الموقع",
   "It cannot serve today: its daily limit is used up or its budget is spent": "مش هتشتغل النهارده: الحد اليومي خلص أو الميزانية اتصرفت",
-  "Waiting for the site's review": "مستنية مراجعة الموقع"
+  "Waiting for the site's review": "مستنية مراجعة الموقع",
+  "All countries": "كل الدول",
+  "Available to spend": "المتاح للصرف",
+  "Best campaign": "أحسن حملة",
+  "Change the video": "تغيير الفيديو",
+  "Countries": "الدول",
+  "The country list could not be read. The campaign will run in all countries.": "قائمة الدول مش مقروءة. الحملة هتشتغل في كل الدول.",
+  "The video did not upload": "الفيديو ما اترفعش",
+  "clicks": "نقرة",
+  "countries": "دولة"
 }

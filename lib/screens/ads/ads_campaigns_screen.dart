@@ -194,7 +194,6 @@ class _CampaignCard extends StatelessWidget {
     final title = decodeHtmlEntities('${campaign['title'] ?? ''}');
     final budget = adsValue(campaign, 'budget');
     final spend = adsValue(campaign, 'spend');
-    final remaining = adsValue(campaign, 'remaining');
     final reason = '${campaign['decline_reason'] ?? ''}'.trim();
     final dailyPct = adsNum(campaign, 'daily_pct');
     return InkWell(
@@ -222,7 +221,7 @@ class _CampaignCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           _line(context, tr('Spent'), spend, tr('Budget'), budget),
-          _line(context, tr('Remaining'), remaining, tr('Views'), '${campaign['views'] ?? 0}'),
+          _line(context, tr('Available to spend'), adsAvailable(campaign), tr('Views'), '${campaign['views'] ?? 0}'),
           _line(context, tr('Clicks'), '${campaign['clicks'] ?? 0}', tr('CTR'), '${campaign['ctr'] ?? 0}'),
           if (dailyPct != null)
             Padding(

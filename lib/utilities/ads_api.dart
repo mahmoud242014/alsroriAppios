@@ -143,14 +143,24 @@ Color adsStatusColor(BuildContext context, String status) {
 /// The prices, the wallet and the options the create form offers, all read from the site.
 class AdsPricing {
   final Map<String, dynamic> raw;
-  const AdsPricing(this.raw);
+
+  /// The answer's own top level. The site prints the wallet balance there
+  /// (`data.wallet_balance_formatted`), not inside `pricing`, so it is read from here first.
+  final Map<String, dynamic> envelope;
+  const AdsPricing(this.raw, [this.envelope = const {}]);
 
   factory AdsPricing.from(Map<String, dynamic> data) {
     final p = data['pricing'];
-    return AdsPricing(p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{});
+    return AdsPricing(p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{}, data);
   }
 
-  String get walletFormatted => adsValue(raw, 'wallet_balance');
+  String get walletFormatted {
+    final top = adsValue(envelope, 'wallet_balance');
+    return top.isNotEmpty ? top : adsValue(raw, 'wallet_balance');
+  }
+
+  /// The site's currency symbol as it prints it, for the figures it sends as bare numbers.
+  String get symbol => '${raw['currency_symbol'] ?? ''}';
   num? get walletBalance => adsNum(raw, 'wallet_balance');
   bool get walletEnabled => adsBool(raw, 'wallet_enabled');
   bool get approvalRequired => adsBool(raw, 'approval_required');
@@ -200,6 +210,16 @@ class AdsDay {
   String get impressions => '${raw['impressions'] ?? 0}';
   String get clicks => '${raw['clicks'] ?? 0}';
   String get spend => adsValue(raw, 'spend');
+
+  /// A day's spend with the site's currency symbol. The series sends `spend` as a bare number with
+  /// no formatted string, so the symbol comes from `pricing.currency_symbol`.
+  String spendWith(String symbol) {
+    final formatted = raw['spend_formatted'];
+    if (formatted != null && '$formatted'.isNotEmpty) return '$formatted';
+    final value = raw['spend'];
+    if (value == null) return '';
+    return symbol.isEmpty ? '$value' : '$value$symbol';
+  }
   /// The site's own share of the tallest day, 0..100. The chart draws this, never a ratio of its own.
   num get pct => adsNum(raw, 'pct') ?? 0;
 }
@@ -226,13 +246,30 @@ class AdsDashboard {
     );
   }
 
-  String get todaySpend => adsValue(raw, 'today', suffix: '');
-  String get yesterdaySpend => adsValue(raw, 'yesterday', suffix: '');
-  String get best => adsValue(raw, 'best', suffix: '');
-  String get worst => adsValue(raw, 'worst', suffix: '');
+  Map<String, dynamic> _obj(String key) {
+    final v = raw[key];
+    return v is Map ? Map<String, dynamic>.from(v) : const <String, dynamic>{};
+  }
+
+  /// `today` and `yesterday` are objects, not numbers:
+  /// `{spend, impressions, clicks, ctr, spend_formatted}`.
+  String get todaySpend => adsValue(_obj('today'), 'spend');
+  String get yesterdaySpend => adsValue(_obj('yesterday'), 'spend');
+  String get todayImpressions => '${_obj('today')['impressions'] ?? 0}';
+  String get todayClicks => '${_obj('today')['clicks'] ?? 0}';
+
+  /// `best` is one campaign: `{campaign_id, title, bidding, units, spend, cost, is_click}`;
+  /// `worst` is null when there is nothing to compare against yet.
+  Map<String, dynamic> get best => _obj('best');
+  Map<String, dynamic> get worst => _obj('worst');
+  String get bestTitle => '${best['title'] ?? ''}';
+  String get bestUnits => best['units'] == null ? '' : '${best['units']}';
+  String get bestSpend => best['spend'] == null ? '' : '${best['spend']}';
+
   int get dataDays => (adsNum(raw, 'data_days') ?? 0).toInt();
   int get windowDays => (adsNum(raw, 'window_days') ?? 0).toInt();
-  String get maxSpend => adsValue(raw, 'max_spend', suffix: '');
+  String get maxSpend => raw['max_spend'] == null ? '' : '${raw['max_spend']}';
+  int get legacyCount => (adsNum(raw, 'legacy_count') ?? 0).toInt();
 }
 
 Future<AdsDashboard> fetchAdsDashboard({int days = 14}) async =>
@@ -302,6 +339,21 @@ String adsRefunded(Map<String, dynamic> data) {
   if (v != null && '$v'.isNotEmpty) return '$v';
   final raw = data['refunded'];
   return raw == null ? '' : '$raw';
+}
+
+/// What is still available to spend on a campaign.
+///
+/// `hold` is the money still held from the wallet for this campaign, not its budget. Campaigns
+/// created before holds existed send `hold: 0`, and for those the available part is the budget
+/// minus what they spent: that is the site's own rule for the old rows, and the only subtraction
+/// this app makes.
+String adsAvailable(Map<String, dynamic> campaign) {
+  final hold = adsNum(campaign, 'hold') ?? 0;
+  if (hold > 0) return adsValue(campaign, 'hold');
+  final budget = adsNum(campaign, 'budget');
+  final spend = adsNum(campaign, 'spend');
+  if (budget == null || spend == null) return adsValue(campaign, 'remaining');
+  return (budget - spend).toStringAsFixed(2);
 }
 
 /// The site's own wall-clock now, in Africa/Cairo, as `YYYY-MM-DD HH:MM:SS`.

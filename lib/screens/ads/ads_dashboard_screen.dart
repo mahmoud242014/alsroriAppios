@@ -6,13 +6,21 @@ import 'ads_campaign_screen.dart';
 
 /// Test seams. Replaceable in tests.
 Future<AdsDashboard> Function({int days}) adsDashboardLoader = fetchAdsDashboard;
+Future<AdsCampaigns> Function() adsDashboardCampaignsLoader = fetchAdsCampaigns;
+
+/// One answer from the dashboard plus the campaign list, read together.
+class _Overview {
+  final AdsDashboard dashboard;
+  final AdsCampaigns campaigns;
+  const _Overview(this.dashboard, this.campaigns);
+}
 
 /// The whole account at a glance: what it spent, what it reached, and what needs a person today.
 ///
-/// Every figure is the site's own (`dashboard.today`, `yesterday`, `best`, `worst`, `max_spend`,
-/// `series[].pct`). "Needs attention" is a reading of the states the site sends, not a judgement:
-/// a campaign that is declined, waiting for review, ended, or that the site says cannot serve
-/// today (`can_serve_today` false) is listed with the reason the site gave.
+/// The figures are the site's own (`today`, `yesterday`, `best`, `worst`, `series[].pct`). The
+/// list of campaigns comes from `ads/campaigns` rather than the dashboard's own rows, because only
+/// that answer carries the five states: the dashboard rows say active / approved / declined and
+/// nothing about a campaign waiting for review.
 class AdsDashboardScreen extends StatefulWidget {
   const AdsDashboardScreen({super.key});
 
@@ -21,16 +29,24 @@ class AdsDashboardScreen extends StatefulWidget {
 }
 
 class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
-  late Future<AdsDashboard> _future;
+  late Future<_Overview> _future;
   int _days = 14;
 
   @override
   void initState() {
     super.initState();
-    _future = adsDashboardLoader(days: _days);
+    _future = _load();
   }
 
-  void _reload() => setState(() => _future = adsDashboardLoader(days: _days));
+  Future<_Overview> _load() async {
+    final results = await Future.wait<dynamic>([
+      adsDashboardLoader(days: _days),
+      adsDashboardCampaignsLoader(),
+    ]);
+    return _Overview(results[0] as AdsDashboard, results[1] as AdsCampaigns);
+  }
+
+  void _reload() => setState(() => _future = _load());
 
   @override
   Widget build(BuildContext context) {
@@ -48,14 +64,14 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
               if (v == null) return;
               setState(() {
                 _days = v;
-                _future = adsDashboardLoader(days: _days);
+                _future = _load();
               });
             },
           ),
           IconButton(key: const ValueKey('ads-dashboard-refresh'), onPressed: _reload, icon: const Icon(Icons.refresh)),
         ],
       ),
-      body: FutureBuilder<AdsDashboard>(
+      body: FutureBuilder<_Overview>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
@@ -73,24 +89,23 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
               ),
             );
           }
-          final d = snap.data!;
-          final attention = _needsAttention(d.campaigns);
+          final o = snap.data!;
+          final d = o.dashboard;
+          final symbol = o.campaigns.pricing.symbol;
+          final attention = _needsAttention(o.campaigns.campaigns);
           return RefreshIndicator(
             onRefresh: () async => _reload(),
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 Row(children: [
-                  Expanded(child: _tile(context, tr('Today'), d.todaySpend, scheme.primary)),
+                  Expanded(child: _tile(context, tr('Today'), d.todaySpend, scheme.primary,
+                      sub: '${d.todayImpressions} ${tr('views')} · ${d.todayClicks} ${tr('clicks')}')),
                   const SizedBox(width: 10),
                   Expanded(child: _tile(context, tr('Yesterday'), d.yesterdaySpend, scheme.secondary)),
                 ]),
                 const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: _tile(context, tr('Best day'), d.best, scheme.tertiary)),
-                  const SizedBox(width: 10),
-                  Expanded(child: _tile(context, tr('Weakest day'), d.worst, scheme.outline)),
-                ]),
+                _bestTile(context, d, symbol),
                 const SizedBox(height: 16),
                 Row(children: [
                   Text(tr('Daily spend'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -101,24 +116,42 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
                 if (d.series.isEmpty)
                   Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(tr('No figures for this period yet')))
                 else
-                  _Series(days: d.series),
+                  _Series(days: d.series, symbol: symbol),
                 const SizedBox(height: 20),
                 Text('${tr('Needs attention')} (${attention.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 if (attention.isEmpty)
                   Text(tr('Nothing needs a decision right now.'), style: TextStyle(fontSize: 13, color: scheme.outline))
                 else
-                  for (final entry in attention.entries)
-                    _AttentionRow(campaign: entry.key, why: entry.value, onTap: () => _open(entry.key)),
+                  for (final entry in attention.entries) _AttentionRow(campaign: entry.key, why: entry.value, onTap: () => _open(entry.key)),
                 const SizedBox(height: 20),
-                Text('${tr('All campaigns')} (${d.campaigns.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('${tr('All campaigns')} (${o.campaigns.campaigns.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                for (final c in d.campaigns) _CampaignRow(campaign: c, onTap: () => _open(c)),
+                for (final c in o.campaigns.campaigns) _CampaignRow(campaign: c, onTap: () => _open(c)),
               ],
             ),
           );
         },
       ),
+    );
+  }
+
+  Widget _bestTile(BuildContext context, AdsDashboard d, String symbol) {
+    final scheme = Theme.of(context).colorScheme;
+    final title = d.bestTitle;
+    final units = d.bestUnits;
+    final spend = d.bestSpend;
+    return Container(
+      key: const ValueKey('ads-best-tile'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: scheme.tertiary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('Best campaign'), style: TextStyle(fontSize: 12, color: scheme.tertiary)),
+        const SizedBox(height: 4),
+        Text(title.isEmpty ? '-' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        if (units.isNotEmpty)
+          Text('$units ${tr('clicks')} · ${spend.isEmpty ? '-' : '$spend$symbol'}', style: TextStyle(fontSize: 12, color: scheme.outline)),
+      ]),
     );
   }
 
@@ -146,20 +179,23 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
     return out;
   }
 
-  Widget _tile(BuildContext context, String label, String value, Color color) => Container(
+  Widget _tile(BuildContext context, String label, String value, Color color, {String? sub}) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: TextStyle(fontSize: 12, color: color)),
           const SizedBox(height: 4),
           Text(value.isEmpty ? '-' : value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          if (sub != null && sub.isNotEmpty)
+            Text(sub, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline)),
         ]),
       );
 }
 
 class _Series extends StatelessWidget {
   final List<AdsDay> days;
-  const _Series({required this.days});
+  final String symbol;
+  const _Series({required this.days, required this.symbol});
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +212,7 @@ class _Series extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
                 child: Tooltip(
-                  message: '${d.label} — ${d.spend.isEmpty ? '0' : d.spend}',
+                  message: '${d.label} — ${d.spendWith(symbol)}',
                   child: Container(
                     height: 4 + (96 * (d.pct.clamp(0, 100)) / 100),
                     decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(3)),
@@ -240,7 +276,7 @@ class _CampaignRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${campaign['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text('${tr('Spent')}: ${adsValue(campaign, 'spend')} · ${tr('Remaining')}: ${adsValue(campaign, 'remaining')}',
+              Text('${tr('Spent')}: ${adsValue(campaign, 'spend')} · ${tr('Available to spend')}: ${adsAvailable(campaign)}',
                   style: TextStyle(fontSize: 12, color: scheme.outline)),
             ]),
           ),
