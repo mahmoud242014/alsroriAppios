@@ -231,9 +231,12 @@ class _AdCardState extends State<AdCard> {
               Icon(Icons.public, size: 12, color: grey),
             ]),
           ),
-          /* a post ad promotes a real post: the post's own media, but not its engagement strip */
+          /* a post ad promotes a real post: the post is drawn whole, with its own reactions,
+             comments and share, and every one of them acts on the original post (the post map's
+             own post_id), never on the ad. Only the ad's message box and its old CTA wording are
+             gone; the wide call to action below sits under the post as well. */
           if (_post != null)
-            PostCard(key: const Key('ad_post'), post: _post!, hideEngagement: true)
+            PostCard(key: const Key('ad_post'), post: _post!)
           else ...[
             if (_postId > 0 && _postLoading)
               const LinearProgressIndicator(key: Key('ad_post_loading')),

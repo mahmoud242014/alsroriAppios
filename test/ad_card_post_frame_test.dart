@@ -15,7 +15,7 @@ import 'package:alsrori_app/widgets/post_engagement.dart' show postStateReader;
 
 /// The frame Main looks at: a sponsored card that promotes a real post, drawn as an ad - the
 /// creative, the sponsored header, one wide call to action - with no reaction summary and no
-/// Rate/Comment/Share row. Saves /downloads/ad_card_post_after.png.
+/// Rate/Comment/Share row. Saves /downloads/ad_card_post_fixed.png.
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -30,7 +30,7 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(tj))).load();
   });
 
-  testWidgets('a sponsored post card carries no engagement strip', (t) async {
+  testWidgets('a sponsored post card keeps the post engagement and adds one wide CTA', (t) async {
     final saved = postStateReader;
     postStateReader = (id) async => {
           'post_id': 9001,
@@ -87,8 +87,8 @@ void main() {
         await t.pump(const Duration(milliseconds: 50));
       }
       expect(find.byKey(const Key('ad_post')), findsOneWidget);
-      expect(find.byKey(const Key('post_actions')), findsNothing);
-      expect(find.byKey(const Key('post_reactors_open')), findsNothing);
+      /* the post's own engagement is there; only the ad's message box is gone */
+      expect(find.byKey(const Key('post_actions')), findsOneWidget);
       expect(find.byKey(const Key('ad_message')), findsNothing);
       expect(find.byKey(const Key('ad_cta')), findsOneWidget);
 
@@ -97,7 +97,7 @@ void main() {
       await t.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 2.0);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await File('/downloads/ad_card_post_after.png')
+        await File('/downloads/ad_card_post_fixed.png')
             .writeAsBytes(bytes!.buffer.asUint8List());
       });
   });

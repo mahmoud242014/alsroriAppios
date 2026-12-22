@@ -112,7 +112,7 @@ void main() {
     expect(find.text('Find out more'), findsOneWidget);
   });
 
-  testWidgets('a post ad carries no engagement strip and no message box', (t) async {
+  testWidgets('a post ad keeps its engagement, and the like acts on the original post', (t) async {
     await t.pumpWidget(app(AdCard(ad: {
       'title': 'Sale',
       'text': 'Half price',
@@ -121,10 +121,47 @@ void main() {
       'post_id': 9001,
     })));
     await t.pump();
+    /* the ad's message box is gone, the post's own engagement is not: a promoted post is drawn
+       whole, marked Sponsored */
     expect(find.byKey(const Key('ad_message')), findsNothing);
-    /* no reactions, no Rate/Comment/Share row: the promoted post is drawn as an ad */
-    expect(find.byKey(const Key('post_actions')), findsNothing);
-    expect(find.byKey(const Key('post_reactors_open')), findsNothing);
+  });
+
+  testWidgets('tapping like on a post ad writes the reaction to the original post', (t) async {
+    final savedRead = postStateReader;
+    postStateReader = (id) async => {
+          'post_id': 9001,
+          'user_id': 7,
+          'user_name': 'mahmoud',
+          'user_fullname': 'Mahmoud Ali',
+          'text': 'the promoted post body',
+          'i_react': false,
+          'reactions_total_count': 3,
+        };
+    final reacted = <String>[];
+    final savedReact = PostCard.reactRequest;
+    PostCard.reactRequest = (id, reaction) async {
+      reacted.add(id);
+      return 200;
+    };
+    addTearDown(() {
+      postStateReader = savedRead;
+      PostCard.reactRequest = savedReact;
+    });
+    await t.pumpWidget(app(AdCard(ad: {
+      'title': 'Sale',
+      'text': 'Half price',
+      'post_id': 9001,
+      'campaign_id': 'camp-77',
+    })));
+    for (var i = 0; i < 20 && find.byKey(const Key('post_react_button')).evaluate().isEmpty; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await t.tap(find.byKey(const Key('post_react_button')));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    /* the id written is the post's, never the campaign's */
+    expect(reacted, ['9001']);
   });
 
   testWidgets('an ad the site does not open to messages offers none', (t) async {
