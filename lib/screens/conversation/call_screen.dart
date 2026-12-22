@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
 
+import '../../utilities/call_socket_engine.dart' show callDiagnostics;
 import '../../utilities/functions.dart' show absoluteImageUrl;
 import '../../widgets/family_badge.dart' show VerifiedMarks;
 
@@ -333,8 +335,43 @@ class _CallScreenState extends State<CallScreen> {
           Text(_statusLine,
               key: const ValueKey('call_status'),
               style: const TextStyle(color: Colors.white70, fontSize: 14)),
+          _diagnostics(),
         ],
       ]),
+    );
+  }
+
+  /// The log of this call, on the phone itself.
+  ///
+  /// A call that rings and carries nothing has to say why where it happened: nobody is holding a
+  /// console when a phone call fails. It lists how many ICE servers the site handed over, whether
+  /// any of them is a relay, and whether a relay candidate was gathered. It draws nothing until
+  /// the engine has written a line, so an ordinary screen looks the same.
+  Widget _diagnostics() {
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: callDiagnostics,
+      builder: (context, lines, _) {
+        if (lines.isEmpty) return const SizedBox.shrink();
+        return Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const ValueKey('call_diagnostics'),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 24),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            title: const Text('التفاصيل',
+                style: TextStyle(color: Colors.white70, fontSize: 13)),
+            children: [
+              for (final line in lines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+                  child: Text(line,
+                      textDirection: ui.TextDirection.ltr,
+                      style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 

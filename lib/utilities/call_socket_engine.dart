@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
+import '../common/config.dart' as config;
 import 'call_engine.dart';
 import 'call_socket.dart';
 import 'chat_socket.dart' show chatPush;
+import 'functions.dart' show getSharedPref;
 import 'live_mesh_rtc.dart';
 import 'live_socket.dart';
 
@@ -20,18 +24,98 @@ import 'live_socket.dart';
 /// Kept behind [socketCallsEnabled] until a real two-phone call is proven: the signalling
 /// is tested against the server code, the media is not, and a call that connects and
 /// carries no picture is worse than the Agora path it replaces.
-/// The ICE servers every call is offered.
+/// The ICE servers a call is offered, asked from the site exactly the way the site's own page
+/// asks for them.
 ///
-/// The site ships this exact public STUN list on every page (`window.ALR_RTC_ICE` in the site's
-/// home page, refreshed from `includes/ajax/chat/rtc_ice.php`), and its own comment says what
-/// that buys: a call connects on the same network and fails across NAT. Public STUN alone is not
-/// enough for phone networks, so a TURN entry goes here before calls leave Agora. One list, one
-/// place, so the app and the site cannot drift apart on it.
-List<Map<String, dynamic>> callIceServers = <Map<String, dynamic>>[
+/// The endpoint is `includes/ajax/chat/rtc_ice.php`, the one the site's home page fetches into
+/// `window.ALR_RTC_ICE`. It answers `{"ice":[{"urls": ...}, ...]}` and it is where the TURN
+/// credential lives, so a call gets a relay when the two networks need one. It sits on the site
+/// root rather than under /apis/php, so the request carries `X-Requested-With` and the app's own
+/// `x-auth-token`, the same way the realtime token is minted.
+Future<List<Map<String, dynamic>>> Function() fetchCallIceServers = fetchSiteIceServers;
+
+/// What a call falls back to when the endpoint cannot be reached: the public STUN list the site
+/// ships on every page. That connects on one network and can fail across NAT, which is why it is
+/// a fallback and never the answer.
+const List<Map<String, dynamic>> callIceFallback = <Map<String, dynamic>>[
   {'urls': 'stun:stun.l.google.com:19302'},
   {'urls': 'stun:stun1.l.google.com:19302'},
   {'urls': 'stun:stun.cloudflare.com:3478'},
 ];
+
+/// The first lines of the in-app log, newest last. A call that rings and carries nothing has to
+/// say why on the phone itself, because nobody is holding a console.
+final ValueNotifier<List<String>> callDiagnostics = ValueNotifier<List<String>>(<String>[]);
+
+/// Keep the last [limit] lines, so a long call cannot grow the log without end.
+void noteCallDiagnostic(String line, {int limit = 12}) {
+  final next = List<String>.from(callDiagnostics.value)..add(line);
+  callDiagnostics.value = next.length > limit ? next.sublist(next.length - limit) : next;
+}
+
+/// Read the site's answer. Accepts `{ice: [...]}` or `{data: {ice: [...]}}`, keeps the entries
+/// that carry a `urls` value, and drops anything else rather than handing WebRTC a broken list.
+List<Map<String, dynamic>> parseIceServers(Object? body) {
+  Object? list;
+  if (body is Map) {
+    final map = Map<String, dynamic>.from(body);
+    final data = map['data'];
+    list = map['ice'] ?? (data is Map ? data['ice'] : null);
+  } else if (body is List) {
+    list = body;
+  }
+  if (list is! List) return const <Map<String, dynamic>>[];
+  final servers = <Map<String, dynamic>>[];
+  for (final entry in list) {
+    if (entry is! Map) continue;
+    final server = Map<String, dynamic>.from(entry);
+    final urls = server['urls'];
+    if (urls is String && urls.trim().isNotEmpty) {
+      servers.add(server);
+    } else if (urls is List && urls.whereType<String>().isNotEmpty) {
+      servers.add(server);
+    }
+  }
+  return servers;
+}
+
+/// One line for the log: how many servers arrived and whether any of them is a relay. A STUN
+/// only answer is the difference between "the call may connect" and "the call may connect across
+/// a phone network", so it is stated, not implied.
+String describeIceServers(List<Map<String, dynamic>> servers) {
+  final urls = <String>[];
+  for (final server in servers) {
+    final value = server['urls'];
+    if (value is String) urls.add(value);
+    if (value is List) urls.addAll(value.whereType<String>());
+  }
+  final turn = urls.where((u) => u.toLowerCase().startsWith('turn:')).length;
+  return '${servers.length} servers, turn: ${turn > 0 ? 'yes ($turn)' : 'no'}';
+}
+
+/// Ask the site for the ICE list. Throws when it will not answer; the caller decides what a call
+/// does about that.
+Future<List<Map<String, dynamic>>> fetchSiteIceServers() async {
+  final client = HttpClient();
+  try {
+    final uri = Uri.parse('${config.apiURL}/includes/ajax/chat/rtc_ice.php');
+    final req = await client.getUrl(uri);
+    req.headers.set('X-Requested-With', 'XMLHttpRequest');
+    req.headers.set('Accept', 'application/json');
+    final auth = await getSharedPref('x-auth-token') ?? '';
+    if (auth.isNotEmpty) req.headers.set('x-auth-token', auth);
+    final res = await req.close();
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode != 200) {
+      throw StateError('the site refused the ICE list (${res.statusCode})');
+    }
+    final servers = parseIceServers(jsonDecode(body));
+    if (servers.isEmpty) throw StateError('the ICE list came back empty');
+    return servers;
+  } finally {
+    client.close(force: true);
+  }
+}
 
 class SocketCallEngine implements CallEngine {
   SocketCallEngine({LiveSocket? socket}) : _socket = socket;
@@ -62,15 +146,27 @@ class SocketCallEngine implements CallEngine {
     }
     final socket = _socket ?? chatPush?.socket ?? LiveSocket();
     await socket.connect();
+    final ice = await _iceServers();
+    noteCallDiagnostic('call ${callId.isEmpty ? '?' : callId} to ${peerUid.isEmpty ? '?' : peerUid}');
     final call = SocketCall(
       socket: socket,
       peerFactory: rtcPeerFactory,
       getMedia: _getMedia,
-      iceServers: callIceServers,
+      iceServers: ice,
+      onLocalCandidate: (candidate) {
+        /* a relay candidate is the proof the TURN credential is doing something: without one the
+           media is going straight between the two phones or not at all */
+        final line = '${candidate['candidate'] ?? ''}';
+        if (line.contains(' typ relay') && !_relaySeen) {
+          _relaySeen = true;
+          noteCallDiagnostic('relay candidate: yes');
+        }
+      },
     );
     _call = call;
     call.remoteStreams.listen((stream) {
       _remotePresent.value = true;
+      noteCallDiagnostic('media: remote stream arrived');
       final renderer = _remoteRenderer;
       if (renderer != null && stream is rtc.MediaStream) {
         renderer.srcObject = stream;
@@ -81,6 +177,26 @@ class SocketCallEngine implements CallEngine {
     } else {
       await call.start(uid: peerUid, id: callId, video: video);
     }
+  }
+
+  bool _relaySeen = false;
+
+  /// The site's ICE list, and what the log says when it cannot be had. A call still starts on the
+  /// fallback list: a call that might connect is better than a call refused for a missing list,
+  /// and the log line says which one it got.
+  Future<List<Map<String, dynamic>>> _iceServers() async {
+    try {
+      final servers = await fetchCallIceServers();
+      if (servers.isNotEmpty) {
+        noteCallDiagnostic('ice: ${describeIceServers(servers)}');
+        return servers;
+      }
+      noteCallDiagnostic('ice: the site answered with no servers');
+    } catch (e) {
+      noteCallDiagnostic('ice: the site did not answer (${e.runtimeType})');
+    }
+    noteCallDiagnostic('ice: fallback ${describeIceServers(callIceFallback)}');
+    return callIceFallback;
   }
 
   Future<Object?> _getMedia(bool video) async {

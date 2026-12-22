@@ -23,6 +23,7 @@ class SocketCall {
     this.iceServers = const [],
     this.videoBitrate = 900000,
     this.getMedia,
+    this.onLocalCandidate,
   });
 
   final LiveSocket socket;
@@ -32,6 +33,10 @@ class SocketCall {
 
   /// Gets the local camera and microphone. Injected so a test never asks for hardware.
   final Future<Object?> Function(bool video)? getMedia;
+
+  /// Every local ICE candidate, before it goes to the peer. The engine watches this for a relay
+  /// candidate, which is the only proof that a TURN credential is in the path.
+  final void Function(Map<String, dynamic> candidate)? onLocalCandidate;
 
   LivePeer? _peer;
   Object? _localStream;
@@ -166,7 +171,10 @@ class SocketCall {
       if (!_remoteStream.isClosed) _remoteStream.add(stream);
       _setState(SocketCallState.connected);
     });
-    peer.onIce((candidate) => _send('ice', {'ice': candidate}));
+    peer.onIce((candidate) {
+      onLocalCandidate?.call(candidate);
+      _send('ice', {'ice': candidate});
+    });
     final media = getMedia == null ? null : await getMedia!(video);
     if (media != null) {
       _localStream = media;

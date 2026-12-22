@@ -77,14 +77,45 @@ class _RecordingPeer implements LivePeer {
 }
 
 void main() {
-  test('a call is offered the same ICE servers the site ships', () {
-    final urls = callIceServers.map((e) => '${e['urls']}').toList();
+  test('the site answer is read as a list of servers, and a relay is visible in it', () {
+    final servers = parseIceServers({
+      'ice': [
+        {'urls': 'stun:stun.cloudflare.com:3478'},
+        {
+          'urls': ['turn:turn.cloudflare.com:3478?transport=udp'],
+          'username': 'u',
+          'credential': 'c',
+        },
+        {'no_urls': true},
+      ],
+    });
+    expect(servers, hasLength(2));
+    expect(describeIceServers(servers), '2 servers, turn: yes (1)');
+    /* the credential fields have to survive: a TURN entry without username and credential is
+       rejected by WebRTC and the call silently loses its relay */
+    expect(servers.last['username'], 'u');
+    expect(servers.last['credential'], 'c');
+  });
+
+  test('a STUN only answer says so, and a wrapped answer is still read', () {
+    final servers = parseIceServers({
+      'data': {
+        'ice': [
+          {'urls': 'stun:stun.l.google.com:19302'},
+        ],
+      },
+    });
+    expect(servers, hasLength(1));
+    expect(describeIceServers(servers), '1 servers, turn: no');
+    expect(parseIceServers({'callback': "modal('#modal-login')"}), isEmpty);
+    expect(parseIceServers(null), isEmpty);
+  });
+
+  test('the fallback list is the public STUN list the site ships', () {
+    final urls = callIceFallback.map((e) => '${e['urls']}').toList();
     expect(urls, contains('stun:stun.l.google.com:19302'));
     expect(urls, contains('stun:stun1.l.google.com:19302'));
     expect(urls, contains('stun:stun.cloudflare.com:3478'));
-    /* TURN is not in the list yet: without it a call fails on the phone networks that need a
-       relay. This is the assertion that will change when the TURN credential lands, and it is
-       here so nobody believes calls are ready while it is missing. */
     expect(urls.where((u) => u.startsWith('turn')), isEmpty);
   });
 
@@ -97,9 +128,12 @@ void main() {
     );
 
     List<Map<String, dynamic>>? given;
+    final fromSite = <Map<String, dynamic>>[
+      {'urls': 'turn:turn.cloudflare.com:3478?transport=udp', 'username': 'u', 'credential': 'c'},
+    ];
     final call = SocketCall(
       socket: socket,
-      iceServers: callIceServers,
+      iceServers: fromSite,
       peerFactory: (servers) {
         given = servers;
         return _RecordingPeer();
@@ -110,8 +144,9 @@ void main() {
     await call.start(uid: '77', id: 'c1', video: false);
 
     expect(given, isNotNull);
-    expect(given, hasLength(callIceServers.length));
-    expect(given!.first['urls'], callIceServers.first['urls']);
+    expect(given, hasLength(1));
+    expect(given!.first['urls'], fromSite.first['urls']);
+    expect(given!.first['credential'], 'c');
 
     await call.dispose();
     await socket.close();
