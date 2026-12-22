@@ -58,8 +58,17 @@ class PostCard extends ConsumerStatefulWidget {
   final ImageProvider Function(String url)?
       galleryProvider; // same, for the full screen viewer
 
+  /// Draws the post without its engagement strip: no reaction summary, no Rate/Comment/Share
+  /// row, no comment box. A promoted post inside an ad uses this, because an ad is a display,
+  /// not a conversation: the site's own ad cards carry no comment box and no reactions.
+  final bool hideEngagement;
+
   const PostCard(
-      {super.key, required this.post, this.photoBuilder, this.galleryProvider});
+      {super.key,
+      required this.post,
+      this.photoBuilder,
+      this.galleryProvider,
+      this.hideEngagement = false});
 
   /// Test seam: how the author's avatar is drawn. Null keeps the network provider, so the app
   /// itself is unchanged; the store screenshots set it to hand in an offline picture.
@@ -545,6 +554,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       ]),
                     ),
             ),
+          if (!widget.hideEngagement)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -592,7 +602,8 @@ class _PostCardState extends ConsumerState<PostCard> {
               ],
             ),
           ),
-          const Divider(height: 1),
+          if (!widget.hideEngagement) const Divider(height: 1),
+          if (!widget.hideEngagement)
           Row(
             key: const Key('post_actions'),
             children: [

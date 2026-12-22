@@ -152,7 +152,8 @@ void main() {
         greaterThan(150),
         reason: 'the title gets the card width, not the space left by the buttons');
     expect(find.byKey(const Key('ad_cta')), findsOneWidget);
-    expect(find.byKey(const Key('ad_message')), findsOneWidget);
+    /* the message button is gone from every ad card: one action, full width */
+    expect(find.byKey(const Key('ad_message')), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 

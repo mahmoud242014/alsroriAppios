@@ -44,7 +44,7 @@ String adBody(Map ad) => (ad['text'] ?? ad['description'] ?? '').toString();
 String adCta(Map ad) {
   final c = (ad['cta'] ?? '').toString();
   if (c.isNotEmpty) return c;
-  return (ad['url'] ?? '').toString().isEmpty ? '' : tr('Learn more');
+  return (ad['url'] ?? '').toString().isEmpty ? '' : tr('Find out more');
 }
 
 /// One sponsored card for the newsfeed (campaign placement "newsfeed").
@@ -143,12 +143,10 @@ class _AdCardState extends State<AdCard> {
 
   String get _advertiserUrl => (widget.ad['advertiser_url'] ?? '').toString();
 
-  /* The site has no comments or likes on a plain ad, only a message to the advertiser, and it
-     says so with allow_messages. A post ad keeps the post's own engagement instead. */
+  /* The site has no comments or likes on a plain ad and no comment box on an ad at all: the
+     card is a display with one call to action. A post ad keeps the post's own media but not its
+     engagement strip. */
   int get _postId => (widget.ad['post_id'] as num?)?.toInt() ?? 0;
-
-  bool get _canMessage =>
-      _postId == 0 && _advertiserUserId > 0 && widget.ad['allow_messages'] == true;
 
   bool get _canOpenAdvertiser =>
       widget.onAdvertiserTap != null || _advertiserUserName.isNotEmpty || _advertiserUrl.isNotEmpty;
@@ -233,9 +231,9 @@ class _AdCardState extends State<AdCard> {
               Icon(Icons.public, size: 12, color: grey),
             ]),
           ),
-          /* a post ad promotes a real post: the post itself brings the reactions, comments and share */
+          /* a post ad promotes a real post: the post's own media, but not its engagement strip */
           if (_post != null)
-            PostCard(key: const Key('ad_post'), post: _post!)
+            PostCard(key: const Key('ad_post'), post: _post!, hideEngagement: true)
           else ...[
             if (_postId > 0 && _postLoading)
               const LinearProgressIndicator(key: Key('ad_post_loading')),
@@ -252,7 +250,7 @@ class _AdCardState extends State<AdCard> {
                 child: Stack(fit: StackFit.expand, children: [
                   if (image.isNotEmpty)
                     imageBuilder != null
-                        ? imageBuilder!(image)
+                        ? imageBuilder(image)
                         : CachedNetworkImage(
                             imageUrl: image,
                             memCacheWidth: 1080,
@@ -287,7 +285,7 @@ class _AdCardState extends State<AdCard> {
               child: AspectRatio(
                 aspectRatio: 1.91,
                 child: imageBuilder != null
-                    ? imageBuilder!(image)
+                    ? imageBuilder(image)
                     : CachedNetworkImage(
                         imageUrl: image,
                         memCacheWidth: 1080,
@@ -296,52 +294,33 @@ class _AdCardState extends State<AdCard> {
                         errorWidget: (_, __, ___) => _creativeFallback(ad)),
               ),
             ),
+          ],
+          /* The one call to action sits under either creative: a campaign's own image or video,
+             or the post a post ad promotes. It used to live inside the plain-creative branch,
+             so a post ad had no button of its own at all. */
           Container(
             color: Theme.of(context).brightness == Brightness.dark ? Colors.white10 : const Color(0xFFF0F2F5),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: LayoutBuilder(builder: (context, box) {
-              /* One line, never broken inside a word: a narrow column split the advertiser's name
-                 into "Mahmo"/"ud Ali" next to the buttons (device report, M71-O). */
-              final title = Text((ad['title'] ?? '').toString(),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600));
-              final buttons = <Widget>[
-                if (_canMessage)
-                  OutlinedButton(
-                    key: const Key('ad_message'),
-                    onPressed: () => adOpenChat(context, widget.ad),
-                    child: Text(tr('Send message')),
-                  ),
-                if (cta.isNotEmpty)
-                  FilledButton.tonal(
-                      key: const Key('ad_cta'), onPressed: tap, child: Text(cta)),
-              ];
-              if (box.maxWidth < 420) {
-                /* narrow card: the title gets the full width and the buttons sit under it */
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    title,
-                    if (buttons.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: buttons),
-                    ],
-                  ],
-                );
-              }
-              return Row(children: [
-                Expanded(child: title),
-                for (final b in buttons) ...[const SizedBox(width: 12), b],
-              ]);
-            }),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                /* One line, never broken inside a word: a narrow column split the advertiser's name
+                   into "Mahmo"/"ud Ali" next to the buttons (device report, M71-O). */
+                Text((ad['title'] ?? '').toString(),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                /* One call to action, the full width of the card, in the site's own words for an
+                   ad button. The "Send message" button is gone: an ad is a display, not a
+                   conversation, and a second button halved the one that matters. */
+                if (cta.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  FilledButton(key: const Key('ad_cta'), onPressed: tap, child: Text(cta)),
+                ],
+              ],
+            ),
           ),
-          ],
         ],
       ),
     );

@@ -82,7 +82,7 @@ void main() {
     expect(find.byIcon(Icons.volume_off), findsOneWidget);
   });
 
-  testWidgets('a plain ad offers Send message and it opens the chat', (t) async {
+  testWidgets('a plain ad has one action: the wide call to action, no message box', (t) async {
     var opened = 0;
     final saved = adOpenChat;
     adOpenChat = (context, ad) async {
@@ -96,15 +96,23 @@ void main() {
       'advertiser_user_id': 7,
       'advertiser_user_name': 'mahmoud',
       'allow_messages': true,
+      'url': 'https://alsrori.com/offer',
     })));
     await t.pump();
-    expect(find.byKey(const Key('ad_message')), findsOneWidget);
-    await t.tap(find.byKey(const Key('ad_message')));
-    await t.pump();
-    expect(opened, 1);
+    /* an ad is a display, not a conversation: the message button is gone and the call to action
+       takes the width of the card */
+    expect(find.byKey(const Key('ad_message')), findsNothing);
+    expect(opened, 0);
+    final cta = find.byKey(const Key('ad_cta'));
+    expect(cta, findsOneWidget);
+    expect(t.getSize(cta).width, greaterThan(240));
+    /* this harness loads the English file; the site's ad word is "Find out more", not the
+       wallet's "Learn more" */
+    expect(find.text('Learn more'), findsNothing);
+    expect(find.text('Find out more'), findsOneWidget);
   });
 
-  testWidgets('a post ad keeps the post engagement and offers no message', (t) async {
+  testWidgets('a post ad carries no engagement strip and no message box', (t) async {
     await t.pumpWidget(app(AdCard(ad: {
       'title': 'Sale',
       'text': 'Half price',
@@ -114,6 +122,9 @@ void main() {
     })));
     await t.pump();
     expect(find.byKey(const Key('ad_message')), findsNothing);
+    /* no reactions, no Rate/Comment/Share row: the promoted post is drawn as an ad */
+    expect(find.byKey(const Key('post_actions')), findsNothing);
+    expect(find.byKey(const Key('post_reactors_open')), findsNothing);
   });
 
   testWidgets('an ad the site does not open to messages offers none', (t) async {
