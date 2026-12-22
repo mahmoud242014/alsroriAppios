@@ -16,6 +16,7 @@ import '../../../widgets/family_badge.dart';
 import '../../../widgets/message_ticks.dart';
 import '../../../widgets/stickers.dart';
 import '../../../widgets/video_preview.dart';
+import '../../../widgets/story_ref_card.dart';
 import '../../../widgets/voice_note_player.dart';
 import '../../../widgets/chat_call_row.dart';
 import '../../../utilities/call_message.dart';
@@ -147,6 +148,18 @@ class ChatMessage extends ConsumerWidget {
                               ? CrossAxisAlignment.end
                               : CrossAxisAlignment.start,
                           children: [
+                            // The story this message answers, drawn above the reply exactly as
+                            // the site draws it. An expired story leaves no card at all.
+                            if (storyCardOf(message) != null)
+                              Container(
+                                margin: EdgeInsets.only(
+                                    bottom: chatBody.isNotEmpty ? 5 : 0),
+                                child: StoryRefCard(
+                                  card: storyCardOf(message)!,
+                                  uploads: "${$system['system_uploads']}",
+                                  isCurrentUser: isCurrentUser,
+                                ),
+                              ),
                             // Text Message
                             if (chatBody.isNotEmpty)
                               Container(

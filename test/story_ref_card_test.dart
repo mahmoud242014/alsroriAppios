@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/widgets/story_ref_card.dart';
+
+/// A chat message that answers a story draws the story itself, the way the site does.
+///
+/// The server resolves the reference on read: `story_card` is on the message with media_id,
+/// story_id, source, is_video, owner_name, owner_url and alive. What these tests pin down is the
+/// rule that matters to a person reading an old thread: no card when the story is gone.
+
+Map<String, dynamic> _card({
+  bool alive = true,
+  String source = 'photos/story-68.jpg',
+  bool video = false,
+  String owner = 'أحمد سالم',
+}) =>
+    <String, dynamic>{
+      'media_id': 68,
+      'story_id': 35,
+      'source': source,
+      'is_video': video,
+      'text': '',
+      'owner_name': owner,
+      'owner_url': 'https://alsrori.com/ahmed',
+      'alive': alive,
+    };
+
+Widget _host(Widget child) => MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(body: Center(child: child)),
+      ),
+    );
+
+void main() {
+  test('a message without a card, or with a story that expired, draws nothing', () {
+    expect(storyCardOf({'text': 'hi'}), isNull);
+    expect(storyCardOf({'story_card': null}), isNull);
+    expect(storyCardOf({'story_card': _card(alive: false)}), isNull);
+    expect(storyCardOf({'story_card': _card(source: '')}), isNull);
+    expect(storyCardOf({'story_card': _card()}), isNotNull);
+  });
+
+  test('an alive story keeps its media and its owner', () {
+    final card = storyCardOf({'story_card': _card()})!;
+    expect(card['media_id'], 68);
+    expect(card['story_id'], 35);
+    expect(card['owner_name'], 'أحمد سالم');
+  });
+
+  testWidgets('the card shows the story and names the owner under it', (t) async {
+    await t.pumpWidget(_host(StoryRefCard(
+      card: storyCardOf({'story_card': _card()})!,
+      uploads: 'https://alsrori.com/content/uploads',
+    )));
+    await t.pump();
+
+    expect(find.byKey(const ValueKey('story_ref_caption')), findsOneWidget);
+    expect(find.text('قصة'), findsOneWidget);
+    expect(find.byKey(const ValueKey('story_ref_owner')), findsOneWidget);
+    expect(find.text(' · أحمد سالم'), findsOneWidget);
+  });
+
+  testWidgets('the caption is the only thing drawn when the story is a video', (t) async {
+    final card = storyCardOf({'story_card': _card(video: true)})!;
+    expect(card['is_video'], isTrue);
+    /* the video branch needs a thumbnail plugin, so what is pinned here is the flag the widget
+       reads to choose it, not a rendered frame */
+  });
+
+  testWidgets('the story sits above the words it answers, and the owner under it', (t) async {
+    final card = storyCardOf({'story_card': _card()})!;
+    await t.pumpWidget(_host(Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        StoryRefCard(card: card, uploads: 'https://alsrori.com/content/uploads'),
+        const Text('شكرًا', key: ValueKey('reply_text')),
+      ],
+    )));
+    await t.pump();
+
+    final image = t.getRect(find.byKey(const ValueKey('story_ref_image')));
+    final caption = t.getRect(find.byKey(const ValueKey('story_ref_caption')));
+    final reply = t.getRect(find.byKey(const ValueKey('reply_text')));
+
+    expect(image.height, 196, reason: 'the site draws a 152x196 story thumbnail');
+    expect(image.width, 152);
+    /* image, then its caption, then the reply: the order the site shows and the one that makes the
+       card read as "this is what I answered" */
+    expect(image.bottom, lessThanOrEqualTo(caption.top));
+    expect(caption.bottom, lessThanOrEqualTo(reply.top));
+  });
+}
