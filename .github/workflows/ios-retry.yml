@@ -37,8 +37,10 @@ jobs:
             exit 0
           fi
           NEXT=$((ATTEMPT + 1))
-          # the runner image is the suspect, not the code: attempt 2 onwards moves to macos-14
-          RUNNER=macos-14
+          # macos-14 is not available to this account: a job labelled macos-14 is cancelled within
+          # two seconds with "The configuration 'macos-14-arm64-us-default' is not supported".
+          # macos-15 is the only macOS image here, so every attempt stays on it.
+          RUNNER=macos-15
           BODY=$(jq -n --arg ref "$REF" --arg a "$NEXT" --arg v "$VERSION" --arg r "$RUNNER" \
             '{ref:$ref, inputs:{attempt:$a, version:$v, runner:$r}}')
           curl -sS -X POST \
