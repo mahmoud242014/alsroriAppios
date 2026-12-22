@@ -71,7 +71,9 @@ class WalletOverview extends StatelessWidget {
             Text(tr('Wallet Security'),
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            row(tr('Financial 8-Digit PIN'),
+            /* one name for one thing: every other line in this bundle calls it الرقم السري
+               للمحفظة, and the button under this card said exactly that */
+            row(tr('8-digit wallet PIN'),
                 pinSet ? tr('Active') : tr('Not Set'),
                 key: const Key('wallet_pin_status')),
             if (!pinSet)

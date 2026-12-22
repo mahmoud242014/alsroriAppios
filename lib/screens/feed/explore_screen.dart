@@ -586,6 +586,14 @@ class WalletTab extends ConsumerWidget {
               WalletOverview(data: d, onChanged: () => ref.invalidate(walletProvider)),
               const SizedBox(height: 8),
               WalletActions(data: d, onChanged: () => ref.invalidate(walletProvider), transfersAppEnabled: money.transfers),
+              /* it says the top-up and paying rows are not in the app yet: it goes right under
+                 them, where somebody looking for those buttons reads it, not after the history */
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 0),
+                child: Text(tr('Top-up and paying with the wallet are not available in the app yet.'),
+                    key: const ValueKey('wallet_app_note'),
+                    style: const TextStyle(color: Colors.grey, fontSize: 12.5)),
+              ),
               const SizedBox(height: 8),
               /* the new list carries each request's type, so it replaces the old rows; the old
                  rows are kept only as the fallback when the payments read brings nothing */
@@ -620,8 +628,6 @@ class WalletTab extends ConsumerWidget {
                 ),
             ],
             if (!isTrue(d['wallet_enabled'])) Center(child: Text(tr('Nothing here yet'))),
-            const SizedBox(height: 16),
-            Text(tr('Top-up and paying with the wallet are not available in the app yet.'), style: const TextStyle(color: Colors.grey)),
           ]);
         },
       ),
