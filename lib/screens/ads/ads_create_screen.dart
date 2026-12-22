@@ -1,0 +1,626 @@
+import 'dart:io';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../utilities/ads_api.dart';
+import '../../utilities/chunk_upload.dart';
+import '../../utilities/functions.dart';
+import '../feed/ad_campaign_screens.dart' show adsWriteClosed, showUnavailable;
+
+/// Test seams. Replaceable in tests.
+Future<AdsCampaigns> Function() adsFormPricingLoader = fetchAdsCampaigns;
+Future<AdsWriteResult> Function(Map<String, dynamic> body) adsCreate = createAdsCampaign;
+Future<AdsWriteResult> Function(Map<String, dynamic> body) adsEdit = editAdsCampaign;
+Future<String?> Function(BuildContext, void Function(bool)) adsImageUpload = _pickAndUploadImage;
+
+Future<String?> _pickAndUploadImage(BuildContext context, void Function(bool) busy) async {
+  final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+  if (x == null) return null;
+  busy(true);
+  try {
+    return await uploadChunked(
+      file: File(x.path),
+      type: 'image',
+      send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+    );
+  } finally {
+    busy(false);
+  }
+}
+
+const _adsTypes = ['url', 'post', 'page', 'group', 'event'];
+const _placements = ['newsfeed', 'sidebar', 'reels', 'stories', 'all'];
+const _biddings = ['click', 'view'];
+
+String _adsTypeLabel(String t) {
+  switch (t) {
+    case 'url':
+      return tr('A link');
+    case 'post':
+      return tr('A post');
+    case 'page':
+      return tr('A page');
+    case 'group':
+      return tr('A group');
+    case 'event':
+      return tr('An event');
+    default:
+      return t;
+  }
+}
+
+String _placementLabel(String p) {
+  switch (p) {
+    case 'newsfeed':
+      return tr('News feed');
+    case 'sidebar':
+      return tr('Sidebar');
+    case 'reels':
+      return tr('Reels');
+    case 'stories':
+      return tr('Stories');
+    case 'all':
+      return tr('All placements');
+    default:
+      return p;
+  }
+}
+
+/// Create a campaign, or edit one, through the site's own routes and field names.
+///
+/// The create route takes the site's wall-clock strings (`YYYY-MM-DD HH:MM:SS`, Africa/Cairo) and
+/// the upload path the media route returned; a full URL is refused by the module. The review step
+/// shows the balance the site reported, the budget about to be held and what the app expects to be
+/// left, marked as the app's own estimate: the final figures are the ones the site answers with.
+class AdsCreateScreen extends StatefulWidget {
+  /// When set, the same form edits that campaign (POST ads/edit with the changed fields only).
+  final Map<String, dynamic>? campaign;
+  const AdsCreateScreen({super.key, this.campaign});
+
+  @override
+  State<AdsCreateScreen> createState() => _AdsCreateScreenState();
+}
+
+class _AdsCreateScreenState extends State<AdsCreateScreen> {
+  AdsPricing? _pricing;
+  String? _loadError;
+
+  String _objective = '';
+  String _adsType = 'url';
+  String _placement = 'newsfeed';
+  String _bidding = 'click';
+  String _gender = 'all';
+  String _relationship = '';
+  int _ageMin = 0;
+  int _ageMax = 0;
+  bool _allowMessages = true;
+
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _url = TextEditingController();
+  final _postUrl = TextEditingController();
+  final _targetId = TextEditingController();
+  final _budget = TextEditingController();
+  final _dailyBudget = TextEditingController();
+  final _cities = TextEditingController();
+  final _interests = TextEditingController();
+
+  DateTime? _start;
+  DateTime? _end;
+  String _image = '';
+  String _video = '';
+  bool _uploading = false;
+  bool _saving = false;
+  String? _error;
+
+  bool get _editing => widget.campaign != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.campaign;
+    if (c != null) {
+      _objective = '${c['objective'] ?? ''}';
+      _adsType = _adsTypes.contains('${c['ads_type']}') ? '${c['ads_type']}' : 'url';
+      _placement = _placements.contains('${c['placement']}') ? '${c['placement']}' : 'newsfeed';
+      _bidding = _biddings.contains('${c['bidding']}') ? '${c['bidding']}' : 'click';
+      final creative = c['creative'] is Map ? Map<String, dynamic>.from(c['creative'] as Map) : const <String, dynamic>{};
+      final target = c['target'] is Map ? Map<String, dynamic>.from(c['target'] as Map) : const <String, dynamic>{};
+      final audience = c['audience'] is Map ? Map<String, dynamic>.from(c['audience'] as Map) : const <String, dynamic>{};
+      _title.text = '${creative['title'] ?? ''}';
+      _description.text = '${creative['description'] ?? ''}';
+      _image = '${creative['image'] ?? ''}';
+      _video = '${creative['video'] ?? ''}';
+      _url.text = '${target['url'] ?? ''}';
+      _postUrl.text = '${target['post_url'] ?? ''}';
+      _targetId.text = '${target[_adsType] ?? ''}';
+      _budget.text = adsNum(c, 'budget')?.toString() ?? '';
+      _dailyBudget.text = adsNum(c, 'daily_budget')?.toString() ?? '';
+      _gender = '${audience['gender'] ?? 'all'}';
+      _relationship = '${audience['relationship'] ?? ''}';
+      _ageMin = (adsNum(audience, 'age_min') ?? 0).toInt();
+      _ageMax = (adsNum(audience, 'age_max') ?? 0).toInt();
+      _allowMessages = adsBool(target, 'allow_messages');
+      _start = _parseSiteDate('${c['start_date'] ?? ''}');
+      _end = _parseSiteDate('${c['end_date'] ?? ''}');
+      _cities.text = audience['cities'] is List ? (audience['cities'] as List).join(', ') : '${audience['cities'] ?? ''}';
+      _interests.text = audience['interests'] is List ? (audience['interests'] as List).join(', ') : '${audience['interests'] ?? ''}';
+    }
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_title, _description, _url, _postUrl, _targetId, _budget, _dailyBudget, _cities, _interests]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  DateTime? _parseSiteDate(String v) {
+    final s = v.trim();
+    if (s.length < 10) return null;
+    return DateTime.tryParse(s.replaceFirst(' ', 'T'));
+  }
+
+  Future<void> _load() async {
+    try {
+      final all = await adsFormPricingLoader();
+      if (!mounted) return;
+      setState(() {
+        _pricing = all.pricing;
+        if (_objective.isEmpty) {
+          final list = all.pricing.objectives;
+          _objective = list.isNotEmpty ? list.first : 'reach';
+        }
+        if (_budget.text.isEmpty) {
+          final min = all.pricing.minBudget;
+          if (min != null) _budget.text = '$min';
+        }
+      });
+    } on AdsException catch (e) {
+      if (mounted) setState(() => _loadError = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _loadError = '$e');
+    }
+  }
+
+  Future<void> _pickDate(bool start) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: (start ? _start : _end) ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 5),
+    );
+    if (d != null && mounted) setState(() => start ? _start = d : _end = d);
+  }
+
+  Future<void> _pickImage() async {
+    final path = await adsImageUpload(context, (v) {
+      if (mounted) setState(() => _uploading = v);
+    });
+    if (path != null && mounted) setState(() => _image = path);
+  }
+
+  List<String> _csv(TextEditingController c) =>
+      [for (final part in c.text.split(',')) if (part.trim().isNotEmpty) part.trim()];
+
+  Map<String, dynamic> _body() {
+    String stamp(DateTime? d, {bool endOfDay = false}) {
+      if (d == null) return '';
+      final at = DateTime(d.year, d.month, d.day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0);
+      return adsSiteNow(now: at.toUtc().subtract(const Duration(hours: 2)));
+    }
+
+    final b = <String, dynamic>{
+      'campaign_title': _title.text.trim(),
+      'campaign_start_date': stamp(_start),
+      'campaign_end_date': stamp(_end, endOfDay: true),
+      'campaign_budget': _budget.text.trim(),
+      'campaign_daily_budget': _dailyBudget.text.trim(),
+      'campaign_bidding': _bidding,
+      'campaign_objective': _objective,
+      'ads_type': _adsType,
+      'ads_placement': _placement,
+      'ads_title': _title.text.trim(),
+      'ads_description': _description.text.trim(),
+      'audience_countries': const <String>[],
+      'audience_gender': _gender,
+      'audience_relationship': _relationship,
+      'audience_age_min': '$_ageMin',
+      'audience_age_max': '$_ageMax',
+      'audience_cities': _csv(_cities),
+      'audience_interests': _csv(_interests),
+      'ads_allow_messages': _allowMessages ? '1' : '0',
+    };
+    if (_image.isNotEmpty) b['ads_image'] = _image;
+    if (_video.isNotEmpty) b['ads_video'] = _video;
+    switch (_adsType) {
+      case 'url':
+        b['ads_url'] = _url.text.trim();
+        break;
+      case 'post':
+        b['ads_post_url'] = _postUrl.text.trim().isNotEmpty ? _postUrl.text.trim() : _targetId.text.trim();
+        break;
+      case 'page':
+        b['ads_page'] = _targetId.text.trim();
+        break;
+      case 'group':
+        b['ads_group'] = _targetId.text.trim();
+        break;
+      case 'event':
+        b['ads_event'] = _targetId.text.trim();
+        break;
+    }
+    return b;
+  }
+
+  String? _validate() {
+    if (_title.text.trim().isEmpty) return tr('Give the campaign a title.');
+    if (_budget.text.trim().isEmpty) return tr('Enter a budget.');
+    final budget = num.tryParse(_budget.text.trim());
+    final min = _pricing?.minBudget;
+    if (budget == null) return tr('The budget must be a number.');
+    if (min != null && budget < min) return '${tr('The smallest budget is')} ${_pricing?.minBudgetFormatted ?? min}';
+    if (_start == null || _end == null) return tr('Choose the start and end dates.');
+    if (!_end!.isAfter(_start!)) return tr('The end must come after the start.');
+    if (_adsType == 'url' && _url.text.trim().isEmpty) return tr('Enter the link the ad opens.');
+    if (_adsType != 'url' && _targetId.text.trim().isEmpty && _postUrl.text.trim().isEmpty) {
+      return tr('Choose what the ad opens.');
+    }
+    if (_image.isEmpty && _video.isEmpty) return tr('Add an image or a video.');
+    return null;
+  }
+
+  /// The app's own estimate for the review line, and only that: the site's answer after saving is
+  /// the figure that counts, and it replaces this one.
+  String? _estimateAfterHold() {
+    final balance = _pricing?.walletBalance;
+    final budget = num.tryParse(_budget.text.trim());
+    if (balance == null || budget == null) return null;
+    return (balance - budget).toStringAsFixed(2);
+  }
+
+  Future<void> _submit() async {
+    final bad = _validate();
+    if (bad != null) {
+      setState(() => _error = bad);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        key: const ValueKey('ads-review-dialog'),
+        title: Text(_editing ? tr('Save the changes?') : tr('Create the campaign?')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${tr('Budget')}: ${_budget.text.trim()}'),
+          const SizedBox(height: 4),
+          Text('${tr('Ads balance now')}: ${_pricing?.walletFormatted ?? '-'}'),
+          const SizedBox(height: 4),
+          Text('${tr('Expected balance after the hold')}: ${_estimateAfterHold() ?? '-'}',
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Text(
+            '${tr('The site holds the budget when the campaign is created and returns what is left when it stops.')} '
+            '${_pricing?.approvalRequired == true ? tr('It waits for the site\'s review before it runs.') : ''}',
+            style: const TextStyle(fontSize: 12),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(
+            key: const ValueKey('ads-confirm'),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(_editing ? tr('Save') : tr('Create')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    if (await adsWriteClosed()) {
+      if (mounted) await showUnavailable(context, 'ads_write');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final body = _body();
+      final AdsWriteResult r;
+      if (_editing) {
+        final c = widget.campaign!;
+        final changed = <String, dynamic>{'campaign_id': '${c['campaign_id']}'};
+        final before = _originalBody(c);
+        for (final e in body.entries) {
+          if ('${before[e.key] ?? ''}' != '${e.value}') changed[e.key] = e.value;
+        }
+        r = await adsEdit(changed);
+      } else {
+        r = await adsCreate(body);
+      }
+      if (!mounted) return;
+      final held = r.pricing.walletFormatted;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_editing
+            ? tr('The campaign was saved')
+            : (r.approvalRequired
+                ? tr('The campaign was created and is waiting for review')
+                : tr('The campaign was created'))),
+      ));
+      if (held.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${tr('Ads balance now')}: $held')));
+      }
+      Navigator.pop(context, true);
+    } on AdsException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// The campaign as this form would send it, so an edit sends only what a person changed.
+  Map<String, dynamic> _originalBody(Map<String, dynamic> c) {
+    final creative = c['creative'] is Map ? Map<String, dynamic>.from(c['creative'] as Map) : const <String, dynamic>{};
+    final target = c['target'] is Map ? Map<String, dynamic>.from(c['target'] as Map) : const <String, dynamic>{};
+    final audience = c['audience'] is Map ? Map<String, dynamic>.from(c['audience'] as Map) : const <String, dynamic>{};
+    String stamp(DateTime? d, {bool endOfDay = false}) {
+      if (d == null) return '';
+      final at = DateTime(d.year, d.month, d.day, endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0);
+      return adsSiteNow(now: at.toUtc().subtract(const Duration(hours: 2)));
+    }
+
+    final b = <String, dynamic>{
+      'campaign_title': '${c['title'] ?? ''}',
+      'campaign_start_date': stamp(_parseSiteDate('${c['start_date'] ?? ''}')),
+      'campaign_end_date': stamp(_parseSiteDate('${c['end_date'] ?? ''}'), endOfDay: true),
+      'campaign_budget': adsNum(c, 'budget')?.toString() ?? '',
+      'campaign_daily_budget': adsNum(c, 'daily_budget')?.toString() ?? '',
+      'campaign_bidding': '${c['bidding'] ?? ''}',
+      'campaign_objective': '${c['objective'] ?? ''}',
+      'ads_type': '${c['ads_type'] ?? ''}',
+      'ads_placement': '${c['placement'] ?? ''}',
+      'ads_title': '${creative['title'] ?? ''}',
+      'ads_description': '${creative['description'] ?? ''}',
+      'audience_countries': const <String>[],
+      'audience_gender': '${audience['gender'] ?? ''}',
+      'audience_relationship': '${audience['relationship'] ?? ''}',
+      'audience_age_min': '${(adsNum(audience, 'age_min') ?? 0).toInt()}',
+      'audience_age_max': '${(adsNum(audience, 'age_max') ?? 0).toInt()}',
+      'audience_cities': audience['cities'] is List ? (audience['cities'] as List).join(', ') : '${audience['cities'] ?? ''}',
+      'audience_interests': audience['interests'] is List ? (audience['interests'] as List).join(', ') : '${audience['interests'] ?? ''}',
+      'ads_allow_messages': adsBool(target, 'allow_messages') ? '1' : '0',
+    };
+    if ('${creative['image'] ?? ''}'.isNotEmpty) b['ads_image'] = '${creative['image']}';
+    if ('${creative['video'] ?? ''}'.isNotEmpty) b['ads_video'] = '${creative['video']}';
+    if ('${target['url'] ?? ''}'.isNotEmpty) b['ads_url'] = '${target['url']}';
+    if ('${target['post_url'] ?? ''}'.isNotEmpty) b['ads_post_url'] = '${target['post_url']}';
+    return b;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(_editing ? tr('Edit the campaign') : tr('New campaign'))),
+      body: _loadError != null && _pricing == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_loadError!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(onPressed: _load, child: Text(tr('Try again'))),
+                ]),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              children: [
+                _section(tr('What the campaign is for')),
+                _chips(
+                  key: 'ads-objective',
+                  values: _pricing?.objectives.isNotEmpty == true ? _pricing!.objectives : const ['reach', 'traffic', 'engagement'],
+                  selected: _objective,
+                  label: (v) => v,
+                  onPick: (v) => setState(() => _objective = v),
+                ),
+                const SizedBox(height: 8),
+                _chips(
+                  key: 'ads-bidding',
+                  values: _biddings,
+                  selected: _bidding,
+                  label: (v) => v == 'click'
+                      ? '${tr('Per click')} ${_pricing?.perClickFormatted ?? ''}'
+                      : '${tr('Per view')} ${_pricing?.perViewFormatted ?? ''}',
+                  onPick: (v) => setState(() => _bidding = v),
+                ),
+                const SizedBox(height: 16),
+                _section(tr('What the ad shows')),
+                _chips(
+                  key: 'ads-type',
+                  values: _adsTypes,
+                  selected: _adsType,
+                  label: _adsTypeLabel,
+                  onPick: (v) => setState(() => _adsType = v),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('ads-title-field'),
+                  controller: _title,
+                  decoration: InputDecoration(labelText: tr('Ad title'), border: const OutlineInputBorder()),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('ads-description-field'),
+                  controller: _description,
+                  maxLines: 3,
+                  decoration: InputDecoration(labelText: tr('Ad text'), border: const OutlineInputBorder()),
+                ),
+                const SizedBox(height: 8),
+                if (_adsType == 'url')
+                  TextField(
+                    key: const ValueKey('ads-url-field'),
+                    controller: _url,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(labelText: tr('The link it opens'), border: const OutlineInputBorder()),
+                  )
+                else if (_adsType == 'post')
+                  TextField(
+                    key: const ValueKey('ads-post-field'),
+                    controller: _postUrl,
+                    decoration: InputDecoration(labelText: tr('The post (link or number)'), border: const OutlineInputBorder()),
+                  )
+                else
+                  TextField(
+                    key: const ValueKey('ads-target-field'),
+                    controller: _targetId,
+                    decoration: InputDecoration(labelText: tr('Its number on the site'), border: const OutlineInputBorder()),
+                  ),
+                const SizedBox(height: 8),
+                Row(children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('ads-pick-image'),
+                    onPressed: _uploading ? null : _pickImage,
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(_image.isEmpty ? tr('Add an image') : tr('Change the image')),
+                  ),
+                  const SizedBox(width: 8),
+                  if (_uploading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  if (_image.isNotEmpty)
+                    Expanded(child: Text(_image, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.outline))),
+                ]),
+                const SizedBox(height: 16),
+                _section(tr('Budget and duration')),
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('ads-budget-field'),
+                      controller: _budget,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                          labelText: tr('Total budget'), helperText: '${tr('Smallest')} ${_pricing?.minBudgetFormatted ?? ''}',
+                          border: const OutlineInputBorder()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('ads-daily-budget-field'),
+                      controller: _dailyBudget,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: tr('Daily limit'), border: const OutlineInputBorder()),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('ads-start-date'),
+                      onPressed: () => _pickDate(true),
+                      child: Text(_start == null ? tr('Start date') : adsDateOnly(adsSiteNow(now: _start!.toUtc().subtract(const Duration(hours: 2))))),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('ads-end-date'),
+                      onPressed: () => _pickDate(false),
+                      child: Text(_end == null ? tr('End date') : adsDateOnly(adsSiteNow(now: _end!.toUtc().subtract(const Duration(hours: 2))))),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                _chips(
+                  key: 'ads-placement',
+                  values: _placements,
+                  selected: _placement,
+                  label: _placementLabel,
+                  onPick: (v) => setState(() => _placement = v),
+                ),
+                const SizedBox(height: 16),
+                _section(tr('Who sees it')),
+                _chips(
+                  key: 'ads-gender',
+                  values: _pricing?.genders.isNotEmpty == true ? _pricing!.genders : const ['all', 'male', 'female'],
+                  selected: _gender,
+                  label: (v) => v == 'all' ? tr('Everyone') : (v == 'male' ? tr('Men') : tr('Women')),
+                  onPick: (v) => setState(() => _gender = v),
+                ),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Text('${tr('Age')}: ${_ageMin == 0 ? tr('Any') : _ageMin} - ${_ageMax == 0 ? tr('Any') : _ageMax}'),
+                  Expanded(
+                    child: RangeSlider(
+                      key: const ValueKey('ads-age'),
+                      values: RangeValues(_ageMin.toDouble(), _ageMax == 0 ? 99 : _ageMax.toDouble()),
+                      min: 13,
+                      max: 99,
+                      divisions: 86,
+                      labels: RangeLabels('$_ageMin', '${_ageMax == 0 ? 99 : _ageMax}'),
+                      onChanged: (v) => setState(() {
+                        _ageMin = v.start.round();
+                        _ageMax = v.end.round() >= 99 ? 0 : v.end.round();
+                      }),
+                    ),
+                  ),
+                ]),
+                SwitchListTile(
+                  key: const ValueKey('ads-allow-messages'),
+                  value: _allowMessages,
+                  onChanged: (v) => setState(() => _allowMessages = v),
+                  title: Text(tr('Allow messages from the ad')),
+                ),
+                Text(
+                  tr('Countries: worldwide for now. Picking single countries needs the site\'s own country list.'),
+                  style: TextStyle(fontSize: 12, color: scheme.outline),
+                ),
+                const SizedBox(height: 20),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(_error!, key: const ValueKey('ads-form-error'), style: TextStyle(color: scheme.error)),
+                  ),
+                FilledButton(
+                  key: const ValueKey('ads-review'),
+                  onPressed: _saving ? null : _submit,
+                  child: Text(_editing ? tr('Save the campaign') : tr('Review and create')),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr('The site holds the budget when the campaign is created. Approval happens on the site, not here.'),
+                  style: TextStyle(fontSize: 12, color: scheme.outline),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _section(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+      );
+
+  Widget _chips({
+    required String key,
+    required List<String> values,
+    required String selected,
+    required String Function(String) label,
+    required void Function(String) onPick,
+  }) =>
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final v in values)
+          ChoiceChip(
+            key: ValueKey('$key-$v'),
+            selected: selected == v,
+            label: Text(label(v)),
+            onSelected: (_) => onPick(v),
+          ),
+      ]);
+}

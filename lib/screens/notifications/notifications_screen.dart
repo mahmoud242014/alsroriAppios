@@ -37,6 +37,7 @@ import '../../widgets/photo_gallery.dart';
 import '../../utilities/push/pending_notification.dart';
 import '../../widgets/gallery_post_footer.dart'
     show ResolvedGalleryFooter;
+import '../ads/ads_campaigns_screen.dart';
 
 /// Visual kind of a notification, taken from the site's own action names.
 class NotifStyle {
@@ -712,7 +713,7 @@ Future<void> openNotification(
       _push(context, (_) => AdCampaignScreen(campaignId: t.id));
       return;
     case NotifTarget.adsCampaigns:
-      _push(context, (_) => const MyCampaignsScreen());
+      _push(context, (_) => const AdsCampaignsScreen());
       return;
     case NotifTarget.verification:
       _push(context, (_) => const VerificationScreen());

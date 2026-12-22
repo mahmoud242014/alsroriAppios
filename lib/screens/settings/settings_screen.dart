@@ -37,6 +37,7 @@ import 'family_screen.dart';
 import 'verification_screen.dart';
 import 'invitations_screen.dart';
 import '../../widgets/family_badge.dart';
+import '../ads/ads_campaigns_screen.dart';
 
 /// Replaceable in tests: probes whether the site's invitation system is on (the route 404s
 /// while disabled). The invitations entry stays hidden unless the probe answers enabled.
@@ -332,7 +333,7 @@ class _BodyState extends ConsumerState<_Body> {
             ], key: 'group_settings'),
             const SizedBox(height: 10),
             group(Icons.campaign_outlined, tr('Ads'), [
-              row(Icons.campaign_outlined, tr('My ad campaigns'), () => _push(const MyCampaignsScreen())),
+              row(Icons.campaign_outlined, tr('My ad campaigns'), () => _push(const AdsCampaignsScreen())),
               row(Icons.account_balance_wallet_outlined, tr('Wallet & points'), () => _push(const WalletScreen())),
               // the marketplace has no JSON route yet, so its own site page is shown read-only
               row(Icons.receipt_long_outlined, tr('My orders'), () => _push(const MyOrdersScreen()),

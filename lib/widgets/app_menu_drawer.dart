@@ -32,6 +32,7 @@ import '../screens/settings/verification_screen.dart';
 import 'account_switcher.dart';
 import 'developer_card.dart';
 import '../../screens/feed/forums_screen.dart';
+import '../screens/ads/ads_campaigns_screen.dart';
 
 /// The app's menu, drawn the way the site's drawer draws it.
 ///
@@ -162,7 +163,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 ]),
                 const SizedBox(height: 14),
                 _row(key: 'friends', icon: Icons.people_outline, label: tr('Friends'), onTap: () => _go(const FriendsScreen())),
-                _row(key: 'ads', icon: Icons.insights, label: tr('Control panel'), onTap: () => _go(const MyCampaignsScreen())),
+                _row(key: 'ads', icon: Icons.insights, label: tr('Control panel'), onTap: () => _go(const AdsCampaignsScreen())),
                 _row(key: 'saved_row', icon: Icons.bookmark_border, label: tr('Saved row'),
                     onTap: () => _go(const FeedSectionScreen(section: 'saved'))),
                 _row(key: 'pages_row', icon: Icons.flag_outlined, label: tr('Pages'), onTap: () => _go(const DirectoryScreen())),
