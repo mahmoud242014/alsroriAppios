@@ -98,6 +98,39 @@ class CurrentSubscription {
   }
 }
 
+/// A subscription the account asked for that the administration has not decided yet.
+///
+/// The site decides whether a request waits, and the administration decides how long it runs: this
+/// file only carries what the site said about the request, and never treats it as a subscription.
+class PendingRequest {
+  final String packageId;
+  final String packageName;
+  final String priceFormatted;
+  final String requestedAt;
+
+  const PendingRequest({
+    this.packageId = '',
+    this.packageName = '',
+    this.priceFormatted = '',
+    this.requestedAt = '',
+  });
+
+  bool get isEmpty => packageId.isEmpty && packageName.isEmpty && requestedAt.isEmpty;
+
+  /// Read from whichever shape the site sends: the fields are named as its own answer names them,
+  /// with the alternates its other money routes use. Nothing is invented when a field is absent.
+  static PendingRequest? from(dynamic row) {
+    if (row is! Map) return null;
+    final request = PendingRequest(
+      packageId: _s(row['package_id']),
+      packageName: _s(row['package_name'] ?? row['name']),
+      priceFormatted: _s(row['price_formatted'] ?? row['amount_formatted'] ?? row['price']),
+      requestedAt: _s(row['requested_at'] ?? row['created_at'] ?? row['request_date'] ?? row['date']),
+    );
+    return request.isEmpty ? null : request;
+  }
+}
+
 /// What `GET feed/packages` answered, read once.
 class PackagesView {
   final bool enabled;
@@ -107,6 +140,7 @@ class PackagesView {
   final String balance;
   final String balanceFormatted;
   final CurrentSubscription? current;
+  final PendingRequest? pendingRequest;
   final List<PackagePlan> packages;
 
   const PackagesView({
@@ -117,14 +151,34 @@ class PackagesView {
     this.balance = '',
     this.balanceFormatted = '',
     this.current,
+    this.pendingRequest,
     this.packages = const [],
   });
 
   /// A plan that can be bought from this screen: packages are on, the wallet route is on, and the
   /// site sent at least one plan.
-  bool get canBuy => enabled && walletPaymentEnabled && walletEnabled && packages.isNotEmpty;
+  bool get canBuy =>
+      enabled && walletPaymentEnabled && walletEnabled && packages.isNotEmpty && !subscribed && !pending;
 
   bool get subscribed => current != null;
+
+  /// A request is waiting for the administration: nothing else may be sent until it is decided.
+  bool get pending => pendingRequest != null;
+
+  /// The same view with a pending request the status route knew about and this answer did not.
+  PackagesView withPending(PendingRequest? request) => request == null || pending
+      ? this
+      : PackagesView(
+          enabled: enabled,
+          walletPaymentEnabled: walletPaymentEnabled,
+          walletEnabled: walletEnabled,
+          pinSet: pinSet,
+          balance: balance,
+          balanceFormatted: balanceFormatted,
+          current: current,
+          pendingRequest: request,
+          packages: packages,
+        );
 
   static PackagesView parse(Map<String, dynamic> response) {
     final body = response['body'];
@@ -138,6 +192,8 @@ class PackagesView {
       balance: _s(data['balance']),
       balanceFormatted: _s(data['balance_formatted']),
       current: CurrentSubscription.from(data['current']),
+      pendingRequest: PendingRequest.from(data['pending_request']) ??
+          (data['pending'] is Map ? PendingRequest.from(data['pending']) : null),
       /* the site's own order (package_order); hidden packages never arrive */
       packages: [for (final row in rows) PackagePlan.from(row)].whereType<PackagePlan>().toList(),
     );
@@ -327,4 +383,27 @@ String packageDateText(String raw) {
   final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(raw.trim());
   if (m == null) return raw.trim();
   return '${m.group(3)}/${m.group(2)}/${m.group(1)}';
+}
+
+/// What `GET feed/packages/status` answers about a subscription, read the same way as the list.
+///
+/// The status route is the app's second look: when the list says nothing is on and nothing is
+/// waiting, this can still say a request is pending, and the screen shows it.
+class PackagesStatus {
+  final bool subscribed;
+  final CurrentSubscription? current;
+  final PendingRequest? pendingRequest;
+
+  const PackagesStatus({this.subscribed = false, this.current, this.pendingRequest});
+
+  static PackagesStatus parse(Map<String, dynamic> response) {
+    final body = response['body'];
+    final data = body is Map ? _m(body['data']) : const <String, dynamic>{};
+    return PackagesStatus(
+      subscribed: isTrue(data['subscribed']),
+      current: CurrentSubscription.from(data['package']),
+      pendingRequest: PendingRequest.from(data['pending_request']) ??
+          (data['pending'] is Map ? PendingRequest.from(data['pending']) : null),
+    );
+  }
 }

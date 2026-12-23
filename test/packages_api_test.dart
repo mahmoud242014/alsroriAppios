@@ -143,4 +143,85 @@ void main() {
     expect(packageDateText('2027-01-22'), '22/01/2027');
     expect(packageDateText('قريباً'), 'قريباً');
   });
+
+  test('a request waiting for the administration is read, and nothing can be bought', () {
+    final view = PackagesView.parse(answer({
+      'packages_enabled': 1,
+      'wallet_payment_enabled': 1,
+      'wallet_enabled': 1,
+      'current': null,
+      'pending': 1,
+      'pending_request': {
+        'package_id': '3',
+        'package_name': 'برو',
+        'price_formatted': '50.00 ج.م',
+        'requested_at': '2026-12-23 14:00:00',
+      },
+      'packages': [
+        {'package_id': '3', 'name': 'برو', 'price': 50, 'price_formatted': '50.00 ج.م'},
+      ],
+    }));
+    expect(view.pending, isTrue);
+    expect(view.subscribed, isFalse);
+    expect(view.canBuy, isFalse, reason: 'a waiting request blocks a second one');
+    expect(view.pendingRequest!.packageName, 'برو');
+    expect(view.pendingRequest!.priceFormatted, '50.00 ج.م');
+    expect(packageDateText(view.pendingRequest!.requestedAt), '23/12/2026');
+  });
+
+  test('a pending flag with no object still blocks buying', () {
+    final view = PackagesView.parse(answer({
+      'packages_enabled': 1,
+      'wallet_payment_enabled': 1,
+      'wallet_enabled': 1,
+      'pending': {'package_id': '7', 'name': 'بيزك'},
+      'packages': [
+        {'package_id': '7', 'name': 'بيزك', 'price': 10},
+      ],
+    }));
+    expect(view.pending, isTrue);
+    expect(view.pendingRequest!.packageName, 'بيزك');
+    expect(view.canBuy, isFalse);
+  });
+
+  test('the status route carries the waiting request when the list did not', () {
+    final status = PackagesStatus.parse({
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'subscribed': 0,
+          'pending_request': {'package_name': 'برو', 'requested_at': '2026-12-23 14:00:00'}
+        }
+      }
+    });
+    expect(status.subscribed, isFalse);
+    expect(status.pendingRequest!.packageName, 'برو');
+    final view = PackagesView.parse(answer({
+      'packages_enabled': 1,
+      'wallet_payment_enabled': 1,
+      'wallet_enabled': 1,
+      'packages': [
+        {'package_id': '3', 'name': 'برو', 'price': 50},
+      ],
+    })).withPending(status.pendingRequest);
+    expect(view.pending, isTrue);
+    expect(view.canBuy, isFalse);
+  });
+
+  test('the status route reads a subscription that is on', () {
+    final status = PackagesStatus.parse({
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'subscribed': 1,
+          'package': {'package_id': '3', 'name': 'برو', 'expires_at': '2027-01-22 13:00:00', 'days_left': 30},
+        }
+      }
+    });
+    expect(status.subscribed, isTrue);
+    expect(status.current!.daysLeft, 30);
+    expect(status.pendingRequest, isNull);
+  });
 }

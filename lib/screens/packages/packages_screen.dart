@@ -51,7 +51,16 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
     });
     try {
       final answer = await packagesRequest();
-      final view = PackagesView.parse(answer);
+      var view = PackagesView.parse(answer);
+      /* the status route is the second look: a request can be waiting without the list saying so */
+      if (!view.subscribed && !view.pending) {
+        try {
+          final status = PackagesStatus.parse(await packagesStatusRequest());
+          view = view.withPending(status.pendingRequest);
+        } catch (_) {
+          /* the list stands on its own: a status route that does not answer changes nothing */
+        }
+      }
       if (!mounted) return;
       setState(() {
         _view = view;
@@ -203,6 +212,8 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         if (view.subscribed) _currentCard(view),
         if (view.subscribed) const SizedBox(height: 16),
+        if (view.pending) _pendingCard(view.pendingRequest!),
+        if (view.pending) const SizedBox(height: 16),
         for (final plan in view.packages) ...[
           _planCard(view, plan, canBuy),
           const SizedBox(height: 12),
@@ -241,6 +252,41 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
           if (current.daysLeft > 0) ...[
             const SizedBox(height: 4),
             Text('${tr('Days left')}: ${current.daysLeft}'),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  /// A request the administration has not decided yet: the plan, its price, when it was asked for,
+  /// and nothing to press. The site owns the decision and its duration.
+  Widget _pendingCard(PendingRequest request) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('packages_pending'),
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.hourglass_top, color: scheme.onSecondaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(tr('Your request is waiting for the administration to approve it'),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSecondaryContainer)),
+            ),
+          ]),
+          if (request.packageName.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('${tr('Plan')}: ${request.packageName}'),
+          ],
+          if (request.priceFormatted.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('${tr('Price')}: ${request.priceFormatted}'),
+          ],
+          if (request.requestedAt.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('${tr('Requested on')}: ${packageDateText(request.requestedAt)}'),
           ],
         ]),
       ),

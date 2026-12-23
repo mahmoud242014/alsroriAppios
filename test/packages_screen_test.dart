@@ -45,8 +45,10 @@ Map<String, dynamic> _plans({bool subscribed = false}) => {
       }
     };
 
-Future<void> _pump(WidgetTester t, {bool subscribed = false, bool allowed = true}) async {
+Future<void> _pump(WidgetTester t,
+    {bool subscribed = false, bool allowed = true, Map<String, dynamic>? status}) async {
   packagesRequest = () async => _plans(subscribed: subscribed);
+  packagesStatusRequest = () async => status ?? {'statusCode': 200, 'body': {'status': 'success', 'data': {}}};
   packagePurchaseAllowed = () => allowed;
   await t.pumpWidget(ProviderScope(
     child: MaterialApp(home: const PackagesScreen()),
@@ -208,5 +210,39 @@ void main() {
       await t.pump(const Duration(milliseconds: 40));
     }
     expect(find.byKey(const ValueKey('packages_empty')), findsOneWidget);
+  });
+
+  testWidgets('a request waiting for the administration is shown, and nothing can be sent',
+      (t) async {
+    var called = false;
+    packageSubscribeRequest = (body) async {
+      called = true;
+      return {'statusCode': 200, 'body': {'status': 'success'}};
+    };
+    await _pump(t, status: {
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'subscribed': 0,
+          'pending_request': {
+            'package_name': 'برو',
+            'price_formatted': '50.00 ج.م',
+            'requested_at': '2026-12-23 14:00:00',
+          }
+        }
+      }
+    });
+
+    expect(find.byKey(const ValueKey('packages_pending')), findsOneWidget);
+    /* no localization in this test, so the key itself is what the card draws */
+    expect(find.text('Your request is waiting for the administration to approve it'),
+        findsOneWidget);
+    expect(find.textContaining('برو'), findsWidgets);
+    expect(find.text('Requested on: 23/12/2026'), findsOneWidget);
+    /* no second attempt while the first is undecided */
+    expect(find.byKey(const ValueKey('package_subscribe_3')), findsNothing);
+    expect(find.byKey(const ValueKey('package_subscribe_7')), findsNothing);
+    expect(called, isFalse);
   });
 }

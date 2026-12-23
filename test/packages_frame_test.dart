@@ -75,10 +75,15 @@ Map<String, dynamic> _plans({bool subscribed = false}) => {
     };
 
 Future<void> _shoot(WidgetTester t, String file,
-    {bool subscribed = false, bool allowed = true, bool keepShadows = false}) async {
+    {bool subscribed = false,
+    bool allowed = true,
+    bool keepShadows = false,
+    Map<String, dynamic>? status}) async {
   debugDisableShadows = false;
   addTearDown(() => debugDisableShadows = true);
   packagesRequest = () async => _plans(subscribed: subscribed);
+  packagesStatusRequest = () async =>
+      status ?? {'statusCode': 200, 'body': {'status': 'success', 'data': {}}};
   packagePurchaseAllowed = () => allowed;
   t.view.physicalSize = const Size(824, 1600);
   t.view.devicePixelRatio = 2.0;
@@ -142,6 +147,24 @@ void main() {
   testWidgets('the packages screen with a subscription on', (t) async {
     await _shoot(t, 'packages_current.png', subscribed: true);
     expect(find.byKey(const ValueKey('packages_current')), findsOneWidget);
+  });
+
+  testWidgets('a request waiting for the administration', (t) async {
+    await _shoot(t, 'packages_pending.png', status: {
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'subscribed': 0,
+          'pending_request': {
+            'package_name': 'باقة برو',
+            'price_formatted': '50.00 ج.م',
+            'requested_at': '2026-12-23 14:00:00',
+          }
+        }
+      }
+    });
+    expect(find.byKey(const ValueKey('packages_pending')), findsOneWidget);
   });
 
   testWidgets('the confirmation a person reads before paying', (t) async {
