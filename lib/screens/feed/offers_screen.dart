@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/module_flags.dart' show ModuleFlags, moduleFlagsReader;
 import 'course_write_screen.dart' show CourseWriteScreen;
 import 'job_write_screen.dart' show JobWriteScreen;
 import 'offer_write_screen.dart' show OfferWriteScreen;
@@ -190,11 +191,20 @@ class _SectionListScreenState extends State<SectionListScreen> {
   bool _error = false;
   bool _hasMore = false;
   int _page = 1;
+  ModuleFlags? _flags;
 
   @override
   void initState() {
     super.initState();
     _load();
+    if (widget.canCreate) _loadFlags();
+  }
+
+  /// The site's own switches decide whether creating an offer is offered here, and its own
+  /// category list is what the form offers.
+  Future<void> _loadFlags() async {
+    final f = await moduleFlagsReader();
+    if (f != null && mounted) setState(() => _flags = f);
   }
 
   Future<void> _load({bool append = false}) async {
@@ -309,15 +319,19 @@ class _SectionListScreenState extends State<SectionListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Offers'))),
-      floatingActionButton: widget.canCreate
+      floatingActionButton: widget.canCreate && _flags?.mayCreateOffer == true
           ? FloatingActionButton.extended(
               key: const ValueKey('offers_create'),
               heroTag: 'offers_create',
               icon: const Icon(Icons.local_offer_outlined),
               label: Text(tr('Create an offer')),
               onPressed: () async {
-                final ok = await Navigator.of(context)
-                    .push<bool>(MaterialPageRoute(builder: (_) => const OfferWriteScreen()));
+                final fromSite = _flags?.offerCategories ?? const [];
+                final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                    builder: (_) => OfferWriteScreen(
+                        categories: fromSite.isNotEmpty
+                            ? fromSite
+                            : [for (final c in OffersScreen.categories) {'id': c.$1, 'name': c.$2}])));
                 if (ok == true && mounted) await _load();
               },
             )

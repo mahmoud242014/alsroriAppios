@@ -17,7 +17,10 @@ const _fxPhoto = String.fromEnvironment('FX_COVER');
 /// Only the fields the chosen discount type uses are sent with a value; the rest go as empty
 /// strings, the shape the route documents.
 class OfferWriteScreen extends StatefulWidget {
-  const OfferWriteScreen({super.key});
+  /// The categories the site sent, id and name. Empty means the form falls back to the site's own
+  /// eleven, so the picker is never empty.
+  final List<Map> categories;
+  const OfferWriteScreen({super.key, this.categories = const []});
 
   /// Test seam: hands back an already-uploaded source instead of opening the picker.
   @visibleForTesting
@@ -46,6 +49,17 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
   final _amountY = TextEditingController();
   final _price = TextEditingController();
   String _type = 'discount_percent';
+
+  /// The site's categories when it sent them, its own eleven otherwise.
+  List<(String, String)> get _cats {
+    final out = <(String, String)>[];
+    for (final c in widget.categories) {
+      final id = '${c['id'] ?? ''}'.trim();
+      final name = '${c['name'] ?? ''}'.trim();
+      if (id.isNotEmpty && name.isNotEmpty) out.add((id, name));
+    }
+    return out.isNotEmpty ? out : OffersScreen.categories;
+  }
   String _cat = '';
   DateTime? _end;
   final _photos = <String>[];
@@ -187,7 +201,7 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
           isExpanded: true,
           decoration: InputDecoration(labelText: tr('Category'), border: const OutlineInputBorder()),
           items: [
-            for (final c in OffersScreen.categories) DropdownMenuItem(value: c.$1, child: Text(c.$2)),
+            for (final c in _cats) DropdownMenuItem(value: c.$1, child: Text(c.$2)),
           ],
           onChanged: (v) => setState(() => _cat = v ?? ''),
         ),

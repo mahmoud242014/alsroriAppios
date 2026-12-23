@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/module_flags.dart' show ModuleFlags, moduleFlagsReader;
 import 'funding_write_screen.dart' show FundingWriteScreen;
 
 /// The site's own funding page, from its own route `funding/list?country=&page=`.
@@ -76,11 +77,19 @@ class _FundingScreenState extends State<FundingScreen> {
   bool _error = false;
   bool _hasMore = false;
   int _page = 1;
+  ModuleFlags? _flags;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadFlags();
+  }
+
+  /// The site's own switches decide whether starting a campaign is offered here at all.
+  Future<void> _loadFlags() async {
+    final f = await moduleFlagsReader();
+    if (f != null && mounted) setState(() => _flags = f);
   }
 
   Future<void> _load({bool append = false}) async {
@@ -153,7 +162,8 @@ class _FundingScreenState extends State<FundingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_w('title', tr('Funding')))),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: _flags?.mayStartCampaign == true
+          ? FloatingActionButton.extended(
         key: const ValueKey('funding_create'),
         heroTag: 'funding_create',
         icon: const Icon(Icons.volunteer_activism_outlined),
@@ -163,7 +173,8 @@ class _FundingScreenState extends State<FundingScreen> {
               .push<bool>(MaterialPageRoute(builder: (_) => const FundingWriteScreen()));
           if (ok == true && mounted) await _load();
         },
-      ),
+      )
+          : null,
       body: Column(children: [
         if (_s(_words['description']).isNotEmpty)
           Padding(
