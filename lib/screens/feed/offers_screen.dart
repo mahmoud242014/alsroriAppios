@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
-import 'explore_screen.dart' show ExploreScreen;
+import 'post_detail_screen.dart' show PostDetailScreen;
 
 /// The site's own offers page (/offers), not a feed tab: its title and subtitle, its search, its
 /// eleven categories with the ids its own URLs carry, and its three sorts.
@@ -210,8 +210,10 @@ class _SectionListScreenState extends State<SectionListScreen> {
   void _open(OfferRow o) {
     final opener = widget.openOffer;
     if (opener != null) return opener(context, o);
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => const ExploreScreen(initialTab: 'offer')));
+    /* the row opens its own post, whatever the listing is: the offers tab used to open here for a
+       job or a course too, so tapping a job showed offers instead of the job */
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => PostDetailScreen(postId: o.id)));
   }
 
   @override
