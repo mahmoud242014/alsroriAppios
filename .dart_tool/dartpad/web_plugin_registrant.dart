@@ -9,10 +9,12 @@
 import 'package:agora_rtc_engine/agora_rtc_engine_web.dart';
 import 'package:audio_session/audio_session_web.dart';
 import 'package:audioplayers_web/audioplayers_web.dart';
+import 'package:camera_web/camera_web.dart';
 import 'package:device_info_plus/src/device_info_plus_web.dart';
 import 'package:file_picker/_internal/file_picker_web.dart';
 import 'package:flutter_image_compress_web/flutter_image_compress_web.dart';
 import 'package:flutter_timezone/flutter_timezone_web.dart';
+import 'package:google_sign_in_web/google_sign_in_web.dart';
 import 'package:image_picker_for_web/image_picker_for_web.dart';
 import 'package:iris_method_channel/iris_method_channel_web.dart';
 import 'package:just_audio_web/just_audio_web.dart';
@@ -31,10 +33,12 @@ void registerPlugins([final Registrar? pluginRegistrar]) {
   AgoraRtcEngineWeb.registerWith(registrar);
   AudioSessionWeb.registerWith(registrar);
   AudioplayersPlugin.registerWith(registrar);
+  CameraPlugin.registerWith(registrar);
   DeviceInfoPlusWebPlugin.registerWith(registrar);
   FilePickerWeb.registerWith(registrar);
   FlutterImageCompressWeb.registerWith(registrar);
   FlutterTimezonePlugin.registerWith(registrar);
+  GoogleSignInPlugin.registerWith(registrar);
   ImagePickerPlugin.registerWith(registrar);
   IrisMethodChannelWeb.registerWith(registrar);
   JustAudioPlugin.registerWith(registrar);

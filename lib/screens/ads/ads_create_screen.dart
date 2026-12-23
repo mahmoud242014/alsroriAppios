@@ -62,6 +62,28 @@ const _biddings = ['click', 'view'];
 /// `learn`, so the app offers exactly these and never invents one.
 const _ctas = ['learn', 'visit', 'buy', 'contact'];
 
+/// The relationship states the site accepts, narrowed to the five the owner asked for. The
+/// contract also lists `relationship`, `complicated` and `separated`; a campaign already saved
+/// with one of those keeps its value (it is added to the row when the form loads) instead of being
+/// silently reset to «الكل».
+const _relationships = ['all', 'single', 'married', 'divorced', 'widowed'];
+
+String _relationshipLabel(String v) {
+  switch (v) {
+    case 'single':
+      return tr('Single');
+    case 'married':
+      return tr('Married');
+    case 'divorced':
+      return tr('Divorced');
+    case 'widowed':
+      return tr('Widowed');
+    case 'all':
+    default:
+      return tr('Everyone');
+  }
+}
+
 String _ctaLabel(String v) {
   switch (v) {
     case 'visit':
@@ -135,7 +157,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
   String _bidding = 'click';
   String _cta = 'learn';
   String _gender = 'all';
-  String _relationship = '';
+  String _relationship = 'all';
   int _ageMin = 0;
   int _ageMax = 0;
   bool _allowMessages = true;
@@ -201,7 +223,8 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       _budget.text = adsNum(c, 'budget')?.toString() ?? '';
       _dailyBudget.text = adsNum(c, 'daily_budget')?.toString() ?? '';
       _gender = '${audience['gender'] ?? 'all'}';
-      _relationship = '${audience['relationship'] ?? ''}';
+      _relationship = '${audience['relationship'] ?? ''}'.trim();
+      if (_relationship.isEmpty) _relationship = 'all';
       _ageMin = (adsNum(audience, 'age_min') ?? 0).toInt();
       _ageMax = (adsNum(audience, 'age_max') ?? 0).toInt();
       _allowMessages = adsBool(target, 'allow_messages');
@@ -476,7 +499,9 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       'ads_description': '${creative['description'] ?? ''}',
       'audience_countries': _pickedCountries.toList(),
       'audience_gender': '${audience['gender'] ?? ''}',
-      'audience_relationship': '${audience['relationship'] ?? ''}',
+      'audience_relationship': '${audience['relationship'] ?? ''}'.trim().isEmpty
+          ? 'all'
+          : '${audience['relationship']}',
       'audience_age_min': '${(adsNum(audience, 'age_min') ?? 0).toInt()}',
       'audience_age_max': '${(adsNum(audience, 'age_max') ?? 0).toInt()}',
       'audience_cities': audience['cities'] is List ? (audience['cities'] as List).join(',') : '${audience['cities'] ?? ''}',
@@ -666,6 +691,16 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                   selected: _gender,
                   label: (v) => v == 'all' ? tr('Everyone') : (v == 'male' ? tr('Men') : tr('Women')),
                   onPick: (v) => setState(() => _gender = v),
+                ),
+                const SizedBox(height: 8),
+                _chips(
+                  key: 'ads-relationship',
+                  values: _relationships.contains(_relationship)
+                      ? _relationships
+                      : [..._relationships, _relationship],
+                  selected: _relationship,
+                  label: _relationshipLabel,
+                  onPick: (v) => setState(() => _relationship = v),
                 ),
                 const SizedBox(height: 8),
                 Row(children: [

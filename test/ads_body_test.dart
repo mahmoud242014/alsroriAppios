@@ -37,6 +37,7 @@ void main() {
     DateTime? end,
     num? budget = 0.05,
     num? dailyBudget = 0.05,
+    String relationship = 'all',
   }) =>
       AdsDraft(
         title: 'FIXTURE — عروض الصيف',
@@ -53,7 +54,7 @@ void main() {
         dailyBudget: dailyBudget,
         countries: const ['62'],
         gender: 'all',
-        relationship: 'all',
+        relationship: relationship,
         ageMin: 18,
         ageMax: 45,
         allowMessages: true,
@@ -141,5 +142,12 @@ void main() {
     expect(adsSiteStamp(DateTime(2026, 12, 22)), '2026-12-22');
     expect(adsSiteStamp(DateTime(2026, 12, 22), endOfDay: true), '2026-12-22');
     expect(adsSiteStamp(null), '');
+  });
+
+  test('the relationship goes up as the site spells it, and «all» is the default', () {
+    expect(draftWith().toJson()['audience_relationship'], 'all');
+    for (final v in ['single', 'married', 'divorced', 'widowed']) {
+      expect(draftWith(relationship: v).toJson()['audience_relationship'], v);
+    }
   });
 }

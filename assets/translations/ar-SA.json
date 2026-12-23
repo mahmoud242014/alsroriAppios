@@ -1651,5 +1651,7 @@
   "Video is too large for this site (limit %s MB). Choose a smaller file.": "حجم الفيديو أكبر من الحد المسموح على الموقع (%s ميجا). اختار ملف أصغر.",
   "Visit the site": "زور الموقع",
   "Buy now": "اشتر الآن",
-  "Contact us": "تواصل معنا"
+  "Contact us": "تواصل معنا",
+  "Divorced": "مطلق",
+  "Widowed": "أرمل"
 }
