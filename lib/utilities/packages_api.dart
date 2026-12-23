@@ -192,20 +192,20 @@ class PackagesView {
   /// A request is waiting for the administration: nothing else may be sent until it is decided.
   bool get pending => pendingRequest != null;
 
-  /// The same view with a pending request the status route knew about and this answer did not.
-  PackagesView withPending(PendingRequest? request) => request == null || pending
-      ? this
-      : PackagesView(
-          enabled: enabled,
-          walletPaymentEnabled: walletPaymentEnabled,
-          walletEnabled: walletEnabled,
-          pinSet: pinSet,
-          balance: balance,
-          balanceFormatted: balanceFormatted,
-          current: current,
-          pendingRequest: request,
-          packages: packages,
-        );
+  /// The same view, completed by what the status route knows: the subscription that is on, the
+  /// request that is waiting, and the balance after either. The plans stay as the list sent them.
+  PackagesView withStatus(PackagesStatus status) => PackagesView(
+        enabled: enabled,
+        walletPaymentEnabled: walletPaymentEnabled,
+        walletEnabled: walletEnabled,
+        pinSet: pinSet,
+        balance: status.balance.isNotEmpty ? status.balance : balance,
+        balanceFormatted:
+            status.balanceFormatted.isNotEmpty ? status.balanceFormatted : balanceFormatted,
+        current: current ?? status.current,
+        pendingRequest: pendingRequest ?? status.pendingRequest,
+        packages: packages,
+      );
 
   static PackagesView parse(Map<String, dynamic> response) {
     final body = response['body'];
@@ -433,14 +433,34 @@ class PackagesStatus {
   /// The last request that is finished, so a refusal can be shown for what it was.
   final PendingRequest? lastRequest;
 
-  const PackagesStatus({this.subscribed = false, this.current, this.pendingRequest, this.lastRequest});
+  const PackagesStatus({
+    this.subscribed = false,
+    this.current,
+    this.pendingRequest,
+    this.lastRequest,
+    this.balance = '',
+    this.balanceFormatted = '',
+  });
+
+  /// The balance the status route reports, so a view completed by it shows the same money.
+  final String balance;
+  final String balanceFormatted;
 
   static PackagesStatus parse(Map<String, dynamic> response) {
     final body = response['body'];
     final data = body is Map ? _m(body['data']) : const <String, dynamic>{};
+    final plan = _m(data['package']);
+    /* the subscription's own dates arrive at the top of this answer, next to `package` */
+    final current = CurrentSubscription.from({
+      ...plan,
+      if (data['expires_at'] != null) 'expires_at': data['expires_at'],
+      if (data['days_left'] != null) 'days_left': data['days_left'],
+    });
     return PackagesStatus(
       subscribed: isTrue(data['subscribed']),
-      current: CurrentSubscription.from(data['package']),
+      current: current,
+      balance: _s(data['balance']),
+      balanceFormatted: _s(data['balance_formatted']),
       pendingRequest: PendingRequest.from(data['pending_request']),
       lastRequest: PendingRequest.from(data['last_request']),
     );
@@ -468,7 +488,8 @@ class CancelOutcome {
       return CancelOutcome(ok: true, requestStatus: _s(request['status'] ?? data['status']));
     }
     const known = {
-      'REQUEST_NOT_FOUND': 'This request is no longer there.',
+      'INVALID_REQUEST': 'This request cannot be read.',
+  'REQUEST_NOT_FOUND': 'This request is no longer there.',
       'REQUEST_NOT_PENDING': 'This request is not waiting any more.',
     };
     return CancelOutcome(

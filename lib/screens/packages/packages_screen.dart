@@ -56,11 +56,12 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
     try {
       final answer = await packagesRequest();
       var view = PackagesView.parse(answer);
-      /* the status route is the second look: a request can be waiting without the list saying so */
-      if (!view.subscribed && !view.pending) {
+      /* the status route is the second look: it carries the subscription that is on and the
+         request that is waiting, which the list does not always send */
+      if (!view.subscribed || !view.pending) {
         try {
           final status = PackagesStatus.parse(await packagesStatusRequest());
-          view = view.withPending(status.pendingRequest);
+          view = view.withStatus(status);
           final last = status.lastRequest;
           if (last != null && last.rejectReason.isNotEmpty) _refused = last;
         } catch (_) {

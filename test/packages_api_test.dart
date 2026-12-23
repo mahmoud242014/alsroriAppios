@@ -252,9 +252,39 @@ void main() {
       'packages': [
         {'package_id': '3', 'name': 'برو', 'price': 50},
       ],
-    })).withPending(status.pendingRequest);
+    })).withStatus(status);
     expect(view.pending, isTrue);
     expect(view.pendingRequest!.packageName, 'برو');
+  });
+
+  test('the status route completes the view with the subscription that is on', () {
+    final status = PackagesStatus.parse({
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'subscribed': 1,
+          'package': {'package_id': '3', 'name': 'برو'},
+          'expires_at': '2027-01-22 13:00:00',
+          'days_left': 30,
+          'balance': '9.00',
+          'balance_formatted': '9.00 EGP',
+        }
+      }
+    });
+    final view = PackagesView.parse(answer({
+      'packages_enabled': 1,
+      'wallet_payment_enabled': 1,
+      'wallet_enabled': 1,
+      'packages': [
+        {'package_id': '3', 'name': 'برو', 'price': 50},
+      ],
+    })).withStatus(status);
+    expect(view.subscribed, isTrue, reason: 'the list does not carry the subscription any more');
+    expect(view.canBuy, isFalse);
+    expect(view.current!.expiresAt, '2027-01-22 13:00:00');
+    expect(view.current!.daysLeft, 30);
+    expect(view.balanceFormatted, '9.00 EGP');
   });
 
   test('the status route reads a subscription that is on', () {
