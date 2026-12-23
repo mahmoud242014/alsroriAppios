@@ -14,19 +14,25 @@ Future<String?> showGiftPinPrompt(
   BuildContext context, {
   GiftPinChallenge? challenge,
   String title = '',
+  /* a caller that is not a gift says what it is paying for; the gift wording stays the default */
+  String submitLabel = '',
+  String explainer = '',
 }) =>
     showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => GiftPinPrompt(challenge: challenge, title: title),
+      builder: (_) => GiftPinPrompt(
+          challenge: challenge, title: title, submitLabel: submitLabel, explainer: explainer),
     );
 
 class GiftPinPrompt extends StatefulWidget {
-  const GiftPinPrompt({super.key, this.challenge, this.title = ''});
+  const GiftPinPrompt({super.key, this.challenge, this.title = '', this.submitLabel = '', this.explainer = ''});
 
   final GiftPinChallenge? challenge;
   final String title;
+  final String submitLabel;
+  final String explainer;
 
   @override
   State<GiftPinPrompt> createState() => _GiftPinPromptState();
@@ -75,8 +81,10 @@ class _GiftPinPromptState extends State<GiftPinPrompt> {
               Text(
                 invalid
                     ? tr('That PIN did not match. Try again.')
-                    : tr(
-                        'The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.'),
+                    : (widget.explainer.isNotEmpty
+                        ? widget.explainer
+                        : tr(
+                            'The site asks for your wallet PIN once in this room. After the first gift, the rest of this room go through without it.')),
                 key: const ValueKey('gift_pin_explainer'),
                 style: theme.textTheme.bodySmall,
               ),
@@ -134,7 +142,7 @@ class _GiftPinPromptState extends State<GiftPinPrompt> {
                   child: FilledButton(
                     key: const ValueKey('gift_pin_submit'),
                     onPressed: _submit,
-                    child: Text(tr('Send the gift')),
+                    child: Text(widget.submitLabel.isEmpty ? tr('Send the gift') : widget.submitLabel),
                   ),
                 ),
               ]),
