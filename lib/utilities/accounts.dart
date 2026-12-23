@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'webview_session.dart' show clearWebViewSession;
 
 /// The accounts the app is signed in with, kept side by side.
 ///
@@ -131,6 +132,8 @@ Future<AccountSession> addAccount({
 }) async {
   final id = accountIdOf(user);
   if (id == null) throw ArgumentError('the account payload carries no user id');
+  /* the webview keeps a site session of its own: it must not outlive the account that opened it */
+  await clearWebViewSession();
   final prefs = await SharedPreferences.getInstance();
   final accounts = List<AccountSession>.from(await readAccounts());
   final session = AccountSession(userId: id, token: token, user: user, addedAt: addedAt ?? DateTime.now());
@@ -151,6 +154,8 @@ Future<AccountSession?> switchAccount(int userId) async {
   final accounts = await readAccounts();
   for (final account in accounts) {
     if (account.userId == userId) {
+      /* a different account takes over: the webview's session belongs to the one that left */
+      await clearWebViewSession();
       await _use(prefs, account);
       return account;
     }
@@ -166,6 +171,7 @@ Future<AccountSession?> removeAccount(int userId) async {
   final before = accounts.length;
   accounts.removeWhere((a) => a.userId == userId);
   if (before == accounts.length) return activeAccount();
+  await clearWebViewSession();
   final wasActive = prefs.getInt(kActiveAccountKey) == userId;
   await _write(prefs, accounts);
   if (accounts.isEmpty) {
@@ -182,6 +188,7 @@ Future<AccountSession?> removeAccount(int userId) async {
 
 /// Sign out of everything.
 Future<void> clearAccounts() async {
+  await clearWebViewSession();
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove(kAccountsKey);
   await prefs.remove(kActiveAccountKey);

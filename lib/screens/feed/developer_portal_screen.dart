@@ -1,8 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../providers/user_provider.dart';
+import '../../utilities/accounts.dart' show accountIdOf;
 import '../../utilities/functions.dart' show sendAPIRequest;
+import '../../utilities/webview_session.dart' as session;
 
 /// The site's developer portal, carried as its own pages rather than rebuilt as a screen.
 ///
@@ -38,16 +42,16 @@ bool isSiteSignIn(String url) {
   return u.contains('/signin') || u.contains('/login') || u.contains('/google-signin');
 }
 
-class DeveloperPortalScreen extends StatefulWidget {
+class DeveloperPortalScreen extends ConsumerStatefulWidget {
   final String path;
   final String? title;
   const DeveloperPortalScreen({super.key, this.path = '/developers', this.title});
 
   @override
-  State<DeveloperPortalScreen> createState() => _DeveloperPortalScreenState();
+  ConsumerState<DeveloperPortalScreen> createState() => _DeveloperPortalScreenState();
 }
 
-class _DeveloperPortalScreenState extends State<DeveloperPortalScreen> {
+class _DeveloperPortalScreenState extends ConsumerState<DeveloperPortalScreen> {
   late final WebViewController _web = WebViewController()
     ..setJavaScriptMode(JavaScriptMode.unrestricted)
     ..setNavigationDelegate(NavigationDelegate(
@@ -74,6 +78,9 @@ class _DeveloperPortalScreenState extends State<DeveloperPortalScreen> {
   @override
   void initState() {
     super.initState();
+    /* the portal's webview has a session of its own: it is bound to the account in use, and a
+       different account since the last visit clears the old one before a nonce is asked for */
+    session.lastPortalController = _web;
     _open();
   }
 
@@ -82,6 +89,8 @@ class _DeveloperPortalScreenState extends State<DeveloperPortalScreen> {
       _loading = true;
       _failed = false;
     });
+    await session.bindPortalToAccount(accountIdOf(ref.read(userProvider)));
+    if (!mounted) return;
     String? url;
     try {
       url = ssoUrlFrom(await ssoTokenRequest(widget.path));
