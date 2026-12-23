@@ -13,6 +13,7 @@ import '../screens/feed/profile_screen.dart';
 import '../modals/report_modal.dart';
 import '../screens/feed/reactors_sheet.dart';
 import '../screens/feed/reels_screen.dart';
+import '../screens/feed/product_write_screen.dart';
 import '../screens/feed/videos_screen.dart' show WatchScreen;
 import '../utilities/functions.dart';
 import '../utilities/post_pattern.dart';
@@ -116,6 +117,15 @@ class PostCard extends ConsumerStatefulWidget {
       }
     } catch (_) {}
     return const PostActionResult.unknown();
+  };
+
+  /// The product categories the edit form offers, read from feed/modules.
+  @visibleForTesting
+  static Future<List<Map>> Function() productCategoriesReader = () async {
+    final r = await sendAPIRequest('feed/modules');
+    final d = r['statusCode'] == 200 && r['body'] is Map ? (r['body'] as Map)['data'] : null;
+    if (d is! Map) return const [];
+    return [for (final x in (d['market_categories'] as List? ?? const [])) if (x is Map) Map.from(x)];
   };
 
   @override
@@ -361,6 +371,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                 switch (v) {
                   case 'edit':
                     _editPost(context, ref);
+                  case 'product_edit':
+                    _editProduct(context);
                   case 'delete':
                     _deletePost(context, ref);
                   case 'save':
@@ -389,6 +401,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                           ? tr('Turn on comments')
                           : tr('Turn off comments'))),
                   PopupMenuItem(value: 'edit', child: Text(tr('Edit post'))),
+                  if (_product != null)
+                    PopupMenuItem(
+                        key: const Key('post_edit_product'),
+                        value: 'product_edit',
+                        child: Text(tr('Edit product'))),
                   PopupMenuItem(
                       value: 'delete', child: Text(tr('Delete post'))),
                 ] else
@@ -1110,6 +1127,40 @@ class _PostCardState extends ConsumerState<PostCard> {
         Uri.tryParse(url)?.pathSegments.where((e) => e.isNotEmpty).toList() ??
             const [];
     return seg.isEmpty ? null : seg.last;
+  }
+
+  /// The product this post sells, when it sells one. Null for every other post, and the edit
+  /// entry stays out of the menu then.
+  Map? get _product {
+    final p = post['product'];
+    if (p is! Map) return null;
+    final id = '${p['product_id'] ?? p['id'] ?? ''}'.trim();
+    return id.isEmpty ? null : p;
+  }
+
+  /// The site's product edit takes the text fields only; the form is the same one that publishes,
+  /// opened on this product's own values.
+  Future<void> _editProduct(BuildContext context) async {
+    if (_manageBusy) return;
+    final product = _product;
+    if (product == null) return;
+    setState(() => _manageBusy = true);
+    List<Map> cats = const [];
+    try {
+      cats = await PostCard.productCategoriesReader();
+    } catch (_) {
+      cats = const [];
+    }
+    if (!mounted) return;
+    setState(() => _manageBusy = false);
+    if (cats.isEmpty) {
+      showSnack(context, tr('Could not load. Try again later.'));
+      return;
+    }
+    final id = '${product['product_id'] ?? product['id']}';
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => ProductWriteScreen(categories: cats, existing: product, postId: id)));
+    if (saved == true && context.mounted) showSnack(context, tr('Product updated'));
   }
 
   Future<void> _editPost(BuildContext context, WidgetRef ref) async {
