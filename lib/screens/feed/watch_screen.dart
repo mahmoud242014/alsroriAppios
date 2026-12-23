@@ -2,7 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart' show sendAPIRequest, decodeHtmlEntities;
-import '../../widgets/post_card.dart';
+import '../../widgets/tab_navigator.dart' show mediaRoute;
+import '../../widgets/watch_card.dart';
+import 'videos_screen.dart' as player;
 
 /// The site's Watch page: one call, `GET feed/watch`, and the server decides the order.
 ///
@@ -179,7 +181,12 @@ class _WatchScreenState extends State<WatchScreen> {
                   )
                 else
                   for (final post in _posts)
-                    PostCard(key: ValueKey('watch_post-${_s(post['post_id'])}'), post: post),
+                    WatchCard(
+                      key: ValueKey('watch_post-${_s(post['post_id'])}'),
+                      post: post,
+                      onTap: () => Navigator.of(context)
+                          .push(mediaRoute((_) => player.WatchScreen(post: post))),
+                    ),
                 if (_hasMore)
                   Center(
                     child: _more

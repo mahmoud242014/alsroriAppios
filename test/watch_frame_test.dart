@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alsrori_app/common/themes.dart' show appTheme;
 import 'package:alsrori_app/screens/feed/watch_screen.dart';
+import 'package:alsrori_app/widgets/watch_card.dart';
 
 import 'support/app_fonts.dart';
 import 'support/material_font.dart';
@@ -63,6 +64,10 @@ void main() {
                   'post_author_name': 'محمود علي',
                   'post_author_verified': 1,
                   'privacy': 'public',
+                  'reel': {
+                    'thumbnail': 'https://alsrori.com/fx/watch-1.jpg',
+                    'source_480p': 'https://alsrori.com/fx/watch-1.mp4',
+                  },
                   'reactions': 12,
                   'comments': 3,
                   'shares': 1,
@@ -75,6 +80,10 @@ void main() {
                   'text_plain': 'طريقة عمل القهوة المختصة في البيت',
                   'post_author_name': 'سارة',
                   'privacy': 'public',
+                  'reel': {
+                    'thumbnail': 'https://alsrori.com/fx/watch-2.jpg',
+                    'source_480p': 'https://alsrori.com/fx/watch-2.mp4',
+                  },
                   'reactions': 40,
                   'comments': 8,
                   'shares': 2,
@@ -85,6 +94,10 @@ void main() {
             'has_more': true,
           }
         };
+    /* the frame shows the real card, with a picture and a length, offline */
+    final shot = File('assets/images/brand/alsrori_logo.png').readAsBytesSync();
+    WatchCard.debugThumbBuilder = (url) => Image.memory(shot, fit: BoxFit.cover);
+    WatchCard.durationReader = (url) async => '0:42';
     t.view.physicalSize = const Size(824, 1600);
     t.view.devicePixelRatio = 2.0;
     addTearDown(t.view.reset);
@@ -112,6 +125,11 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     await t.pump(const Duration(milliseconds: 150));
+    /* the picture decodes off the test's own clock: let it land before the frame is taken */
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await t.pump(const Duration(milliseconds: 40));
+    }
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 2.0);
