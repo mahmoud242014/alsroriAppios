@@ -64,6 +64,17 @@ class _JobWriteScreenState extends State<JobWriteScreen> {
       }
     }
     if (v('cover_image').isNotEmpty) _cover = v('cover_image');
+    /* the applicant questions the row already carries, so an edit shows them instead of blank
+       boxes. A question that is not there stays empty and is not sent. */
+    for (var i = 1; i <= 3; i++) {
+      final title = v('question_${i}_title');
+      final type = v('question_${i}_type');
+      if (title.isNotEmpty) _t('q$i').text = title;
+      if (_qtypes.containsKey(type)) _qType[i] = type;
+      final choices = e['question_${i}_choices'];
+      final asText = choices is List ? choices.join('\n') : '${choices ?? ''}'.trim();
+      if (asText.isNotEmpty) _t('c$i').text = asText;
+    }
   }
 
   TextEditingController _t(String k) => _c.putIfAbsent(k, () => TextEditingController());

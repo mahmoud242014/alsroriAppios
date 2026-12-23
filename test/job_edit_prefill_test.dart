@@ -101,4 +101,94 @@ void main() {
     expect(calls.single.contains('"id"'), isFalse,
         reason: 'a new job carries no id');
   });
+
+  testWidgets('the edit body carries exactly the fields the route documents', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.binding.setSurfaceSize(const Size(400, 1600));
+    final bodies = <String>[];
+    final client = MockClient((r) async {
+      bodies.add(r.body);
+      return http.Response(jsonEncode({'status': 'success', 'message': 'Job updated', 'data': {'post_id': '55'}}), 200);
+    });
+
+    await http.runWithClient(() async {
+      await t.pumpWidget(MaterialApp(
+        home: JobWriteScreen(
+          categories: const [
+            {'id': 7, 'name': 'Engineering'}
+          ],
+          currencies: const [
+            {'id': 2, 'code': 'EGP'}
+          ],
+          existing: _job,
+          postId: '55',
+        ),
+      ));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('jw-submit')));
+      await t.tap(find.byKey(const ValueKey('jw-submit')));
+      await t.pumpAndSettle(const Duration(milliseconds: 100),
+          EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    }, () => client);
+
+    final body = Map<String, dynamic>.from(jsonDecode(bodies.single) as Map);
+    expect(body.keys.toSet(), {
+      'id',
+      'title',
+      'location',
+      'salary_minimum',
+      'salary_minimum_currency',
+      'salary_maximum',
+      'salary_maximum_currency',
+      'pay_salary_per',
+      'type',
+      'category',
+      'description',
+      'cover_image',
+    }, reason: 'the route refuses nothing here and ignores nothing: an extra key is drift');
+  });
+
+  testWidgets('the applicant questions the row carries are shown and sent back', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.binding.setSurfaceSize(const Size(400, 1600));
+    final bodies = <String>[];
+    final client = MockClient((r) async {
+      bodies.add(r.body);
+      return http.Response(jsonEncode({'status': 'success'}), 200);
+    });
+
+    await http.runWithClient(() async {
+      await t.pumpWidget(MaterialApp(
+        home: JobWriteScreen(
+          categories: const [
+            {'id': 7, 'name': 'Engineering'}
+          ],
+          currencies: const [
+            {'id': 2, 'code': 'EGP'}
+          ],
+          existing: {
+            ..._job,
+            'question_1_title': 'كم سنة خبرة؟',
+            'question_1_type': 'free_text',
+          },
+          postId: '55',
+        ),
+      ));
+      await t.pumpAndSettle();
+      final q = t.widget<TextField>(find.byKey(const ValueKey('jw-q1')));
+      expect(q.controller!.text, 'كم سنة خبرة؟',
+          reason: 'an edit shows the question instead of a blank box');
+
+      await t.ensureVisible(find.byKey(const ValueKey('jw-submit')));
+      await t.tap(find.byKey(const ValueKey('jw-submit')));
+      await t.pumpAndSettle(const Duration(milliseconds: 100),
+          EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    }, () => client);
+
+    final body = Map<String, dynamic>.from(jsonDecode(bodies.single) as Map);
+    expect(body['question_1_title'], 'كم سنة خبرة؟');
+    expect(body['question_1_type'], 'free_text');
+    expect(body.containsKey('question_2_title'), isFalse,
+        reason: 'a question that is not there is not sent as empty');
+  });
 }
