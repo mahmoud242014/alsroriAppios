@@ -140,7 +140,7 @@ class _AdsCampaignsScreenState extends State<AdsCampaignsScreen> {
                 Text(
                   tr('Approval and refusal happen on the site. The numbers here are the site\'s own.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: scheme.outline),
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -168,7 +168,7 @@ class _WalletLine extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('Ads balance'), style: TextStyle(fontSize: 12, color: scheme.outline)),
+            Text(tr('Ads balance'), style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             Text(balance.isEmpty ? '-' : balance, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           ]),
         ),
@@ -228,7 +228,7 @@ class _CampaignCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${tr('Today')}: ${adsValue(campaign, 'today_spend')} / ${adsValue(campaign, 'daily_limit')}',
-                    style: TextStyle(fontSize: 12, color: scheme.outline)),
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -244,7 +244,7 @@ class _CampaignCard extends StatelessWidget {
           if (status == 'pending')
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(tr('The site\'s team is reviewing this campaign.'), style: TextStyle(fontSize: 12, color: scheme.outline)),
+              child: Text(tr('The site\'s team is reviewing this campaign.'), style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             ),
         ]),
       ),
@@ -260,7 +260,7 @@ class _CampaignCard extends StatelessWidget {
       );
 
   Widget _pair(BuildContext context, String label, String value) => Row(children: [
-        Text('$label: ', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.outline)),
+        Text('$label: ', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         Flexible(child: Text(value.isEmpty ? '-' : value, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))),
       ]);
 }

@@ -110,7 +110,7 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
                 Row(children: [
                   Text(tr('Daily spend'), style: const TextStyle(fontWeight: FontWeight.w700)),
                   const Spacer(),
-                  Text('${d.dataDays} / ${d.windowDays} ${tr('days with figures')}', style: TextStyle(fontSize: 12, color: scheme.outline)),
+                  Text('${d.dataDays} / ${d.windowDays} ${tr('days with figures')}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                 ]),
                 const SizedBox(height: 8),
                 if (d.series.isEmpty)
@@ -121,7 +121,7 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
                 Text('${tr('Needs attention')} (${attention.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 if (attention.isEmpty)
-                  Text(tr('Nothing needs a decision right now.'), style: TextStyle(fontSize: 13, color: scheme.outline))
+                  Text(tr('Nothing needs a decision right now.'), style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant))
                 else
                   for (final entry in attention.entries) _AttentionRow(campaign: entry.key, why: entry.value, onTap: () => _open(entry.key)),
                 const SizedBox(height: 20),
@@ -150,7 +150,7 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
         const SizedBox(height: 4),
         Text(title.isEmpty ? '-' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         if (units.isNotEmpty)
-          Text('$units ${tr('clicks')} · ${spend.isEmpty ? '-' : '$spend$symbol'}', style: TextStyle(fontSize: 12, color: scheme.outline)),
+          Text('$units ${tr('clicks')} · ${spend.isEmpty ? '-' : '$spend$symbol'}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
       ]),
     );
   }
@@ -187,7 +187,7 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
           const SizedBox(height: 4),
           Text(value.isEmpty ? '-' : value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           if (sub != null && sub.isNotEmpty)
-            Text(sub, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.outline)),
+            Text(sub, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
       );
 }
@@ -277,7 +277,7 @@ class _CampaignRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${campaign['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
               Text('${tr('Spent')}: ${adsValue(campaign, 'spend')} · ${tr('Available to spend')}: ${adsAvailable(campaign)}',
-                  style: TextStyle(fontSize: 12, color: scheme.outline)),
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             ]),
           ),
           Text(adsStatusLabel(status), style: TextStyle(fontSize: 12, color: adsStatusColor(context, status))),

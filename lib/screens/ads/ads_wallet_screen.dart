@@ -53,7 +53,7 @@ class AdsWalletScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   tr('The site holds the campaign\'s budget when you create it and returns whatever is left when it stops or is deleted. The app never moves money by itself.'),
-                  style: TextStyle(fontSize: 13, color: scheme.outline),
+                  style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 20),
                 if (p.approvalRequired)
@@ -70,7 +70,7 @@ class AdsWalletScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(tr('The budget is held from your balance, not charged at once.'),
-                        style: TextStyle(fontSize: 12, color: scheme.outline)),
+                        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                   ),
               ],
             ),
@@ -80,7 +80,7 @@ class AdsWalletScreen extends StatelessWidget {
   Widget _row(BuildContext context, String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
-          Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.outline))),
+          Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
           Text(value.isEmpty ? '-' : value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
         ]),
       );

@@ -522,7 +522,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                   const SizedBox(width: 8),
                   if (_uploading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                   if (_image.isNotEmpty)
-                    Expanded(child: Text(_image, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.outline))),
+                    Expanded(child: Text(_image, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant))),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -541,7 +541,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                   ),
                   const SizedBox(width: 8),
                   if (_video.isNotEmpty)
-                    Expanded(child: Text(_video, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.outline))),
+                    Expanded(child: Text(_video, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant))),
                 ]),
                 const SizedBox(height: 16),
                 _section(tr('Budget and duration')),
@@ -637,7 +637,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                 ]),
                 if (_countries.isEmpty)
                   Text(tr('The country list could not be read. The campaign will run in all countries.'),
-                      style: TextStyle(fontSize: 12, color: scheme.outline)),
+                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 20),
                 if (_error != null)
                   Padding(
@@ -652,7 +652,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                 const SizedBox(height: 8),
                 Text(
                   tr('The site holds the budget when the campaign is created. Approval happens on the site, not here.'),
-                  style: TextStyle(fontSize: 12, color: scheme.outline),
+                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),

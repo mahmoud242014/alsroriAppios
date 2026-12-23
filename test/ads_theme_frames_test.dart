@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/screens/ads/ads_campaigns_screen.dart';
 import 'package:alsrori_app/screens/ads/ads_dashboard_screen.dart';
 import 'package:alsrori_app/screens/ads/ads_wallet_screen.dart';
+import 'package:alsrori_app/common/themes.dart' show appTheme;
 import 'package:alsrori_app/utilities/ads_api.dart';
 
 /// The ads screens in both themes, from the site's own saved answers. Each screen is drawn twice,
@@ -38,6 +39,10 @@ class _DiskAssetLoader extends AssetLoader {
 }
 
 Future<void> _shoot(WidgetTester t, Widget screen, String file, Brightness brightness) async {
+  /* Widget tests turn shadows into hard black shapes by default, which drew a black ring around
+     the floating button that the app never shows. Real shadows here, so the frame is what a
+     phone shows; restored before the framework's end-of-test check. */
+  debugDisableShadows = false;
   t.view.physicalSize = const Size(720, 1600);
   t.view.devicePixelRatio = 2.0;
   addTearDown(t.view.reset);
@@ -52,11 +57,8 @@ Future<void> _shoot(WidgetTester t, Widget screen, String file, Brightness brigh
         locale: context.locale,
         supportedLocales: context.supportedLocales,
         localizationsDelegates: context.localizationDelegates,
-        theme: ThemeData(
-            brightness: brightness,
-            fontFamily: 'Tajawal',
-            useMaterial3: true,
-            colorSchemeSeed: Colors.indigo),
+        /* the app's own theme, not a stand-in: the frame has to be the theme the phone draws */
+        theme: appTheme(isDark: brightness == Brightness.dark, context: context),
         debugShowCheckedModeBanner: false,
         home: RepaintBoundary(key: const ValueKey('frame'), child: screen),
       ),
@@ -72,6 +74,7 @@ Future<void> _shoot(WidgetTester t, Widget screen, String file, Brightness brigh
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     await File('/downloads/$file').writeAsBytes(bytes!.buffer.asUint8List());
   });
+  debugDisableShadows = true;
 }
 
 void main() {

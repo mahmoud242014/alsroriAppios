@@ -268,7 +268,7 @@ class _Figures extends StatelessWidget {
             SizedBox(
               width: (MediaQuery.of(context).size.width - 32 - 28 - 8) / 2,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p[0], style: TextStyle(fontSize: 12, color: scheme.outline)),
+                Text(p[0], style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                 Text(p[1].isEmpty ? '-' : p[1], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               ]),
             ),
@@ -329,10 +329,10 @@ class _DaysTable extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(children: [
         Row(children: [
-          Expanded(flex: 3, child: Text(tr('Day'), style: TextStyle(fontSize: 12, color: scheme.outline))),
-          Expanded(flex: 2, child: Text(tr('Views'), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: scheme.outline))),
-          Expanded(flex: 2, child: Text(tr('Clicks'), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: scheme.outline))),
-          Expanded(flex: 3, child: Text(tr('Spent'), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: scheme.outline))),
+          Expanded(flex: 3, child: Text(tr('Day'), style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+          Expanded(flex: 2, child: Text(tr('Views'), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+          Expanded(flex: 2, child: Text(tr('Clicks'), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+          Expanded(flex: 3, child: Text(tr('Spent'), textAlign: TextAlign.end, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
         ]),
         for (final d in rows)
           Padding(
