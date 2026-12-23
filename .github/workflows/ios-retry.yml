@@ -49,7 +49,7 @@ jobs:
           if [ "$AGE" -gt 10800 ]; then echo "the newest attempt is $AGE seconds old; not restarting old work"; exit 0; fi
           if [ "$ATTEMPT" -ge 3 ]; then echo "::error::iOS build has failed three times; stopping and leaving it to a person"; exit 0; fi
           NEXT=$((ATTEMPT + 1))
-          BODY=$(jq -n --arg ref "$BRANCH" --arg a "$NEXT" --arg v "$VERSION" --arg r macos-15 \
+          BODY=$(jq -n --arg ref "$BRANCH" --arg a "$NEXT" --arg v "$VERSION" --arg r macos-15-intel \
             '{ref:$ref, inputs:{attempt:$a, version:$v, runner:$r}}')
           curl -sS -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \

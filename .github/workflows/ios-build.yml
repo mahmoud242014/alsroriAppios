@@ -19,10 +19,14 @@ on:
         required: false
         default: '1'
       runner:
+        # macos-15-intel first: on 2026-12-23 macos-15 was pulled twice while still being
+        # provisioned ("The job was not acquired by Runner of type hosted", steps=0) and
+        # macos-15-intel built on the first attempt. Switch back to macos-15 if it starts
+        # failing instead. macos-14 is rejected outright on this account.
         description: macOS runner image
         type: string
         required: false
-        default: macos-15
+        default: macos-15-intel
 
 permissions:
   contents: write
