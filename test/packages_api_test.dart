@@ -272,4 +272,55 @@ void main() {
     expect(status.current!.daysLeft, 30);
     expect(status.pendingRequest, isNull);
   });
+
+  test('a cancelled request answers with its own new state', () {
+    final ok = CancelOutcome.read({
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'request': {'request_id': 12, 'status': 'cancelled'},
+          'status': 'cancelled'
+        }
+      }
+    });
+    expect(ok.ok, isTrue);
+    expect(ok.requestStatus, 'cancelled');
+  });
+
+  test('a cancel the site refuses keeps its code, so the screen can re-read the state', () {
+    final notPending = CancelOutcome.read({
+      'statusCode': 400,
+      'body': {'status': 'error', 'message': 'الطلب مش في الانتظار||REQUEST_NOT_PENDING'}
+    });
+    expect(notPending.ok, isFalse);
+    expect(notPending.code, 'REQUEST_NOT_PENDING');
+    expect(notPending.message, 'الطلب مش في الانتظار');
+    final gone = CancelOutcome.read({
+      'statusCode': 404,
+      'body': {'status': 'error', 'message': '||REQUEST_NOT_FOUND'}
+    });
+    expect(gone.code, 'REQUEST_NOT_FOUND');
+    expect(gone.message, 'This request is no longer there.');
+  });
+
+  test('the refusal reason is read from last_request and shown as the site wrote it', () {
+    final status = PackagesStatus.parse({
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'subscribed': 0,
+          'pending_request': null,
+          'last_request': {
+            'request_id': 9,
+            'status': 'rejected',
+            'package_name': 'برو',
+            'reject_reason': 'الرصيد غير كافٍ وقت المراجعة',
+          },
+        }
+      }
+    });
+    expect(status.lastRequest!.rejectReason, 'الرصيد غير كافٍ وقت المراجعة');
+  });
 }

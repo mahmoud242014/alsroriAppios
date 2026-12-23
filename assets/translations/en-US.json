@@ -1595,5 +1595,8 @@
   "Cancel the request": "Cancel the request",
   "Cancel this request?": "Cancel this request?",
   "Keep it": "Keep it",
-  "Could not cancel the request": "Could not cancel the request"
+  "Could not cancel the request": "Could not cancel the request",
+  "Your last request was refused": "Your last request was refused",
+  "This request is no longer there.": "This request is no longer there.",
+  "This request is not waiting any more.": "This request is not waiting any more."
 }

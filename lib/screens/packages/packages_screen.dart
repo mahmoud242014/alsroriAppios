@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/app_provider.dart';
-import '../../utilities/functions.dart' show getGUID, sendAPIRequest;
+import '../../utilities/functions.dart' show getGUID;
 import '../../utilities/packages_api.dart';
 import '../../widgets/gift_pin_prompt.dart' show showGiftPinPrompt;
 import '../feed/wallet_summary_screen.dart' show WalletSummaryScreen;
@@ -20,11 +20,8 @@ import '../feed/wallet_summary_screen.dart' show WalletSummaryScreen;
 /// shape can be rendered in a test that does not run on iOS.
 bool Function() packagePurchaseAllowed = () => !kIsWeb && Platform.isAndroid;
 
-/// `POST <path>` `{request_id}` — cancelling a request that is still waiting.
-///
-/// Empty until the site names the route: a button that posts nowhere is worse than a button that
-/// is not there yet, so the card simply has none until this is filled in.
-String packageCancelPath = '';
+/// `POST feed/packages/request/cancel` `{request_id}` — withdrawing a request that is still
+/// waiting. The call itself lives in packages_api.dart; the screen only decides when to make it.
 
 /// The site's own packages page, carried over: the plans it lists, the wallet it charges, and the
 /// subscription the account is on.
@@ -43,6 +40,7 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
   bool _failed = false;
   bool _busy = false;
   String _error = '';
+  PendingRequest? _refused;
 
   @override
   void initState() {
@@ -63,6 +61,8 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
         try {
           final status = PackagesStatus.parse(await packagesStatusRequest());
           view = view.withPending(status.pendingRequest);
+          final last = status.lastRequest;
+          if (last != null && last.rejectReason.isNotEmpty) _refused = last;
         } catch (_) {
           /* the list stands on its own: a status route that does not answer changes nothing */
         }
@@ -225,6 +225,8 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
         if (view.subscribed) const SizedBox(height: 16),
         if (view.pending) _pendingCard(view.pendingRequest!),
         if (view.pending) const SizedBox(height: 16),
+        if (!view.pending && _refused != null) _refusedCard(_refused!),
+        if (!view.pending && _refused != null) const SizedBox(height: 16),
         for (final plan in view.packages) ...[
           /* a plan with its own request keeps its button off; the other plans stay as they are */
           _planCard(view, plan, canBuy && !plan.hasPendingRequest),
@@ -287,21 +289,18 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
     );
     if (sure != true || !mounted) return;
     setState(() => _busy = true);
-    String? error;
+    CancelOutcome outcome;
     try {
-      final r = await sendAPIRequest(packageCancelPath, method: 'POST', body: {'request_id': request.requestId});
-      if (r['statusCode'] != 200) {
-        final b = r['body'];
-        final said = b is Map ? '${b['message'] ?? b['error'] ?? ''}' : '';
-        error = said.isEmpty ? tr('Could not cancel the request') : splitRefusal(said).message;
-      }
+      outcome = CancelOutcome.read(await packageCancelRequest({'request_id': request.requestId}));
     } catch (_) {
-      error = tr('Could not cancel the request');
+      outcome = const CancelOutcome();
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    if (error != null) {
-      _say(error);
+    if (!outcome.ok) {
+      /* the site said it is not waiting any more: read the state again rather than argue */
+      _say(outcome.message.isEmpty ? tr('Could not cancel the request') : outcome.message);
+      if (outcome.code == 'REQUEST_NOT_PENDING' || outcome.code == 'REQUEST_NOT_FOUND') await _load();
       return;
     }
     await _load();
@@ -335,17 +334,38 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
             const SizedBox(height: 4),
             Text('${tr('Requested on')}: ${packageDateText(request.requestedAt)}'),
           ],
-          if (packageCancelPath.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton(
-                key: const ValueKey('package_cancel_request'),
-                onPressed: _busy ? null : () => _cancelRequest(request),
-                child: Text(tr('Cancel the request')),
-              ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              key: const ValueKey('package_cancel_request'),
+              onPressed: _busy ? null : () => _cancelRequest(request),
+              child: Text(tr('Cancel the request')),
             ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// The last request the administration refused, in its own words.
+  Widget _refusedCard(PendingRequest request) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('packages_refused'),
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('Your last request was refused'),
+              style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onErrorContainer)),
+          if (request.packageName.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('${tr('Plan')}: ${request.packageName}',
+                style: TextStyle(color: scheme.onErrorContainer)),
           ],
+          const SizedBox(height: 6),
+          Text(request.rejectReason, style: TextStyle(color: scheme.onErrorContainer)),
         ]),
       ),
     );

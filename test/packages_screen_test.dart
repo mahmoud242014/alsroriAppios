@@ -260,4 +260,86 @@ void main() {
     expect(find.byKey(const ValueKey('package_subscribe_7')), findsOneWidget);
     expect(called, isFalse);
   });
+
+  testWidgets('cancelling a waiting request sends its id and re-reads the screen', (t) async {
+    final bodies = <Map<String, dynamic>>[];
+    var loads = 0;
+    packagesRequest = () async {
+      loads++;
+      return _plans();
+    };
+    packagesStatusRequest = () async => {
+          'statusCode': 200,
+          'body': {
+            'status': 'success',
+            'data': {
+              'pending_request': {
+                'request_id': 12,
+                'status': 'pending',
+                'package_name': 'برو',
+                'price_formatted': '50.00 ج.م',
+                'requested_at': '2026-12-23 14:00:00',
+              }
+            }
+          }
+        };
+    packageCancelRequest = (body) async {
+      bodies.add(body);
+      return {
+        'statusCode': 200,
+        'body': {
+          'status': 'success',
+          'data': {
+            'request': {'request_id': 12, 'status': 'cancelled'},
+            'status': 'cancelled'
+          }
+        }
+      };
+    };
+
+    await t.pumpWidget(ProviderScope(child: MaterialApp(home: const PackagesScreen())));
+    for (var i = 0; i < 40 && find.byKey(const ValueKey('packages_pending')).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    expect(find.byKey(const ValueKey('package_cancel_request')), findsOneWidget);
+
+    final before = loads;
+    await t.tap(find.byKey(const ValueKey('package_cancel_request')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('package_cancel_yes')));
+    for (var i = 0; i < 20 && loads == before; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+
+    expect(bodies.single['request_id'], '12');
+    expect(loads, greaterThan(before), reason: 'the screen reads its state again');
+  });
+
+  testWidgets('a refused request shows the reason the site gave', (t) async {
+    packagesRequest = () async => _plans();
+    packagesStatusRequest = () async => {
+          'statusCode': 200,
+          'body': {
+            'status': 'success',
+            'data': {
+              'pending_request': null,
+              'last_request': {
+                'request_id': 9,
+                'status': 'rejected',
+                'package_name': 'برو',
+                'reject_reason': 'الرصيد غير كافٍ وقت المراجعة',
+              }
+            }
+          }
+        };
+    await t.pumpWidget(ProviderScope(child: MaterialApp(home: const PackagesScreen())));
+    for (var i = 0; i < 40 && find.byKey(const ValueKey('packages_refused')).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    expect(find.byKey(const ValueKey('packages_refused')), findsOneWidget);
+    expect(find.text('الرصيد غير كافٍ وقت المراجعة'), findsOneWidget);
+  });
 }

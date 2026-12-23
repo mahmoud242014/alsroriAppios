@@ -1698,5 +1698,8 @@
   "Cancel the request": "إلغاء الطلب",
   "Cancel this request?": "تلغي الطلب ده؟",
   "Keep it": "سيبه",
-  "Could not cancel the request": "مش قادر ألغي الطلب"
+  "Could not cancel the request": "مش قادر ألغي الطلب",
+  "Your last request was refused": "آخر طلب ليك اترفض",
+  "This request is no longer there.": "الطلب ده مش موجود.",
+  "This request is not waiting any more.": "الطلب ده مش في الانتظار خلاص."
 }

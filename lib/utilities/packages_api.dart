@@ -20,6 +20,10 @@ Future<Map<String, dynamic>> Function() packagesStatusRequest =
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body) packageSubscribeRequest =
     (body) async => await sendAPIRequest('feed/packages/subscribe', method: 'POST', body: body);
 
+/// `POST feed/packages/request/cancel` `{request_id}` — withdraws a request that is still waiting.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) packageCancelRequest =
+    (body) async => await sendAPIRequest('feed/packages/request/cancel', method: 'POST', body: body);
+
 String _s(dynamic v) => v == null ? '' : '$v'.trim();
 
 num _n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
@@ -120,6 +124,9 @@ class PendingRequest {
   final String priceFormatted;
   final String requestedAt;
 
+  /// Why the administration refused the request, when it did. Empty on a waiting one.
+  final String rejectReason;
+
   const PendingRequest({
     this.requestId = '',
     this.status = '',
@@ -128,6 +135,7 @@ class PendingRequest {
     this.price = 0,
     this.priceFormatted = '',
     this.requestedAt = '',
+    this.rejectReason = '',
   });
 
   bool get isEmpty => requestId.isEmpty && packageId.isEmpty && packageName.isEmpty && requestedAt.isEmpty;
@@ -145,6 +153,7 @@ class PendingRequest {
       price: _n(row['price']),
       priceFormatted: _s(row['price_formatted']),
       requestedAt: _s(row['requested_at']),
+      rejectReason: _s(row['reject_reason']),
     );
     return request.isEmpty ? null : request;
   }
@@ -434,6 +443,37 @@ class PackagesStatus {
       current: CurrentSubscription.from(data['package']),
       pendingRequest: PendingRequest.from(data['pending_request']),
       lastRequest: PendingRequest.from(data['last_request']),
+    );
+  }
+}
+
+
+/// What a cancel call answered: the request's own state afterwards, or the site's refusal.
+class CancelOutcome {
+  final bool ok;
+  final String code;
+  final String message;
+  final String requestStatus;
+
+  const CancelOutcome({this.ok = false, this.code = '', this.message = '', this.requestStatus = ''});
+
+  static CancelOutcome read(Map<String, dynamic> response) {
+    final status = response['statusCode'];
+    final body = response['body'];
+    final map = body is Map ? _m(body) : const <String, dynamic>{};
+    final data = _m(map['data']);
+    final said = splitRefusal(_s(map['message'] ?? map['error']));
+    if (status == 200 && '${map['status']}' == 'success') {
+      final request = _m(data['request']);
+      return CancelOutcome(ok: true, requestStatus: _s(request['status'] ?? data['status']));
+    }
+    const known = {
+      'REQUEST_NOT_FOUND': 'This request is no longer there.',
+      'REQUEST_NOT_PENDING': 'This request is not waiting any more.',
+    };
+    return CancelOutcome(
+      code: said.code,
+      message: said.message.isNotEmpty ? said.message : (known[said.code] ?? ''),
     );
   }
 }
