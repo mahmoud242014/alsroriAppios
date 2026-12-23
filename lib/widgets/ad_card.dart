@@ -105,9 +105,12 @@ class _AdCardState extends State<AdCard> {
   Widget _creativeFallback(Map ad) {
     final name = (ad['advertiser_name'] ?? ad['title'] ?? '').toString();
     final body = adBody(ad);
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       key: const Key('ad_creative_fallback'),
-      color: const Color(0xFFE4E6EB),
+      /* a theme surface, not a fixed light grey: in the night theme the old constant stayed a
+         bright block in the middle of a dark card */
+      color: scheme.surfaceContainerHighest,
       alignment: Alignment.center,
       padding: const EdgeInsets.all(20),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -116,14 +119,14 @@ class _AdCardState extends State<AdCard> {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: scheme.onSurface)),
         if (body.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(body,
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13.5)),
+              style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant)),
         ],
       ]),
     );
