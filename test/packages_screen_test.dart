@@ -212,37 +212,52 @@ void main() {
     expect(find.byKey(const ValueKey('packages_empty')), findsOneWidget);
   });
 
-  testWidgets('a request waiting for the administration is shown, and nothing can be sent',
+  testWidgets('a request waiting is shown, that plan has nothing to press, the other plan works',
       (t) async {
     var called = false;
     packageSubscribeRequest = (body) async {
       called = true;
       return {'statusCode': 200, 'body': {'status': 'success'}};
     };
-    await _pump(t, status: {
-      'statusCode': 200,
-      'body': {
-        'status': 'success',
-        'data': {
-          'subscribed': 0,
-          'pending_request': {
-            'package_name': 'برو',
-            'price_formatted': '50.00 ج.م',
-            'requested_at': '2026-12-23 14:00:00',
+    /* the plan with the request says so itself, which is what turns its own button off */
+    packagesRequest = () async {
+      final plans = _plans();
+      final data = plans['body']['data'] as Map<String, dynamic>;
+      (data['packages'] as List).first['request'] = {'request_id': 12, 'status': 'pending'};
+      return plans;
+    };
+    packagesStatusRequest = () async => {
+          'statusCode': 200,
+          'body': {
+            'status': 'success',
+            'data': {
+              'subscribed': 0,
+              'pending_request': {
+                'request_id': 12,
+                'status': 'pending',
+                'package_id': '3',
+                'package_name': 'برو',
+                'price': 50,
+                'price_formatted': '50.00 ج.م',
+                'requested_at': '2026-12-23 14:00:00',
+              }
+            }
           }
-        }
-      }
-    });
+        };
+    await t.pumpWidget(ProviderScope(child: MaterialApp(home: const PackagesScreen())));
+    for (var i = 0; i < 40 && find.byKey(const ValueKey('packages_pending')).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 40));
+    }
 
     expect(find.byKey(const ValueKey('packages_pending')), findsOneWidget);
     /* no localization in this test, so the key itself is what the card draws */
     expect(find.text('Your request is waiting for the administration to approve it'),
         findsOneWidget);
-    expect(find.textContaining('برو'), findsWidgets);
     expect(find.text('Requested on: 23/12/2026'), findsOneWidget);
-    /* no second attempt while the first is undecided */
+    /* that plan is off, the other plan is still for sale */
     expect(find.byKey(const ValueKey('package_subscribe_3')), findsNothing);
-    expect(find.byKey(const ValueKey('package_subscribe_7')), findsNothing);
+    expect(find.byKey(const ValueKey('package_subscribe_7')), findsOneWidget);
     expect(called, isFalse);
   });
 }

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/app_provider.dart';
-import '../../utilities/functions.dart' show getGUID;
+import '../../utilities/functions.dart' show getGUID, sendAPIRequest;
 import '../../utilities/packages_api.dart';
 import '../../widgets/gift_pin_prompt.dart' show showGiftPinPrompt;
 import '../feed/wallet_summary_screen.dart' show WalletSummaryScreen;
@@ -19,6 +19,12 @@ import '../feed/wallet_summary_screen.dart' show WalletSummaryScreen;
 /// says where subscribing is possible. A seam rather than a bare `Platform.isAndroid`, so the iOS
 /// shape can be rendered in a test that does not run on iOS.
 bool Function() packagePurchaseAllowed = () => !kIsWeb && Platform.isAndroid;
+
+/// `POST <path>` `{request_id}` — cancelling a request that is still waiting.
+///
+/// Empty until the site names the route: a button that posts nowhere is worse than a button that
+/// is not there yet, so the card simply has none until this is filled in.
+String packageCancelPath = '';
 
 /// The site's own packages page, carried over: the plans it lists, the wallet it charges, and the
 /// subscription the account is on.
@@ -133,10 +139,15 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
     setState(() => _busy = false);
 
     if (outcome.ok) {
+      final name = outcome.packageName.isEmpty ? plan.name : outcome.packageName;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(outcome.replay
-              ? tr('This subscription was already completed.')
-              : '${tr('Subscribed to')} ${outcome.packageName.isEmpty ? plan.name : outcome.packageName}')));
+          content: Text(outcome.isRequest
+              ? (outcome.replay
+                  ? tr('This request was already sent.')
+                  : '${tr('Your request was sent and is waiting for the administration to approve it')}: $name')
+              : (outcome.replay
+                  ? tr('This subscription was already completed.')
+                  : '${tr('Subscribed to')} $name'))));
       await _load();
       /* the account's own state carries the subscription, so it is re-read rather than patched */
       ref.invalidate(appProvider);
@@ -215,7 +226,8 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
         if (view.pending) _pendingCard(view.pendingRequest!),
         if (view.pending) const SizedBox(height: 16),
         for (final plan in view.packages) ...[
-          _planCard(view, plan, canBuy),
+          /* a plan with its own request keeps its button off; the other plans stay as they are */
+          _planCard(view, plan, canBuy && !plan.hasPendingRequest),
           const SizedBox(height: 12),
         ],
         if (!packagePurchaseAllowed())
@@ -260,6 +272,41 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
 
   /// A request the administration has not decided yet: the plan, its price, when it was asked for,
   /// and nothing to press. The site owns the decision and its duration.
+  Future<void> _cancelRequest(PendingRequest request) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        key: const ValueKey('package_cancel_confirm'),
+        title: Text(tr('Cancel the request')),
+        content: Text(tr('Cancel this request?')),
+        actions: [
+          TextButton(key: const ValueKey('package_cancel_no'), onPressed: () => Navigator.pop(c, false), child: Text(tr('Keep it'))),
+          FilledButton(key: const ValueKey('package_cancel_yes'), onPressed: () => Navigator.pop(c, true), child: Text(tr('Cancel the request'))),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _busy = true);
+    String? error;
+    try {
+      final r = await sendAPIRequest(packageCancelPath, method: 'POST', body: {'request_id': request.requestId});
+      if (r['statusCode'] != 200) {
+        final b = r['body'];
+        final said = b is Map ? '${b['message'] ?? b['error'] ?? ''}' : '';
+        error = said.isEmpty ? tr('Could not cancel the request') : splitRefusal(said).message;
+      }
+    } catch (_) {
+      error = tr('Could not cancel the request');
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error != null) {
+      _say(error);
+      return;
+    }
+    await _load();
+  }
+
   Widget _pendingCard(PendingRequest request) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
@@ -287,6 +334,17 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
           if (request.requestedAt.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text('${tr('Requested on')}: ${packageDateText(request.requestedAt)}'),
+          ],
+          if (packageCancelPath.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                key: const ValueKey('package_cancel_request'),
+                onPressed: _busy ? null : () => _cancelRequest(request),
+                child: Text(tr('Cancel the request')),
+              ),
+            ),
           ],
         ]),
       ),

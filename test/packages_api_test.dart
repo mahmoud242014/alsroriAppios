@@ -78,24 +78,60 @@ void main() {
     expect(other.message, 'مش متاح');
   });
 
-  test('a success carries what the site charged and the new balance', () {
+  test('a success is a request now, with its own object and the new balance', () {
     final ok = SubscribeOutcome.read({
       'statusCode': 200,
       'body': {
         'status': 'success',
         'data': {
-          'subscribed': true,
-          'package_name': 'برو',
-          'amount_formatted': '50.00 ج.م',
-          'balance_formatted': '100.00 ج.م',
-          'expires_at': '2027-01-22 13:00:00',
+          'request': {
+            'request_id': 12,
+            'status': 'pending',
+            'package_id': 1,
+            'package_name': 'خطوة',
+            'price': 100,
+            'price_formatted': '100.00 EGP',
+            'requested_at': '2026-12-23 15:10:00',
+          },
+          'balance': 9,
+          'balance_formatted': '9.00 EGP',
         }
       }
     });
     expect(ok.ok, isTrue);
-    expect(ok.packageName, 'برو');
-    expect(ok.balanceFormatted, '100.00 ج.م');
+    expect(ok.isRequest, isTrue);
+    expect(ok.request!.requestId, '12');
+    expect(ok.request!.packageName, 'خطوة');
+    expect(ok.request!.pending, isTrue);
+    expect(ok.packageName, 'خطوة');
+    expect(ok.balanceFormatted, '9.00 EGP');
     expect(ok.replay, isFalse);
+  });
+
+  test('a second request while one is waiting is its own code', () {
+    final outcome = SubscribeOutcome.read({
+      'statusCode': 400,
+      'body': {'status': 'error', 'message': 'عندك طلب معلق||PENDING_REQUEST_EXISTS'}
+    });
+    expect(outcome.code, 'PENDING_REQUEST_EXISTS');
+    expect(outcome.message, 'عندك طلب معلق');
+    expect(outcome.ok, isFalse);
+  });
+
+  test('the status route carries the last finished request too', () {
+    final status = PackagesStatus.parse({
+      'statusCode': 200,
+      'body': {
+        'status': 'success',
+        'data': {
+          'subscribed': 0,
+          'pending_request': null,
+          'last_request': {'request_id': 9, 'status': 'rejected', 'package_name': 'برو'},
+        }
+      }
+    });
+    expect(status.pendingRequest, isNull);
+    expect(status.lastRequest!.status, 'rejected');
   });
 
   test('a replay is still a success, and says so', () {
@@ -152,36 +188,48 @@ void main() {
       'current': null,
       'pending': 1,
       'pending_request': {
+        'request_id': 12,
+        'status': 'pending',
         'package_id': '3',
         'package_name': 'برو',
         'price_formatted': '50.00 ج.م',
         'requested_at': '2026-12-23 14:00:00',
       },
       'packages': [
-        {'package_id': '3', 'name': 'برو', 'price': 50, 'price_formatted': '50.00 ج.م'},
+        {
+          'package_id': '3',
+          'name': 'برو',
+          'price': 50,
+          'price_formatted': '50.00 ج.م',
+          'request': {'request_id': 12, 'status': 'pending'},
+        },
       ],
     }));
     expect(view.pending, isTrue);
     expect(view.subscribed, isFalse);
-    expect(view.canBuy, isFalse, reason: 'a waiting request blocks a second one');
+    expect(view.packages.single.hasPendingRequest, isTrue,
+        reason: 'the plan with the request has nothing to press');
     expect(view.pendingRequest!.packageName, 'برو');
+    expect(view.pendingRequest!.requestId, '12');
     expect(view.pendingRequest!.priceFormatted, '50.00 ج.م');
     expect(packageDateText(view.pendingRequest!.requestedAt), '23/12/2026');
   });
 
-  test('a pending flag with no object still blocks buying', () {
+  test('a request on one plan turns off that plan only, and the other plans stay', () {
     final view = PackagesView.parse(answer({
       'packages_enabled': 1,
       'wallet_payment_enabled': 1,
       'wallet_enabled': 1,
-      'pending': {'package_id': '7', 'name': 'بيزك'},
+      'pending_request': {'request_id': 12, 'package_id': '7', 'package_name': 'بيزك', 'status': 'pending'},
       'packages': [
-        {'package_id': '7', 'name': 'بيزك', 'price': 10},
+        {'package_id': '7', 'name': 'بيزك', 'price': 10, 'request': {'request_id': 12, 'status': 'pending'}},
+        {'package_id': '3', 'name': 'برو', 'price': 50, 'request': null},
       ],
     }));
     expect(view.pending, isTrue);
-    expect(view.pendingRequest!.packageName, 'بيزك');
-    expect(view.canBuy, isFalse);
+    expect(view.packages.first.hasPendingRequest, isTrue);
+    expect(view.packages.last.hasPendingRequest, isFalse);
+    expect(view.canBuy, isTrue, reason: 'the other plan can still be asked for');
   });
 
   test('the status route carries the waiting request when the list did not', () {
@@ -206,7 +254,7 @@ void main() {
       ],
     })).withPending(status.pendingRequest);
     expect(view.pending, isTrue);
-    expect(view.canBuy, isFalse);
+    expect(view.pendingRequest!.packageName, 'برو');
   });
 
   test('the status route reads a subscription that is on', () {

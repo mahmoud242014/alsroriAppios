@@ -1588,5 +1588,12 @@
   "Video categories": "Video categories",
   "Blog categories": "Blog categories",
   "Your request is waiting for the administration to approve it": "Your request is waiting for the administration to approve it",
-  "Requested on": "Requested on"
+  "Requested on": "Requested on",
+  "Your request was sent and is waiting for the administration to approve it": "Your request was sent and is waiting for the administration to approve it",
+  "This request was already sent.": "This request was already sent.",
+  "You already have a request waiting for approval.": "You already have a request waiting for approval.",
+  "Cancel the request": "Cancel the request",
+  "Cancel this request?": "Cancel this request?",
+  "Keep it": "Keep it",
+  "Could not cancel the request": "Could not cancel the request"
 }

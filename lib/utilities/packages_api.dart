@@ -41,6 +41,10 @@ class PackagePlan {
   final String periodLabel;
   final Map<String, dynamic> features;
 
+  /// `request` on the plan: null, or the request this package already has. Only this package's
+  /// button is disabled by it; the other plans stay as they are.
+  final String requestStatus;
+
   const PackagePlan({
     required this.id,
     this.name = '',
@@ -53,7 +57,11 @@ class PackagePlan {
     this.periodNum = 0,
     this.periodLabel = '',
     this.features = const {},
+    this.requestStatus = '',
   });
+
+  /// This package has a request of its own: nothing can be sent for it until it is decided.
+  bool get hasPendingRequest => requestStatus.isNotEmpty;
 
   static PackagePlan? from(dynamic row) {
     if (row is! Map) return null;
@@ -71,6 +79,7 @@ class PackagePlan {
       periodNum: _n(row['period_num']).toInt(),
       periodLabel: _s(row['period_label']),
       features: _m(row['features']),
+      requestStatus: row['request'] is Map ? _s((row['request'] as Map)['status']) : '',
     );
   }
 }
@@ -100,32 +109,42 @@ class CurrentSubscription {
 
 /// A subscription the account asked for that the administration has not decided yet.
 ///
-/// The site decides whether a request waits, and the administration decides how long it runs: this
+/// The site decides whether a request waits and the administration decides how long it runs: this
 /// file only carries what the site said about the request, and never treats it as a subscription.
 class PendingRequest {
+  final String requestId;
+  final String status;
   final String packageId;
   final String packageName;
+  final num price;
   final String priceFormatted;
   final String requestedAt;
 
   const PendingRequest({
+    this.requestId = '',
+    this.status = '',
     this.packageId = '',
     this.packageName = '',
+    this.price = 0,
     this.priceFormatted = '',
     this.requestedAt = '',
   });
 
-  bool get isEmpty => packageId.isEmpty && packageName.isEmpty && requestedAt.isEmpty;
+  bool get isEmpty => requestId.isEmpty && packageId.isEmpty && packageName.isEmpty && requestedAt.isEmpty;
 
-  /// Read from whichever shape the site sends: the fields are named as its own answer names them,
-  /// with the alternates its other money routes use. Nothing is invented when a field is absent.
+  bool get pending => status.isEmpty || status == 'pending';
+
+  /// The site's own fields, as its contract names them.
   static PendingRequest? from(dynamic row) {
     if (row is! Map) return null;
     final request = PendingRequest(
+      requestId: _s(row['request_id']),
+      status: _s(row['status']),
       packageId: _s(row['package_id']),
-      packageName: _s(row['package_name'] ?? row['name']),
-      priceFormatted: _s(row['price_formatted'] ?? row['amount_formatted'] ?? row['price']),
-      requestedAt: _s(row['requested_at'] ?? row['created_at'] ?? row['request_date'] ?? row['date']),
+      packageName: _s(row['package_name']),
+      price: _n(row['price']),
+      priceFormatted: _s(row['price_formatted']),
+      requestedAt: _s(row['requested_at']),
     );
     return request.isEmpty ? null : request;
   }
@@ -157,8 +176,7 @@ class PackagesView {
 
   /// A plan that can be bought from this screen: packages are on, the wallet route is on, and the
   /// site sent at least one plan.
-  bool get canBuy =>
-      enabled && walletPaymentEnabled && walletEnabled && packages.isNotEmpty && !subscribed && !pending;
+  bool get canBuy => enabled && walletPaymentEnabled && walletEnabled && packages.isNotEmpty && !subscribed;
 
   bool get subscribed => current != null;
 
@@ -192,8 +210,7 @@ class PackagesView {
       balance: _s(data['balance']),
       balanceFormatted: _s(data['balance_formatted']),
       current: CurrentSubscription.from(data['current']),
-      pendingRequest: PendingRequest.from(data['pending_request']) ??
-          (data['pending'] is Map ? PendingRequest.from(data['pending']) : null),
+      pendingRequest: PendingRequest.from(data['pending_request']),
       /* the site's own order (package_order); hidden packages never arrive */
       packages: [for (final row in rows) PackagePlan.from(row)].whereType<PackagePlan>().toList(),
     );
@@ -209,6 +226,7 @@ const Map<String, String> packageErrorText = {
   'INVALID_PACKAGE': 'This plan is not available.',
   'PACKAGE_NOT_FOUND': 'This plan is no longer available.',
   'ALREADY_SUBSCRIBED': 'You are already subscribed to this plan.',
+  'PENDING_REQUEST_EXISTS': 'You already have a request waiting for approval.',
   'NO_PIN': 'Set your wallet PIN first',
   'PIN_FORMAT': 'Enter your 8-digit wallet PIN.',
   'PIN_WRONG': 'The wallet PIN is wrong.',
@@ -242,6 +260,9 @@ class SubscribeOutcome {
   final String balanceFormatted;
   final String expiresAt;
 
+  /// The request this call created: the site now answers with a request the administration decides.
+  final PendingRequest? request;
+
   const SubscribeOutcome({
     this.ok = false,
     this.replay = false,
@@ -251,7 +272,11 @@ class SubscribeOutcome {
     this.amountFormatted = '',
     this.balanceFormatted = '',
     this.expiresAt = '',
+    this.request,
   });
+
+  /// The call went through and the subscription is waiting for the administration.
+  bool get isRequest => ok && request != null;
 
   /// The refusal needs the PIN sheet again.
   bool get asksForPinAgain => code == 'PIN_WRONG' || code == 'PIN_FORMAT';
@@ -269,13 +294,15 @@ class SubscribeOutcome {
     final data = _m(map['data']);
     final said = splitRefusal(_s(map['message'] ?? map['error']));
     if (status == 200 && '${map['status']}' == 'success') {
+      final request = PendingRequest.from(data['request']);
       return SubscribeOutcome(
         ok: true,
         replay: map['replay'] == true,
-        packageName: _s(data['package_name']),
-        amountFormatted: _s(data['amount_formatted']),
+        packageName: request?.packageName ?? _s(data['package_name']),
+        amountFormatted: request?.priceFormatted ?? _s(data['amount_formatted']),
         balanceFormatted: _s(data['balance_formatted']),
         expiresAt: _s(data['expires_at']),
+        request: request,
       );
     }
     final known = packageErrorText[said.code];
@@ -394,7 +421,10 @@ class PackagesStatus {
   final CurrentSubscription? current;
   final PendingRequest? pendingRequest;
 
-  const PackagesStatus({this.subscribed = false, this.current, this.pendingRequest});
+  /// The last request that is finished, so a refusal can be shown for what it was.
+  final PendingRequest? lastRequest;
+
+  const PackagesStatus({this.subscribed = false, this.current, this.pendingRequest, this.lastRequest});
 
   static PackagesStatus parse(Map<String, dynamic> response) {
     final body = response['body'];
@@ -402,8 +432,8 @@ class PackagesStatus {
     return PackagesStatus(
       subscribed: isTrue(data['subscribed']),
       current: CurrentSubscription.from(data['package']),
-      pendingRequest: PendingRequest.from(data['pending_request']) ??
-          (data['pending'] is Map ? PendingRequest.from(data['pending']) : null),
+      pendingRequest: PendingRequest.from(data['pending_request']),
+      lastRequest: PendingRequest.from(data['last_request']),
     );
   }
 }

@@ -78,10 +78,11 @@ Future<void> _shoot(WidgetTester t, String file,
     {bool subscribed = false,
     bool allowed = true,
     bool keepShadows = false,
-    Map<String, dynamic>? status}) async {
+    Map<String, dynamic>? status,
+    Map<String, dynamic>? plans}) async {
   debugDisableShadows = false;
   addTearDown(() => debugDisableShadows = true);
-  packagesRequest = () async => _plans(subscribed: subscribed);
+  packagesRequest = () async => plans ?? _plans(subscribed: subscribed);
   packagesStatusRequest = () async =>
       status ?? {'statusCode': 200, 'body': {'status': 'success', 'data': {}}};
   packagePurchaseAllowed = () => allowed;
@@ -150,13 +151,20 @@ void main() {
   });
 
   testWidgets('a request waiting for the administration', (t) async {
-    await _shoot(t, 'packages_pending.png', status: {
+    /* the plan carrying the request turns its own button off; the other plan stays */
+    final pendingPlans = _plans();
+    final data = pendingPlans['body']['data'] as Map<String, dynamic>;
+    (data['packages'] as List).first['request'] = {'request_id': 12, 'status': 'pending'};
+    await _shoot(t, 'packages_pending.png', plans: pendingPlans, status: {
       'statusCode': 200,
       'body': {
         'status': 'success',
         'data': {
           'subscribed': 0,
           'pending_request': {
+            'request_id': 12,
+            'status': 'pending',
+            'package_id': '3',
             'package_name': 'باقة برو',
             'price_formatted': '50.00 ج.م',
             'requested_at': '2026-12-23 14:00:00',

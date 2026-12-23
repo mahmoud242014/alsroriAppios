@@ -1691,5 +1691,12 @@
   "Video categories": "أقسام الفيديو",
   "Blog categories": "أقسام المدونات",
   "Your request is waiting for the administration to approve it": "طلبك في انتظار موافقة الإدارة",
-  "Requested on": "تاريخ الطلب"
+  "Requested on": "تاريخ الطلب",
+  "Your request was sent and is waiting for the administration to approve it": "طلبك اتبعت وفي انتظار موافقة الإدارة",
+  "This request was already sent.": "الطلب ده اتبعت قبل كده.",
+  "You already have a request waiting for approval.": "عندك طلب مستني الموافقة بالفعل.",
+  "Cancel the request": "إلغاء الطلب",
+  "Cancel this request?": "تلغي الطلب ده؟",
+  "Keep it": "سيبه",
+  "Could not cancel the request": "مش قادر ألغي الطلب"
 }
