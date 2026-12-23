@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart';
 import 'course_write_screen.dart' show CourseWriteScreen;
 import 'job_write_screen.dart' show JobWriteScreen;
+import 'offer_write_screen.dart' show OfferWriteScreen;
 import 'post_detail_screen.dart' show PostDetailScreen;
 
 /// The site's own offers page (/offers), not a feed tab: its title and subtitle, its search, its
@@ -76,7 +77,12 @@ class SectionListScreen extends StatefulWidget {
     required this.keyPrefix,
     this.openOffer,
     this.imageBuilder,
+    this.canCreate = false,
   });
+
+  /// Offer creation is offered here (the offers page only): the site's own route decides whether
+  /// this account may, and its refusal is shown in its own words.
+  final bool canCreate;
 
   final String titleKey;
   final String subtitleKey;
@@ -124,6 +130,7 @@ class OffersScreen extends StatelessWidget {
         categories: categories,
         sorts: sorts,
         keyPrefix: 'offers',
+        canCreate: true,
       );
 }
 
@@ -302,6 +309,19 @@ class _SectionListScreenState extends State<SectionListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(tr('Offers'))),
+      floatingActionButton: widget.canCreate
+          ? FloatingActionButton.extended(
+              key: const ValueKey('offers_create'),
+              heroTag: 'offers_create',
+              icon: const Icon(Icons.local_offer_outlined),
+              label: Text(tr('Create an offer')),
+              onPressed: () async {
+                final ok = await Navigator.of(context)
+                    .push<bool>(MaterialPageRoute(builder: (_) => const OfferWriteScreen()));
+                if (ok == true && mounted) await _load();
+              },
+            )
+          : null,
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),

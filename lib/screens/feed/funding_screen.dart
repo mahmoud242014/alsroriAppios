@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import 'funding_write_screen.dart' show FundingWriteScreen;
 
 /// The site's own funding page, from its own route `funding/list?country=&page=`.
 ///
@@ -152,6 +153,17 @@ class _FundingScreenState extends State<FundingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_w('title', tr('Funding')))),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('funding_create'),
+        heroTag: 'funding_create',
+        icon: const Icon(Icons.volunteer_activism_outlined),
+        label: Text(tr('Start a campaign')),
+        onPressed: () async {
+          final ok = await Navigator.of(context)
+              .push<bool>(MaterialPageRoute(builder: (_) => const FundingWriteScreen()));
+          if (ok == true && mounted) await _load();
+        },
+      ),
       body: Column(children: [
         if (_s(_words['description']).isNotEmpty)
           Padding(
