@@ -1600,5 +1600,9 @@
   "This request is no longer there.": "This request is no longer there.",
   "This request is not waiting any more.": "This request is not waiting any more.",
   "Developer portal": "Developer portal",
-  "Reload": "Reload"
+  "Reload": "Reload",
+  "Watch is closed right now.": "Watch is closed right now.",
+  "This category is no longer there.": "This category is no longer there.",
+  "Nothing to watch yet.": "Nothing to watch yet.",
+  "Could not open the developer portal. Try again later.": "Could not open the developer portal. Try again later."
 }

@@ -28,6 +28,7 @@ import '../screens/feed/support_screens.dart';
 import '../screens/feed/wallet_summary_screen.dart';
 import '../screens/packages/packages_screen.dart';
 import '../screens/feed/developer_portal_screen.dart';
+import '../screens/feed/watch_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/verification_screen.dart';
 import 'account_switcher.dart';
@@ -201,6 +202,9 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                       onTap: () => _go(const MoviesScreen())),
                   _row(key: 'games', icon: Icons.videogame_asset_outlined, label: tr('Games'),
                       onTap: () => _go(const GamesScreen())),
+                  /* the site's Watch page is its own screen, not a feed tab */
+                  _row(key: 'watch', icon: Icons.play_circle_outline, label: tr('Watch'),
+                      onTap: () => _go(const WatchScreen())),
                 ],
                 const SizedBox(height: 8),
                 _collapsible(

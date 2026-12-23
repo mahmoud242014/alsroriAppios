@@ -1703,5 +1703,9 @@
   "This request is no longer there.": "الطلب ده مش موجود.",
   "This request is not waiting any more.": "الطلب ده مش في الانتظار خلاص.",
   "Developer portal": "بوابة المطورين",
-  "Reload": "إعادة التحميل"
+  "Reload": "إعادة التحميل",
+  "Watch is closed right now.": "المشاهدة مقفولة حالياً.",
+  "This category is no longer there.": "القسم ده مش موجود خلاص.",
+  "Nothing to watch yet.": "مفيش حاجة للمشاهدة لحد الآن.",
+  "Could not open the developer portal. Try again later.": "مش قادر أفتح بوابة المطورين. جرّب تاني بعدين."
 }
