@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import 'course_write_screen.dart' show CourseWriteScreen;
+import 'job_write_screen.dart' show JobWriteScreen;
 import 'post_detail_screen.dart' show PostDetailScreen;
 
 /// The site's own offers page (/offers), not a feed tab: its title and subtitle, its search, its
@@ -24,20 +26,38 @@ class OfferRow {
   final String chip;
   final String image;
 
-  const OfferRow({required this.id, this.title = '', this.sub = '', this.chip = '', this.image = ''});
+  /// The site says this viewer may edit and delete this post (`manage_post`).
+  final bool manage;
 
-  static OfferRow? from(dynamic row) {
+  /// The row's own object for this listing: `job`, `course` or `offer`. It is what the edit form
+  /// prefills from, so nothing has to be fetched again to open it.
+  final Map detail;
+
+  const OfferRow({required this.id, this.title = '', this.sub = '', this.chip = '', this.image = '', this.manage = false, this.detail = const {}});
+
+  static OfferRow? from(dynamic row, {String detailKey = 'offer'}) {
     if (row is! Map) return null;
     final id = _s(row['post_id']).trim();
     if (id.isEmpty) return null;
+    final detail = row[detailKey] is Map ? Map<String, dynamic>.from(row[detailKey] as Map) : const <String, dynamic>{};
     final offer = row['offer'] is Map ? row['offer'] as Map : const {};
     final photos = row['photos'] is List ? row['photos'] as List : const [];
+    /* the money on the card: the site's own formatted price when it sends one, the fees of a
+       course, or a job's salary range in the shape the site's own job card prints it */
+    var chip = _s(detail['price_formatted'] ?? detail['fees'] ?? offer['price_formatted'] ?? offer['price']).trim();
+    if (chip.isEmpty && detailKey == 'job' && _s(detail['salary_minimum']).isNotEmpty) {
+      final cur = detail['salary_minimum_currency'];
+      chip = '${_s(detail['salary_minimum'])}-${_s(detail['salary_maximum'])} '
+          '${_s(cur is Map ? cur['code'] : cur)}/${_s(detail['pay_salary_per_meta'])}';
+    }
     return OfferRow(
       id: id,
-      title: _s(offer['title'] ?? row['text_plain']).trim(),
-      sub: _s(offer['location'] ?? offer['text']).trim(),
-      chip: _s(offer['price_formatted'] ?? offer['price']).trim(),
+      title: _s(detail['title'] ?? detail['meta_title'] ?? offer['title'] ?? row['text_plain']).trim(),
+      sub: _s(detail['location'] ?? offer['location'] ?? offer['text'] ?? detail['description']).trim(),
+      chip: chip,
       image: photos.isEmpty ? '' : _s(photos.first is Map ? (photos.first as Map)['source'] : photos.first),
+      manage: isTrue(row['manage_post']),
+      detail: detail,
     );
   }
 }
@@ -189,7 +209,7 @@ class _SectionListScreenState extends State<SectionListScreen> {
       });
       final body = r['body'] is Map ? r['body'] as Map : const {};
       final rows = (body['data'] as List?) ?? const [];
-      final parsed = [for (final row in rows) OfferRow.from(row)].whereType<OfferRow>().toList();
+      final parsed = [for (final row in rows) OfferRow.from(row, detailKey: widget.filter)].whereType<OfferRow>().toList();
       if (!mounted) return;
       setState(() {
         _items = append ? [..._items, ...parsed] : parsed;
@@ -214,6 +234,68 @@ class _SectionListScreenState extends State<SectionListScreen> {
        job or a course too, so tapping a job showed offers instead of the job */
     Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => PostDetailScreen(postId: o.id)));
+  }
+
+  /// A job or a course the viewer owns can be edited and deleted from its own row, the way the
+  /// site's own listing offers it. The delete is the post delete the app already uses; the edit
+  /// opens the same form that publishes, prefilled from the row's own object.
+  bool get _manageable => widget.filter == 'job' || widget.filter == 'course';
+
+  Future<({List<Map> cats, List<Map> curs})?> _editOptions() async {
+    try {
+      final r = await sendAPIRequest('feed/modules');
+      final d = r['statusCode'] == 200 ? r['body']['data'] : null;
+      if (d == null) return null;
+      final key = widget.filter == 'job' ? 'job_categories' : 'course_categories';
+      final cats = [for (final x in (d[key] as List? ?? [])) Map.from(x as Map)];
+      final curs = [for (final x in (d['currencies'] as List? ?? [])) Map.from(x as Map)];
+      if (cats.isEmpty || curs.isEmpty) return null;
+      return (cats: cats, curs: curs);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _editItem(OfferRow o) async {
+    final options = await _editOptions();
+    if (!mounted) return;
+    if (options == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not load. Try again later.'))));
+      return;
+    }
+    final screen = widget.filter == 'job'
+        ? JobWriteScreen(categories: options.cats, currencies: options.curs, existing: o.detail, postId: o.id)
+        : CourseWriteScreen(categories: options.cats, currencies: options.curs, existing: o.detail, postId: o.id);
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => screen));
+    if (saved == true && mounted) await _load();
+  }
+
+  Future<void> _deleteItem(OfferRow o) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Delete post')),
+        content: Text(tr('Delete this post? This cannot be undone.')),
+        actions: [
+          TextButton(key: const ValueKey('row_delete_no'), onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(key: const ValueKey('row_delete_yes'), onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    String? error;
+    try {
+      final r = await sendAPIRequest('feed/post/delete', method: 'POST', body: {'id': o.id});
+      if (r['statusCode'] == 200) {
+        if (mounted) setState(() => _items = _items.where((e) => e.id != o.id).toList());
+        return;
+      }
+      final b = r['body'];
+      error = (b is Map ? (b['message'] ?? b['error']) : null)?.toString() ?? tr('Could not delete the post');
+    } catch (_) {
+      error = tr('Could not delete the post');
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
   }
 
   @override
@@ -311,7 +393,8 @@ class _SectionListScreenState extends State<SectionListScreen> {
           key: Key('offer_${o.id}'),
           clipBehavior: Clip.antiAlias,
           margin: const EdgeInsets.only(bottom: 12),
-          child: InkWell(
+          child: Stack(children: [
+            InkWell(
             onTap: () => _open(o),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (o.image.isNotEmpty)
@@ -338,6 +421,25 @@ class _SectionListScreenState extends State<SectionListScreen> {
               ),
             ]),
           ),
+            if (_manageable && o.manage)
+              PositionedDirectional(
+                top: 2,
+                end: 2,
+                child: Material(
+                  color: Colors.black38,
+                  shape: const CircleBorder(),
+                  child: PopupMenuButton<String>(
+                    key: Key('${widget.keyPrefix}_menu_${o.id}'),
+                    icon: const Icon(Icons.more_vert, size: 18, color: Colors.white),
+                    onSelected: (v) => v == 'edit' ? _editItem(o) : _deleteItem(o),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'edit', key: Key('${widget.keyPrefix}_edit_${o.id}'), child: Text(tr('Edit post'))),
+                      PopupMenuItem(value: 'delete', key: Key('${widget.keyPrefix}_delete_${o.id}'), child: Text(tr('Delete post'))),
+                    ],
+                  ),
+                ),
+              ),
+          ]),
         );
       },
     );

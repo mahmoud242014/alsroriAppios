@@ -12,7 +12,13 @@ const _fxCover = String.fromEnvironment('FX_COVER');
 class CourseWriteScreen extends StatefulWidget {
   final List<Map> categories;
   final List<Map> currencies;
-  const CourseWriteScreen({super.key, required this.categories, required this.currencies});
+
+  /// The course as the site's own listing returns it, when this form edits one. Read only.
+  final Map? existing;
+
+  /// The post id being edited. Empty means this is a new course.
+  final String postId;
+  const CourseWriteScreen({super.key, required this.categories, required this.currencies, this.existing, this.postId = ''});
 
   @override
   State<CourseWriteScreen> createState() => _CourseWriteScreenState();
@@ -23,6 +29,40 @@ class _CourseWriteScreenState extends State<CourseWriteScreen> {
   String? _cat, _cur, _cover, _error;
   DateTime? _start, _end;
   bool _busy = false, _uploading = false;
+
+  bool get _editing => widget.postId.isNotEmpty;
+
+  DateTime? _parseDay(String v) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(v.trim());
+    if (m == null) return null;
+    return DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    if (e == null) return;
+    String v(String k) => (e[k] ?? '').toString().trim();
+    _t('title').text = v('title');
+    _t('location').text = v('location');
+    _t('fees').text = v('fees');
+    _t('description').text = v('description').isNotEmpty ? v('description') : v('text');
+    final cat = v('category').isNotEmpty ? v('category') : v('category_id');
+    if (widget.categories.any((c) => '${c['id']}' == cat)) _cat = cat;
+    final cur = e['fees_currency'];
+    final code = cur is Map ? '${cur['code'] ?? ''}'.trim() : '${cur ?? ''}'.trim();
+    final id = cur is Map ? '${cur['id'] ?? ''}'.trim() : '';
+    for (final c in widget.currencies) {
+      if ((id.isNotEmpty && '${c['id']}' == id) || (code.isNotEmpty && '${c['code']}' == code)) {
+        _cur = '${c['id']}';
+        break;
+      }
+    }
+    _start = _parseDay(v('start_date'));
+    _end = _parseDay(v('end_date'));
+    if (v('cover_image').isNotEmpty) _cover = v('cover_image');
+  }
 
   TextEditingController _t(String k) => _c.putIfAbsent(k, () => TextEditingController());
 
@@ -83,7 +123,7 @@ class _CourseWriteScreenState extends State<CourseWriteScreen> {
     });
     String? error;
     try {
-      final r = await sendAPIRequest('feed/course/publish', method: 'POST', body: body);
+      final r = await sendAPIRequest(_editing ? 'feed/course/edit' : 'feed/course/publish', method: 'POST', body: _editing ? {...body, 'id': widget.postId} : body);
       if (r['statusCode'] != 200) {
         final b = r['body'];
         error = (b is Map ? (b['message'] ?? b['error']) : null)?.toString() ?? tr('Could not publish');
@@ -129,7 +169,7 @@ class _CourseWriteScreenState extends State<CourseWriteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Add a course'))),
+      appBar: AppBar(title: Text(_editing ? tr('Edit course') : tr('Add a course'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _tf('title', 'Course title'),
         _tf('location', 'Location'),
@@ -149,7 +189,7 @@ class _CourseWriteScreenState extends State<CourseWriteScreen> {
         ),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
         const SizedBox(height: 16),
-        FilledButton(key: const ValueKey('cw-submit'), onPressed: (_busy || _uploading) ? null : _submit, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Publish'))),
+        FilledButton(key: const ValueKey('cw-submit'), onPressed: (_busy || _uploading) ? null : _submit, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_editing ? tr('Save') : tr('Publish'))),
       ]),
     );
   }

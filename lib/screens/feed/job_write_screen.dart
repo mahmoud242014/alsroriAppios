@@ -14,7 +14,14 @@ const _fxCover = String.fromEnvironment('FX_COVER');
 class JobWriteScreen extends StatefulWidget {
   final List<Map> categories;
   final List<Map> currencies;
-  const JobWriteScreen({super.key, required this.categories, required this.currencies});
+
+  /// The job as the site's own listing returns it, when this form edits one instead of publishing
+  /// a new one. Read only: the fields it carries prefill the form, nothing is invented.
+  final Map? existing;
+
+  /// The post id being edited. Empty means this is a new job.
+  final String postId;
+  const JobWriteScreen({super.key, required this.categories, required this.currencies, this.existing, this.postId = ''});
 
   @override
   State<JobWriteScreen> createState() => _JobWriteScreenState();
@@ -29,6 +36,35 @@ class _JobWriteScreenState extends State<JobWriteScreen> {
   final _qType = <int, String>{1: 'free_text', 2: 'free_text', 3: 'free_text'};
   String? _cat, _cur, _per, _type, _cover, _error;
   bool _busy = false, _uploading = false;
+
+  bool get _editing => widget.postId.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    if (e == null) return;
+    String v(String k) => (e[k] ?? '').toString().trim();
+    _t('title').text = v('title');
+    _t('location').text = v('location');
+    _t('description').text = v('description').isNotEmpty ? v('description') : v('text');
+    _t('min').text = v('salary_minimum');
+    _t('max').text = v('salary_maximum');
+    final cat = v('category').isNotEmpty ? v('category') : v('category_id');
+    if (widget.categories.any((c) => '${c['id']}' == cat)) _cat = cat;
+    if (_types.containsKey(v('type'))) _type = v('type');
+    if (_pers.containsKey(v('pay_salary_per'))) _per = v('pay_salary_per');
+    final cur = e['salary_minimum_currency'];
+    final code = cur is Map ? '${cur['code'] ?? ''}'.trim() : '${cur ?? ''}'.trim();
+    final id = cur is Map ? '${cur['id'] ?? ''}'.trim() : '';
+    for (final c in widget.currencies) {
+      if ((id.isNotEmpty && '${c['id']}' == id) || (code.isNotEmpty && '${c['code']}' == code)) {
+        _cur = '${c['id']}';
+        break;
+      }
+    }
+    if (v('cover_image').isNotEmpty) _cover = v('cover_image');
+  }
 
   TextEditingController _t(String k) => _c.putIfAbsent(k, () => TextEditingController());
 
@@ -81,7 +117,7 @@ class _JobWriteScreenState extends State<JobWriteScreen> {
     });
     String? error;
     try {
-      final r = await sendAPIRequest('feed/job/publish', method: 'POST', body: body);
+      final r = await sendAPIRequest(_editing ? 'feed/job/edit' : 'feed/job/publish', method: 'POST', body: _editing ? {...body, 'id': widget.postId} : body);
       if (r['statusCode'] != 200) {
         final b = r['body'];
         error = (b is Map ? (b['message'] ?? b['error']) : null)?.toString() ?? tr('Could not publish');
@@ -120,7 +156,7 @@ class _JobWriteScreenState extends State<JobWriteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Post a job'))),
+      appBar: AppBar(title: Text(_editing ? tr('Edit job') : tr('Post a job'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _tf('title', 'Job title'),
         _tf('location', 'Location'),
@@ -153,7 +189,7 @@ class _JobWriteScreenState extends State<JobWriteScreen> {
         ],
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
         const SizedBox(height: 16),
-        FilledButton(key: const ValueKey('jw-submit'), onPressed: (_busy || _uploading) ? null : _submit, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Publish'))),
+        FilledButton(key: const ValueKey('jw-submit'), onPressed: (_busy || _uploading) ? null : _submit, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_editing ? tr('Save') : tr('Publish'))),
       ]),
     );
   }
