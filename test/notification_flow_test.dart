@@ -332,7 +332,7 @@ void main() {
       expect(find.byKey(const ValueKey('unread-dot')), findsNWidgets(18));
 
       // 1. reaction on a post -> real PostDetail with a real PostCard
-      await t.tap(find.textContaining('A x').first);
+      await t.tap(find.byKey(const ValueKey('notification-A')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       expect(loaded, ['28']);
@@ -341,13 +341,12 @@ void main() {
       expect(find.text('post body 28'), findsOneWidget);
       // back returns to the notification list (same tab), not elsewhere
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
       expect(find.byType(PostDetailScreen), findsNothing);
       expect(find.byType(NotificationsList), findsOneWidget);
 
       // 2. comment -> post plus comments sheet
-      await t.tap(find.textContaining('B x').first);
+      await t.tap(find.byKey(const ValueKey('notification-B')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
@@ -361,7 +360,7 @@ void main() {
       expect(find.byType(NotificationsList), findsOneWidget);
 
       // 3. reel post -> the real ReelsScreen starts at that reel (it is not in the first page)
-      await t.tap(find.textContaining('R x').first);
+      await t.tap(find.byKey(const ValueKey('notification-R')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
@@ -375,7 +374,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
 
       // 3b. reel comment notification -> real reels screen plus comments sheet focused on that comment
-      await t.tap(find.textContaining('C x').first);
+      await t.tap(find.byKey(const ValueKey('notification-C')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
@@ -397,7 +396,7 @@ void main() {
       expect(find.byType(NotificationsList), findsOneWidget);
 
       // 4. deleted / forbidden post -> honest unavailable state
-      await t.tap(find.textContaining('G x').first);
+      await t.tap(find.byKey(const ValueKey('notification-G')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Could not open this post'), findsOneWidget);
@@ -405,7 +404,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
 
       // 5. photo notification -> the photo viewer opens on that photo, not the post
-      await t.tap(find.textContaining('P x').first);
+      await t.tap(find.byKey(const ValueKey('notification-P')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
       expect(spaceCalls.last, 'feed/photo/resolve {id: 3}');
@@ -413,12 +412,11 @@ void main() {
       expect(g1.urls, ['https://example.com/p3.jpg']);
       expect(g1.initialIndex, 0);
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
       expect(find.byType(NotificationsList), findsOneWidget);
 
       // 5b. photo comment -> owning post with its comments sheet, focused comment requested
-      await t.tap(find.textContaining('PC x').first);
+      await t.tap(find.byKey(const ValueKey('notification-PC')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       await t.pump(const Duration(milliseconds: 600));
@@ -432,7 +430,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
 
       // 5d. multi-photo post -> the viewer opens on the named photo and can swipe the rest
-      await t.tap(find.textContaining('PX x').first);
+      await t.tap(find.byKey(const ValueKey('notification-PX')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
       expect(spaceCalls.last, 'feed/photo/resolve {id: 6}');
@@ -444,7 +442,7 @@ void main() {
       expect(find.byType(NotificationsList), findsOneWidget);
 
       // 5c. photo gone -> honest not-available, no navigation
-      await t.tap(find.textContaining('PN x').first);
+      await t.tap(find.byKey(const ValueKey('notification-PN')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
       expect(find.text('This photo is not available'), findsWidgets);
@@ -454,7 +452,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
 
       // 6. group notification: slug resolved to id through the lookup, then the real space screen
-      await t.tap(find.textContaining('GJ x').first);
+      await t.tap(find.byKey(const ValueKey('notification-GJ')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
       expect(
@@ -466,7 +464,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
 
       // 7. unknown page -> honest not-available; lookup failure -> neutral message; no navigation either way
-      await t.tap(find.textContaining('PG x').first);
+      await t.tap(find.byKey(const ValueKey('notification-PG')));
       await t.pump();
       await t.pump(const Duration(seconds: 5));
       await t.pump(const Duration(milliseconds: 300));
@@ -477,7 +475,7 @@ void main() {
       ScaffoldMessenger.of(t.element(find.byType(Scaffold).first))
           .clearSnackBars();
       await t.pump(const Duration(seconds: 1));
-      await t.tap(find.textContaining('GE x').first);
+      await t.tap(find.byKey(const ValueKey('notification-GE')));
       await t.pump();
       await t.pump(const Duration(seconds: 1));
       expect(spaceCalls.last, 'feed/space/resolve {type: group, name: boom}');
@@ -488,75 +486,69 @@ void main() {
       await t.pump(const Duration(seconds: 1));
 
       // 8. wallet notice -> Explore screen opened on the wallet tab (read-only view)
-      await t.ensureVisible(find.textContaining('W x').first);
+      await t.ensureVisible(find.byKey(const ValueKey('notification-W')));
       await t.pump();
-      await t.tap(find.textContaining('W x').first);
+      await t.tap(find.byKey(const ValueKey('notification-W')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(ExploreScreen), findsOneWidget);
       expect(find.byType(WalletTab), findsOneWidget);
       expect(find.text('ج928.50'), findsWidgets);
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
 
       // 9. merit notice -> Explore screen opened on the merits tab
-      await t.ensureVisible(find.textContaining('M x').first);
+      await t.ensureVisible(find.byKey(const ValueKey('notification-M')));
       await t.pump();
-      await t.tap(find.textContaining('M x').first);
+      await t.tap(find.byKey(const ValueKey('notification-M')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(ExploreScreen), findsOneWidget);
       expect(find.byType(MeritsTab), findsOneWidget);
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
 
       // 10. forum reply -> the real thread screen with the thread header
-      await t.ensureVisible(find.textContaining('F x').first);
+      await t.ensureVisible(find.byKey(const ValueKey('notification-F')));
       await t.pump();
-      await t.tap(find.textContaining('F x').first);
+      await t.tap(find.byKey(const ValueKey('notification-F')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(ThreadScreen), findsOneWidget);
       expect(find.text('أول موضوع'), findsOneWidget);
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
 
       // 11. points withdrawal result -> the points screen
-      await t.ensureVisible(find.textContaining('PT x').first);
+      await t.ensureVisible(find.byKey(const ValueKey('notification-PT')));
       await t.pump();
-      await t.tap(find.textContaining('PT x').first);
+      await t.tap(find.byKey(const ValueKey('notification-PT')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(PointsScreen), findsOneWidget);
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
 
       // 12. affiliates withdrawal result -> the affiliates screen
-      await t.ensureVisible(find.textContaining('AF x').first);
+      await t.ensureVisible(find.byKey(const ValueKey('notification-AF')));
       await t.pump();
-      await t.tap(find.textContaining('AF x').first);
+      await t.tap(find.byKey(const ValueKey('notification-AF')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(AffiliatesScreen), findsOneWidget);
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
 
       // 13. ads campaign result -> my campaigns screen with the campaign listed
-      await t.ensureVisible(find.textContaining('AD x').first);
+      await t.ensureVisible(find.byKey(const ValueKey('notification-AD')));
       await t.pump();
-      await t.tap(find.textContaining('AD x').first);
+      await t.tap(find.byKey(const ValueKey('notification-AD')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
       expect(find.byType(MyCampaignsScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('campaign-7')), findsOneWidget);
       notificationsNavigatorKey.currentState!.pop();
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
       expect(find.byType(NotificationsList), findsOneWidget);
 
       await t.pumpWidget(const SizedBox());

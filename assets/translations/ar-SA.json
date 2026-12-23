@@ -1647,5 +1647,9 @@
   "The video did not upload": "الفيديو ما اترفعش",
   "clicks": "نقرة",
   "countries": "دولة",
-  "Find out more": "اعرف أكتر"
+  "Find out more": "اعرف أكتر",
+  "Video is too large for this site (limit %s MB). Choose a smaller file.": "حجم الفيديو أكبر من الحد المسموح على الموقع (%s ميجا). اختار ملف أصغر.",
+  "Visit the site": "زور الموقع",
+  "Buy now": "اشتر الآن",
+  "Contact us": "تواصل معنا"
 }

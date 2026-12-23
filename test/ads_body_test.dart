@@ -29,6 +29,7 @@ void main() {
     'audience_age_min': 18,
     'audience_age_max': 45,
     'ads_allow_messages': '1',
+    'ads_cta': 'learn',
   };
 
   AdsDraft draftWith({
@@ -64,13 +65,13 @@ void main() {
         reason: 'an extra key is a field the module has to ignore; a missing one is a lost setting');
   });
 
-  test('the dates are the site wall clock, not UTC and not ISO', () {
+  test('the dates go up as plain calendar days, as the contract asks', () {
     final body = draftWith().toJson();
-    expect(body['campaign_start_date'], '2026-12-22 00:00:00');
-    expect(body['campaign_end_date'], '2026-12-24 23:59:59');
+    expect(body['campaign_start_date'], '2026-12-22');
+    expect(body['campaign_end_date'], '2026-12-24');
     for (final key in const ['campaign_start_date', 'campaign_end_date']) {
-      expect('${body[key]}', matches(RegExp(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$')),
-          reason: '$key must be YYYY-MM-DD HH:MM:SS');
+      expect('${body[key]}', matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')),
+          reason: '$key must be YYYY-MM-DD: the server sets the clock itself');
       expect('${body[key]}'.contains('T'), isFalse);
       expect('${body[key]}'.contains('Z'), isFalse);
     }
@@ -137,8 +138,8 @@ void main() {
 
   test('the stamp never shifts a day because of the phone timezone', () {
     /* the same calendar day, whatever the phone's zone: the site reads its own clock */
-    expect(adsSiteStamp(DateTime(2026, 12, 22)), '2026-12-22 00:00:00');
-    expect(adsSiteStamp(DateTime(2026, 12, 22), endOfDay: true), '2026-12-22 23:59:59');
+    expect(adsSiteStamp(DateTime(2026, 12, 22)), '2026-12-22');
+    expect(adsSiteStamp(DateTime(2026, 12, 22), endOfDay: true), '2026-12-22');
     expect(adsSiteStamp(null), '');
   });
 }

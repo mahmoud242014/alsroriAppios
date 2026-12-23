@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 
+import 'ads_countries.dart' show adsCountriesFetcher;
 import 'functions.dart';
 
 /// The ads module as the site's own API answers it (apis/php/modules/ads/).
@@ -315,6 +316,74 @@ class AdsWriteResult {
   }
 }
 
+/// The site's own interest categories and city list, for the audience picker.
+///
+/// The contract (2026-12-23, section 7.5) publishes both: `GET app/ads/interests` answers
+/// `{category_id, category_name}` and `GET app/ads/cities` answers `{city_id, country_id, name_ar,
+/// name_en, aliases, key, matches}`. Both are open like `app/countries` (key + signature, no
+/// session). The app keeps no copy of either list.
+const String adsInterestsPath = 'app/ads/interests';
+const String adsCitiesPath = 'app/ads/cities';
+
+/// One entry of either list. [value] is exactly what goes up in `audience_interests`
+/// (`category_id`) or `audience_cities` (`name_ar`, verbatim); [search] holds the other spellings
+/// the city answer offers so the screen can filter locally without asking the site again.
+class AdsOption {
+  final String value;
+  final String label;
+  final String countryId;
+  final String search;
+  const AdsOption(this.value, this.label, {this.countryId = '', this.search = ''});
+}
+
+/// Replaceable in tests.
+Future<List<AdsOption>> Function() adsInterestsFetcher = fetchAdsInterests;
+Future<List<AdsOption>> Function() adsCitiesFetcher = fetchAdsCities;
+
+Future<List<AdsOption>> fetchAdsInterests() async {
+  final r = await adsCountriesFetcher(adsInterestsPath);
+  return parseAdsInterests(adsData(r));
+}
+
+Future<List<AdsOption>> fetchAdsCities() async {
+  final r = await adsCountriesFetcher(adsCitiesPath);
+  return parseAdsCities(adsData(r));
+}
+
+List<AdsOption> parseAdsInterests(Map<String, dynamic> data) {
+  final rows = data['data'] ?? data['interests'] ?? data['categories'] ?? data;
+  final out = <AdsOption>[];
+  for (final r in (rows is List ? rows : const [])) {
+    if (r is! Map) continue;
+    final id = '${r['category_id'] ?? r['id'] ?? ''}'.trim();
+    final name = '${r['category_name'] ?? r['name'] ?? ''}'.trim();
+    if (id.isNotEmpty) out.add(AdsOption(id, name.isEmpty ? id : name));
+  }
+  return out;
+}
+
+List<AdsOption> parseAdsCities(Map<String, dynamic> data) {
+  final rows = data['data'] ?? data['cities'] ?? data;
+  final out = <AdsOption>[];
+  for (final r in (rows is List ? rows : const [])) {
+    if (r is! Map) continue;
+    /* the value is name_ar exactly as the server matches on it; nothing is translated here */
+    final ar = '${r['name_ar'] ?? r['name'] ?? ''}'.trim();
+    if (ar.isEmpty) continue;
+    final en = '${r['name_en'] ?? ''}'.trim();
+    final aliases = '${r['aliases'] ?? ''}'.trim();
+    final key = '${r['key'] ?? ''}'.trim();
+    final matches = '${r['matches'] ?? ''}'.trim();
+    out.add(AdsOption(
+      ar,
+      ar,
+      countryId: '${r['country_id'] ?? ''}'.trim(),
+      search: [ar, en, aliases, key, matches].where((e) => e.isNotEmpty).join(' ').toLowerCase(),
+    ));
+  }
+  return out;
+}
+
 /// POST ads/create. Dates go up as the site's own wall clock strings
 /// (`YYYY-MM-DD HH:MM:SS`, Africa/Cairo), which is what the module parses; a UTC or device-local
 /// string would move a campaign's start by the offset.
@@ -387,11 +456,14 @@ class AdsDraft {
   final String relationship;
   final String cities;
   final String interests;
+  /// learn | visit | buy | contact — the site answers `learn` for anything else.
+  final String cta;
   final num ageMin;
   final num ageMax;
   final bool allowMessages;
 
   const AdsDraft({
+    this.cta = 'learn',
     required this.title,
     this.description = '',
     required this.objective,
@@ -439,6 +511,7 @@ class AdsDraft {
       'audience_age_max': ageMax,
       'audience_cities': cities,
       'audience_interests': interests,
+      'ads_cta': cta.isEmpty ? 'learn' : cta,
       'ads_allow_messages': allowMessages ? '1' : '0',
     };
     switch (adsType) {
@@ -477,7 +550,10 @@ String adsSiteStamp(DateTime? day, {bool endOfDay = false}) {
   if (day == null) return '';
   String two(int n) => n.toString().padLeft(2, '0');
   final y = day.year.toString().padLeft(4, '0');
-  return '$y-${two(day.month)}-${two(day.day)} ${endOfDay ? '23:59:59' : '00:00:00'}';
+  /* The contract (2026-12-23) takes `YYYY-MM-DD`: the server runs set_datetime() and stores the
+     start at 00:00:00 in its own clock, so sending a time as well only invited an offset. The
+     parameter is kept so existing callers compile, but the date is what goes up. */
+  return '$y-${two(day.month)}-${two(day.day)}';
 }
 
 /// The site's own wall-clock now, in Africa/Cairo, as `YYYY-MM-DD HH:MM:SS`.

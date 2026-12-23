@@ -9,7 +9,7 @@ Map<String, dynamic> n(String action, String name, {String seen = '0'}) => {
       'id': name,
       'action': action,
       'name': name,
-      'message': 'msg $name',
+      'message': '$name reacted to your post', /* the site's own shape: the name leads the message */
       'url': '',
       'seen': seen,
       'node_type': 'post',

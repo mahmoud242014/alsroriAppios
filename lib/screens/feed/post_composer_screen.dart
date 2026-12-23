@@ -469,17 +469,25 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
        A failure on this route still falls through to the host path, but the reason is kept: it is
        the only thing that can explain a slow send or a failed one to the person watching. */
     String? directNote;
-    final direct = composerDirectUploader != null
-        ? await composerDirectUploader!(file, item.kind, onProgress)
-        : await uploadDirect(
-            file: file,
-            kind: uploadType,
-            onProgress: onProgress,
-            onNote: (note) {
-              directNote = note;
-              logger.w('direct upload skipped: $note');
-            },
-          );
+    String? direct;
+    try {
+      direct = composerDirectUploader != null
+          ? await composerDirectUploader!(file, item.kind, onProgress)
+          : await uploadDirect(
+              file: file,
+              kind: uploadType,
+              onProgress: onProgress,
+              onNote: (note) {
+                directNote = note;
+                logger.w('direct upload skipped: $note');
+              },
+            );
+    } on UploadTooLarge catch (e) {
+      /* the site's own ceiling, in the site's own number: the person is told the limit and asked
+         for a smaller file, and nothing is sent through the slow path to fail again there */
+      return UploadResult.failed(tr('Video is too large for this site (limit %s MB). Choose a smaller file.')
+          .replaceFirst('%s', '${e.capMb}'));
+    }
     if (direct != null && direct.isNotEmpty) {
       final poster = await _uploadPoster(file);
       return UploadResult.done(direct, thumb: poster ?? '');

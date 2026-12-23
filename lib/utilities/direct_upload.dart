@@ -8,6 +8,18 @@ import 'chunk_upload.dart' show UploadRejected, describeUploadError, rawAnswer, 
 import 'functions.dart' show sendAPIRequest;
 import 'upload_dedupe.dart' show sha256OfFile;
 
+/// The site's own ceiling on this route, from the mint answer's `max_size`. It is thrown rather
+/// than swallowed: a file the site will never take must not fall through to the slow path and come
+/// back later as a vague "upload failed". The number belongs to the site, never to the app.
+class UploadTooLarge implements Exception {
+  final int cap;
+  final int size;
+  const UploadTooLarge(this.cap, this.size);
+  int get capMb => (cap / (1024 * 1024)).floor();
+  @override
+  String toString() => 'file is $size bytes, the site allows $cap';
+}
+
 /// The site's direct-to-storage route: ask for a signed URL, PUT the whole file straight to the
 /// bucket, then confirm. The site measured 20 MB at 66 s through the host against 2.7 s this way.
 ///
@@ -140,8 +152,8 @@ Future<String?> uploadDirect({
     }
     final cap = int.tryParse('${data['max_size'] ?? 0}') ?? 0;
     if (cap > 0 && size > cap) {
-      onNote?.call('file is $size bytes, over the $cap the site allows on this route');
-      return null;
+      /* the site said what it takes; going on would only fail later and less clearly */
+      throw UploadTooLarge(cap, size);
     }
     await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
     final confirm = await ask('data/upload/direct/confirm', <String, String>{
@@ -161,6 +173,8 @@ Future<String?> uploadDirect({
       return null;
     }
     return src;
+  } on UploadTooLarge {
+    rethrow;
   } catch (e) {
     onNote?.call('direct upload failed: ${describeUploadError(e)}');
     return null;

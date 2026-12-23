@@ -18,7 +18,7 @@ import 'push/push_registration.dart';
 import 'chunk_upload.dart' show uploadChunked, describeUploadError;
 import 'image_compress.dart'
     show shouldTryImageCompression, imageTargetFor, compressForUpload, pickUploadFile;
-import 'direct_upload.dart' show uploadDirect;
+import 'direct_upload.dart' show uploadDirect, UploadTooLarge;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:logger/logger.dart';
@@ -901,6 +901,15 @@ Future<String?> uploadVideo({
     );
     setUploadingState(false);
     return src;
+  } on UploadTooLarge catch (e) {
+    /* the site's own ceiling: say the real number and ask for a smaller file, instead of sending
+       the whole thing the slow way to be refused at the end */
+    setUploadingState(false);
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(snackBarError(tr(
+              'Video is too large for this site (limit %s MB). Choose a smaller file.')
+          .replaceFirst('%s', '${e.capMb}')));
   } on String catch (m) {
     setUploadingState(false);
     ScaffoldMessenger.of(context)

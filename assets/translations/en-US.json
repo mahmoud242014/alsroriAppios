@@ -1543,5 +1543,9 @@
   "interested two": "interested",
   "interested few": "interested",
   "interested many": "interested",
-  "Find out more": "Find out more"
+  "Find out more": "Find out more",
+  "Video is too large for this site (limit %s MB). Choose a smaller file.": "Video is too large for this site (limit %s MB). Choose a smaller file.",
+  "Visit the site": "Visit the site",
+  "Buy now": "Buy now",
+  "Contact us": "Contact us"
 }

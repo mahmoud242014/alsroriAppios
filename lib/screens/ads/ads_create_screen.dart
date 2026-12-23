@@ -58,6 +58,24 @@ const _adsTypes = ['url', 'post', 'page', 'group', 'event'];
 const _placements = ['newsfeed', 'sidebar', 'reels', 'stories', 'all'];
 const _biddings = ['click', 'view'];
 
+/// The four calls to action the site accepts (contract 2026-12-23). Any other value comes back as
+/// `learn`, so the app offers exactly these and never invents one.
+const _ctas = ['learn', 'visit', 'buy', 'contact'];
+
+String _ctaLabel(String v) {
+  switch (v) {
+    case 'visit':
+      return tr('Visit the site');
+    case 'buy':
+      return tr('Buy now');
+    case 'contact':
+      return tr('Contact us');
+    case 'learn':
+    default:
+      return tr('Find out more');
+  }
+}
+
 String _adsTypeLabel(String t) {
   switch (t) {
     case 'url':
@@ -113,8 +131,9 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
 
   String _objective = '';
   String _adsType = 'url';
-  String _placement = 'newsfeed';
+  String _placement = 'all';
   String _bidding = 'click';
+  String _cta = 'learn';
   String _gender = 'all';
   String _relationship = '';
   int _ageMin = 0;
@@ -130,6 +149,22 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
   final _dailyBudget = TextEditingController();
   final _cities = TextEditingController();
   final _interests = TextEditingController();
+  /* The site's own city list and interest categories. Both arrive from the site (the contract's
+     endpoints); until they are published the lists stay empty and the two text fields below are
+     what the form shows. No copy of either list lives in the app. */
+  List<AdsOption> _cityOptions = const [];
+  List<AdsOption> _interestOptions = const [];
+  final Set<String> _pickedCities = {};
+  final Set<String> _pickedInterests = {};
+  final _citySearch = TextEditingController();
+
+  /// The city list narrowed by what was typed, matched against every spelling the site sends
+  /// (`name_ar`, `name_en`, aliases, key, matches). Empty text means the whole list.
+  List<AdsOption> _filteredCities() {
+    final q = _citySearch.text.trim().toLowerCase();
+    if (q.isEmpty) return _cityOptions;
+    return [for (final o in _cityOptions) if (o.search.contains(q)) o];
+  }
 
   DateTime? _start;
   DateTime? _end;
@@ -150,8 +185,9 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
     if (c != null) {
       _objective = '${c['objective'] ?? ''}';
       _adsType = _adsTypes.contains('${c['ads_type']}') ? '${c['ads_type']}' : 'url';
-      _placement = _placements.contains('${c['placement']}') ? '${c['placement']}' : 'newsfeed';
+      _placement = _placements.contains('${c['placement']}') ? '${c['placement']}' : 'all';
       _bidding = _biddings.contains('${c['bidding']}') ? '${c['bidding']}' : 'click';
+      _cta = _ctas.contains('${c['cta']}') ? '${c['cta']}' : 'learn';
       final creative = c['creative'] is Map ? Map<String, dynamic>.from(c['creative'] as Map) : const <String, dynamic>{};
       final target = c['target'] is Map ? Map<String, dynamic>.from(c['target'] as Map) : const <String, dynamic>{};
       final audience = c['audience'] is Map ? Map<String, dynamic>.from(c['audience'] as Map) : const <String, dynamic>{};
@@ -177,15 +213,35 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
           if (c != null) _pickedCountries.add('$c');
         }
       }
-      _cities.text = audience['cities'] is List ? (audience['cities'] as List).join(', ') : '${audience['cities'] ?? ''}';
-      _interests.text = audience['interests'] is List ? (audience['interests'] as List).join(', ') : '${audience['interests'] ?? ''}';
+      _cities.text = audience['cities'] is List ? (audience['cities'] as List).join(',') : '${audience['cities'] ?? ''}';
+      _interests.text = audience['interests'] is List ? (audience['interests'] as List).join(',') : '${audience['interests'] ?? ''}';
+      _pickedCities
+        ..clear()
+        ..addAll(_cities.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
+      _pickedInterests
+        ..clear()
+        ..addAll(_interests.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
     }
     _load();
+    _loadAudienceLists();
+  }
+
+  Future<void> _loadAudienceLists() async {
+    try {
+      final results = await Future.wait([adsCitiesFetcher(), adsInterestsFetcher()]);
+      if (!mounted) return;
+      setState(() {
+        _cityOptions = results[0];
+        _interestOptions = results[1];
+      });
+    } catch (_) {
+      /* no lists: the text fields stay, and the form still sends what was typed */
+    }
   }
 
   @override
   void dispose() {
-    for (final c in [_title, _description, _url, _postUrl, _targetId, _budget, _dailyBudget, _cities, _interests]) {
+    for (final c in [_title, _description, _url, _postUrl, _targetId, _budget, _dailyBudget, _cities, _interests, _citySearch]) {
       c.dispose();
     }
     super.dispose();
@@ -260,6 +316,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
 
 
   AdsDraft _draft() => AdsDraft(
+        cta: _cta,
         title: _title.text.trim(),
         description: _description.text.trim(),
         objective: _objective,
@@ -278,8 +335,8 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
         countries: _pickedCountries.toList(),
         gender: _gender,
         relationship: _relationship,
-        cities: _cities.text.trim(),
-        interests: _interests.text.trim(),
+        cities: _cityOptions.isEmpty ? _cities.text.trim() : _pickedCities.join(','),
+        interests: _interestOptions.isEmpty ? _interests.text.trim() : _pickedInterests.join(','),
         ageMin: _ageMin,
         ageMax: _ageMax,
         allowMessages: _allowMessages,
@@ -411,6 +468,7 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       'campaign_budget': adsNum(c, 'budget')?.toString() ?? '',
       'campaign_daily_budget': adsNum(c, 'daily_budget')?.toString() ?? '',
       'campaign_bidding': '${c['bidding'] ?? ''}',
+      'ads_cta': _cta,
       'campaign_objective': '${c['objective'] ?? ''}',
       'ads_type': '${c['ads_type'] ?? ''}',
       'ads_placement': '${c['placement'] ?? ''}',
@@ -421,8 +479,8 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
       'audience_relationship': '${audience['relationship'] ?? ''}',
       'audience_age_min': '${(adsNum(audience, 'age_min') ?? 0).toInt()}',
       'audience_age_max': '${(adsNum(audience, 'age_max') ?? 0).toInt()}',
-      'audience_cities': audience['cities'] is List ? (audience['cities'] as List).join(', ') : '${audience['cities'] ?? ''}',
-      'audience_interests': audience['interests'] is List ? (audience['interests'] as List).join(', ') : '${audience['interests'] ?? ''}',
+      'audience_cities': audience['cities'] is List ? (audience['cities'] as List).join(',') : '${audience['cities'] ?? ''}',
+      'audience_interests': audience['interests'] is List ? (audience['interests'] as List).join(',') : '${audience['interests'] ?? ''}',
       'ads_allow_messages': adsBool(target, 'allow_messages') ? '1' : '0',
     };
     if ('${creative['image'] ?? ''}'.isNotEmpty) b['ads_image'] = '${creative['image']}';
@@ -468,6 +526,14 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                       ? '${tr('Per click')} ${_pricing?.perClickFormatted ?? ''}'
                       : '${tr('Per view')} ${_pricing?.perViewFormatted ?? ''}',
                   onPick: (v) => setState(() => _bidding = v),
+                ),
+                const SizedBox(height: 8),
+                _chips(
+                  key: 'ads-cta',
+                  values: _ctas,
+                  selected: _cta,
+                  label: _ctaLabel,
+                  onPick: (v) => setState(() => _cta = v),
                 ),
                 const SizedBox(height: 16),
                 _section(tr('What the ad shows')),
@@ -638,6 +704,59 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
                 if (_countries.isEmpty)
                   Text(tr('The country list could not be read. The campaign will run in all countries.'),
                       style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                const SizedBox(height: 12),
+                /* Cities and interests: the site's own lists once its endpoints answer. Until then
+                   the two text fields are what the form shows, and an empty one means everyone. */
+                if (_cityOptions.isEmpty)
+                  TextField(
+                    key: const ValueKey('ads-cities-field'),
+                    controller: _cities,
+                    decoration: InputDecoration(
+                      labelText: tr('Cities, separated by commas'),
+                      helperText: tr('Arabic city names, for example: Cairo, Giza'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  )
+                else
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    TextField(
+                      key: const ValueKey('ads-city-search'),
+                      controller: _citySearch,
+                      decoration: InputDecoration(
+                        labelText: tr('Search a city'),
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 6),
+                    _multiChips(
+                      key: 'ads-cities',
+                      options: _filteredCities(),
+                      picked: _pickedCities,
+                      label: tr('Cities'),
+                      emptyNote: tr('All cities'),
+                    ),
+                  ]),
+                const SizedBox(height: 8),
+                if (_interestOptions.isEmpty)
+                  TextField(
+                    key: const ValueKey('ads-interests-field'),
+                    controller: _interests,
+                    decoration: InputDecoration(
+                      labelText: tr('Interests (category numbers), separated by commas'),
+                      helperText: tr('For example: 3,7 — empty means everyone'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  )
+                else
+                  _multiChips(
+                    key: 'ads-interests',
+                    options: _interestOptions,
+                    picked: _pickedInterests,
+                    label: tr('Interests'),
+                    emptyNote: tr('All interests'),
+                  ),
                 const SizedBox(height: 20),
                 if (_error != null)
                   Padding(
@@ -658,6 +777,45 @@ class _AdsCreateScreenState extends State<AdsCreateScreen> {
             ),
     );
   }
+
+  /// A multi-select over the site's own list: tapping toggles one entry, and nothing picked means
+  /// the campaign is not narrowed by this at all.
+  Widget _multiChips({
+    required String key,
+    required List<AdsOption> options,
+    required Set<String> picked,
+    required String label,
+    required String emptyNote,
+  }) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Wrap(
+          key: ValueKey(key),
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final o in options)
+              FilterChip(
+                key: ValueKey('$key-${o.value}'),
+                label: Text(o.label),
+                selected: picked.contains(o.value),
+                onSelected: (on) => setState(() {
+                  if (on) {
+                    picked.add(o.value);
+                  } else {
+                    picked.remove(o.value);
+                  }
+                }),
+              ),
+          ],
+        ),
+        if (picked.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(emptyNote, style: const TextStyle(fontSize: 11)),
+          ),
+      ]);
 
   Widget _section(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8),

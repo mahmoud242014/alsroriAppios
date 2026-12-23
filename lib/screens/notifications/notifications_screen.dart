@@ -370,7 +370,11 @@ class NotificationsList extends StatelessWidget {
         if (it == null) return footer!;
         final (n, unread) = it as (Map, bool);
         return _NotificationRow(
-            n: n, unread: unread, onOpen: onOpen, imageBuilder: imageBuilder);
+            key: ValueKey('notification-${n['id'] ?? n['notification_id'] ?? n['name'] ?? ''}'),
+            n: n,
+            unread: unread,
+            onOpen: onOpen,
+            imageBuilder: imageBuilder);
       },
     );
   }
@@ -382,7 +386,8 @@ class _NotificationRow extends StatelessWidget {
   final void Function(Map n) onOpen;
   final NotifImageBuilder? imageBuilder;
   const _NotificationRow(
-      {required this.n,
+      {super.key,
+      required this.n,
       required this.unread,
       required this.onOpen,
       this.imageBuilder});
@@ -394,10 +399,13 @@ class _NotificationRow extends StatelessWidget {
     final name = (n['name'] ?? n['user_fullname'] ?? '').toString();
     var message = (n['message'] ?? '').toString();
     if (message.isEmpty) {
-      final full = (n['full_message'] ?? '').toString();
-      message = name.isNotEmpty && full.startsWith(name)
-          ? full.substring(name.length).trim()
-          : full;
+      message = (n['full_message'] ?? '').toString();
+    }
+    /* The site writes the actor's name into the message ("sara reacted to your post") and the row
+       already shows the name above it, so the name appeared twice on every row. A leading name is
+       dropped; a name that only appears mid-sentence is left alone. */
+    if (name.isNotEmpty && message.startsWith(name)) {
+      message = message.substring(name.length).trim();
     }
     DateTime? time;
     try {
