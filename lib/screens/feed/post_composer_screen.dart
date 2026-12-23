@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../../providers/feed_provider.dart';
@@ -54,6 +55,23 @@ Future<String> Function(File file, String kind)? composerVideoUploader;
 /// Test seam: extracts and uploads the poster frame. Null in the app.
 Future<String?> Function(File video)? composerVideoPoster;
 
+/// How long the picked video is, in seconds. The real one asks the file itself; null when it
+/// cannot be read, and then the post simply carries no length.
+Future<int?> Function(File video) composerVideoSeconds = (video) async {
+  final c = VideoPlayerController.file(video);
+  try {
+    await c.initialize();
+    final d = c.value.duration;
+    return d > Duration.zero ? d.inSeconds : null;
+  } catch (_) {
+    return null;
+  } finally {
+    try {
+      await c.dispose();
+    } catch (_) {}
+  }
+};
+
 class PostComposerScreen extends ConsumerStatefulWidget {
   /// Optional quick action chosen on the feed: 'photo', 'video' or 'poll'.
   final String? initialAction;
@@ -88,6 +106,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
   String? _error;
   String _privacy = 'public';
   File? _video;
+  int? _videoSeconds; /* the picked video's own length, null when it could not be read */
   String _videoKind = 'video'; /* video | reel */
   bool _canPoll = false;
   bool _pollMode = false;
@@ -344,10 +363,13 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     setState(() {
       _video = File(f.path);
       _videoKind = kind;
+      _videoSeconds = null;
       _photos.clear();
       _albumCtl.clear();
       if (kind == 'video' && _cats.length == 1) _catId = _cats.first['id'] as int?;
     });
+    final seconds = await composerVideoSeconds(File(f.path));
+    if (seconds != null && mounted) setState(() => _videoSeconds = seconds);
   }
 
   /// Poster frame for the video, uploaded as a photo the publish call can reference.
@@ -560,6 +582,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
         _photos.removeWhere((f) => f.path == item.path);
       } else if (_video?.path == item.path) {
         _video = null;
+        _videoSeconds = null;
       }
     });
   }
@@ -587,6 +610,10 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
         if (_pollMode) 'poll_options': _pollOptions,
         if (videoSource != null) _videoKind: videoSource,
         if (videoSource != null && _videoKind == 'video') 'video_category': _catId,
+        /* the length of the video he picked, in seconds, when it could be read: the site stores it
+           on the post so nothing has to download the file later to know how long it is */
+        if (_video != null && _videoKind == 'video' && _videoSeconds != null)
+          'video_duration': '$_videoSeconds',
         if (videoSource != null && thumbSource != null) 'thumbnail': thumbSource,
         if (_feelAction != null && _feelValue != null)
           ...{'feeling_action': _feelAction, 'feeling_value': _feelValue},

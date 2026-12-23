@@ -34,6 +34,7 @@ void main() {
     composerVideoPicker = null;
     composerVideoUploader = null;
     composerVideoPoster = null;
+    composerVideoSeconds = (f) async => null;
     fileIdentity = (f) async => FileIdentity(await sha256OfFile(f), await f.length());
     if (await dir.exists()) await dir.delete(recursive: true);
   });
@@ -67,6 +68,8 @@ void main() {
     };
     composerVideoPicker = (kind) async => XFile(video.path);
     composerVideoPoster = (f) async => null;
+    /* the length of the video he picked: the site now stores it on the post */
+    composerVideoSeconds = (f) async => 42;
     composerVideoUploader = (f, kind) async {
       calls.add('data/upload');
       return 'videos/2026/12/fresh_upload.mov';
@@ -135,6 +138,23 @@ void main() {
       await publish(t);
       expect(checks.length, 1);
       expect(calls, contains('data/upload'));
+      expect(publishes.single['video'], 'videos/2026/12/fresh_upload.mov');
+      expect(publishes.single['video_duration'], '42',
+          reason: 'the publish says how long the video is, so nothing downloads it later');
+    });
+  });
+
+  testWidgets('a length that cannot be read is left out, never sent as a zero', (t) async {
+    await mockNetworkImagesFor(() async {
+      wire(check: {
+        'statusCode': 200,
+        'body': {
+          'data': {'found': false}
+        },
+      });
+      composerVideoSeconds = (f) async => null;
+      await publish(t);
+      expect(publishes.single.containsKey('video_duration'), isFalse);
       expect(publishes.single['video'], 'videos/2026/12/fresh_upload.mov');
     });
   });

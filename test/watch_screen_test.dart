@@ -206,4 +206,42 @@ void main() {
     expect(find.textContaining('3 '), findsOneWidget);
     expect(find.text('0'), findsNothing, reason: 'no lone number off to the side');
   });
+
+  testWidgets('a post that carries its own length is not downloaded to learn it', (t) async {
+    watchRequest = (q) async => {
+          'statusCode': 200,
+          'body': {
+            'status': 'success',
+            'data': {
+              'categories': const [],
+              'posts': [
+                {
+                  'post_id': '779',
+                  'post_type': 'video',
+                  'text_plain': 'خبر',
+                  'post_author_name': 'محمود',
+                  'video': {
+                    'video_id': 25,
+                    'thumbnail': 'https://cdn.example/t.jpg',
+                    'video_duration': 42,
+                    'source_480p': 'https://cdn.example/v.mp4',
+                  },
+                }
+              ],
+              'count': 1,
+            },
+            'has_more': false,
+          }
+        };
+    var reads = 0;
+    WatchCard.durationReader = (url) async {
+      reads++;
+      return '9:99';
+    };
+    WatchCard.debugThumbBuilder = (url) => const SizedBox();
+    await _pump(t);
+    await t.pump(const Duration(milliseconds: 60));
+    expect(find.text('0:42'), findsOneWidget);
+    expect(reads, 0, reason: 'the post said how long it is; the file is the fallback only');
+  });
 }

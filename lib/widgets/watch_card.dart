@@ -53,6 +53,22 @@ class WatchCard extends StatefulWidget {
 class _WatchCardState extends State<WatchCard> {
   String? _length;
 
+  /// The length the post itself carries, in the video object (`video_duration`, seconds). Null
+  /// when the site did not send one, which is when the file is read instead.
+  int? _postedSeconds() {
+    for (final key in const ['video', 'reel']) {
+      final m = widget.post[key];
+      if (m is! Map) continue;
+      final raw = m['video_duration'];
+      final n = raw is int ? raw : int.tryParse('${raw ?? ''}'.trim());
+      if (n != null && n > 0) return n;
+    }
+    return null;
+  }
+
+  static String _clock(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
   String _s(dynamic v) => v == null ? '' : decodeHtmlEntities(v.toString());
 
   Map? get _media => postMedia(widget.post);
@@ -64,6 +80,12 @@ class _WatchCardState extends State<WatchCard> {
   @override
   void initState() {
     super.initState();
+    /* the post's own length first: no download, no wait. The file is only read when it is absent. */
+    final posted = _postedSeconds();
+    if (posted != null) {
+      _length = _clock(posted);
+      return;
+    }
     _readLength();
   }
 
