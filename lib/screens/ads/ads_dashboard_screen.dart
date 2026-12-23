@@ -53,7 +53,14 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('Ad overview')),
+        /* the title, the day picker and the refresh button share one 360dp row: at the theme's
+           24px the Arabic title ran out of room and the app bar cut it with an ellipsis. It
+           scales down to fit instead, and never truncates. */
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(tr('Ad overview'), maxLines: 1, softWrap: false),
+        ),
         actions: [
           DropdownButton<int>(
             key: const ValueKey('ads-dashboard-days'),
