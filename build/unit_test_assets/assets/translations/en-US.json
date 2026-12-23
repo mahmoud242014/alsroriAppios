@@ -1598,5 +1598,7 @@
   "Could not cancel the request": "Could not cancel the request",
   "Your last request was refused": "Your last request was refused",
   "This request is no longer there.": "This request is no longer there.",
-  "This request is not waiting any more.": "This request is not waiting any more."
+  "This request is not waiting any more.": "This request is not waiting any more.",
+  "Developer portal": "Developer portal",
+  "Reload": "Reload"
 }

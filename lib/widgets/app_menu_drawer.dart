@@ -27,6 +27,7 @@ import '../screens/feed/reels_screen.dart';
 import '../screens/feed/support_screens.dart';
 import '../screens/feed/wallet_summary_screen.dart';
 import '../screens/packages/packages_screen.dart';
+import '../screens/feed/developer_portal_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/verification_screen.dart';
 import 'account_switcher.dart';
@@ -230,6 +231,14 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 ),
                 const SizedBox(height: 14),
                 _promoCard(),
+                /* the site's developer portal (API keys, apps, OAuth) is its own pages, so the
+                   row opens them in the app rather than rebuilding a screen around secrets */
+                _row(
+                  key: 'developer_portal',
+                  icon: Icons.terminal,
+                  label: tr('Developer portal'),
+                  onTap: () => _go(const DeveloperPortalScreen()),
+                ),
                 /* where the site's own dropdown keeps its last entry: just above sign out */
                 _developerRow(),
                 const SizedBox(height: 6),
