@@ -68,6 +68,18 @@ decision, not guessed:
   actions still need the same check.
 - The address book is done (settings row on `AddressesScreen`).
 
+## Real gaps that need a site endpoint (checked live, 24/12 evening)
+
+- **Create a group.** The site's `/groups` has a «مجموعاتي» tab with a full create form: group name,
+  group username (posted under `https://alsrori.com/groups/<username>`), privacy (public / closed /
+  secret) and a category. The app has only `groups/get|join|leave|list|post/approve|post/decline` —
+  no create, no edit, no member management. The form's action is a JS handler in an external script;
+  no `/apis/` route is visible on the page, so the endpoint has to come from the site side.
+- **Create an event.** Same shape: the site's `/events` has a «إنشاء مناسبة» button; the app has only
+  `events/list`.
+- **Settings pages with no app API**: `/settings/membership`, `/settings/market`, `/settings/funding`,
+  `/settings/apps`, `/settings/information` (server-rendered PHP, no `/apis/` call on the page).
+
 ## Open — to verify page by page
 
 - Settings sub-pages: account details, security (2FA, sessions), blocking, languages, theme, delete
