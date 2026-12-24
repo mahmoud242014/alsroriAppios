@@ -51,7 +51,7 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
     final activeIndex = widget.activeIndex;
     const barHeight = RootDockOverlay.barHeight;
     return AnimatedBuilder(
-      animation: listenable,
+      animation: Listenable.merge([listenable, floatingLayerOpen]),
       builder: (context, _) {
         final show = showOn();
         _built = show;
@@ -146,6 +146,10 @@ class DockRouteSignal extends NavigatorObserver {
   void didReplace({Route? newRoute, Route? oldRoute}) { if (identical(top, oldRoute)) top = newRoute; _bump(); }
 }
 
+/// True while a floating layer of the app's own (the reaction strip) is open: the bar steps out of
+/// the way, so the strip is never drawn under it.
+final ValueNotifier<bool> floatingLayerOpen = ValueNotifier<bool>(false);
+
 /// Router pages over which the shell's bar is drawn by the overlay.
 /* A story fills the screen, so it is not in this set (M71-P): the dock is drawn over a chat and
    chat info only. A story and a reel both hide it. */
@@ -155,6 +159,7 @@ const Set<String> dockOverlayRoutes = {'ConversationRoute', 'ConversationInfoRou
 /// (photo, video, reels, profile, dialog) was pushed over it.
 bool dockOverlayShows(String? topRouterRoute, DockRouteSignal signal) =>
     dockOverlayRoutes.contains(topRouterRoute) &&
+    !floatingLayerOpen.value &&
     !signal.plainOnTop &&
     /* never over a reel, photo or video that fills the screen (M71-O) */
     !mediaRouteOnScreen();

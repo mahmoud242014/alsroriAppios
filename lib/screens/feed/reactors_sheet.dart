@@ -35,6 +35,9 @@ Map<String, int> reactionCounts(Map post) {
 Future<void> showReactorsSheet(BuildContext context, Map post) {
   return showModalBottomSheet<void>(
     context: context,
+    /* the root navigator, so the sheet is above the floating dock: on a tab's own navigator the
+       dock was drawn over it */
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => ReactorsSheet(postId: '${post['post_id']}', counts: reactionCounts(post)),
@@ -105,31 +108,44 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
     if (tab == null || !tab.started) _load(t);
   }
 
+  /// One tab, in one shape: the same height and padding whether it says "All" or carries a face,
+  /// so the row reads as a row instead of three things floating apart.
   Widget _tabButton(String t) {
     final on = t == _sel;
     final n = t == 'all' ? widget.counts.values.fold<int>(0, (a, b) => a + b) : widget.counts[t] ?? 0;
-    return InkWell(
-      key: Key('reactors_tab_$t'),
-      onTap: () => _select(t),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: on ? const Color(0xFF2D88FF) : Colors.transparent, width: 3))),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (t == 'all')
-            Text(tr('All'),
-                style: TextStyle(
-                    color: on ? const Color(0xFF2D88FF) : Colors.white70, fontWeight: FontWeight.w600, fontSize: 15))
-          else ...[
-            reactionFace(t, 24, fallback: Icon(reactionVisuals(t).$1, size: 22, color: reactionVisuals(t).$3)),
-            if (n > 0) ...[
-              const SizedBox(width: 5),
-              Directionality(
-                  textDirection: ui.TextDirection.ltr,
-                  child: Text('$n', style: TextStyle(color: on ? Colors.white : Colors.white54, fontSize: 13))),
+    const primary = Color(0xFF2D88FF);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: InkWell(
+        key: Key('reactors_tab_$t'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => _select(t),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: on ? primary.withValues(alpha: 0.16) : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: on ? primary : Colors.white24, width: 1),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (t == 'all')
+              Text(tr('All'),
+                  style: TextStyle(
+                      color: on ? primary : Colors.white70, fontWeight: FontWeight.w600, fontSize: 14))
+            else ...[
+              reactionFace(t, 22, fallback: Icon(reactionVisuals(t).$1, size: 20, color: reactionVisuals(t).$3)),
+              if (n > 0) ...[
+                const SizedBox(width: 6),
+                Directionality(
+                    textDirection: ui.TextDirection.ltr,
+                    child: Text('$n',
+                        style: TextStyle(
+                            color: on ? primary : Colors.white70, fontSize: 13, fontWeight: FontWeight.w600))),
+              ],
             ],
-          ],
-        ]),
+          ]),
+        ),
       ),
     );
   }
@@ -138,27 +154,31 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
   Widget build(BuildContext context) {
     final tab = _tabs[_sel];
     final rows = tab?.rows ?? const <Map>[];
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.95,
-      builder: (context, sc) => Container(
+    /* the sheet is as tall as what it holds, and only grows to 70% of the screen when there are
+       enough people to need it: four names used to take half the screen of dead space */
+    final maxH = MediaQuery.of(context).size.height * 0.7;
+    return Container(
         key: const Key('reactors_sheet'),
+        constraints: BoxConstraints(maxHeight: maxH),
         decoration: const BoxDecoration(
             color: Color(0xFF242526), borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
-        child: Column(children: [
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
           Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 46,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              const SizedBox(width: 8),
-              for (final t in _types) _tabButton(t),
-            ]),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [for (final t in _types) _tabButton(t)]),
+              ),
+            ),
           ),
+          const SizedBox(height: 10),
           const Divider(height: 1, color: Colors.white12),
-          Expanded(
+          Flexible(
             child: Builder(builder: (_) {
               if (rows.isEmpty && (tab == null || tab.loading)) {
                 return const Center(child: CircularProgressIndicator(color: Colors.white54));
@@ -179,7 +199,8 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                   return false;
                 },
                 child: ListView.builder(
-                  controller: sc,
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: rows.length + ((tab?.loading ?? false) || (tab?.error ?? false) ? 1 : 0),
                   itemBuilder: (_, i) {
                     if (i >= rows.length) {
@@ -196,6 +217,8 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                     final r = (u['reaction'] ?? 'like').toString();
                     return ListTile(
                       key: Key('reactor_${u['user_id']}'),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      visualDensity: VisualDensity.standard,
                       leading: SizedBox(
                         width: 48,
                         height: 48,
@@ -212,19 +235,25 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                               bottom: -2,
                               child: Container(
                                   key: Key('reactor_badge_${u['user_id']}_$r'),
-                                  decoration: const BoxDecoration(color: Color(0xFF242526), shape: BoxShape.circle),
-                                  padding: const EdgeInsets.all(1.5),
+                                  width: 22,
+                                  height: 22,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF242526),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 2),
+                                  ),
                                   /* the skin belongs to the member who reacted, so this list is
                                      where the rule is most literally true: a verified member's
                                      like is the glossy sphere, an ordinary member's is the old
                                      one, in the same list */
-                                  child: reactionFace(r, 18,
+                                  child: reactionFace(r, 16,
                                       verified: isTrue(u['user_verified']),
                                       fallback: Icon(reactionVisuals(r).$1, size: 16, color: reactionVisuals(r).$3)))),
                         ]),
                       ),
                       title: Text(name.isEmpty ? '${u['user_name'] ?? ''}' : name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16)),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14)),
                     );
                   },
                 ),
@@ -232,7 +261,6 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
             }),
           ),
         ]),
-      ),
     );
   }
 }

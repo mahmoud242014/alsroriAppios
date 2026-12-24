@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:flutter/material.dart';
 import 'crystal_face.dart';
+import 'root_dock_overlay.dart' show floatingLayerOpen;
 import 'crystal_heart.dart';
 import 'like_sphere.dart';
 import 'reaction_art.dart';
@@ -20,12 +21,16 @@ class ReactionStripController {
   List<String> _order = const [];
   late void Function(String) _onPick;
 
-  static const double maxItemW = 46, padH = 8, pillH = 58;
+  static const double maxItemW = 44, padH = 8, pillH = 56;
+
+  /// The gap between the strip and the button it belongs to.
+  static const double gap = 8;
   double itemW = maxItemW;
 
   bool get isOpen => _entry != null;
 
-  /// [anchor] is the global rect of the button the strip floats above.
+  /// [anchor] is the global rect of the button the strip floats above. Its start edge is where the
+  /// strip's start edge sits, so the strip belongs to that button instead of floating near it.
   void show(
     BuildContext context, {
     required Rect anchor,
@@ -41,15 +46,24 @@ class ReactionStripController {
     _order = rtl ? types.reversed.toList() : List.of(types);
     _onPick = onPick;
     final screen = MediaQuery.of(context).size;
-    itemW =
-        ((screen.width - 16 - padH * 2) / _order.length).clamp(30.0, maxItemW);
+    /* the seven reactions and their padding always fit: the item is what gives way, never the last
+       face, which used to be cut off at the screen edge */
+    const edge = 8.0;
+    itemW = ((screen.width - edge * 2 - padH * 2) / _order.length).clamp(26.0, maxItemW);
     final w = _order.length * itemW + padH * 2;
-    var left = anchor.center.dx - w / 2;
-    left = left.clamp(8.0, (screen.width - w - 8).clamp(8.0, double.infinity));
-    final top = (anchor.top - pillH - 6)
-        .clamp(MediaQuery.of(context).padding.top + 4, double.infinity);
+    /* the overlay has its own origin: the anchor is measured against the screen, so it is turned
+       into overlay coordinates first, otherwise the strip lands wherever the insets say */
+    final overlayBox = overlay.context.findRenderObject();
+    var local = anchor;
+    if (overlayBox is RenderBox) {
+      local = Rect.fromPoints(overlayBox.globalToLocal(anchor.topLeft), overlayBox.globalToLocal(anchor.bottomRight));
+    }
+    var left = rtl ? local.right - w : local.left;
+    left = left.clamp(edge, (screen.width - w - edge).clamp(edge, double.infinity));
+    final top = (local.top - pillH - gap).clamp(MediaQuery.of(context).padding.top + 4, double.infinity);
     _pill = Rect.fromLTWH(left, top, w, pillH);
     hover.value = null;
+    floatingLayerOpen.value = true;
     _entry = OverlayEntry(builder: (ctx) {
       return Stack(children: [
         Positioned.fill(
@@ -66,13 +80,20 @@ class ReactionStripController {
           height: _pill.height,
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: Material(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.9, end: 1),
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOut,
+              builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+              child: Material(
               key: const Key('reaction_strip'),
-              elevation: 8,
+              elevation: 12,
+              shadowColor: Colors.black54,
               color: Theme.of(ctx).brightness == Brightness.dark
                   ? const Color(0xFF2C2C2E)
                   : Colors.white,
               borderRadius: BorderRadius.circular(pillH / 2),
+              clipBehavior: Clip.antiAlias,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: padH),
                 child: ValueListenableBuilder<int?>(
@@ -92,6 +113,7 @@ class ReactionStripController {
                   ]),
                 ),
               ),
+            ),
             ),
           ),
         ),
@@ -131,6 +153,7 @@ class ReactionStripController {
     _entry?.remove();
     _entry = null;
     hover.value = null;
+    floatingLayerOpen.value = false;
   }
 }
 
