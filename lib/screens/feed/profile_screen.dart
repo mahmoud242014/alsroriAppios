@@ -733,7 +733,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) =>
-            ProfileTabScreen(username: widget.username, view: view)));
+            ProfileTabScreen(username: widget.username, view: view, userId: '${p['user_id'] ?? ''}')));
   }
 
   /// The site's other views, which the row no longer shows: they are screens that work today, so

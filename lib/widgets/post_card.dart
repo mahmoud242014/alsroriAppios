@@ -1157,12 +1157,13 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   /// The article's own object on the row, when this post is a blog article. It is what the edit
   /// form prefills from, the same way a product's object is.
+  /// The site marks an article with `post_type: "article"` and carries its own `blog` object on
+  /// the post; both have to be there before this menu offers to edit one.
   Map? get _article {
-    for (final key in const ['blog', 'article']) {
-      final a = post[key];
-      if (a is Map && '${post['post_id'] ?? ''}'.trim().isNotEmpty) return a;
-    }
-    return null;
+    if ('${post['post_type'] ?? ''}'.trim() != 'article') return null;
+    final a = post['blog'];
+    if (a is! Map) return null;
+    return '${post['post_id'] ?? ''}'.trim().isEmpty ? null : a;
   }
 
   /// feed/blog/edit takes the id plus what changed; the site keeps every field left out.

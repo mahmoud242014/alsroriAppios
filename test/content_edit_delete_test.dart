@@ -74,6 +74,43 @@ void main() {
     expect(bodies.single.containsKey('category'), isFalse, reason: 'the category was never touched');
   });
 
+  testWidgets('an article opens as readable text, keeps its category, and saves as plain text', (t) async {
+    final screen = BlogWriteScreen(
+      categories: const [
+        {'id': '3', 'name': 'تقنية'},
+      ],
+      postId: '584',
+      existing: const {
+        'post_type': 'article',
+        'blog': {
+          'article_id': '8',
+          'post_id': '584',
+          'title': 'عنوان المقال',
+          'text': '<p>الفقرة الأولى</p><p>الفقرة الثانية</p>',
+          'text_snippet': 'الفقرة الأولى',
+          'category_id': '9',
+          'category_name': 'فن',
+        },
+      },
+    );
+    final (paths, bodies) = await _run(t, screen, () async {
+      /* the stored HTML opens as its own readable text, whole and not the cut snippet */
+      expect(find.text('الفقرة الأولى\nالفقرة الثانية'), findsOneWidget);
+      /* the article's own category is offered even though the site's list does not carry it */
+      expect(find.text('فن'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('bw-text')), 'الفقرة الأولى\nالفقرة الثانية\nفقرة جديدة');
+      await t.ensureVisible(find.byKey(const ValueKey('bw-submit')));
+      await t.tap(find.byKey(const ValueKey('bw-submit')));
+    });
+
+    expect(paths.single, endsWith('/apis/php/feed/blog/edit'));
+    expect(bodies.single['id'], '584');
+    expect(bodies.single['text'], 'الفقرة الأولى\nالفقرة الثانية\nفقرة جديدة');
+    expect(bodies.single['format'], 'text');
+    expect(bodies.single.containsKey('category'), isFalse, reason: 'the category was never touched');
+    expect(bodies.single.containsKey('title'), isFalse);
+  });
+
   testWidgets('a blog edit with nothing changed sends nothing', (t) async {
     final screen = BlogWriteScreen(
       categories: const [

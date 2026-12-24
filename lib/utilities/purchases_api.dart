@@ -21,6 +21,10 @@ const String postPurchasePath = 'feed/post/purchase';
 const String profileSubscribePath = 'feed/profile/subscribe';
 const String moviePurchasePath = 'movies/purchase';
 
+/// `GET feed/profile/plans?user_id=` - the plans a creator sells, whether the viewer is
+/// subscribed, and whether the site has monetisation on at all.
+const String profilePlansPath = 'feed/profile/plans';
+
 /// Off until the site's purchase routes are live. Every buy button is drawn behind it, so the
 /// app never offers a payment it cannot take. Build with --dart-define=PURCHASES_LIVE=true to
 /// turn them on.
@@ -33,6 +37,8 @@ Future<Map<String, dynamic>> Function(Map<String, dynamic> body) profileSubscrib
     (body) async => await sendAPIRequest(profileSubscribePath, method: 'POST', body: body);
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body) moviePurchaseRequest =
     (body) async => await sendAPIRequest(moviePurchasePath, method: 'POST', body: body);
+Future<Map<String, dynamic>> Function(String userId) profilePlansRequest =
+    (userId) async => await sendAPIRequest(profilePlansPath, queryParameters: {'user_id': userId});
 
 /// The body each route takes, in one place, so a screen never assembles a money request itself.
 Map<String, dynamic> postPurchaseBody({

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/profile_plans_sheet.dart' show ProfilePlans, loadProfilePlans, showProfilePlansSheet;
 import '../../widgets/family_badge.dart';
 import '../../widgets/post_card.dart' show PostCard;
 import '../../widgets/photo_gallery.dart';
@@ -75,7 +76,12 @@ class ProfileTabScreen extends StatefulWidget {
   final String view;
   final String? albumId;
   final String? title;
-  const ProfileTabScreen({super.key, required this.username, required this.view, this.albumId, this.title});
+
+  /// The profile owner's id, needed to read the plans they sell. Empty means the caller did not
+  /// know it, and then the subscribe button is not offered.
+  final String userId;
+
+  const ProfileTabScreen({super.key, required this.username, required this.view, this.albumId, this.title, this.userId = ''});
 
   @override
   State<ProfileTabScreen> createState() => _ProfileTabScreenState();
@@ -85,6 +91,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   final List<Map> _rows = [];
   int _page = 0;
   bool _loading = true, _more = false, _failed = false, _off = false, _subscribers = false;
+
+  /// The plans this creator sells, read only when the tab comes back gated.
+  ProfilePlans? _plans;
 
   @override
   void initState() {
@@ -113,6 +122,26 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       _failed = true;
     }
     if (mounted) setState(() => _loading = false);
+    if (_subscribers && widget.userId.isNotEmpty) {
+      final plans = await loadProfilePlans(widget.userId);
+      if (mounted) setState(() => _plans = plans);
+    }
+  }
+
+  /// The plans, then the wallet PIN. A completed subscription re-reads the tab, because the site
+  /// is the one that now answers with the content instead of the gate.
+  Future<void> _subscribe() async {
+    final plans = _plans;
+    if (plans == null || !plans.eligible) return;
+    final ok = await showProfilePlansSheet(context, userId: widget.userId, plans: plans);
+    if (!ok || !mounted) return;
+    setState(() {
+      _rows.clear();
+      _page = 0;
+      _subscribers = false;
+      _plans = null;
+    });
+    await _load();
   }
 
   void _next() {
@@ -369,7 +398,20 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     } else if (_off) {
       body = Center(child: Text(tr('Nothing to show here.'), key: const Key('ptab_off')));
     } else if (_subscribers) {
-      body = Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr('This content is for subscribers only.'), key: const Key('ptab_sub'), textAlign: TextAlign.center)));
+      body = Center(
+          child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(tr('This content is for subscribers only.'),
+                    key: const Key('ptab_sub'), textAlign: TextAlign.center),
+                if (_plans?.eligible == true) ...[
+                  const SizedBox(height: 12),
+                  FilledButton(
+                      key: const Key('ptab_subscribe'),
+                      onPressed: _subscribe,
+                      child: Text(tr('Subscribe'))),
+                ],
+              ])));
     } else if (_rows.isEmpty) {
       body = Center(child: Text(tr('Nothing to show here.'), key: const Key('ptab_empty')));
     } else {

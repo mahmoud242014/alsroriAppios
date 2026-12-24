@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/functions.dart';
+import '../../widgets/post_engagement.dart' show decodeHtml;
 
 /// Test seams: the cover picker+uploader (returns the data/upload photo path) and the two calls.
 Future<String?> Function(BuildContext context) blogCoverPicker = (ctx) async {
@@ -41,6 +42,18 @@ class BlogWriteScreen extends StatefulWidget {
 
 String _s(dynamic v) => v == null ? '' : '$v'.trim();
 
+/// The site stores an article's text as HTML. The app's editor is plain text, so the article opens
+/// as its own readable text rather than as markup, and saving it says so with `format: "text"`.
+/// The whole text is used, never `text_snippet`: a snippet is cut, and saving one back would cut
+/// the article with it.
+String _plain(String html) {
+  if (html.isEmpty) return '';
+  var t = html.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
+  t = t.replaceAll(RegExp(r'</(p|div|h[1-6]|li)\s*>', caseSensitive: false), '\n');
+  t = t.replaceAll(RegExp(r'<[^>]+>'), '');
+  return decodeHtml(t).replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
 class _BlogWriteScreenState extends State<BlogWriteScreen> {
   final _title = TextEditingController(), _text = TextEditingController();
   String? _cat, _error, _cover;
@@ -51,6 +64,20 @@ class _BlogWriteScreenState extends State<BlogWriteScreen> {
 
   bool get _editing => widget.postId.isNotEmpty;
 
+  /// The categories to offer: the site's list, plus the article's own category when the list does
+  /// not carry it, so the dropdown can show what the article is filed under instead of opening
+  /// blank on a value it cannot render.
+  List<Map> get _catItems {
+    final out = [...widget.categories];
+    final cat = _cat ?? '';
+    if (cat.isEmpty) return out;
+    if (out.any((c) => '${c['id']}' == cat)) return out;
+    final nested = (widget.existing?['blog'] is Map) ? widget.existing!['blog'] as Map : const {};
+    final name = _s(nested['category_name']);
+    out.add({'id': cat, 'name': name.isEmpty ? tr('Current category') : name});
+    return out;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -58,8 +85,9 @@ class _BlogWriteScreenState extends State<BlogWriteScreen> {
     final e = widget.existing ?? const {};
     final nested = e['blog'] is Map ? Map<String, dynamic>.from(e['blog'] as Map) : const <String, dynamic>{};
     _title.text = _s(e['post_title'] ?? e['title'] ?? nested['title']);
-    _text.text = _s(e['post_text'] ?? e['text'] ?? nested['text']);
-    final cat = _s(e['post_category'] ?? e['category'] ?? e['category_id'] ?? nested['category']);
+    final raw = _s(e['text'] ?? nested['text'] ?? e['post_text']);
+    _text.text = raw.isEmpty ? _s(nested['text_snippet'] ?? e['text_snippet']) : _plain(raw);
+    final cat = _s(e['post_category'] ?? e['category'] ?? e['category_id'] ?? nested['category_id'] ?? nested['category']);
     _cat = cat.isEmpty ? null : cat;
     _cover = _s(e['post_cover'] ?? e['cover'] ?? nested['cover']);
     _wasTitle = _title.text.trim();
@@ -93,7 +121,11 @@ class _BlogWriteScreenState extends State<BlogWriteScreen> {
     final body = <String, dynamic>{'id': widget.postId};
     final title = _title.text.trim(), text = _text.text.trim();
     if (title != _wasTitle) body['title'] = title;
-    if (text != _wasText) body['text'] = text;
+    if (text != _wasText) {
+      body['text'] = text;
+      /* the editor is plain text: the site is told so rather than guessing from the content */
+      body['format'] = 'text';
+    }
     if ((_cat ?? '') != _wasCat) body['category'] = _cat;
     return body;
   }
@@ -167,7 +199,7 @@ class _BlogWriteScreenState extends State<BlogWriteScreen> {
           key: const ValueKey('bw-cat'),
           initialValue: _cat,
           decoration: InputDecoration(labelText: tr('Category'), border: const OutlineInputBorder()),
-          items: [for (final c in widget.categories) DropdownMenuItem(value: '${c['id']}', child: Text('${c['name']}'))],
+          items: [for (final c in _catItems) DropdownMenuItem(value: '${c['id']}', child: Text('${c['name']}'))],
           onChanged: (v) => setState(() => _cat = v),
         ),
         const SizedBox(height: 12),
