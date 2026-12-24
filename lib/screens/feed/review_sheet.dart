@@ -1,7 +1,15 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/functions.dart';
+
+/// Test seam: the photo picker+uploader, replaceable without a device.
+Future<String?> Function(BuildContext context) reviewPhotoPicker = (ctx) async {
+  final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+  if (x == null) return null;
+  return uploadImage(context: ctx, file: x, handle: 'x-image', multiple: false, setUploadingState: (_) {});
+};
 
 /// Replaceable in tests. Reads and the one write of the review flow.
 Future<Map<String, dynamic>> Function(String endpoint,
@@ -39,6 +47,14 @@ class _ReviewSheetState extends State<ReviewSheet> {
   final _text = TextEditingController();
   Map<String, dynamic> _state = {};
   int _rating = 0;
+
+  /// Photos attached to the review, the same shape the site takes: `photos: [{source}]`.
+  final _photos = <String>[];
+  bool _uploadingPhoto = false;
+
+  /// The site's own limit is not documented in the route; four is what the sheet offers and the
+  /// site refuses anything it does not want with its own sentence.
+  static const int _maxPhotos = 4;
   bool _loading = true, _busy = false;
   String? _err, _done;
 
@@ -75,6 +91,14 @@ class _ReviewSheetState extends State<ReviewSheet> {
         if (mine != null) _rating = int.tryParse('$mine') ?? 0;
         if (_mine['review'] != null && _text.text.isEmpty) {
           _text.text = '${_mine['review']}';
+        }
+        /* the review's own photos, when the site sends them back with it */
+        final minePhotos = _mine['photos'];
+        if (minePhotos is List && _photos.isEmpty) {
+          for (final p in minePhotos) {
+            final src = p is Map ? '${p['source'] ?? ''}'.trim() : '${p ?? ''}'.trim();
+            if (src.isNotEmpty) _photos.add(src);
+          }
         }
       } else if (r['statusCode'] == 403) {
         err = tr('Reviews are not available on this site yet.');
@@ -114,6 +138,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
         'node_id': widget.nodeId,
         'rating': '$_rating',
         'review': _text.text.trim(),
+        'photos': [for (final p in _photos) {'source': p}],
       });
       final b = r['body'];
       final c = r['statusCode'];
@@ -139,6 +164,61 @@ class _ReviewSheetState extends State<ReviewSheet> {
       _err = err;
       _done = done ? tr('Your review was saved.') : null;
     });
+  }
+
+  Future<void> _addPhoto() async {
+    if (_busy || _uploadingPhoto || _photos.length >= _maxPhotos) return;
+    setState(() => _uploadingPhoto = true);
+    String? src;
+    try {
+      src = await reviewPhotoPicker(context);
+    } catch (_) {
+      src = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _uploadingPhoto = false;
+      if (src != null && src.isNotEmpty) _photos.add(src);
+    });
+  }
+
+  Widget _photosRow() {
+    return Row(
+      key: const Key('review_photos'),
+      children: [
+        for (var i = 0; i < _photos.length; i++)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Stack(clipBehavior: Clip.none, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(_photos[i], width: 48, height: 48, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox(width: 48, height: 48)),
+              ),
+              PositionedDirectional(
+                top: -6,
+                end: -6,
+                child: IconButton(
+                  key: Key('review_photo_remove_$i'),
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 16,
+                  onPressed: _busy ? null : () => setState(() => _photos.removeAt(i)),
+                  icon: const Icon(Icons.cancel),
+                ),
+              ),
+            ]),
+          ),
+        if (_photos.length < _maxPhotos)
+          TextButton.icon(
+            key: const Key('review_add_photo'),
+            onPressed: (_busy || _uploadingPhoto) ? null : _addPhoto,
+            icon: _uploadingPhoto
+                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.add_photo_alternate_outlined, size: 18),
+            label: Text(tr('Add a photo')),
+          ),
+      ],
+    );
   }
 
   Widget _stars() {
@@ -215,6 +295,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
                 ),
               ),
               const SizedBox(height: 4),
+              _photosRow(),
               if (_replaces && _mine.isNotEmpty)
                 Text(tr('Saving a new review replaces your earlier one.'),
                     style: const TextStyle(color: Colors.grey, fontSize: 12)),
