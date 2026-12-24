@@ -97,6 +97,12 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
     });
     _balance = widget.balanceText;
     _balanceRaw = widget.balanceRaw;
+    /* the number he reads before choosing a gift has to be the site's current one, not whatever
+       the screen that opened this sheet last saw: a stale balance is how he picks a gift he
+       cannot pay for. The seeded value stands until the answer lands. */
+    _refreshWallet(fallback: _balance).then((now) {
+      if (mounted && now.isNotEmpty && now != _balance) setState(() => _balance = now);
+    });
     if (widget.initialGiftId.isNotEmpty) {
       for (final g in widget.gifts) {
         if (g.id == widget.initialGiftId) {

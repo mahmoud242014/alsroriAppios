@@ -7,6 +7,8 @@ void main() {
   late Directory dir;
   late File file;
   setUp(() async {
+    /* what one test's refusal taught the session must not follow the next test */
+    resetDirectRefusals();
     dir = Directory.systemTemp.createTempSync('direct');
     file = File('${dir.path}/reel.MOV')
       ..writeAsBytesSync(List<int>.generate(2048, (i) => i % 251));
@@ -68,7 +70,7 @@ void main() {
           fail('nothing may be put when the mint is refused'),
     );
     expect(src, isNull);
-    expect(notes.single, contains('Reels are not allowed'));
+    expect(notes.last, contains('Reels are not allowed'));
   });
 
   test('a 403 from storage falls back and never throws', () async {
@@ -83,7 +85,7 @@ void main() {
       },
     );
     expect(src, isNull);
-    expect(notes.single, contains('connection dropped'));
+    expect(notes.last, contains('connection dropped'));
   });
 
   test('a refused confirm falls back; a file over the route cap never leaves the phone', () async {
@@ -97,17 +99,18 @@ void main() {
     expect(refused, isNull);
 
     var put = false;
-    final notes = <String>[];
-    final tooBig = await uploadDirect(
-      file: file,
-      kind: 'reel',
-      onNote: notes.add,
-      call: (endpoint, body) async => ok({...minted, 'max_size': 10}),
-      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10)}) async => put = true,
+    /* the site's own ceiling is thrown, not swallowed: the person is told the number and asked for
+       a smaller file instead of the whole thing going the slow way to fail at the end */
+    await expectLater(
+      uploadDirect(
+        file: file,
+        kind: 'reel',
+        call: (endpoint, body) async => ok({...minted, 'max_size': 10}),
+        put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10)}) async => put = true,
+      ),
+      throwsA(isA<UploadTooLarge>()),
     );
-    expect(tooBig, isNull);
-    expect(put, isFalse);
-    expect(notes.single, contains('over the 10'));
+    expect(put, isFalse, reason: 'a file over the cap never leaves the phone');
   });
 
   test('a mint that answers without a url or mime is not used', () async {
@@ -120,6 +123,56 @@ void main() {
     );
     expect(src, isNull);
     expect(put, isFalse);
+  });
+
+  test('a permanent mint refusal is remembered, so the next file does not pay it again', () async {
+    resetDirectRefusals();
+    var mints = 0;
+    final notes = <String>[];
+    Future<String?> once() => uploadDirect(
+          file: file,
+          kind: 'reel',
+          onNote: notes.add,
+          call: (endpoint, body) async {
+            if (endpoint.endsWith('mint')) {
+              mints++;
+              return no(400, 'The file type is not valid or not supported');
+            }
+            return ok({'src': 'x'});
+          },
+          put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {},
+        );
+
+    expect(await once(), isNull);
+    expect(await once(), isNull);
+    expect(mints, 1, reason: 'the second file must not ask a mint that will not change');
+    expect(notes.any((n) => n.contains('refused earlier this session')), isTrue);
+    resetDirectRefusals();
+  });
+
+  test('a refusal that could pass on a retry is never remembered', () async {
+    resetDirectRefusals();
+    var mints = 0;
+    Future<String?> once() => uploadDirect(
+          file: file,
+          kind: 'reel',
+          call: (endpoint, body) async {
+            if (endpoint.endsWith('mint')) {
+              mints++;
+              return no(429, 'Too many requests');
+            }
+            return ok({'src': 'x'});
+          },
+          put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {},
+        );
+
+    await once();
+    await once();
+    expect(mints, 2, reason: 'a rate limit is worth asking again');
+    expect(permanentMintRefusal(429), isFalse);
+    expect(permanentMintRefusal(401), isFalse);
+    expect(permanentMintRefusal(400), isTrue);
+    expect(permanentMintRefusal(500), isFalse);
   });
 
   test('the name the site tests the type against keeps the file extension', () {

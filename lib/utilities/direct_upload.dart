@@ -26,6 +26,19 @@ class UploadTooLarge implements Exception {
 /// Nothing here is allowed to fail a post. Every step that goes wrong is logged and answered with
 /// null, and the caller sends the file through the host path exactly as it did before.
 
+/// Mint answers that will not change this session: a 4xx with a body is the site saying this kind
+/// will not go direct. Paying a doomed mint round-trip on every file is part of why an upload feels
+/// broken, and a silent fallback that repeats forever is the other part. A refusal that could pass
+/// on a retry (401, 408, 429, or anything 5xx) is never remembered.
+final Map<String, String> _refusedMintByKind = {};
+
+/// Test seam: forget what this session learned about refused mints.
+void resetDirectRefusals() => _refusedMintByKind.clear();
+
+/// Whether a mint answer is the kind that will keep failing, so it is worth remembering.
+bool permanentMintRefusal(int code) =>
+    code >= 400 && code < 500 && code != 401 && code != 408 && code != 429;
+
 /// One request to the site (mint or confirm). Injected so the flow can be tested without a network.
 typedef DirectCall = Future<Map<String, dynamic>> Function(String endpoint, Map<String, String> body);
 
@@ -122,10 +135,20 @@ Future<String?> uploadDirect({
 }) async {
   final ask = call ?? directCall;
   final send = put ?? putWholeFile;
+  /* where the time went, in the log: a slow upload that says only "slow" leaves the next person
+     guessing which of the three steps is the one taking the minutes */
+  final watch = Stopwatch()..start();
   try {
+    final known = _refusedMintByKind[kind];
+    if (known != null) {
+      onNote?.call('mint refused earlier this session for $kind: $known');
+      return null;
+    }
     final size = await file.length();
     if (size <= 0) return null;
     final sha = await sha256OfFile(file);
+    onNote?.call('hashing ${size}B took ${watch.elapsedMilliseconds}ms');
+    watch.reset();
     final mint = await ask('data/upload/direct/mint', <String, String>{
       'kind': kind,
       'handle': 'publisher-$kind',
@@ -133,10 +156,14 @@ Future<String?> uploadDirect({
       'size': '$size',
       'sha256': sha,
     });
-    if (mint['statusCode'] != 200) {
-      onNote?.call('mint refused: ${rawAnswer(mint)}');
+    final mintCode = mint['statusCode'];
+    if (mintCode != 200) {
+      final said = rawAnswer(mint);
+      if (mintCode is int && permanentMintRefusal(mintCode)) _refusedMintByKind[kind] = said;
+      onNote?.call('mint refused in ${watch.elapsedMilliseconds}ms: $said');
       return null;
     }
+    onNote?.call('mint answered in ${watch.elapsedMilliseconds}ms');
     final body = mint['body'];
     final data = body is Map ? body['data'] : null;
     if (data is! Map) {
@@ -155,14 +182,16 @@ Future<String?> uploadDirect({
       /* the site said what it takes; going on would only fail later and less clearly */
       throw UploadTooLarge(cap, size);
     }
+    watch.reset();
     await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
+    onNote?.call('put of ${size}B took ${watch.elapsedMilliseconds}ms');
     final confirm = await ask('data/upload/direct/confirm', <String, String>{
       'key': key,
       'size': '$size',
       'sha256': sha,
     });
     if (confirm['statusCode'] != 200) {
-      onNote?.call('confirm refused: ${rawAnswer(confirm)}');
+      onNote?.call('confirm refused in ${watch.elapsedMilliseconds}ms: ${rawAnswer(confirm)}');
       return null;
     }
     final stored = confirm['body'];
