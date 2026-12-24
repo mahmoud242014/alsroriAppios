@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../feed/market_cart_screens.dart';
+import '../packages/packages_screen.dart';
 import '../feed/market_orders_screens.dart';
 
 // Import Third Party Packages
@@ -333,6 +334,10 @@ class _BodyState extends ConsumerState<_Body> {
                   key: 'row_addresses'),
               row(Icons.devices_outlined, tr('Active sessions'), () => _push(const SessionsScreen()), key: 'row_sessions'),
               row(Icons.verified_outlined, tr('Get verified'), () => _push(const VerificationScreen()), key: 'row_verification'),
+              /* the site keeps the membership plan and its history in settings (/settings/membership);
+                 the app had the same page only as a "Pro packages" drawer entry */
+              row(Icons.workspace_premium_outlined, tr('Membership'), () => _push(const PackagesScreen()),
+                  key: 'row_membership'),
               row(Icons.payments_outlined, tr('Monetization'), () => _push(const MonetizationSettingsScreen()),
                   key: 'row_monetization'),
               row(Icons.link, tr('Linked accounts'), () => _push(const AccountsSettingsScreen()),
