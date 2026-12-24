@@ -457,17 +457,24 @@ List<Map> storyTrayEntries(List<dynamic> groups, List<Map> ads) {
   for (var i = 0; i < splice.length; i++) {
     final ad = splice[i];
     final image = (ad['image'] ?? '').toString();
+    final video = (ad['video'] ?? '').toString();
     final name = (ad['advertiser_name'] ?? ad['title'] ?? '').toString();
+    /* a campaign whose creative is a video sends an empty image: it used to become a tile with no
+       picture and nothing to open, which reads as "the ad is not there". The video itself is the
+       creative, so the tile carries it and opens on it. */
+    final items = <Map>[
+      if (image.isNotEmpty) {'type': 'photo', 'src': image},
+      if (image.isEmpty && video.isNotEmpty) {'type': 'video', 'src': video},
+    ];
+    final picture = image.isNotEmpty
+        ? image
+        : (ad['advertiser_picture'] ?? '').toString();
     out.insert(start + i, <String, dynamic>{
       'is_ad': true,
       'ad_index': i,
       'name': name.isEmpty ? tr('Sponsored') : name,
-      'photo': image,
-      'items': image.isEmpty
-          ? const []
-          : [
-              {'type': 'photo', 'src': image}
-            ],
+      'photo': picture,
+      'items': items,
     });
   }
   return out;

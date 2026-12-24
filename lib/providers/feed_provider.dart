@@ -190,6 +190,9 @@ const _adsLive = bool.fromEnvironment('ADS_LIVE', defaultValue: true);
 const bool adsFeedLiveDefault = bool.fromEnvironment('ADS_FEED_LIVE', defaultValue: true);
 bool adsFeedLive = adsFeedLiveDefault;
 
+/// How long a refused placement read waits before it is asked once more.
+Duration placementAdRetryDelay = const Duration(seconds: 3);
+
 /// GET feed/ads/placement for one placement. Replaceable in tests.
 Future<Map<String, dynamic>> Function(String place) placementAdFetcher =
     (place) => sendAPIRequest('feed/ads/placement', queryParameters: {'place': place});
@@ -218,10 +221,23 @@ class PlacementAdsNotifier extends Notifier<List<Map>> {
     return const [];
   }
 
-  Future<void> _load() async {
+  /// The last answer, kept so a refused read can say why instead of looking like "no ads".
+  int? lastStatusCode;
+
+  Future<void> _load({int attempt = 0}) async {
     try {
       final r = await placementAdFetcher(place);
-      if (r['statusCode'] != 200) return;
+      lastStatusCode = r['statusCode'] is int ? r['statusCode'] as int : int.tryParse('${r['statusCode']}');
+      if (lastStatusCode != 200) {
+        /* A read that was refused (401 while the session is still landing, a 5xx, a timeout) is
+           not "there are no ads": it is retried once before the placement settles on empty, so an
+           early 401 no longer hides every ad for the rest of the session. */
+        if (attempt == 0) {
+          await Future<void>.delayed(placementAdRetryDelay);
+          if (lastStatusCode != 200) return _load(attempt: 1);
+        }
+        return;
+      }
       state = mapPlacementAds(r['body']['data']);
     } catch (_) {
       /* no ads on failure */

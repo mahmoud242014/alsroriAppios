@@ -76,7 +76,33 @@ Map? mapPlacementAd(dynamic raw) {
   };
 }
 
+/// The ad cards in one placement answer.
+///
+/// The route has answered as a bare list, and it can answer as an object holding the list under
+/// one of a few names. Both are read here, so a shape change on the site does not silently turn
+/// every placement into no ads: the caller only ever sees the cards.
 List<Map> mapPlacementAds(dynamic data) {
-  if (data is! List) return const [];
-  return [for (final r in data) if (mapPlacementAd(r) != null) mapPlacementAd(r)!];
+  final rows = placementAdRows(data);
+  return [for (final r in rows) if (mapPlacementAd(r) != null) mapPlacementAd(r)!];
+}
+
+/// The raw rows inside a placement answer, whatever shape it came in: a list, or an object whose
+/// `ads`, `campaigns`, `items`, `results` or `data` holds the list. Empty when there is nothing
+/// list-shaped to read, which is the only case that means "no ads".
+List<dynamic> placementAdRows(dynamic data) {
+  if (data is List) return data;
+  if (data is Map) {
+    for (final key in const ['ads', 'campaigns', 'items', 'results', 'data', 'rows']) {
+      final v = data[key];
+      if (v is List) return v;
+      /* one more level: {"data": {"ads": [...]}} is a shape the site uses elsewhere */
+      if (v is Map) {
+        for (final inner in const ['ads', 'campaigns', 'items', 'results', 'rows']) {
+          final w = v[inner];
+          if (w is List) return w;
+        }
+      }
+    }
+  }
+  return const [];
 }
