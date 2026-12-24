@@ -7,7 +7,7 @@ import '../../utilities/functions.dart';
 /// here, so a rename changes this file and nothing else.
 ///
 /// - GET  events/list    page
-/// - POST events/create  title, location, start_date, end_date, category_id, description?, privacy?
+/// - POST events/create  title, description?, start_at, end_at, location, privacy, category_id?
 /// - POST events/update  event_id + any create field
 /// - POST events/delete  event_id
 /// - POST events/rsvp    event_id, answer = going|interested|declined
@@ -28,6 +28,7 @@ class EventsApi {
   static const String routeUpdate = 'events/update';
   static const String routeDelete = 'events/delete';
   static const String routeRsvp = 'events/rsvp';
+  static const String routeMembers = 'events/members';
   static const String routeInvite = 'events/invite';
 
   /// Replaceable in tests: the read.
@@ -88,8 +89,10 @@ class EventsApi {
       if (id.isNotEmpty) 'event_id': id,
       'title': title.trim(),
       'location': location.trim(),
-      'start_date': eventDate(startAt),
-      'end_date': eventDate(endAt),
+      /* the site's create takes `start_at` / `end_at`; its list answers back `start_date` /
+         `end_date`, which is what the form reads when it edits an existing one */
+      'start_at': eventDate(startAt),
+      'end_at': eventDate(endAt),
       'category_id': categoryId,
       'description': description.trim(),
       'privacy': privacy,
@@ -117,6 +120,20 @@ class EventsApi {
       invited: int.tryParse('${data['invited'] ?? 0}') ?? 0,
       skipped: int.tryParse('${data['skipped'] ?? 0}') ?? 0,
       said: null,
+    );
+  }
+
+  /// Who is on the event, with the two counts the site answers beside the list.
+  static Future<({List<Map> members, int going, int interested, bool hasMore})> members(String id,
+      {int page = 1}) async {
+    final data = _data(await get(routeMembers, {'event_id': id, 'page': '$page'}));
+    final rows = data['members'] ?? data['users'];
+    final paging = data['paging'];
+    return (
+      members: rows is List ? rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const <Map>[],
+      going: int.tryParse('${data['going_count'] ?? 0}') ?? 0,
+      interested: int.tryParse('${data['interested_count'] ?? 0}') ?? 0,
+      hasMore: paging is Map ? paging['has_more'] == true : false,
     );
   }
 

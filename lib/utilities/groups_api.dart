@@ -80,12 +80,14 @@ class GroupsApi {
 
   static const String routeCreate = 'groups/create';
   static const String routeUpdate = 'groups/update';
+  static const String routeDelete = 'groups/delete';
   static const String routeMembers = 'groups/members';
   static const String routeMemberRemove = 'groups/member/remove';
   static const String routeMemberRole = 'groups/member/role';
   static const String routeRequests = 'groups/requests';
   static const String routeRequestApprove = 'groups/request/approve';
   static const String routeRequestDecline = 'groups/request/decline';
+  static const String routeInvite = 'groups/invite';
 
   /// The site's own message when it refuses, so a form shows its words. Null on success.
   static String? refusal(Map<String, dynamic> r) {
@@ -111,7 +113,8 @@ class GroupsApi {
   }) async {
     final body = <String, dynamic>{
       if (id.isNotEmpty) 'group_id': id,
-      'title': title.trim(),
+      /* the site's create takes `name`; `title` is what its list answers back */
+      'name': title.trim(),
       'username': username.trim(),
       'privacy': privacy,
       'category_id': categoryId,
@@ -145,6 +148,24 @@ class GroupsApi {
     );
   }
 
+  static Future<({bool ok, String? said})> remove(String id) async {
+    final r = await post(routeDelete, {'group_id': id});
+    final said = refusal(r);
+    return (ok: said == null, said: said);
+  }
+
+  static Future<({int invited, int skipped, String? said})> invite(String id, List<String> userIds) async {
+    final r = await post(routeInvite, {'group_id': id, 'user_ids': userIds});
+    final said = refusal(r);
+    if (said != null) return (invited: 0, skipped: 0, said: said);
+    final data = _data(r);
+    return (
+      invited: int.tryParse('${data['invited'] ?? 0}') ?? 0,
+      skipped: int.tryParse('${data['skipped'] ?? 0}') ?? 0,
+      said: null,
+    );
+  }
+
   static Future<({bool ok, int members, String? said})> answerRequest(String id, String userId, bool accept) async {
     final r = await post(accept ? routeRequestApprove : routeRequestDecline,
         {'group_id': id, 'user_id': userId});
@@ -153,12 +174,16 @@ class GroupsApi {
     return (ok: true, members: int.tryParse('${_data(r)['members_total'] ?? 0}') ?? 0, said: null);
   }
 
+  /// One raised role on the site: `moderator` and `admin` are both stored as admin, and `member`
+  /// puts it back down. The answer carries the role the site ended up with.
   static Future<({bool ok, bool? isAdmin, String? said})> setAdmin(String id, String userId, bool admin) async {
     final r = await post(routeMemberRole,
         {'group_id': id, 'user_id': userId, 'role': admin ? 'admin' : 'member'});
     final said = refusal(r);
     if (said != null) return (ok: false, isAdmin: null, said: said);
-    final v = _data(r)['is_admin'];
+    final d = _data(r);
+    final role = '${d['role'] ?? ''}';
+    final v = d['is_admin'] ?? (role == 'admin' || role == 'moderator');
     return (ok: true, isAdmin: v == true || v == 1 || v == '1', said: null);
   }
 

@@ -81,7 +81,7 @@ void main() {
       endAt: DateTime(2027, 1, 5, 22, 0),
       categoryId: '4',
     );
-    expect(calls.single, 'POST events/create ${['title', 'location', 'start_date', 'end_date', 'category_id', 'description', 'privacy']}');
+    expect(calls.single, 'POST events/create ${['title', 'location', 'start_at', 'end_at', 'category_id', 'description', 'privacy']}');
     expect(r.event?['event_id'], '7');
   });
 
@@ -136,12 +136,12 @@ void main() {
     expect(r.invited, 0);
   });
 
-  test('a group create posts title, username, privacy and category', () async {
+  test('a group create posts name, username, privacy and category', () async {
     await GroupsApi.save(title: 'G', username: 'g.one', privacy: 'closed', categoryId: '2');
-    expect(calls.single, 'POST groups/create ${['title', 'username', 'privacy', 'category_id', 'description']}');
+    expect(calls.single, 'POST groups/create ${['name', 'username', 'privacy', 'category_id', 'description']}');
   });
 
-  test('accepting a join request goes to groups/requests/accept', () async {
+  test('accepting a join request goes to groups/request/approve', () async {
     final r = await GroupsApi.answerRequest('3', '9', true);
     expect(calls.single, startsWith('POST groups/request/approve '));
     expect(r.members, 11);
