@@ -35,6 +35,8 @@ import '../main/main_screen.dart';
 import 'sessions_screen.dart';
 import 'family_screen.dart';
 import 'verification_screen.dart';
+import 'monetization_settings_screen.dart' show MonetizationSettingsScreen;
+import 'accounts_settings_screen.dart' show AccountsSettingsScreen;
 import 'invitations_screen.dart';
 import '../../widgets/family_badge.dart';
 import '../ads/ads_campaigns_screen.dart';
@@ -325,6 +327,10 @@ class _BodyState extends ConsumerState<_Body> {
               ),
               row(Icons.devices_outlined, tr('Active sessions'), () => _push(const SessionsScreen()), key: 'row_sessions'),
               row(Icons.verified_outlined, tr('Get verified'), () => _push(const VerificationScreen()), key: 'row_verification'),
+              row(Icons.payments_outlined, tr('Monetization'), () => _push(const MonetizationSettingsScreen()),
+                  key: 'row_monetization'),
+              row(Icons.link, tr('Linked accounts'), () => _push(const AccountsSettingsScreen()),
+                  key: 'row_linked_accounts'),
               if (familyRequestsOpen(ref.watch(familyFlagsProvider)))
                 row(Icons.family_restroom, tr('Al-Sorori family verification'), () => _push(const FamilyScreen()), key: 'row_family'),
               if (_invitationsOn) row(Icons.mail_outline, tr('Invitations'), () => _push(const InvitationsScreen()), key: 'row_invitations'),
