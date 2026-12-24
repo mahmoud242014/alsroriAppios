@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/functions.dart';
 
-/// Test seams: the cover picker+uploader (returns the data/upload photo path) and the publish call.
+/// Test seams: the cover picker+uploader (returns the data/upload photo path) and the two calls.
 Future<String?> Function(BuildContext context) blogCoverPicker = (ctx) async {
   final x = await ImagePicker().pickImage(source: ImageSource.gallery);
   if (x == null) return null;
@@ -13,23 +13,59 @@ Future<String?> Function(BuildContext context) blogCoverPicker = (ctx) async {
 };
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body) blogPublishApi =
     (body) => sendAPIRequest('feed/blog/publish', method: 'POST', body: body);
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) blogEditApi =
+    (body) => sendAPIRequest('feed/blog/edit', method: 'POST', body: body);
 
 /// Write a plain blog article (title, category, text) to the viewer's own timeline
 /// through feed/blog/publish, which runs the website's own post_blog() rules.
 /// Not in the app: tags, references, tips, paid or subscribers-only,
 /// page/group/event targets.
+///
+/// With [postId] set it edits that article through feed/blog/edit instead. The site keeps the
+/// value of every field the app does not send, so the edit sends only what the viewer changed:
+/// an untouched field is never re-sent with an empty or guessed value.
 class BlogWriteScreen extends StatefulWidget {
   final List<Map> categories;
-  const BlogWriteScreen({super.key, required this.categories});
+
+  /// The article as the site returned it, when this form edits one instead of writing a new one.
+  final Map? existing;
+
+  /// The post id being edited. Empty means this is a new article.
+  final String postId;
+
+  const BlogWriteScreen({super.key, required this.categories, this.existing, this.postId = ''});
 
   @override
   State<BlogWriteScreen> createState() => _BlogWriteScreenState();
 }
 
+String _s(dynamic v) => v == null ? '' : '$v'.trim();
+
 class _BlogWriteScreenState extends State<BlogWriteScreen> {
   final _title = TextEditingController(), _text = TextEditingController();
   String? _cat, _error, _cover;
   bool _busy = false, _uploading = false;
+
+  /// What the form opened with, so a field the viewer never touched is never sent.
+  String _wasTitle = '', _wasText = '', _wasCat = '';
+
+  bool get _editing => widget.postId.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_editing) return;
+    final e = widget.existing ?? const {};
+    final nested = e['blog'] is Map ? Map<String, dynamic>.from(e['blog'] as Map) : const <String, dynamic>{};
+    _title.text = _s(e['post_title'] ?? e['title'] ?? nested['title']);
+    _text.text = _s(e['post_text'] ?? e['text'] ?? nested['text']);
+    final cat = _s(e['post_category'] ?? e['category'] ?? e['category_id'] ?? nested['category']);
+    _cat = cat.isEmpty ? null : cat;
+    _cover = _s(e['post_cover'] ?? e['cover'] ?? nested['cover']);
+    _wasTitle = _title.text.trim();
+    _wasText = _text.text.trim();
+    _wasCat = _cat ?? '';
+  }
 
   @override
   void dispose() {
@@ -52,24 +88,62 @@ class _BlogWriteScreenState extends State<BlogWriteScreen> {
     });
   }
 
+  /// The body for an edit: the id, then only the fields the viewer actually changed.
+  Map<String, dynamic> _editBody() {
+    final body = <String, dynamic>{'id': widget.postId};
+    final title = _title.text.trim(), text = _text.text.trim();
+    if (title != _wasTitle) body['title'] = title;
+    if (text != _wasText) body['text'] = text;
+    if ((_cat ?? '') != _wasCat) body['category'] = _cat;
+    return body;
+  }
+
+  String? _whyNot(Map<String, dynamic> body) {
+    if (body.containsKey('title') && body['title'].toString().trim().length < 3) {
+      return tr('Title must be at least 3 characters long. Please try another');
+    }
+    if (body.containsKey('text') && body['text'].toString().trim().isEmpty) {
+      return tr('You must enter some text for your blog');
+    }
+    if (body.containsKey('category') && (body['category'] == null || '${body['category']}'.isEmpty)) {
+      return tr('You must select valid category for your blog');
+    }
+    return null;
+  }
+
   Future<void> _submit() async {
     if (_busy || _uploading) return;
-    if (_title.text.trim().length < 3) return setState(() => _error = tr('Title must be at least 3 characters long. Please try another'));
-    if (_text.text.trim().isEmpty) return setState(() => _error = tr('You must enter some text for your blog'));
-    if (_cat == null) return setState(() => _error = tr('You must select valid category for your blog'));
+    final Map<String, dynamic> body;
+    if (_editing) {
+      body = _editBody();
+      if ((_cover ?? '').isNotEmpty && _cover != _s((widget.existing ?? const {})['post_cover'] ?? (widget.existing ?? const {})['cover'])) {
+        body['cover'] = _cover;
+      }
+      if (body.length == 1) return setState(() => _error = tr('Nothing changed'));
+    } else {
+      body = {
+        'title': _title.text.trim(),
+        'text': _text.text.trim(),
+        'category': _cat,
+        if (_cover != null) 'cover': _cover,
+      };
+    }
+    final why = _whyNot(body);
+    if (why != null) return setState(() => _error = why);
     setState(() {
       _busy = true;
       _error = null;
     });
     String? error;
     try {
-      final r = await blogPublishApi({'title': _title.text.trim(), 'text': _text.text.trim(), 'category': _cat, if (_cover != null) 'cover': _cover});
+      final r = _editing ? await blogEditApi(body) : await blogPublishApi(body);
       if (r['statusCode'] != 200) {
         final b = r['body'];
-        error = (b is Map ? (b['message'] ?? b['error']) : null)?.toString() ?? tr('Could not publish');
+        error = (b is Map ? (b['message'] ?? b['error']) : null)?.toString() ??
+            tr(_editing ? 'Could not save' : 'Could not publish');
       }
     } catch (_) {
-      error = tr('Could not publish');
+      error = tr(_editing ? 'Could not save' : 'Could not publish');
     }
     if (!mounted) return;
     if (error == null) {
@@ -85,7 +159,7 @@ class _BlogWriteScreenState extends State<BlogWriteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Write article'))),
+      appBar: AppBar(title: Text(tr(_editing ? 'Edit article' : 'Write article'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(key: const ValueKey('bw-title'), controller: _title, decoration: InputDecoration(labelText: tr('Title'), border: const OutlineInputBorder())),
         const SizedBox(height: 12),
@@ -105,9 +179,9 @@ class _BlogWriteScreenState extends State<BlogWriteScreen> {
         ),
         const SizedBox(height: 12),
         TextField(key: const ValueKey('bw-text'), controller: _text, minLines: 8, maxLines: 20, decoration: InputDecoration(labelText: tr('Text'), alignLabelWithHint: true, border: const OutlineInputBorder())),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, key: const ValueKey('bw-error'), style: const TextStyle(color: Colors.red))),
         const SizedBox(height: 16),
-        FilledButton(key: const ValueKey('bw-submit'), onPressed: _busy ? null : _submit, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Publish'))),
+        FilledButton(key: const ValueKey('bw-submit'), onPressed: _busy ? null : _submit, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr(_editing ? 'Save' : 'Publish'))),
       ]),
     );
   }

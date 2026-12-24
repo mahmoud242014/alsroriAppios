@@ -16,6 +16,7 @@ import '../screens/feed/reels_screen.dart';
 import '../screens/feed/product_write_screen.dart';
 import '../screens/feed/videos_screen.dart' show WatchScreen;
 import '../utilities/functions.dart';
+import '../screens/feed/blog_write_screen.dart' show BlogWriteScreen;
 import '../utilities/post_pattern.dart';
 import 'feed_video_preview.dart';
 import '../utilities/dock_metrics.dart' show kDockBarHeight;
@@ -126,6 +127,15 @@ class PostCard extends ConsumerStatefulWidget {
     final d = r['statusCode'] == 200 && r['body'] is Map ? (r['body'] as Map)['data'] : null;
     if (d is! Map) return const [];
     return [for (final x in (d['market_categories'] as List? ?? const [])) if (x is Map) Map.from(x)];
+  };
+
+  /// The article categories the edit form offers, read from feed/modules.
+  @visibleForTesting
+  static Future<List<Map>> Function() articleCategoriesReader = () async {
+    final r = await sendAPIRequest('feed/modules');
+    final d = r['statusCode'] == 200 && r['body'] is Map ? (r['body'] as Map)['data'] : null;
+    if (d is! Map) return const [];
+    return [for (final x in (d['blog_categories'] as List? ?? const [])) if (x is Map) Map.from(x)];
   };
 
   @override
@@ -373,6 +383,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                     _editPost(context, ref);
                   case 'product_edit':
                     _editProduct(context);
+                  case 'blog_edit':
+                    _editArticle(context);
                   case 'delete':
                     _deletePost(context, ref);
                   case 'save':
@@ -401,6 +413,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                           ? tr('Turn on comments')
                           : tr('Turn off comments'))),
                   PopupMenuItem(value: 'edit', child: Text(tr('Edit post'))),
+                  if (_article != null)
+                    PopupMenuItem(
+                        key: const Key('post_edit_article'),
+                        value: 'blog_edit',
+                        child: Text(tr('Edit article'))),
                   if (_product != null)
                     PopupMenuItem(
                         key: const Key('post_edit_product'),
@@ -1138,6 +1155,39 @@ class _PostCardState extends ConsumerState<PostCard> {
     return id.isEmpty ? null : p;
   }
 
+  /// The article's own object on the row, when this post is a blog article. It is what the edit
+  /// form prefills from, the same way a product's object is.
+  Map? get _article {
+    for (final key in const ['blog', 'article']) {
+      final a = post[key];
+      if (a is Map && '${post['post_id'] ?? ''}'.trim().isNotEmpty) return a;
+    }
+    return null;
+  }
+
+  /// feed/blog/edit takes the id plus what changed; the site keeps every field left out.
+  Future<void> _editArticle(BuildContext context) async {
+    if (_manageBusy) return;
+    final article = _article;
+    if (article == null) return;
+    setState(() => _manageBusy = true);
+    List<Map> cats = const [];
+    try {
+      cats = await PostCard.articleCategoriesReader();
+    } catch (_) {
+      cats = const [];
+    }
+    if (!mounted) return;
+    setState(() => _manageBusy = false);
+    final id = '${post['post_id']}';
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => BlogWriteScreen(
+            categories: cats,
+            existing: Map<String, dynamic>.from(article)..putIfAbsent('post_id', () => id),
+            postId: id)));
+    if (saved == true && context.mounted) showSnack(context, tr('Article updated'));
+  }
+
   /// The site's product edit takes the text fields only; the form is the same one that publishes,
   /// opened on this product's own values.
   Future<void> _editProduct(BuildContext context) async {
@@ -1229,7 +1279,7 @@ class _PostCardState extends ConsumerState<PostCard> {
     setState(() => _manageBusy = true);
     var ok = false;
     try {
-      final response = await sendAPIRequest('feed/post/delete',
+      final response = await sendAPIRequest(_article != null ? 'feed/blog/delete' : 'feed/post/delete',
           method: 'POST', body: {'id': post['post_id'].toString()});
       ok = response['statusCode'] == 200;
     } catch (_) {

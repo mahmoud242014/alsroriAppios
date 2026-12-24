@@ -256,7 +256,7 @@ class _SectionListScreenState extends State<SectionListScreen> {
   /// A job or a course the viewer owns can be edited and deleted from its own row, the way the
   /// site's own listing offers it. The delete is the post delete the app already uses; the edit
   /// opens the same form that publishes, prefilled from the row's own object.
-  bool get _manageable => widget.filter == 'job' || widget.filter == 'course';
+  bool get _manageable => widget.filter == 'job' || widget.filter == 'course' || widget.filter == 'offer';
 
   Future<({List<Map> cats, List<Map> curs})?> _editOptions() async {
     try {
@@ -274,6 +274,13 @@ class _SectionListScreenState extends State<SectionListScreen> {
   }
 
   Future<void> _editItem(OfferRow o) async {
+    /* an offer edits in its own form: the site's `offer` object on the row is what it prefills from */
+    if (widget.filter == 'offer') {
+      final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+          builder: (_) => OfferWriteScreen(existing: o.detail, postId: o.id)));
+      if (saved == true && mounted) await _load();
+      return;
+    }
     final options = await _editOptions();
     if (!mounted) return;
     if (options == null) {
@@ -302,7 +309,9 @@ class _SectionListScreenState extends State<SectionListScreen> {
     if (yes != true) return;
     String? error;
     try {
-      final r = await sendAPIRequest('feed/post/delete', method: 'POST', body: {'id': o.id});
+      /* an offer has its own delete route; jobs and courses are plain posts */
+      final r = await sendAPIRequest(widget.filter == 'offer' ? 'feed/offer/delete' : 'feed/post/delete',
+          method: 'POST', body: {'id': o.id});
       if (r['statusCode'] == 200) {
         if (mounted) setState(() => _items = _items.where((e) => e.id != o.id).toList());
         return;

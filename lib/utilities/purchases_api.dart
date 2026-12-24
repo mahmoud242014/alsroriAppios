@@ -11,12 +11,20 @@ import 'functions.dart' show sendAPIRequest;
 /// * `POST feed/profile/subscribe` `{user_id, plan_id, wallet_pin, event_id}`
 /// * `POST movies/purchase`        `{movie_id, wallet_pin, event_id}`
 ///
-/// The movie path is written without the `feed/` prefix because that is how the site listed it,
-/// while every other route the app calls sits under `feed/`. That prefix is the one thing to
-/// confirm with the site before a buy button ships.
+/// The movie path is written without the `feed/` prefix, and that is confirmed: the site answered
+/// with the full paths on 24 Dec 2026, and `movies/purchase` sits beside `feed/`, not under it.
+///
+/// Nothing calls these yet. [purchasesLive] keeps every buy button out of the app until the routes
+/// are live, so no screen can show a button that cannot pay; flipping it on is a build flag, not a
+/// code change.
 const String postPurchasePath = 'feed/post/purchase';
 const String profileSubscribePath = 'feed/profile/subscribe';
 const String moviePurchasePath = 'movies/purchase';
+
+/// Off until the site's purchase routes are live. Every buy button is drawn behind it, so the
+/// app never offers a payment it cannot take. Build with --dart-define=PURCHASES_LIVE=true to
+/// turn them on.
+const bool purchasesLive = bool.fromEnvironment('PURCHASES_LIVE');
 
 /// Test seams: the three calls, replaceable without a site.
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body) postPurchaseRequest =

@@ -8,6 +8,10 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../utilities/functions.dart';
+import '../../utilities/purchases_api.dart'
+    show moviePurchaseBody, moviePurchaseRequest, purchasesLive;
+import '../../widgets/purchase_sheet.dart'
+    show PurchaseAsk, purchaseRefusalText, runWalletPurchase;
 import '../../utilities/post_pattern.dart' show postPatternImageUrl;
 import '../../widgets/post_engagement.dart' show decodeHtml;
 
@@ -168,6 +172,32 @@ Future<Map?> _detail(String route, String key, String id) async {
 class MovieScreen extends StatelessWidget {
   final String id;
   const MovieScreen({super.key, required this.id});
+  /// POST movies/purchase {movie_id, wallet_pin, event_id}. The site charges the wallet and
+  /// unlocks the movie; the screen is opened again so the detail says can_watch.
+  Future<void> _buy(BuildContext context, Map m) async {
+    final id = _s(m['movie_id'] ?? this.id);
+    if (id.isEmpty) return;
+    final result = await runWalletPurchase(
+      context,
+      ask: PurchaseAsk(
+        itemName: _s(m['title']),
+        itemLabel: 'Movie',
+        priceFormatted: _s(m['price_formatted'] ?? m['price']),
+        balanceFormatted: _s(m['balance_formatted']),
+      ),
+      send: (pin, eventId) => moviePurchaseRequest(moviePurchaseBody(movieId: id, pin: pin, eventId: eventId)),
+    );
+    if (!context.mounted) return;
+    if (result.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Bought. It is yours now.'))));
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => MovieScreen(id: id)));
+      return;
+    }
+    if (!result.cancelled) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(purchaseRefusalText(result.outcome))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -185,7 +215,18 @@ class MovieScreen extends StatelessWidget {
             player = _Box(child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.lock_outline, size: 36, color: Colors.white),
               const SizedBox(height: 8),
-              Text(tr('This movie is paid. Buying it is not available in the app yet.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+              /* the buy button exists only when the site's purchase route is live: a locked movie
+                 never offers a payment the app cannot take */
+              if (!purchasesLive)
+                Text(tr('This movie is paid. Buying it is not available in the app yet.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))
+              else ...[
+                Text(tr('This movie is paid.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                const SizedBox(height: 10),
+                FilledButton(
+                    key: const ValueKey('movie_buy'),
+                    onPressed: () => _buy(context, m),
+                    child: Text(tr('Buy with the wallet'))),
+              ],
             ]));
           } else if (type == 'uploaded' || type == 'link') {
             /* uploaded carries a path on the site, link carries a whole URL: both are one video

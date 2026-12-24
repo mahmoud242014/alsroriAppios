@@ -75,13 +75,18 @@ Future<PurchaseResult> runWalletPurchase(
         title: Text(tr('Confirm the purchase')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${tr(ask.itemLabel)}: ${ask.itemName}'),
-          const SizedBox(height: 6),
-          Text('${tr('Price')}: ${ask.priceFormatted}'),
-          const SizedBox(height: 6),
-          Text('${tr('Balance now')}: ${ask.balanceFormatted}'),
-          const SizedBox(height: 6),
-          Text('${tr('Balance after')}: '
-              '${balanceAfterText(balanceFormatted: ask.balanceFormatted, balance: ask.balance, price: ask.price)}'),
+          /* a row the site did not price is left out rather than shown empty */
+          if (ask.priceFormatted.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('${tr('Price')}: ${ask.priceFormatted}'),
+          ],
+          if (ask.balanceFormatted.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('${tr('Balance now')}: ${ask.balanceFormatted}'),
+            const SizedBox(height: 6),
+            Text('${tr('Balance after')}: '
+                '${balanceAfterText(balanceFormatted: ask.balanceFormatted, balance: ask.balance, price: ask.price)}'),
+          ],
         ]),
         actions: [
           TextButton(

@@ -29,6 +29,12 @@ class FundingRow {
   final String author;
   final String time;
 
+  /// The site says this viewer may edit and delete this campaign (`manage_post`).
+  final bool manage;
+
+  /// The row as the site sent it: the edit form prefills from it, so nothing is fetched again.
+  final Map detail;
+
   const FundingRow({
     required this.id,
     this.title = '',
@@ -38,6 +44,8 @@ class FundingRow {
     this.donations = 0,
     this.author = '',
     this.time = '',
+    this.manage = false,
+    this.detail = const {},
   });
 
   static FundingRow? from(dynamic row) {
@@ -54,6 +62,8 @@ class FundingRow {
       donations: n(row['total_donations']).toInt(),
       author: _s(row['author_name']).trim(),
       time: _s(row['time']).trim(),
+      manage: isTrue(row['manage_post']),
+      detail: Map<String, dynamic>.from(row),
     );
   }
 }
@@ -150,6 +160,46 @@ class _FundingScreenState extends State<FundingScreen> {
   }
 
   String _money(num v) => v.toStringAsFixed(2);
+
+  /// The site's own form, opened on this campaign's values, through feed/funding/edit.
+  Future<void> _editCampaign(FundingRow f) async {
+    final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => FundingWriteScreen(existing: f.detail, postId: f.id)));
+    if (saved == true && mounted) await _load();
+  }
+
+  /// feed/funding/delete takes the id and answers with the campaign it removed.
+  Future<void> _deleteCampaign(FundingRow f) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: ValueKey('funding_delete_confirm_${f.id}'),
+        title: Text(tr('Delete campaign')),
+        content: Text(tr('Delete this campaign? This cannot be undone.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(
+              key: ValueKey('funding_delete_yes_${f.id}'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Delete'))),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    String? error;
+    try {
+      final r = await sendAPIRequest('feed/funding/delete', method: 'POST', body: {'id': f.id});
+      if (r['statusCode'] == 200) {
+        if (mounted) setState(() => _items = _items.where((e) => e.id != f.id).toList());
+        return;
+      }
+      final b = r['body'];
+      error = (b is Map ? (b['message'] ?? b['error']) : null)?.toString() ?? tr('Could not delete');
+    } catch (_) {
+      error = tr('Could not delete');
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  }
 
   void _open(FundingRow f) {
     final opener = widget.openCampaign;
@@ -259,7 +309,22 @@ class _FundingScreenState extends State<FundingScreen> {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(f.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Row(children: [
+                    Expanded(
+                        child: Text(f.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                    if (f.manage)
+                      PopupMenuButton<String>(
+                        key: Key('funding_menu_${f.id}'),
+                        icon: const Icon(Icons.more_horiz, size: 20),
+                        onSelected: (v) => v == 'edit' ? _editCampaign(f) : _deleteCampaign(f),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                              value: 'edit', key: Key('funding_edit_${f.id}'), child: Text(tr('Edit campaign'))),
+                          PopupMenuItem(
+                              value: 'delete', key: Key('funding_delete_${f.id}'), child: Text(tr('Delete campaign'))),
+                        ],
+                      ),
+                  ]),
                   const SizedBox(height: 6),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(999),

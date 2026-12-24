@@ -16,11 +16,24 @@ const _fxPhoto = String.fromEnvironment('FX_COVER');
 ///
 /// Only the fields the chosen discount type uses are sent with a value; the rest go as empty
 /// strings, the shape the route documents.
+/// Test seams: the two calls, replaceable without a site.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) offerPublishApi =
+    (body) => sendAPIRequest('feed/offer/publish', method: 'POST', body: body);
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body) offerEditApi =
+    (body) => sendAPIRequest('feed/offer/edit', method: 'POST', body: body);
+
 class OfferWriteScreen extends StatefulWidget {
   /// The categories the site sent, id and name. Empty means the form falls back to the site's own
   /// eleven, so the picker is never empty.
   final List<Map> categories;
-  const OfferWriteScreen({super.key, this.categories = const []});
+
+  /// The offer as the site returned it, when this form edits one instead of creating one.
+  final Map? existing;
+
+  /// The post id being edited. Empty means this is a new offer.
+  final String postId;
+
+  const OfferWriteScreen({super.key, this.categories = const [], this.existing, this.postId = ''});
 
   /// Test seam: hands back an already-uploaded source instead of opening the picker.
   @visibleForTesting
@@ -66,6 +79,67 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
   String? _error;
   bool _busy = false, _uploading = false;
 
+  /// What the form opened with, so a field the viewer never touched is never sent: the site keeps
+  /// the current value of anything left out.
+  final _was = <String, String>{};
+
+  bool get _editing => widget.postId.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_editing) return;
+    final e = widget.existing ?? const {};
+    String s(dynamic v) => v == null ? '' : '$v'.trim();
+    _title.text = s(e['title']);
+    _desc.text = s(e['description']);
+    _price.text = s(e['price']);
+    final type = s(e['discount_type']);
+    if (_types.containsKey(type)) _type = type;
+    _percent.text = s(e['discount_percent']);
+    _discountAmount.text = s(e['discount_amount']);
+    _buyX.text = s(e['buy_x']);
+    _getY.text = s(e['get_y']);
+    _spendX.text = s(e['spend_x']);
+    _amountY.text = s(e['amount_y']);
+    final cat = s(e['category']);
+    _cat = cat.isEmpty ? _cat : cat;
+    _was
+      ..['title'] = _title.text.trim()
+      ..['description'] = _desc.text.trim()
+      ..['price'] = _price.text.trim()
+      ..['discount_type'] = _type
+      ..['discount_percent'] = _percent.text.trim()
+      ..['discount_amount'] = _discountAmount.text.trim()
+      ..['buy_x'] = _buyX.text.trim()
+      ..['get_y'] = _getY.text.trim()
+      ..['spend_x'] = _spendX.text.trim()
+      ..['amount_y'] = _amountY.text.trim()
+      ..['category'] = _cat;
+  }
+
+  /// The body for an edit: the id, then only what the viewer changed.
+  Map<String, dynamic> _editBody() {
+    final body = <String, dynamic>{'id': widget.postId};
+    void put(String key, String now) {
+      if (now != (_was[key] ?? '')) body[key] = now;
+    }
+
+    put('title', _title.text.trim());
+    put('description', _desc.text.trim());
+    put('price', _price.text.trim());
+    put('category', _cat);
+    put('discount_type', _type);
+    put('discount_percent', _type == 'discount_percent' ? _percent.text.trim() : '');
+    put('discount_amount', _type == 'discount_amount' ? _discountAmount.text.trim() : '');
+    put('buy_x', _type == 'buy_get_discount' ? _buyX.text.trim() : '');
+    put('get_y', _type == 'buy_get_discount' ? _getY.text.trim() : '');
+    put('spend_x', _type == 'spend_get_off' ? _spendX.text.trim() : '');
+    put('amount_y', _type == 'spend_get_off' ? _amountY.text.trim() : '');
+    if (_end != null) body['end_date'] = DateFormat('yyyy-MM-dd 00:00:00').format(_end!);
+    return body;
+  }
+
   @override
   void dispose() {
     for (final c in [_title, _desc, _percent, _discountAmount, _buyX, _getY, _spendX, _amountY, _price]) {
@@ -110,7 +184,8 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
     if (_desc.text.trim().length < 32 || _desc.text.trim().length > 1000) {
       return tr('The description has to be between 32 and 1000 characters');
     }
-    if (_photos.isEmpty) return tr('Add at least one picture');
+    /* an edit never touches the pictures: the site keeps the ones it already has */
+    if (!_editing && _photos.isEmpty) return tr('Add at least one picture');
     if (_type == 'discount_percent') {
       final p = int.tryParse(_percent.text.trim());
       if (p == null || p < 1 || p > 99) return tr('The discount percentage has to be between 1 and 99');
@@ -137,13 +212,14 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
     if (_busy || _uploading) return;
     final why = _whyNot();
     if (why != null) return setState(() => _error = why);
+    if (_editing) return _saveEdit();
     setState(() {
       _busy = true;
       _error = null;
     });
     String? error;
     try {
-      final r = await sendAPIRequest('feed/offer/publish', method: 'POST', body: {
+      final r = await offerPublishApi({
         'category': _cat,
         'title': _title.text.trim(),
         'discount_type': _type,
@@ -176,6 +252,35 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
     }
   }
 
+  /// The edit: the site keeps whatever the app leaves out, so only the changed fields go.
+  Future<void> _saveEdit() async {
+    final body = _editBody();
+    if (body.length == 1) return setState(() => _error = tr('Nothing changed'));
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      final r = await offerEditApi(body);
+      if (r['statusCode'] != 200) {
+        final b = r['body'];
+        error = _refusal((b is Map ? (b['message'] ?? b['error']) : null)?.toString() ?? '');
+      }
+    } catch (_) {
+      error = tr('Could not save');
+    }
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+    }
+  }
+
   Widget _tf(String key, TextEditingController c, String label, {TextInputType? type, int lines = 1, int? maxLength}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -193,7 +298,7 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Create an offer'))),
+      appBar: AppBar(title: Text(tr(_editing ? 'Edit offer' : 'Create an offer'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         DropdownButtonFormField<String>(
           key: const ValueKey('ow-category'),
@@ -260,7 +365,7 @@ class _OfferWriteScreenState extends State<OfferWriteScreen> {
           onPressed: (_busy || _uploading) ? null : _submit,
           child: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(tr('Publish')),
+              : Text(tr(_editing ? 'Save' : 'Publish')),
         ),
       ]),
     );
