@@ -7,6 +7,9 @@ import 'package:alsrori_app/utilities/purchases_api.dart';
 /// A gated profile tab and the subscription it now offers: the plans route, the button that only
 /// exists when there is something to buy, and the one signed call that charges the wallet.
 void main() {
+  setUp(() => purchasesLive = true);
+  tearDown(() => purchasesLive = false);
+
   Map<String, dynamic> plans({bool enabled = true, bool subscribed = false, bool withPlans = true}) => {
         'statusCode': 200,
         'body': {
@@ -81,6 +84,13 @@ void main() {
 
   testWidgets('no button when the creator sells nothing', (t) async {
     await pump(t, plansAnswer: plans(withPlans: false));
+    expect(find.byKey(const Key('ptab_sub')), findsOneWidget);
+    expect(find.byKey(const Key('ptab_subscribe')), findsNothing);
+  });
+
+  testWidgets('no button while the purchase routes are not live, even when a plan is for sale', (t) async {
+    purchasesLive = false;
+    await pump(t);
     expect(find.byKey(const Key('ptab_sub')), findsOneWidget);
     expect(find.byKey(const Key('ptab_subscribe')), findsNothing);
   });

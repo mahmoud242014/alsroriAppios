@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart' show sendAPIRequest;
+import '../../utilities/purchases_api.dart' show purchasesLive;
 import '../../widgets/profile_plans_sheet.dart' show ProfilePlans, loadProfilePlans, showProfilePlansSheet;
 import 'post_detail_screen.dart';
 
@@ -73,7 +74,7 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
   /// then answers with content instead of the gate.
   Future<void> _subscribe() async {
     final plans = _plans;
-    if (plans == null || !plans.eligible) return;
+    if (!purchasesLive || plans == null || !plans.eligible) return;
     final ok = await showProfilePlansSheet(context, userId: widget.userId, plans: plans);
     if (!ok || !mounted) return;
     setState(() {
@@ -123,7 +124,7 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
         if (!_hasMore) _nextOffset = _items.length;
         _loading = false;
       });
-      if (_gated && widget.userId.isNotEmpty) {
+      if (purchasesLive && _gated && widget.userId.isNotEmpty) {
         final plans = await loadProfilePlans(widget.userId);
         if (mounted) setState(() => _plans = plans);
       }
@@ -175,7 +176,7 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(tr('This section needs a subscription.'),
                 key: const Key('memories_gated'), textAlign: TextAlign.center),
-            if (_plans?.eligible == true) ...[
+            if (purchasesLive && _plans?.eligible == true) ...[
               const SizedBox(height: 12),
               FilledButton(
                   key: const Key('memories_subscribe'),

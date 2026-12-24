@@ -27,8 +27,8 @@ const String profilePlansPath = 'feed/profile/plans';
 
 /// Off until the site's purchase routes are live. Every buy button is drawn behind it, so the
 /// app never offers a payment it cannot take. Build with --dart-define=PURCHASES_LIVE=true to
-/// turn them on.
-const bool purchasesLive = bool.fromEnvironment('PURCHASES_LIVE');
+/// turn them on. Not `const`: a test flips it to exercise the flow it guards.
+bool purchasesLive = bool.fromEnvironment('PURCHASES_LIVE');
 
 /// Test seams: the three calls, replaceable without a site.
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body) postPurchaseRequest =
