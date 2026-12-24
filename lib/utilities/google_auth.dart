@@ -181,6 +181,51 @@ Future<GoogleSignInOutcome> continueWithGoogle() async {
   return sessionOutcomeFromResponse(response);
 }
 
+/// The ID token on its own, for a route that links an account instead of signing in.
+///
+/// The same native flow and the same audience: the site verifies `aud` on the token, so it has to
+/// be issued to the web client. [serverClientId] lets the caller hand in the client the site itself
+/// named (`google_client_id` in its settings answer); when it is empty the build define stands.
+/// Google's plugin initialises once per process, so a second, different client cannot take over an
+/// initialisation that already happened: the first one wins and the site's check stays the judge.
+Future<({String? token, GoogleSignInProblem? problem, String? message})> googleIdToken({
+  String? serverClientId,
+}) async {
+  final options = googleClientConfiguration(isIOS: Platform.isIOS);
+  final client = (serverClientId ?? '').trim().isEmpty ? options.serverClientId : serverClientId!.trim();
+  if (client.isEmpty || (Platform.isIOS && options.clientId == null)) {
+    return (token: null, problem: GoogleSignInProblem.unavailable, message: null);
+  }
+  try {
+    await (_initialising ??= GoogleSignIn.instance.initialize(
+      clientId: options.clientId,
+      serverClientId: client,
+    ));
+  } on GoogleSignInException catch (e) {
+    final out = _fromException(e);
+    return (token: null, problem: out.problem, message: out.message);
+  } catch (_) {
+    /* already initialised with another client: the existing configuration stands */
+  }
+
+  GoogleSignInAccount account;
+  try {
+    account = await (googleAuthenticateOverride ?? GoogleSignIn.instance.authenticate)();
+  } on GoogleSignInException catch (e) {
+    final out = _fromException(e);
+    return (token: null, problem: out.problem, message: out.message);
+  } on UnsupportedError {
+    return (token: null, problem: GoogleSignInProblem.unavailable, message: null);
+  } catch (_) {
+    return (token: null, problem: GoogleSignInProblem.other, message: null);
+  }
+  final token = account.authentication.idToken;
+  if (token == null || token.isEmpty) {
+    return (token: null, problem: GoogleSignInProblem.other, message: null);
+  }
+  return (token: token, problem: null, message: null);
+}
+
 /// Reads the site's answer to the ID token. Pure, so the shapes the site can answer with are
 /// tested without a phone, a Google account or a network.
 GoogleSignInOutcome sessionOutcomeFromResponse(Map<String, dynamic> response) {
