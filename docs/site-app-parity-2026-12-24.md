@@ -61,9 +61,9 @@ decision, not guessed:
 ## Found on 24/12, afternoon pass
 
 - **/scheduled** ("المنشورات المجدولة"): the site's page carries its own filters — «الكل» and «ريلز».
-  The app's section screen (`feed_sections_screen.dart`, 146 lines) renders the list only: no
-  filter, and no per-item action (edit / delete / unschedule). The app already owns the routes
-  (`feed/post/edit`, `feed/post/delete`), so this is a real, cheap gap.
+  The app's section screen (`feed_sections_screen.dart`) renders the list with no filter at all —
+  that part is a real, cheap gap. Per-item actions come from `PostCard`, which already calls
+  `feed/post/edit` and `feed/post/delete` for the member's own posts, so those are covered.
 - **/saved** and **/memories**: pages exist and the app has the same sections; their per-item
   actions still need the same check.
 - The address book is done (settings row on `AddressesScreen`).
