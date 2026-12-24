@@ -35,16 +35,22 @@ class PurchaseResult {
   final bool cancelled;
   final SubscribeOutcome outcome;
 
+  /// The site's `data` from a successful call, as it sent it. For a paid post that is the content
+  /// itself (`paid_text`, `paid_image`, `is_paid_locked: false`), so the card never has to refetch.
+  final Map<String, dynamic> data;
+
   const PurchaseResult({
     this.ok = false,
     this.cancelled = false,
     this.outcome = const SubscribeOutcome(),
+    this.data = const {},
   });
 
   const PurchaseResult.cancelled()
       : ok = false,
         cancelled = true,
-        outcome = const SubscribeOutcome();
+        outcome = const SubscribeOutcome(),
+        data = const {};
 }
 
 /// The wallet purchase the packages screen already does, in one place: the PIN, then what it
@@ -105,12 +111,16 @@ Future<PurchaseResult> runWalletPurchase(
     /* one key per attempt: the same key on a retry of this same attempt cannot charge twice */
     final eventId = getGUID();
     SubscribeOutcome outcome;
+    var data = const <String, dynamic>{};
     try {
-      outcome = SubscribeOutcome.read(await send(pin, eventId));
+      final raw = await send(pin, eventId);
+      outcome = SubscribeOutcome.read(raw);
+      final body = raw['body'];
+      if (body is Map && body['data'] is Map) data = Map<String, dynamic>.from(body['data'] as Map);
     } catch (_) {
       outcome = const SubscribeOutcome();
     }
-    if (outcome.ok) return PurchaseResult(ok: true, outcome: outcome);
+    if (outcome.ok) return PurchaseResult(ok: true, outcome: outcome, data: data);
     if (outcome.asksForPinAgain && context.mounted) {
       /* the site refused the PIN, not the purchase: ask for it again, nothing was charged */
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(

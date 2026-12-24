@@ -17,6 +17,10 @@ import '../screens/feed/product_write_screen.dart';
 import '../screens/feed/videos_screen.dart' show WatchScreen;
 import '../utilities/functions.dart';
 import '../screens/feed/blog_write_screen.dart' show BlogWriteScreen;
+import '../utilities/purchases_api.dart'
+    show postPurchaseBody, postPurchaseRequest, purchasesLive;
+import 'purchase_sheet.dart'
+    show PurchaseAsk, purchaseRefusalText, runWalletPurchase;
 import '../utilities/post_pattern.dart';
 import 'feed_video_preview.dart';
 import '../utilities/dock_metrics.dart' show kDockBarHeight;
@@ -333,7 +337,9 @@ class _PostCardState extends ConsumerState<PostCard> {
   @override
   Widget build(BuildContext context) {
     final photos = (post['photos'] as List?) ?? const [];
-    final text = decodeHtml((post['text_plain'] ?? '').toString());
+    final text = _paidLocked
+        ? ''
+        : decodeHtml('${_paid?['paid_text'] ?? post['text_plain'] ?? ''}');
     final timeRaw = post['time']?.toString() ?? '';
     DateTime? time;
     try {
@@ -485,6 +491,36 @@ class _PostCardState extends ConsumerState<PostCard> {
                         ? const TextStyle(fontSize: 22, height: 1.3)
                         : const TextStyle(fontSize: 15.5, height: 1.35)),
               ),
+          if (_paidLocked)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+              child: Container(
+                key: const Key('post_paid_locked'),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.lock_outline, size: 26),
+                  const SizedBox(height: 6),
+                  Text(tr('This content is paid.'), textAlign: TextAlign.center),
+                  if (purchasesLive) ...[
+                    const SizedBox(height: 10),
+                    FilledButton(
+                        key: const Key('post_unlock'),
+                        onPressed: _unlockPost,
+                        child: Text(tr('Unlock with the wallet'))),
+                  ],
+                ]),
+              ),
+            ),
+          if (!_paidLocked && '${_paid?['paid_image'] ?? ''}'.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: widget.photoBuilder?.call('${_paid!['paid_image']}') ??
+                  CachedNetworkImage(imageUrl: '${_paid!['paid_image']}', fit: BoxFit.cover),
+            ),
           if (post['post_type'] == 'shared')
             /* A share carries the original post in `origin` (absolute URLs);
                without it the card showed only the sharer's line. The site
@@ -1132,6 +1168,37 @@ class _PostCardState extends ConsumerState<PostCard> {
   }
 
   bool _manageBusy = false;
+
+  /// The site's answer after a paid post is bought: `paid_text`, `paid_image`, `is_paid_locked`.
+  /// Kept here so the card shows the content the site just handed back, without refetching.
+  Map? _paid;
+
+  /// The site marks a post whose content sits behind a payment. Until it is bought the card draws
+  /// a lock instead of the text, and the buy button exists only while the purchase route is live.
+  bool get _paidLocked => post['is_paid_locked'] == true && _paid == null;
+
+  Future<void> _unlockPost() async {
+    if (_manageBusy || !purchasesLive) return;
+    final id = '${post['post_id'] ?? ''}'.trim();
+    if (id.isEmpty) return;
+    final result = await runWalletPurchase(
+      context,
+      ask: PurchaseAsk(
+        itemName: tr('this post'),
+        itemLabel: 'Paid content',
+        priceFormatted: '${post['price_formatted'] ?? post['price'] ?? ''}',
+      ),
+      send: (pin, eventId) => postPurchaseRequest(postPurchaseBody(postId: id, pin: pin, eventId: eventId)),
+    );
+    if (!mounted) return;
+    if (result.ok) {
+      setState(() => _paid = result.data);
+      return;
+    }
+    if (!result.cancelled) {
+      showSnack(context, purchaseRefusalText(result.outcome));
+    }
+  }
 
   /// Username of a user-authored post (pages and groups have no profile screen yet).
   String? _authorUsername() {
