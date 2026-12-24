@@ -1643,5 +1643,6 @@
   "The end date has to be after today": "The end date has to be after today",
   "Offers are closed on this site right now.": "Offers are closed on this site right now.",
   "Your account cannot create offers on this site.": "Your account cannot create offers on this site.",
-  "Offers here are paid from the wallet, which this app does not do.": "Offers here are paid from the wallet, which this app does not do."
+  "Offers here are paid from the wallet, which this app does not do.": "Offers here are paid from the wallet, which this app does not do.",
+  "Wall": "Wall"
 }

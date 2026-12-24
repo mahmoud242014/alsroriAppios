@@ -11,24 +11,28 @@ class ProfileTabSpec {
 
 /// The row, in his order. Memories is back now that the site has a route behind it
 /// (`profile/memories`), so the tab opens the member's archive instead of nothing.
+/// The site's own row, in its own order, read off a profile page on 24 Dec 2026:
+/// الحائط · الأصدقاء · الصور · ذكريات · الفيديوهات · المدونات · السوق · الصفحات · المجموعات · المناسبات.
+/// Reels is not a tab there any more; the site shows reels in its own section under the wall.
+/// The words are the site's own: the first tab is the wall (الحائط), the shop tab is the market
+/// (السوق), and blogs are المدونات.
 const profileTabRow = <ProfileTabSpec>[
-  ProfileTabSpec('all', 'All'),
-  ProfileTabSpec('reels', 'Reels'),
+  ProfileTabSpec('all', 'Wall'),
+  ProfileTabSpec('friends', 'Friends'),
   ProfileTabSpec('photos', 'Photos'),
   ProfileTabSpec('memories', 'Memories'),
+  ProfileTabSpec('videos', 'Videos'),
+  ProfileTabSpec('blogs', 'Blogs'),
+  ProfileTabSpec('products', 'Market'),
+  ProfileTabSpec('pages', 'Pages'),
+  ProfileTabSpec('groups', 'Groups'),
   ProfileTabSpec('events', 'Events'),
 ];
 
 /// The site's remaining views, kept behind the row's More button: they are screens that work
 /// today, and dropping them to match the reference would take them away.
-const profileTabMore = <ProfileTabSpec>[
-  ProfileTabSpec('friends', 'Friends'),
-  ProfileTabSpec('videos', 'Videos'),
-  ProfileTabSpec('blogs', 'Blogs'),
-  ProfileTabSpec('products', 'Store'),
-  ProfileTabSpec('pages', 'Pages'),
-  ProfileTabSpec('groups', 'Groups'),
-];
+/// Nothing is left behind the More button: every view the site lists is in the row above.
+const profileTabMore = <ProfileTabSpec>[];
 
 /// The profile's tab row: one line, the active tab in a filled pill.
 ///
@@ -90,33 +94,38 @@ class _ProfileTabRowState extends State<ProfileTabRow> {
     final primary = theme.colorScheme.primary;
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.72);
 
+    /* a scrolling Row, not a ListView: a lazy list only builds the tabs near the edge, so the
+       tabs past the screen did not exist to be measured or reached by a key, and a label that
+       was cut off past the edge could not be checked at all. Ten short labels cost nothing. */
     return SizedBox(
       height: 46,
-      child: ListView(
+      child: SingleChildScrollView(
         key: const ValueKey('profile-tabs'),
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsetsDirectional.only(start: 8, end: 8),
-        children: [
-          for (final spec in profileTabRow)
-            Padding(
-              key: _keyFor(spec.view),
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Center(child: _pill(spec, primary, muted, t)),
-            ),
-          if (widget.onMore != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Center(
-                child: IconButton(
-                  key: const ValueKey('profile-tab-more'),
-                  onPressed: widget.onMore,
-                  visualDensity: VisualDensity.compact,
-                  tooltip: t('More'),
-                  icon: Icon(Icons.more_horiz, size: 20, color: muted),
+        child: Row(
+          children: [
+            for (final spec in profileTabRow)
+              Padding(
+                key: _keyFor(spec.view),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Center(child: _pill(spec, primary, muted, t)),
+              ),
+            if (widget.onMore != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Center(
+                  child: IconButton(
+                    key: const ValueKey('profile-tab-more'),
+                    onPressed: widget.onMore,
+                    visualDensity: VisualDensity.compact,
+                    tooltip: t('More'),
+                    icon: Icon(Icons.more_horiz, size: 20, color: muted),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

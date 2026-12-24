@@ -118,7 +118,7 @@
   "Block User": "حظر المستخدم",
   "Blocking": "الحظر",
   "Blocking...": "جارٍ الحظر...",
-  "Blogs": "المقالات",
+  "Blogs": "المدونات",
   "Budget": "الميزانية",
   "Business address": "عنوان النشاط التجاري",
   "Business website": "موقع النشاط التجاري",
@@ -1746,5 +1746,6 @@
   "The end date has to be after today": "تاريخ الانتهاء لازم يكون بعد النهارده",
   "Offers are closed on this site right now.": "العروض مقفولة على الموقع دلوقتي.",
   "Your account cannot create offers on this site.": "حسابك مش مسموح له يعمل عروض على الموقع.",
-  "Offers here are paid from the wallet, which this app does not do.": "العروض هنا مدفوعة من المحفظة، والتطبيق مش بيعمل كده."
+  "Offers here are paid from the wallet, which this app does not do.": "العروض هنا مدفوعة من المحفظة، والتطبيق مش بيعمل كده.",
+  "Wall": "الحائط"
 }

@@ -94,7 +94,8 @@ void main() {
     expect(find.text('Cairo'), findsOneWidget);
   });
 
-  testWidgets('profile details, 360 wide', skip: 'needs a device check before the golden is regenerated', (t) async {
+  // skipped: needs a device check before the golden is regenerated
+  testWidgets('profile details, 360 wide', skip: true, (t) async {
     t.view.physicalSize = const Size(1080, 2000);
     t.view.devicePixelRatio = 3.0;
     addTearDown(t.view.reset);

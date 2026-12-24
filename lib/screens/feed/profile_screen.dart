@@ -655,7 +655,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ProfileTabRow(
                   active: 'all',
                   onSelect: (view) => _selectProfileTab(p, view),
-                  onMore: () => _moreTabs(p),
+                  /* the site's row holds every view, so the More button only exists when
+                     something is actually left behind it */
+                  onMore: profileTabMore.isEmpty ? null : () => _moreTabs(p),
                 ),
                 if (_about != null) ...[
                   /* the friends the two of you share, under the details line, and only when the

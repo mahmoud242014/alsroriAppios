@@ -112,19 +112,25 @@ void main() {
     /* the details are not drawn on the profile any more: they live behind the chevron's sheet,
        which the test below opens */
     expect(find.byKey(const ValueKey('profile-tabs')), findsOneWidget);
-    /* the row is five tabs now; the site's remaining views sit behind the row's More button */
-    for (final v in ['all', 'reels', 'photos', 'memories', 'events']) {
+    /* the row is the site's own ten tabs now, in its order, and nothing is behind a More button:
+       the site's row has no More either */
+    for (final v in [
+      'all', 'friends', 'photos', 'memories', 'videos',
+      'blogs', 'products', 'pages', 'groups', 'events'
+    ]) {
       expect(find.byKey(ValueKey('profile-tab-$v')), findsOneWidget,
           reason: 'tab $v');
     }
-    expect(find.byKey(const ValueKey('profile-tab-more')), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-tab-more')), findsNothing);
     /* the tabs are InkWells in a stadium now, not ActionChips: the active one is the one whose
        pill is filled, and All is this screen */
     final all = t.widget<InkWell>(find.byKey(const ValueKey('profile-tab-all')));
     expect(all.onTap, isNotNull);
   });
 
-  testWidgets('the More sheet opens the friend list', (t) async {
+  /* the friend list and the products view are tabs in the row now, not entries in a More sheet:
+     the site's row carries them, so the two tests that opened them through More point at the tabs */
+  testWidgets('the friends tab opens the friend list', (t) async {
     await pumpProfile(t, {
       'user_id': 9,
       'user_name': 'x',
@@ -132,15 +138,13 @@ void main() {
       'friends_count': 0,
       'is_me': 1,
     });
-    await t.tap(find.byKey(const ValueKey('profile-tab-more')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('profile-tab-more-friends')));
+    await t.tap(find.byKey(const ValueKey('profile-tab-friends')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(FriendsScreen), findsOneWidget);
   });
 
-  testWidgets('the More sheet asks for the products view', (t) async {
+  testWidgets('the market tab asks for the products view', (t) async {
     await pumpProfile(t, {
       'user_id': 9,
       'user_name': 'x',
@@ -148,9 +152,7 @@ void main() {
       'friends_count': 0,
       'is_me': 1,
     });
-    await t.tap(find.byKey(const ValueKey('profile-tab-more')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('profile-tab-more-products')));
+    await t.tap(find.byKey(const ValueKey('profile-tab-products')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     final tab = t.widget<ProfileTabScreen>(find.byType(ProfileTabScreen));

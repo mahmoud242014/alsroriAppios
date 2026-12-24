@@ -106,7 +106,10 @@ void main() {
 
     /* memories is in the row again: the site built the route behind it (profile/memories), so it
        is no longer a tab that opens nothing */
-    for (final v in ['all', 'reels', 'photos', 'memories', 'events']) {
+    for (final v in [
+      'all', 'friends', 'photos', 'memories', 'videos',
+      'blogs', 'products', 'pages', 'groups', 'events'
+    ]) {
       expect(find.byKey(ValueKey('profile-tab-$v')), findsOneWidget, reason: 'tab $v');
     }
     await t.tap(find.byKey(const ValueKey('profile-tab-photos')));

@@ -14,7 +14,8 @@ Map<String, dynamic> wrap(Object? data) => {
 void main() {
   setUpAll(loadAppFonts);
 
-  testWidgets('room frame with a portrait stream', skip: 'needs a device check before the golden is regenerated', (t) async {
+  // skipped: needs a device check before the golden is regenerated
+  testWidgets('room frame with a portrait stream', skip: true, (t) async {
     t.view.physicalSize = const Size(1080, 1600);
     t.view.devicePixelRatio = 2.0;
     addTearDown(t.view.reset);

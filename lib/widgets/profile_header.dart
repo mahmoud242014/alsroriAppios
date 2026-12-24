@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -241,24 +243,58 @@ class ProfileHeader extends StatelessWidget {
           ),
         ]),
       ),
-      /* counts as chips, centred, in the same formatter the dashboard uses: three numbers in one
-         muted sentence read as prose, and the eye could not tell where one count stopped */
+      /* the handle, on its own line under the name, the way the site prints it under the name */
+      if (handle.trim().isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 1, 24, 0),
+          child: Text(
+            '@${handle.trim()}',
+            key: const ValueKey('profile_handle'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            textDirection: ui.TextDirection.ltr,
+            style: TextStyle(fontSize: 13, color: muted, height: 1.2),
+          ),
+        ),
+      /* the stats row, the way the site prints it: one line, four numbers in its order, a dot
+         between them, and the zero shown like any other count. Chips were tried and four of them
+         wrapped on a 320 phone, which left one count alone under the others; one line with dots
+         stays a single row, and FittedBox shrinks it instead of letting it overflow. */
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        child: Wrap(
-          key: const ValueKey('profile_header_counts'),
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            /* his site shows four, in this order, and the app had three: a visitor comparing the
-               two screens should not find a count missing on one of them */
-            if (friends > 0)
-              _CountChip(count: formatCount(friends), label: t('Friends')),
-            _CountChip(count: formatCount(followers), label: t('followers')),
-            _CountChip(count: formatCount(following), label: t('following')),
-            _CountChip(count: formatCount(posts), label: t('posts')),
-          ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            key: const ValueKey('profile_header_counts'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, s) in [
+                (formatCount(friends), t('Friends')),
+                (formatCount(followers), t('followers')),
+                (formatCount(following), t('following')),
+                (formatCount(posts), t('posts')),
+              ].indexed) ...[
+                if (i > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text('·',
+                        style: TextStyle(fontSize: 13, color: muted.withValues(alpha: 0.5))),
+                  ),
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: s.$1,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    TextSpan(
+                        text: ' ${s.$2}',
+                        style: TextStyle(color: muted, fontSize: 13)),
+                  ]),
+                  maxLines: 1,
+                ),
+              ],
+            ],
+          ),
         ),
       ),
       if (bio.isNotEmpty)
@@ -368,35 +404,6 @@ class ProfileHeader extends StatelessWidget {
 }
 
 /// One count: the number at full strength over its own soft tile, the word beside it muted.
-class _CountChip extends StatelessWidget {
-  final String count;
-  final String label;
-  const _CountChip({required this.count, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.62);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text.rich(
-        TextSpan(children: [
-          TextSpan(
-              text: count,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-          TextSpan(text: ' $label', style: TextStyle(color: muted, fontSize: 12.5)),
-        ]),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
-  }
-}
-
 /// One item of the details line under the bio.
 class ProfileHeaderDetail {
   final IconData icon;

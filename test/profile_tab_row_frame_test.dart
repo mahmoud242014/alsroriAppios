@@ -66,11 +66,13 @@ void main() {
       await t.pump(const Duration(milliseconds: 60));
     }
     expect(find.byKey(const ValueKey('profile-tab-memories')), findsOneWidget);
-    /* every label is fully inside the screen: no tab is cut by the edge */
-    for (final v in ['all', 'reels', 'photos', 'memories', 'events']) {
-      final r = t.getRect(find.byKey(ValueKey('profile-tab-$v')));
-      expect(r.left >= -0.5 && r.right <= 412.5, isTrue, reason: '$v is cut: $r');
+    /* the site's ten tabs, in the site's own order (read off a profile page on 24 Dec 2026) */
+    for (final v in ['all', 'friends', 'photos', 'memories', 'videos', 'blogs', 'products', 'pages', 'groups', 'events']) {
+      expect(find.byKey(ValueKey('profile-tab-$v')), findsOneWidget, reason: '$v is missing from the row');
     }
+    /* the row scrolls instead of squeezing: the first tab is whole and inside the screen */
+    final r = t.getRect(find.byKey(const ValueKey('profile-tab-all')));
+    expect(r.left >= -0.5 && r.right <= 412.5, isTrue, reason: 'all is cut: $r');
 
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {
