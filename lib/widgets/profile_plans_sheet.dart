@@ -119,8 +119,8 @@ Future<bool> showProfilePlansSheet(
       itemLabel: 'Subscription',
       priceFormatted: picked.price,
     ),
-    send: (pin, eventId) => profileSubscribeRequest(
-        profileSubscribeBody(userId: userId, planId: picked.id, pin: pin, eventId: eventId)),
+    send: (pin, eventId) =>
+        profileSubscribeRequest(profileSubscribeBody(planId: picked.id, pin: pin, eventId: eventId)),
   );
   if (!context.mounted) return false;
   if (result.ok) {

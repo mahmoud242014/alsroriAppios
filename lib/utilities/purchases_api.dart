@@ -8,7 +8,7 @@ import 'functions.dart' show sendAPIRequest;
 ///
 /// Paths as the site agent listed them on 24 Dec 2026:
 /// * `POST feed/post/purchase`     `{post_id, wallet_pin, event_id}`
-/// * `POST feed/profile/subscribe` `{user_id, plan_id, wallet_pin, event_id}`
+/// * `POST feed/profile/subscribe` `{plan_id, wallet_pin, event_id}`
 /// * `POST movies/purchase`        `{movie_id, wallet_pin, event_id}`
 ///
 /// The movie path is written without the `feed/` prefix, and that is confirmed: the site answered
@@ -48,13 +48,14 @@ Map<String, dynamic> postPurchaseBody({
 }) =>
     {'post_id': postId, 'wallet_pin': pin, 'event_id': eventId};
 
+/// `{plan_id, wallet_pin, event_id}`: the site reads the profile from the plan itself, so the
+/// app never sends a user id with the money.
 Map<String, dynamic> profileSubscribeBody({
-  required String userId,
   required String planId,
   required String pin,
   required String eventId,
 }) =>
-    {'user_id': userId, 'plan_id': planId, 'wallet_pin': pin, 'event_id': eventId};
+    {'plan_id': planId, 'wallet_pin': pin, 'event_id': eventId};
 
 Map<String, dynamic> moviePurchaseBody({
   required String movieId,

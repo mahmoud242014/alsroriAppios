@@ -76,7 +76,8 @@ void main() {
         const Duration(seconds: 5));
 
     expect(bodies.length, 1);
-    expect(bodies.single['user_id'], '192');
+    /* the profile comes from the plan: the money body carries no user id */
+    expect(bodies.single.containsKey('user_id'), isFalse);
     expect(bodies.single['plan_id'], '5');
     expect(bodies.single['wallet_pin'], '12345678');
     expect('${bodies.single['event_id']}', matches(RegExp(r'^[A-Za-z0-9_-]{8,64}$')));
