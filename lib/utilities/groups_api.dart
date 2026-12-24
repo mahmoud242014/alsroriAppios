@@ -73,4 +73,118 @@ class GroupsApi {
     final data = body is Map ? body['data'] : null;
     return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
   }
+
+  /* ---- The admin side, built by the site worker from the agreed contract. One constant each, so a
+     rename changes this block and nothing else. All of these need the group's admin except the two
+     reads; the site answers 403 to anyone else and the app shows its message. ---- */
+
+  static const String routeCreate = 'groups/create';
+  static const String routeEdit = 'groups/edit';
+  static const String routeDelete = 'groups/delete';
+  static const String routeMembers = 'groups/members';
+  static const String routeRequests = 'groups/requests';
+  static const String routeRequestAccept = 'groups/requests/accept';
+  static const String routeRequestDecline = 'groups/requests/decline';
+  static const String routePromote = 'groups/members/promote';
+  static const String routeDemote = 'groups/members/demote';
+  static const String routeRemoveMember = 'groups/members/remove';
+  static const String routeInvite = 'groups/invite';
+
+  /// The site's own message when it refuses, so a form shows its words. Null on success.
+  static String? refusal(Map<String, dynamic> r) {
+    final body = r['body'];
+    if (body is! Map) return null;
+    final status = '${body['status'] ?? ''}'.toLowerCase();
+    final code = int.tryParse('${r['statusCode'] ?? 200}') ?? 200;
+    if (status == 'error' || status == 'fail' || code >= 400) {
+      final m = body['message'] ?? body['error'];
+      return m == null ? 'error' : '$m';
+    }
+    return null;
+  }
+
+  /// A create and an edit post the same fields; `id` decides which route it is.
+  static Future<({Map<String, dynamic>? group, String? said})> save({
+    String id = '',
+    required String title,
+    required String username,
+    required String privacy,
+    required String categoryId,
+    String description = '',
+  }) async {
+    final body = <String, dynamic>{
+      if (id.isNotEmpty) 'group_id': id,
+      'title': title.trim(),
+      'username': username.trim(),
+      'privacy': privacy,
+      'category_id': categoryId,
+      'description': description.trim(),
+    };
+    final r = await post(id.isEmpty ? routeCreate : routeEdit, body);
+    final said = refusal(r);
+    if (said != null) return (group: null, said: said);
+    final data = _data(r);
+    final row = data['group'] ?? data;
+    return (group: row is Map ? Map<String, dynamic>.from(row) : null, said: null);
+  }
+
+  static Future<({bool ok, String? said})> remove(String id) async {
+    final r = await post(routeDelete, {'group_id': id});
+    final said = refusal(r);
+    return (ok: said == null, said: said);
+  }
+
+  static Future<({List<Map> members, int total, bool hasMore})> members(String id, {int page = 1}) async {
+    final data = _data(await get(routeMembers, {'group_id': id, 'page': '$page'}));
+    final rows = data['members'];
+    final paging = data['paging'];
+    return (
+      members: rows is List ? rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const <Map>[],
+      total: int.tryParse('${data['total'] ?? 0}') ?? 0,
+      hasMore: paging is Map ? paging['has_more'] == true : false,
+    );
+  }
+
+  static Future<({List<Map> requests, int total})> requests(String id, {int page = 1}) async {
+    final data = _data(await get(routeRequests, {'group_id': id, 'page': '$page'}));
+    final rows = data['requests'];
+    return (
+      requests: rows is List ? rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const <Map>[],
+      total: int.tryParse('${data['total'] ?? 0}') ?? 0,
+    );
+  }
+
+  static Future<({bool ok, int members, String? said})> answerRequest(String id, String userId, bool accept) async {
+    final r = await post(accept ? routeRequestAccept : routeRequestDecline,
+        {'group_id': id, 'user_id': userId});
+    final said = refusal(r);
+    if (said != null) return (ok: false, members: 0, said: said);
+    return (ok: true, members: int.tryParse('${_data(r)['members_total'] ?? 0}') ?? 0, said: null);
+  }
+
+  static Future<({bool ok, bool? isAdmin, String? said})> setAdmin(String id, String userId, bool admin) async {
+    final r = await post(admin ? routePromote : routeDemote, {'group_id': id, 'user_id': userId});
+    final said = refusal(r);
+    if (said != null) return (ok: false, isAdmin: null, said: said);
+    final v = _data(r)['is_admin'];
+    return (ok: true, isAdmin: v == true || v == 1 || v == '1', said: null);
+  }
+
+  static Future<({bool ok, String? said})> kick(String id, String userId) async {
+    final r = await post(routeRemoveMember, {'group_id': id, 'user_id': userId});
+    final said = refusal(r);
+    return (ok: said == null, said: said);
+  }
+
+  static Future<({int invited, int skipped, String? said})> invite(String id, List<String> userIds) async {
+    final r = await post(routeInvite, {'group_id': id, 'user_ids': userIds});
+    final said = refusal(r);
+    if (said != null) return (invited: 0, skipped: 0, said: said);
+    final data = _data(r);
+    return (
+      invited: int.tryParse('${data['invited'] ?? 0}') ?? 0,
+      skipped: int.tryParse('${data['skipped'] ?? 0}') ?? 0,
+      said: null,
+    );
+  }
 }
