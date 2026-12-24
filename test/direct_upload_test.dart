@@ -2,6 +2,20 @@ import 'dart:io';
 
 import 'package:alsrori_app/utilities/direct_upload.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+/// Answers a PUT without a network and hands the request to the test.
+class _CapturingClient extends http.BaseClient {
+  _CapturingClient(this.onRequest);
+  final void Function(http.BaseRequest request) onRequest;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    onRequest(request);
+    await request.finalize().drain<void>();
+    return http.StreamedResponse(const Stream<List<int>>.empty(), 200);
+  }
+}
 
 void main() {
   late Directory dir;
@@ -173,6 +187,25 @@ void main() {
     expect(permanentMintRefusal(401), isFalse);
     expect(permanentMintRefusal(400), isTrue);
     expect(permanentMintRefusal(500), isFalse);
+  });
+
+  test('the PUT carries the mint mime as Content-Type and nothing the site did not sign', () async {
+    Map<String, String> headers = const {};
+    var length = -1;
+    await putWholeFile(
+      'https://storage.example/signed?sig=abc',
+      file,
+      'video/mp4',
+      clientFactory: () => _CapturingClient((request) {
+        headers = Map<String, String>.from(request.headers);
+        length = request.contentLength ?? -1;
+      }),
+    );
+    expect(headers['Content-Type'], 'video/mp4',
+        reason: 'confirm reads the stored type back and refuses an object with none');
+    expect(headers.containsKey('Content-Disposition'), isFalse,
+        reason: 'the site stopped signing it, and an unsigned header is a 403');
+    expect(length, file.lengthSync());
   });
 
   test('the name the site tests the type against keeps the file extension', () {

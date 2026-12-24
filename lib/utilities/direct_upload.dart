@@ -65,21 +65,27 @@ Future<Map<String, dynamic>> Function(String endpoint, Map<String, String> body)
           headers: const {'X-Requested-With': 'XMLHttpRequest'},
         );
 
-/// A plain PUT of the file's own bytes. Both headers are part of what the site signed, so both go
-/// on every request: R2 answers 403 when either is missing, even with a valid URL.
+/// A plain PUT of the file's own bytes.
+///
+/// `Content-Type` is the mint's own `mime` and it has to be there: the site's confirm reads the
+/// stored object's type back from R2 and refuses an object that arrived with none. Nothing else is
+/// added: the site's signature stopped covering `content-disposition`, and a header it did not sign
+/// is the fastest way to a 403 SignatureDoesNotMatch.
+///
+/// [clientFactory] is a test seam; the real flow uses its own client.
 Future<void> putWholeFile(
   String url,
   File file,
   String mime, {
   void Function(int sent, int total)? onProgress,
   Duration timeout = const Duration(minutes: 10),
+  http.Client Function()? clientFactory,
 }) async {
   final total = await file.length();
-  final client = http.Client();
+  final client = (clientFactory ?? http.Client.new)();
   try {
     final request = http.StreamedRequest('PUT', Uri.parse(url));
     request.headers['Content-Type'] = mime;
-    request.headers['Content-Disposition'] = 'inline';
     request.contentLength = total;
     var sent = 0;
     final pumping = request.sink.addStream(file.openRead().map((chunk) {
