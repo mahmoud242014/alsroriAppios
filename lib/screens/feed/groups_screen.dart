@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/groups_api.dart';
+import 'group_admin_screen.dart';
 import 'group_write_screen.dart';
 import 'space_screen.dart';
 
@@ -228,9 +229,23 @@ class _GroupsScreenState extends State<GroupsScreen> {
         ),
         /* join and leave are drawn only when the site's fault is closed: until then the row is a
            way into the group, never a button that claims a membership the site does not hold */
-        trailing: GroupsApi.writesEnabled
-            ? _joinButton(g)
-            : const Icon(Icons.chevron_right, color: Colors.white38),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          /* a member who runs the group gets the admin screen: members, join requests, roles */
+          if (g['group_admin'] == true || g['group_admin'] == 1 || g['group_admin'] == '1')
+            IconButton(
+              key: ValueKey('group_admin_${g['group_id']}'),
+              tooltip: tr('Group admin'),
+              icon: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white70),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => GroupAdminScreen(
+                      groupId: '${g['group_id']}',
+                      groupTitle: '${g['group_title'] ?? g['group_name'] ?? ''}'))),
+            ),
+          if (GroupsApi.writesEnabled)
+            _joinButton(g)
+          else
+            const Icon(Icons.chevron_right, color: Colors.white38),
+        ]),
         onTap: id.isEmpty ? null : () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => SpaceScreen(type: 'group', id: id))),
       ),

@@ -38,6 +38,7 @@ Future<List<String>> loadAvailableSections() async {
 
 class FeedSectionScreen extends StatefulWidget {
   final String section;
+
   const FeedSectionScreen({super.key, required this.section});
 
   @override
@@ -50,6 +51,8 @@ class _FeedSectionScreenState extends State<FeedSectionScreen> {
   int _page = 0;
   bool _more = false;
   bool _busy = false;
+  /* 'all' or 'reel': only the scheduled section offers the filter */
+  String _type = 'all';
   bool _loaded = false;
   /* null = fine; otherwise the server's message (404 section off, 400, other) or a generic one */
   String? _error;
@@ -62,6 +65,19 @@ class _FeedSectionScreenState extends State<FeedSectionScreen> {
     _fetch(reset: true);
   }
 
+  void _pickType(String t) {
+    if (t == _type) return;
+    setState(() {
+      _type = t;
+      _posts.clear();
+      _ids.clear();
+      _page = 0;
+      _more = false;
+      _loaded = false;
+    });
+    _fetch(reset: true);
+  }
+
   Future<void> _fetch({bool reset = false}) async {
     if (_busy) return;
     setState(() {
@@ -71,7 +87,12 @@ class _FeedSectionScreenState extends State<FeedSectionScreen> {
     });
     final page = reset ? 0 : _page + 1;
     try {
-      final r = await debugSectionRequest('feed/posts', {'section': widget.section, 'offset': '$page'});
+      final r = await debugSectionRequest('feed/posts', {
+        'section': widget.section,
+        'offset': '$page',
+        /* the scheduled page is the one section the site filters: type=all|reel */
+        if (widget.section == 'scheduled') 'type': _type,
+      });
       final b = r['body'];
       final ok = r['statusCode'] == 200 && b is Map && b['status'] == 'success' && b['data'] is List;
       if (!mounted) return;
@@ -141,6 +162,29 @@ class _FeedSectionScreenState extends State<FeedSectionScreen> {
         ]),
       );
     }
-    return Scaffold(appBar: AppBar(title: Text(feedSectionTitle(widget.section))), body: body);
+    final filter = widget.section != 'scheduled'
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Row(children: [
+              ChoiceChip(
+                key: const ValueKey('section_filter_all'),
+                label: Text(tr('All')),
+                selected: _type == 'all',
+                onSelected: (_) => _pickType('all'),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                key: const ValueKey('section_filter_reel'),
+                label: Text(tr('Reels')),
+                selected: _type == 'reel',
+                onSelected: (_) => _pickType('reel'),
+              ),
+            ]),
+          );
+    return Scaffold(
+      appBar: AppBar(title: Text(feedSectionTitle(widget.section))),
+      body: filter == null ? body : Column(children: [filter, Expanded(child: body)]),
+    );
   }
 }

@@ -1663,5 +1663,19 @@
   "Group name": "Group name",
   "Group username": "Group username",
   "Public group": "Public group",
-  "Secret group": "Secret group"
+  "Secret group": "Secret group",
+  "Group admin": "Group admin",
+  "Join requests": "Join requests",
+  "No members yet": "No members yet",
+  "No join requests": "No join requests",
+  "Member": "Member",
+  "Make member": "Make member",
+  "Remove from group": "Remove from group",
+  "Apps": "Apps",
+  "No apps connected": "No apps connected",
+  "Your information": "Your information",
+  "Pick what you want a copy of": "Pick what you want a copy of",
+  "Pick at least one section": "Pick at least one section",
+  "Your request was sent": "Your request was sent",
+  "Request": "Request"
 }

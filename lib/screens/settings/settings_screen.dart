@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../feed/market_cart_screens.dart';
+import 'apps_screen.dart';
+import 'information_screen.dart';
 import '../packages/packages_screen.dart';
 import '../feed/market_orders_screens.dart';
 
@@ -340,6 +342,11 @@ class _BodyState extends ConsumerState<_Body> {
                   key: 'row_membership'),
               row(Icons.payments_outlined, tr('Monetization'), () => _push(const MonetizationSettingsScreen()),
                   key: 'row_monetization'),
+              /* the site keeps the connected apps and the download-my-information pages in
+                 settings; both routes are live now (feed/settings/apps, feed/settings/information) */
+              row(Icons.apps, tr('Apps'), () => _push(const ConnectedAppsScreen()), key: 'row_apps'),
+              row(Icons.download_outlined, tr('Your information'), () => _push(const InformationScreen()),
+                  key: 'row_information'),
               row(Icons.link, tr('Linked accounts'), () => _push(const AccountsSettingsScreen()),
                   key: 'row_linked_accounts'),
               if (familyRequestsOpen(ref.watch(familyFlagsProvider)))

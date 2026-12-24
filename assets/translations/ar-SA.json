@@ -1766,5 +1766,19 @@
   "Group name": "اسم المجموعة",
   "Group username": "اسم مستخدم المجموعة",
   "Public group": "مجموعة عامة",
-  "Secret group": "مجموعة سرية"
+  "Secret group": "مجموعة سرية",
+  "Group admin": "إدارة المجموعة",
+  "Join requests": "طلبات الانضمام",
+  "No members yet": "مفيش أعضاء لسه",
+  "No join requests": "مفيش طلبات انضمام",
+  "Member": "عضو",
+  "Make member": "خلّيه عضو",
+  "Remove from group": "شيله من المجموعة",
+  "Apps": "التطبيقات",
+  "No apps connected": "مفيش تطبيقات مربوطة",
+  "Your information": "معلوماتك",
+  "Pick what you want a copy of": "اختار اللي عايز نسخة منه",
+  "Pick at least one section": "اختار قسم واحد على الأقل",
+  "Your request was sent": "طلبك اتبعت",
+  "Request": "طلب"
 }
