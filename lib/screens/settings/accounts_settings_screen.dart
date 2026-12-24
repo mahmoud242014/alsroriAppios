@@ -11,14 +11,21 @@ import '../../utilities/google_auth.dart' show GoogleSignInProblem, googleIdToke
 /// Linking posts the Google ID token to `feed/settings/accounts/google`; unlinking goes to
 /// `feed/settings/accounts/<provider>/unlink`. The app decides nothing itself: the site's flags
 /// turn the buttons on, and its own words are shown when it refuses.
+/// The three routes in one place. The site is still confirming whether they sit under `feed/` or
+/// under `auth/`, so the prefix is a single constant: changing it is this line, not a search.
+const String accountsPathPrefix = 'feed/settings/accounts';
+const String accountsSettingsPath = accountsPathPrefix;
+String accountsLinkPath(String provider) => '$accountsPathPrefix/$provider';
+String accountsUnlinkPath(String provider) => '$accountsPathPrefix/$provider/unlink';
+
 Future<Map<String, dynamic>> Function() accountsSettingsRequest =
-    () async => await sendAPIRequest('feed/settings/accounts');
+    () async => await sendAPIRequest(accountsSettingsPath);
 Future<Map<String, dynamic>> Function(String provider, Map<String, dynamic> body) accountsLinkRequest =
     (provider, body) async =>
-        await sendAPIRequest('feed/settings/accounts/$provider', method: 'POST', body: body);
+        await sendAPIRequest(accountsLinkPath(provider), method: 'POST', body: body);
 Future<Map<String, dynamic>> Function(String provider) accountsUnlinkRequest =
     (provider) async =>
-        await sendAPIRequest('feed/settings/accounts/$provider/unlink', method: 'POST', body: const {});
+        await sendAPIRequest(accountsUnlinkPath(provider), method: 'POST', body: const {});
 
 String _s(dynamic v) => v == null ? '' : '$v'.trim();
 
