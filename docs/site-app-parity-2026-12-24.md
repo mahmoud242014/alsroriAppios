@@ -38,6 +38,26 @@ release for Android and iOS together.
   (`kWalletTransferEnabled`, `kBankTopupEnabled` in `lib/utilities/pay_route.dart`): Google Play
   treats money movement and payouts as a licensed financial service. The site keeps them.
 
+## Done in this sweep
+
+- **Your addresses (عناوينك).** The site keeps the address book at `/settings/addresses`; the app had
+  the same screen only inside the cart. It is now a row in settings, on the existing
+  `AddressesScreen` and the market address routes (`addresses`, `address/insert|update|delete`).
+  Commit `5c922a2`.
+
+## Confirmed site settings pages with no app screen and no discoverable API
+
+Read live on 24/12. The site renders them server-side (no `/apis/` call on the page), and the app's
+own route list has nothing for them, so building them means inventing endpoints — left for a
+decision, not guessed:
+
+- `/settings/membership` — membership plan + history ("ترقية الحساب", "السجل").
+- `/settings/market` — market/store settings.
+- `/settings/funding` — funding settings.
+- `/settings/apps` — connected apps.
+- `/settings/information` — your information / data.
+- `family-verification.php` — the family verification page (the app has `FamilyScreen`, needs a check).
+
 ## Open — to verify page by page
 
 - Settings sub-pages: account details, security (2FA, sessions), blocking, languages, theme, delete
