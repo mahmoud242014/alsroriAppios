@@ -2,8 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/groups_api.dart';
+import 'group_write_screen.dart';
 import 'space_screen.dart';
-import '../../utilities/ar_count.dart';
 
 /// The site's groups, read from groups/list.
 ///
@@ -61,7 +61,25 @@ class _GroupsScreenState extends State<GroupsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Groups'))),
+      appBar: AppBar(
+        title: Text(tr('Groups')),
+        /* the site can create a group from its groups page; so can the app now */
+        actions: [
+          IconButton(
+            key: const ValueKey('groups_create'),
+            tooltip: tr('Create group'),
+            icon: const Icon(Icons.add),
+            onPressed: () async {
+              final made = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(builder: (_) => const GroupWriteScreen()));
+              if (made == true) {
+                _cache.clear();
+                _load();
+              }
+            },
+          ),
+        ],
+      ),
       body: Column(children: [
         _tabs(),
         Expanded(child: _body()),

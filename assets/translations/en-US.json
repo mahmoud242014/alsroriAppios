@@ -1655,5 +1655,13 @@
   "Event title": "Event title",
   "Place": "Place",
   "Private event": "Private event",
-  "Only the people you invite see it": "Only the people you invite see it"
+  "Only the people you invite see it": "Only the people you invite see it",
+  "Give the group a name": "Give the group a name",
+  "The username takes letters, digits and dots only": "The username takes letters, digits and dots only",
+  "Edit group": "Edit group",
+  "Create group": "Create group",
+  "Group name": "Group name",
+  "Group username": "Group username",
+  "Public group": "Public group",
+  "Secret group": "Secret group"
 }
