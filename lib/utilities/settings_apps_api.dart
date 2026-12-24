@@ -3,14 +3,14 @@ import '../../utilities/functions.dart';
 /// The site's connected-apps routes: the apps a member used to sign in, and removing one.
 ///
 /// - GET  feed/settings/apps         -> {apps: [{app_auth_id, app_name, app_icon, app_description}]}
-/// - POST feed/settings/apps/remove  app_auth_id
+/// - POST feed/settings/apps/revoke  app_auth_id
 ///
 /// Names live here only, so a rename is one line.
 class SettingsAppsApi {
   SettingsAppsApi._();
 
   static const String routeList = 'feed/settings/apps';
-  static const String routeRemove = 'feed/settings/apps/remove';
+  static const String routeRevoke = 'feed/settings/apps/revoke';
 
   static Future<Map<String, dynamic>> Function(String path, Map<String, String> query) get =
       (path, query) => sendAPIRequest(path, queryParameters: query);
@@ -43,7 +43,7 @@ class SettingsAppsApi {
 
   /// The list after the removal, so the screen redraws from the site's answer, not from a guess.
   static Future<({List<Map> apps, String? said})> remove(String appAuthId) async {
-    final r = await post(routeRemove, {'app_auth_id': appAuthId});
+    final r = await post(routeRevoke, {'app_auth_id': appAuthId});
     final said = refusal(r);
     if (said != null) return (apps: const <Map>[], said: said);
     final rows = _data(r)['apps'];

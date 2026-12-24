@@ -10,7 +10,7 @@ import '../../utilities/functions.dart';
 /// - POST events/create  title, location, start_date, end_date, category_id, description?, privacy?
 /// - POST events/update  event_id + any create field
 /// - POST events/delete  event_id
-/// - GET  events/members event_id, page?
+/// - POST events/rsvp    event_id, answer = going|interested|declined
 /// - POST events/invite  event_id, user_ids[]
 ///
 /// `events/list` already answers a row of `event_id, title, cover, start_date, end_date, place,
@@ -27,7 +27,7 @@ class EventsApi {
   static const String routeCreate = 'events/create';
   static const String routeUpdate = 'events/update';
   static const String routeDelete = 'events/delete';
-  static const String routeMembers = 'events/members';
+  static const String routeRsvp = 'events/rsvp';
   static const String routeInvite = 'events/invite';
 
   /// Replaceable in tests: the read.
@@ -120,15 +120,12 @@ class EventsApi {
     );
   }
 
-  static Future<({List<Map> members, int total, bool hasMore})> members(String id, {int page = 1}) async {
-    final data = _data(await get(routeMembers, {'event_id': id, 'page': '$page'}));
-    final rows = data['members'] ?? data['users'];
-    final paging = data['paging'];
-    return (
-      members: rows is List ? rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : const <Map>[],
-      total: int.tryParse('${data['total'] ?? 0}') ?? 0,
-      hasMore: paging is Map ? paging['has_more'] == true : false,
-    );
+  /// Going / interested / declined, the site's own three answers.
+  static Future<({String? answer, String? said})> rsvp(String id, String answer) async {
+    final r = await post(routeRsvp, {'event_id': id, 'answer': answer});
+    final said = refusal(r);
+    if (said != null) return (answer: null, said: said);
+    return (answer: '${_data(r)['answer'] ?? answer}', said: null);
   }
 }
 

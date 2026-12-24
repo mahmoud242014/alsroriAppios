@@ -120,6 +120,12 @@ void main() {
     expect(calls.single, contains('user_ids'));
   });
 
+  test('an rsvp goes to events/rsvp with one of the site\'s three answers', () async {
+    await EventsApi.rsvp('7', 'going');
+    expect(calls.single, startsWith('POST events/rsvp '));
+    expect(calls.single, contains('answer'));
+  });
+
   test('a refusal reads the transport code and the site\'s message', () async {
     EventsApi.post = (path, body) async => {
           'statusCode': 403,
@@ -137,7 +143,7 @@ void main() {
 
   test('accepting a join request goes to groups/requests/accept', () async {
     final r = await GroupsApi.answerRequest('3', '9', true);
-    expect(calls.single, startsWith('POST groups/requests/accept '));
+    expect(calls.single, startsWith('POST groups/request/approve '));
     expect(r.members, 11);
   });
 
