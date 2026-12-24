@@ -58,6 +58,16 @@ decision, not guessed:
 - `/settings/information` — your information / data.
 - `family-verification.php` — the family verification page (the app has `FamilyScreen`, needs a check).
 
+## Found on 24/12, afternoon pass
+
+- **/scheduled** ("المنشورات المجدولة"): the site's page carries its own filters — «الكل» and «ريلز».
+  The app's section screen (`feed_sections_screen.dart`, 146 lines) renders the list only: no
+  filter, and no per-item action (edit / delete / unschedule). The app already owns the routes
+  (`feed/post/edit`, `feed/post/delete`), so this is a real, cheap gap.
+- **/saved** and **/memories**: pages exist and the app has the same sections; their per-item
+  actions still need the same check.
+- The address book is done (settings row on `AddressesScreen`).
+
 ## Open — to verify page by page
 
 - Settings sub-pages: account details, security (2FA, sessions), blocking, languages, theme, delete
