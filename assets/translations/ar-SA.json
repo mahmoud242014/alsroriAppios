@@ -1747,5 +1747,6 @@
   "Offers are closed on this site right now.": "العروض مقفولة على الموقع دلوقتي.",
   "Your account cannot create offers on this site.": "حسابك مش مسموح له يعمل عروض على الموقع.",
   "Offers here are paid from the wallet, which this app does not do.": "العروض هنا مدفوعة من المحفظة، والتطبيق مش بيعمل كده.",
-  "Wall": "الحائط"
+  "Wall": "الحائط",
+  "Your addresses": "عناوينك"
 }

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
+import '../feed/market_cart_screens.dart';
 import '../feed/market_orders_screens.dart';
 
 // Import Third Party Packages
@@ -325,6 +326,11 @@ class _BodyState extends ConsumerState<_Body> {
                 ),
                 key: 'row_accounts',
               ),
+              /* the site keeps the address book in settings (/settings/addresses); the app had it
+                 only inside the cart, so a member looking for it where the site puts it found
+                 nothing */
+              row(Icons.location_on_outlined, tr('Your addresses'), () => _push(const AddressesScreen()),
+                  key: 'row_addresses'),
               row(Icons.devices_outlined, tr('Active sessions'), () => _push(const SessionsScreen()), key: 'row_sessions'),
               row(Icons.verified_outlined, tr('Get verified'), () => _push(const VerificationScreen()), key: 'row_verification'),
               row(Icons.payments_outlined, tr('Monetization'), () => _push(const MonetizationSettingsScreen()),
