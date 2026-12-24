@@ -1749,5 +1749,14 @@
   "Offers here are paid from the wallet, which this app does not do.": "العروض هنا مدفوعة من المحفظة، والتطبيق مش بيعمل كده.",
   "Wall": "الحائط",
   "Your addresses": "عناوينك",
-  "Membership": "العضوية"
+  "Membership": "العضوية",
+  "Give the event a title": "اكتب عنوان المناسبة",
+  "Pick a start and an end": "اختار البداية والنهاية",
+  "The end has to be after the start": "النهاية لازم تكون بعد البداية",
+  "Pick a category": "اختار التصنيف",
+  "Edit event": "تعديل المناسبة",
+  "Event title": "عنوان المناسبة",
+  "Place": "المكان",
+  "Private event": "مناسبة خاصة",
+  "Only the people you invite see it": "اللي بتدعوهم بس هما اللي يشوفوها"
 }

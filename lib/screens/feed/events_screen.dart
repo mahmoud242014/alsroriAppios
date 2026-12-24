@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
+import 'event_write_screen.dart';
 import 'space_screen.dart';
 
 /// The site's own events section, carried over from GET events/list.
@@ -210,6 +211,23 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
     return Scaffold(
       appBar: AppBar(
         title: Text(tr('Events')),
+        /* the site can create an event from this page; so can the app now */
+        actions: [
+          IconButton(
+            key: const ValueKey('events_create'),
+            tooltip: tr('Create event'),
+            icon: const Icon(Icons.add),
+            onPressed: () async {
+              final made = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                      builder: (_) => EventWriteScreen(
+                          categories: [
+                            for (final c in _categories) {'category_id': c.$1, 'category_name': c.$2}
+                          ])));
+              if (made == true) _load();
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,

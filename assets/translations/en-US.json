@@ -1646,5 +1646,14 @@
   "Offers here are paid from the wallet, which this app does not do.": "Offers here are paid from the wallet, which this app does not do.",
   "Wall": "Wall",
   "Your addresses": "Your addresses",
-  "Membership": "Membership"
+  "Membership": "Membership",
+  "Give the event a title": "Give the event a title",
+  "Pick a start and an end": "Pick a start and an end",
+  "The end has to be after the start": "The end has to be after the start",
+  "Pick a category": "Pick a category",
+  "Edit event": "Edit event",
+  "Event title": "Event title",
+  "Place": "Place",
+  "Private event": "Private event",
+  "Only the people you invite see it": "Only the people you invite see it"
 }
