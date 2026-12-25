@@ -177,7 +177,11 @@ class SocketCallEngine implements CallEngine {
       throw StateError('a socket call needs the other person');
     }
     final socket = _socket ?? chatPush?.socket ?? LiveSocket();
-    await socket.connect();
+    /* the call's own room, the one the API answered with: a socket in any other room never meets
+       the site's page, and the media has nowhere to go */
+    final room = channel.isEmpty ? '' : channel;
+    await socket.connect(room: room.isEmpty ? null : room);
+    if (room.isNotEmpty) socket.send('join', {'room': room});
     final ice = await _iceServers();
     callDropped.value = false;
     noteCallDiagnostic('call ${callId.isEmpty ? '?' : callId} to ${peerUid.isEmpty ? '?' : peerUid}');

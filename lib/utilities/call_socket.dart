@@ -68,6 +68,11 @@ class SocketCall {
   LivePeer? _peer;
   Object? _localStream;
   String peerUid = '';
+  /* the site addresses a message to the peer's socket id, not to their uid: `peer_joined` is the
+     only place that id is handed out, and a message addressed to a uid is one the server has
+     nowhere to deliver */
+  String peerSid = '';
+  final Map<String, String> _sids = {};
   String callId = '';
   bool video = true;
 
@@ -86,6 +91,11 @@ class SocketCall {
   /// Listen for this call's own messages. Safe to call once per call.
   void listen() {
     _cancels.add(socket.on('call', _onCall));
+    _cancels.add(socket.on('peer_joined', (m) {
+      final uid = '${m['uid'] ?? ''}';
+      final sid = '${m['sid'] ?? ''}';
+      if (uid.isNotEmpty && sid.isNotEmpty) _sids[uid] = sid;
+    }));
     _cancels.add(socket.on('call_undelivered', (m) {
       /* the other side has no socket at all: nobody is going to answer, so this ends
          rather than ringing into nothing */
@@ -298,6 +308,8 @@ class SocketCall {
   void _onCall(Map<String, dynamic> m) {
     final from = '${m['from'] ?? ''}';
     if (from.isEmpty || from == socket.uid) return;
+    final fromSid = '${m['from_sid'] ?? m['sid'] ?? ''}';
+    if (fromSid.isNotEmpty) _sids[from] = fromSid;
     final action = '${m['action'] ?? ''}';
     final incomingCallId = '${m['callId'] ?? ''}';
     switch (action) {
@@ -360,6 +372,9 @@ class SocketCall {
   void _send(String action, Map<String, dynamic> payload) {
     if (!socket.isOpen || peerUid.isEmpty) return;
     socket.send('call', {
+      /* to_sid is what the site routes on; `to` stays for the older shape so nothing that reads
+         it breaks */
+      'to_sid': _sids[peerUid] ?? peerSid,
       'to': int.tryParse(peerUid) ?? peerUid,
       'action': action,
       'callId': callId,
