@@ -313,11 +313,16 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(_live ? tr('You are live') : tr('Go live')),
-      ),
+      /* the studio has no app bar: the picture owns the whole screen and the only chrome over it is
+         the studio's own controls. The running room keeps its own bar, which is where "you are
+         live" belongs once the camera is publishing */
+      appBar: _live
+          ? AppBar(
+              backgroundColor: Colors.black,
+              foregroundColor: Colors.white,
+              title: Text(tr('You are live')),
+            )
+          : null,
       body: SafeArea(
         child: Stack(children: [
           Positioned.fill(child: _live ? _liveBody() : _formBody()),
@@ -329,108 +334,263 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
     );
   }
 
-  Widget _formBody() => ListView(padding: const EdgeInsets.all(16), children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            color: Colors.black,
-            height: MediaQuery.sizeOf(context).height * 0.42,
-            width: double.infinity,
-            child: Center(
-              child: AspectRatio(
-                key: const ValueKey('live_host_frame'),
-                aspectRatio: _studioRatio(context),
-                child: widget.previewBuilder?.call(false) ??
-                    Container(
-                      color: const Color(0xFF15171A),
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.videocam_outlined, color: Colors.white24, size: 56),
-                    ),
+  /// The studio the client asked for: the camera fills the screen and everything that starts the
+  /// live sits on top of the picture, the way the reference app does it, instead of a short form
+  /// under a small letterboxed preview.
+  Widget _formBody() {
+    final size = MediaQuery.sizeOf(context);
+    return Stack(fit: StackFit.expand, children: [
+      /* the camera, full bleed: cropped to fill the phone rather than fitted into a box, which is
+         the "small rectangle with black at the sides" the client rejected */
+      Positioned.fill(
+        child: ColoredBox(
+          color: Colors.black,
+          child: SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: size.width,
+                height: size.width / _studioRatio(context),
+                child: AspectRatio(
+                  key: const ValueKey('live_host_frame'),
+                  aspectRatio: _studioRatio(context),
+                  child: widget.previewBuilder?.call(false) ??
+                      Container(
+                        color: const Color(0xFF15171A),
+                        alignment: Alignment.center,
+                        child: const Icon(Icons.videocam_outlined, color: Colors.white24, size: 56),
+                      ),
+                ),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        TextField(
-          key: const ValueKey('live_title'),
-          controller: _title,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            labelText: tr('Title'),
-            labelStyle: const TextStyle(color: Colors.white54),
-            filled: true,
-            fillColor: const Color(0xFF1E1F22),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      ),
+      /* the scrim: white words over a bright room are unreadable without one */
+      Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.55),
+                  Colors.black.withValues(alpha: 0.06),
+                  Colors.black.withValues(alpha: 0.0),
+                  Colors.black.withValues(alpha: 0.62),
+                  Colors.black.withValues(alpha: 0.92),
+                ],
+                stops: const [0, 0.2, 0.42, 0.78, 1],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 12),
-        if (_categories.isNotEmpty)
-          DropdownButtonFormField<String>(
-            key: const ValueKey('live_category'),
-            initialValue: _categoryId.isEmpty ? null : _categoryId,
-            dropdownColor: const Color(0xFF1E1F22),
-            style: const TextStyle(color: Colors.white),
+      ),
+      SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Column(children: [
+            _studioTopBar(),
+            const Spacer(),
+            if (_error != null) _studioError(),
+            _studioTitleRow(),
+            const SizedBox(height: 12),
+            _studioGoLive(),
+            const SizedBox(height: 14),
+            _studioToggles(),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  /// The top of the studio: the way out on the left, the room's state in the middle.
+  Widget _studioTopBar() => Row(children: [
+        _round(Icons.close, () => Navigator.of(context).maybePop(), key: 'live_host_close'),
+        const Spacer(),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.42),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 7, height: 7, decoration: const BoxDecoration(color: kLivePink, shape: BoxShape.circle)),
+            const SizedBox(width: 7),
+            Text(tr('Live'), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+        const Spacer(),
+        const SizedBox(width: 44, height: 44),
+      ]);
+
+  Widget _round(IconData icon, VoidCallback onTap, {String? key}) => SizedBox(
+        width: 44,
+        height: 44,
+        child: Material(
+          color: Colors.black.withValues(alpha: 0.42),
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: key == null ? null : ValueKey(key),
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Icon(icon, color: Colors.white, size: 22),
+          ),
+        ),
+      );
+
+  /// What went wrong, and the two ways out, over the picture instead of pushing it down.
+  Widget _studioError() => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_error!, key: const ValueKey('live_host_error'),
+              style: const TextStyle(color: Color(0xFFFF8A9B), fontSize: 13)),
+          if (_postId.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(children: [
+                Expanded(
+                  child: FilledButton(
+                    key: const ValueKey('live_publish_retry'),
+                    onPressed: _starting ? null : _retryPublish,
+                    child: Text(tr('Try the camera again')),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton(
+                    key: const ValueKey('live_publish_end'),
+                    onPressed: _starting ? null : _end,
+                    child: Text(tr('End it')),
+                  ),
+                ),
+              ]),
+            ),
+        ]),
+      );
+
+  /// The title, long and over the picture, with the category beside it.
+  Widget _studioTitleRow() => Row(children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('live_title'),
+            controller: _title,
+            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
-              labelText: tr('Category'),
-              labelStyle: const TextStyle(color: Colors.white54),
+              hintText: tr('Give the live a title'),
+              hintStyle: const TextStyle(color: Colors.white60, fontSize: 16, fontWeight: FontWeight.w600),
+              prefixIcon: const Icon(Icons.edit_outlined, color: Colors.white70, size: 18),
               filled: true,
-              fillColor: const Color(0xFF1E1F22),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              fillColor: Colors.white.withValues(alpha: 0.12),
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide.none),
             ),
-            items: [
-              for (final c in _categories) DropdownMenuItem(value: c.id, child: Text(c.name)),
-            ],
-            onChanged: (v) => setState(() => _categoryId = v ?? ''),
           ),
-        SwitchListTile(
-          key: const ValueKey('live_tips'),
-          value: _tips,
-          onChanged: (v) => setState(() => _tips = v),
-          title: Text(tr('Allow tips'), style: const TextStyle(color: Colors.white)),
         ),
-        SwitchListTile(
-          key: const ValueKey('live_closed'),
-          value: _closed,
-          onChanged: (v) => setState(() => _closed = v),
-          title: Text(tr('Closed room'), style: const TextStyle(color: Colors.white)),
-          subtitle: Text(tr('Only people the host lets in'),
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(_error!, key: const ValueKey('live_host_error'),
-                style: const TextStyle(color: Colors.redAccent)),
-          ),
-        /* the room is open on the site and the camera is not: the two ways out, and no third
-           sentence contradicting them */
-        if (_error != null && _postId.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(children: [
-              Expanded(
-                child: FilledButton(
-                  key: const ValueKey('live_publish_retry'),
-                  onPressed: _starting ? null : _retryPublish,
-                  child: Text(tr('Try the camera again')),
-                ),
+        if (_categories.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(26),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                key: const ValueKey('live_category'),
+                value: _categoryId.isEmpty ? null : _categoryId,
+                dropdownColor: const Color(0xFF1E1F22),
+                icon: const Icon(Icons.expand_more, color: Colors.white70, size: 18),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                items: [for (final c in _categories) DropdownMenuItem(value: c.id, child: Text(c.name))],
+                onChanged: (v) => setState(() => _categoryId = v ?? ''),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  key: const ValueKey('live_publish_end'),
-                  onPressed: _starting ? null : _end,
-                  child: Text(tr('End it')),
-                ),
+            ),
+          ),
+        ],
+      ]);
+
+  /// The one button that matters, in the project's pink, the width of the screen.
+  Widget _studioGoLive() => SizedBox(
+        width: double.infinity,
+        height: 54,
+        child: FilledButton(
+          key: const ValueKey('live_go'),
+          onPressed: _starting ? null : _goLive,
+          style: FilledButton.styleFrom(
+            backgroundColor: kLivePink,
+            disabledBackgroundColor: kLivePink.withValues(alpha: 0.5),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: Text(
+            _starting ? tr('Starting…') : tr('Go live'),
+            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+        ),
+      );
+
+  /// The two room settings, as pills over the picture: tips, and a room only the host lets into.
+  Widget _studioToggles() => Row(children: [
+        Expanded(
+          child: _pill(
+            key: 'live_tips',
+            icon: Icons.card_giftcard,
+            label: tr('Allow tips'),
+            on: _tips,
+            onTap: () => setState(() => _tips = !_tips),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _pill(
+            key: 'live_closed',
+            icon: _closed ? Icons.lock : Icons.lock_open,
+            label: tr('Closed room'),
+            on: _closed,
+            onTap: () => setState(() => _closed = !_closed),
+          ),
+        ),
+      ]);
+
+  Widget _pill({
+    required String key,
+    required IconData icon,
+    required String label,
+    required bool on,
+    required VoidCallback onTap,
+  }) =>
+      Material(
+        color: on ? kLivePink.withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          key: ValueKey(key),
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, color: Colors.white, size: 17),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
               ),
             ]),
           ),
-        FilledButton(
-          key: const ValueKey('live_go'),
-          onPressed: _starting ? null : _goLive,
-          child: Text(_starting ? tr('Starting…') : tr('Go live')),
         ),
-      ]);
+      );
 
   /// Once the host is live this screen *is* the room: the same stage, tiles, action strip, tabs,
   /// chat, gift bar and composer a viewer gets, with the host's own camera in the host tile and the

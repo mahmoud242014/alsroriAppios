@@ -79,7 +79,7 @@ void main() {
         'guest_slots=${state.guestSlots} joins=${state.joins.length} hearts=${state.hearts.length}');
 
     /* 4. the host's request list, which is where a note would arrive */
-    final requests = await t.runAsync(() => get('live/requests', {'post_id': postId}));
+    final requests = await t.runAsync(() => get('live/room', {'post_id': postId}));
     final reqData = data(requests!);
     // ignore: avoid_print
     print('STEP 4 requests: status=${requests['statusCode']} keys=${reqData.keys.toList()} '
@@ -87,7 +87,7 @@ void main() {
 
     /* 5. what a guest would send, from the host's own account: the site must refuse it, and the
        refusal is the evidence that the route is live and gated */
-    final self = await t.runAsync(() => post('live/request-access', {
+    final self = await t.runAsync(() => post('live/request_access', {
           'post_id': postId,
           'mode': 'guest',
           'note': 'ملاحظة من صاحب البث نفسه',
@@ -96,7 +96,7 @@ void main() {
     print('STEP 5 request-access from the host: status=${self!['statusCode']} body=${jsonEncode(self['body'])}');
 
     /* 6. cancel: the route that did not exist this morning */
-    final cancel = await t.runAsync(() => post('live/cancel-request', {'post_id': postId}));
+    final cancel = await t.runAsync(() => post('live/cancel_request', {'post_id': postId}));
     // ignore: avoid_print
     print('STEP 6 cancel-request: status=${cancel!['statusCode']} body=${jsonEncode(cancel['body'])}');
 

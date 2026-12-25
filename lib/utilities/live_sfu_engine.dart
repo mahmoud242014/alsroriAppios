@@ -491,8 +491,10 @@ class SfuLiveEngine implements LiveEngine {
         renderer.srcObject = media;
       }).catchError((Object _) {}));
     }
+    /* not mirrored: the client asked for the camera's own picture, the way the site shows it. The
+       published stream was never mirrored, so this only makes the preview match what viewers get */
     return rtc.RTCVideoView(renderer,
-        key: key, mirror: true, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
+        key: key, mirror: false, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
   }
 
   /// The first remote picture: the room's main tile keeps working exactly as it did.

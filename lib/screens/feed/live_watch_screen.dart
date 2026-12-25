@@ -620,7 +620,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         }
         final stream = _rtcViewer?.streamFor(uid);
         if (stream is! rtc.MediaStream) return null;
-        return LiveRtcVideo(key: ValueKey('live_media_$uid'), stream: stream, cover: fill, mirror: uid == _rtcViewer?.selfUid,
+        return LiveRtcVideo(key: ValueKey('live_media_$uid'), stream: stream, cover: fill, mirror: false,
           fallback: const Center(child: Icon(Icons.live_tv, color: Colors.white24, size: 36)));
       },
       videoBuilder: (room, ended) {

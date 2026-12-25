@@ -86,7 +86,7 @@ void main() {
         'body=${jsonEncode(joinTry['body'])}');
 
     /* 3. the ask, with a note, as a guest */
-    final asked = await t.runAsync(() => post(guestCookie, 'live/request-access', {
+    final asked = await t.runAsync(() => post(guestCookie, 'live/request_access', {
           'post_id': postId,
           'mode': 'guest',
           'note': 'ملاحظة الضيف من التطبيق',
@@ -99,7 +99,7 @@ void main() {
 
     /* 5. the host's list, which is where the note has to appear */
     asHost();
-    final list = await t.runAsync(() => get(hostCookie, 'live/requests', {'post_id': postId}));
+    final list = await t.runAsync(() => get(hostCookie, 'live/room', {'post_id': postId}));
     final rows = (data(list!)['requests'] as List?) ?? const [];
     step('STEP 5 host requests', 'status=${list['statusCode']} rows=${rows.length} '
         'row0=${rows.isEmpty ? "-" : jsonEncode(rows.first)}');
@@ -107,7 +107,7 @@ void main() {
     final guestId = rows.isEmpty ? '' : '${(rows.first as Map)['user_id'] ?? ''}';
 
     /* 6. the host accepts them as a guest */
-    final decide = await t.runAsync(() => post(hostCookie, 'live/decide-request', {
+    final decide = await t.runAsync(() => post(hostCookie, 'live/decide_request', {
           'post_id': postId,
           'user_id': guestId,
           'accept': '1',
