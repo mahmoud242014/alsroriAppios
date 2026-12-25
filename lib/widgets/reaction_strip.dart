@@ -39,9 +39,11 @@ class ReactionStripController {
   }) {
     dismiss();
     final overlay = Overlay.of(context, rootOverlay: true);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    _order = rtl ? types.reversed.toList() : List.of(types);
+    /* one order in both languages: the client asked for the same row whether the screen is Arabic
+       or English, so the first reaction sits at the same end of the strip in both */
+    _order = List.of(types);
     _onPick = onPick;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     final screen = MediaQuery.of(context).size;
     /* the seven reactions and their padding always fit: the item is what gives way, never the last
        face, which used to be cut off at the screen edge */

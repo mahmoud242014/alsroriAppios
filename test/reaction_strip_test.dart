@@ -137,14 +137,14 @@ void main() {
   });
 
   testWidgets(
-      'right to left: the first reaction (like) is at the right end of the strip',
+      'right to left: the strip keeps the same order as in English',
       (t) async {
     await pump(t, post(), dir: TextDirection.rtl);
     final g = await hold(t);
+    /* the client asked for one order in both languages: like stays at the left end in Arabic too */
     expect(
         t.getCenter(find.byKey(const Key('reaction_item_like'))).dx,
-        greaterThan(
-            t.getCenter(find.byKey(const Key('reaction_item_yay'))).dx));
+        lessThan(t.getCenter(find.byKey(const Key('reaction_item_yay'))).dx));
     await g.moveTo(t.getCenter(find.byKey(const Key('reaction_item_love'))));
     await t.pump(const Duration(milliseconds: 200));
     double sc(String r) => t
