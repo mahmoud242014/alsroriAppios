@@ -10,6 +10,7 @@ import '../providers/feed_provider.dart';
 import '../utilities/functions.dart';
 import '../utilities/voice_recorder.dart';
 import 'reaction_art.dart';
+import 'site_reaction_art.dart';
 import 'reaction_strip.dart';
 import 'family_badge.dart';
 
@@ -1352,11 +1353,9 @@ class CommentReactionSummary extends StatelessWidget {
         for (final t in types)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 2),
-            child: Image.memory(reactionPngBytes(t)!,
-                key: ValueKey('crs-icon-$t'),
-                width: 16,
-                height: 16,
-                gaplessPlayback: true),
+            /* the same picture the picker offered: the site's own, not a second set */
+            child: SiteReactionImage(
+                key: ValueKey('crs-icon-$t'), type: t, size: 16),
           ),
         const SizedBox(width: 2),
         Text('$total',

@@ -6,6 +6,7 @@ import 'root_dock_overlay.dart' show floatingLayerOpen;
 import 'crystal_heart.dart';
 import 'like_sphere.dart';
 import 'reaction_art.dart';
+import 'site_reaction_art.dart';
 
 /// What one reaction looks like in the strip.
 typedef ReactionLook = ({IconData icon, Color color, String label});
@@ -175,13 +176,15 @@ class _Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final face = imageUrl.isNotEmpty
-        ? CachedNetworkImage(
+    /* the website's own picture for every type: an uploaded file when the site has one, else the
+       copy of its reaction art that ships in the app (the theme SVG if this build has neither) */
+    final face = imageUrl.isEmpty || imageUrl.toLowerCase().endsWith('.svg')
+        ? SiteReactionImage(type: type, size: width - 10)
+        : CachedNetworkImage(
             imageUrl: imageUrl,
             width: width - 10,
             height: width - 10,
-            errorWidget: (_, __, ___) => _icon())
-        : reactionFace(type, width - 10, fallback: _icon());
+            errorWidget: (_, __, ___) => SiteReactionImage(type: type, size: width - 10));
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -203,12 +206,6 @@ class _Item extends StatelessWidget {
     );
   }
 
-  Widget _icon() => Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(color: look.color, shape: BoxShape.circle),
-        child: Icon(look.icon, size: 20, color: Colors.white),
-      );
 }
 
 /// The site's own reaction picture for [type] (bundled copy of content/uploads/reactions), with a

@@ -18,6 +18,7 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
 import '../../utilities/accounts.dart';
+import '../../utilities/sign_out.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/push/push_registration.dart';
 import '../../utilities/push/push_service.dart';
@@ -375,29 +376,7 @@ class _BodyState extends ConsumerState<_Body> {
             FilledButton.tonal(
               key: const Key('sign_out'),
               style: FilledButton.styleFrom(backgroundColor: tile, foregroundColor: ink, minimumSize: const Size.fromHeight(48)),
-              onPressed: () async {
-                final response = await sendAPIRequest('auth/signout', method: 'POST');
-                if (response['statusCode'] == 200) {
-                  /* This device must stop receiving the account that left. */
-                  await pushService.signOut();
-                  // only the account that signed out loses its token; the other signed-in accounts
-                  // on this phone keep theirs, and one of them takes over when there is one left.
-                  AccountSession? left;
-                  final id = accountIdOf(ref.read(userProvider));
-                  if (id == null) {
-                    await clearAccounts();
-                  } else {
-                    left = await removeAccount(id);
-                  }
-                  if (!context.mounted) return;
-                  if (left == null) {
-                    context.router.replaceAll([const SignInRoute()]);
-                  } else {
-                    ref.read(userProvider.notifier).set(left.user);
-                    goHome(ref, context: context);
-                  }
-                }
-              },
+              onPressed: () => signOutCurrentAccount(context, ref),
               child: Text(tr('Sign Out'), style: TextStyle(color: ink, fontWeight: FontWeight.w700)),
             ),
           ],

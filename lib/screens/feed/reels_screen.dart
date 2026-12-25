@@ -22,6 +22,7 @@ import 'profile_screen.dart';
 import 'feed_screen.dart' show reactionVisuals;
 import '../../widgets/like_burst.dart';
 import '../../widgets/reaction_strip.dart';
+import '../../widgets/site_reaction_art.dart';
 import '../../providers/system_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderScope, ProviderSubscription;
@@ -819,8 +820,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         final v = reactionVisuals(t);
         return (icon: v.$1, color: v.$3, label: v.$2);
       },
-      imageUrl: (t) =>
-          enabled?[t] is Map ? '${enabled![t]['image_url'] ?? ''}' : '',
+      imageUrl: (t) => siteReactionUrl(t, enabled),
       onPick: (t) => _setReaction(t),
     );
   }

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/rendering.dart';
@@ -13,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:auto_route/auto_route.dart';
 
 // Import App Files
+import '../../utilities/direct_upload.dart';
 import '../../utilities/functions.dart';
 
 /// One draggable overlay (text or emoji sticker) on the story canvas.
@@ -182,24 +182,26 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     return file;
   }
 
+  /// The story's picture goes up the same way every other picture in the app does: the site's own
+  /// direct upload (mint → PUT → confirm). It used to post to the old `data/upload` route with no
+  /// timeout, so a request that never answered left the share sheet spinning for ever — which is
+  /// exactly what he saw.
   Future<String?> _uploadPhoto(File file) async {
-    final response = await sendAPIRequest(
-      'data/upload',
-      method: 'UPLOAD',
-      body: <String, String>{
-        'type': 'photos',
-        'handle': 'x-image',
-        'multiple': 'false',
-        'name': 'story_${DateTime.now().millisecondsSinceEpoch}.png',
-        'guid': getGUID(),
-      },
-      files: [file.path],
-    );
-    if (response['statusCode'] == 200 && response['body']?['data'] != null) {
-      return response['body']['data'].toString();
+    try {
+      final source = await uploadDirect(
+        file: file,
+        kind: 'photos',
+        name: 'story_${DateTime.now().millisecondsSinceEpoch}.png',
+      ).timeout(const Duration(minutes: 3), onTimeout: () => null);
+      if (source == null || source.isEmpty) {
+        _toast(tr('Photo upload failed'));
+        return null;
+      }
+      return source;
+    } catch (_) {
+      _toast(tr('Photo upload failed'));
+      return null;
     }
-    _toast(response['body']?['message']?.toString() ?? tr('Photo upload failed'));
-    return null;
   }
 
   Future<void> _share() async {
@@ -237,7 +239,8 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
         };
       }
 
-      final outcome = await publishStory(body: body);
+      final outcome = await publishStory(body: body)
+          .timeout(const Duration(seconds: 60), onTimeout: () => StoryShareOutcome('failed', tr('The story did not publish. Try again.')));
       if (outcome.ok) {
         _toast(tr('Story shared'));
         if (mounted) {

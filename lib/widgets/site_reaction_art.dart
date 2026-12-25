@@ -1,0 +1,72 @@
+import 'dart:typed_data';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import 'reaction_art.dart';
+
+/// The site's own reaction pictures.
+///
+/// The site draws its reactions from its theme: `content/themes/default/images/arx/react-<type>.svg`
+/// for the seven types, and for a type whose picture was replaced in the dashboard it serves the
+/// uploaded file instead, which arrives in the settings payload as `reactions_enabled[type].image_url`.
+/// The app used to draw its own Material icons (and an older embedded set), which is why a member
+/// saw a different set from the website's.
+const String siteReactionSvgBase = 'https://alsrori.com/content/themes/default/images/arx/react-';
+
+/// The seven types, in the site's own order (its picker reads like · love · haha · wow · sad ·
+/// angry · yay; right to left on an Arabic screen).
+const List<String> siteReactionTypes = ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+
+/// The picture for one type: the site's uploaded picture when it has one, else its theme SVG.
+String siteReactionUrl(String type, [Map? enabled]) {
+  final row = enabled?[type];
+  final custom = row is Map ? '${row['image_url'] ?? ''}'.trim() : '';
+  if (custom.isNotEmpty) return custom;
+  return '$siteReactionSvgBase$type.svg';
+}
+
+/// Draws one reaction at [size].
+///
+/// The site's picture for a type is the one embedded in this app (`reaction_art.dart`, taken from the
+/// site's own reaction files at 128 px): it draws with no network, which is also what a member sees
+/// while offline. A type whose picture was replaced in the site's dashboard arrives in the settings
+/// payload as an uploaded file, and that file wins. The theme SVG is the last resort, for a type this
+/// build has no embedded copy of.
+class SiteReactionImage extends StatelessWidget {
+  final String type;
+  final double size;
+  final Map? enabled;
+
+  const SiteReactionImage({super.key, required this.type, this.size = 24, this.enabled});
+
+  @override
+  Widget build(BuildContext context) {
+    final embedded = reactionPngBytes(type);
+    final row = enabled?[type];
+    final custom = row is Map ? '${row['image_url'] ?? ''}'.trim() : '';
+    if (custom.isNotEmpty && !custom.toLowerCase().endsWith('.svg')) {
+      return CachedNetworkImage(
+        imageUrl: custom,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        placeholder: (_, __) => _embedded(embedded),
+        errorWidget: (_, __, ___) => _embedded(embedded),
+      );
+    }
+    if (embedded != null) return _embedded(embedded);
+    return SvgPicture.network(
+      siteReactionUrl(type, enabled),
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      placeholderBuilder: (_) => const SizedBox.shrink(),
+    );
+  }
+
+  Widget _embedded(Uint8List? bytes) => bytes == null
+      ? Icon(Icons.thumb_up, size: size, color: const Color(0xFF1877D2))
+      : Image.memory(bytes, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true);
+}

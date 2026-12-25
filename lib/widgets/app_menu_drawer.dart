@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/user_provider.dart';
 import '../routes/router.gr.dart';
 import '../utilities/accounts.dart';
+import '../utilities/sign_out.dart';
 import '../utilities/functions.dart';
 import '../utilities/push/push_service.dart';
 import '../screens/feed/affiliates_screen.dart';
@@ -86,26 +87,11 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
   /// The site's own way out, the same one Settings uses: the server ends this token, the phone
   /// stops receiving for this account, the account leaves the list, and whichever account is left
   /// takes over. A menu row that only opened Settings was a row that did not do what it said.
+  /// The site's own way out, the same one Settings uses: best effort on the server, and the phone
+  /// always leaves the session (see `signOutCurrentAccount`).
   Future<void> _signOut() async {
-    final router = context.router;
-    final ref0 = ref;
     Navigator.of(context).pop();
-    final response = await sendAPIRequest('auth/signout', method: 'POST');
-    if (response['statusCode'] != 200) return;
-    await pushService.signOut();
-    AccountSession? left;
-    final id = accountIdOf(ref0.read(userProvider));
-    if (id == null) {
-      await clearAccounts();
-    } else {
-      left = await removeAccount(id);
-    }
-    if (left == null) {
-      router.replaceAll([const SignInRoute()]);
-    } else {
-      ref0.read(userProvider.notifier).set(left.user);
-      goHome(ref0, context: router.navigatorKey.currentContext);
-    }
+    await signOutCurrentAccount(context, ref);
   }
 
   void _go(Widget screen) {

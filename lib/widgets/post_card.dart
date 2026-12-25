@@ -36,6 +36,7 @@ import 'reaction_strip.dart'
         reactionLabel;
 import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
+import 'site_reaction_art.dart';
 import 'family_badge.dart';
 
 /// One newsfeed post: header, text, photos, counts, actions.
@@ -1161,8 +1162,9 @@ class _PostCardState extends ConsumerState<PostCard> {
         final v = _reactionVisuals(t);
         return (icon: v.$1, color: v.$3, label: v.$2);
       },
-      imageUrl: (t) =>
-          enabled?[t] is Map ? '${enabled![t]['image_url'] ?? ''}' : '',
+      /* every type gets the site's own picture: the uploaded file when the site has one, else its
+         theme SVG - the picker must look like the website's, not like a set the app chose */
+      imageUrl: (t) => siteReactionUrl(t, enabled),
       onPick: _react,
     );
   }

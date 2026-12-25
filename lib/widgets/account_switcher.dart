@@ -15,8 +15,12 @@ Future<bool> Function(AccountSession account) accountSignOut = (account) async {
     final switched = await switchAccount(account.userId);
     if (switched == null) return false;
   }
-  final response = await sendAPIRequest('auth/signout', method: 'POST');
-  return response['statusCode'] == 200;
+  try {
+    await sendAPIRequest('auth/signout', method: 'POST');
+  } catch (_) {
+    /* best effort: the account still leaves this phone below */
+  }
+  return true;
 };
 
 /// The list of signed-in accounts: which one is in use, switch to another, add another, or sign
