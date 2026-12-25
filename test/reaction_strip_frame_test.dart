@@ -125,11 +125,19 @@ void main() {
     await t.pump(const Duration(milliseconds: 250));
     await t.pump(const Duration(seconds: 1));
     expect(find.byKey(const Key('reaction_strip')), findsOneWidget);
+    expect(find.byKey(const Key('reaction_item_like')), findsOneWidget, reason: 'one strip, not two');
+    /* the faces are pictures now, and a picture decodes on real time: give them the frames to
+       arrive, or the capture is a strip with an empty pill in it */
+    for (var i = 0; i < 12; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    await t.pumpAndSettle(const Duration(milliseconds: 50));
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 2.0);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('/downloads/reaction_strip.png').writeAsBytes(bytes!.buffer.asUint8List());
+      await File('/downloads/reaction_strip_check.png').writeAsBytes(bytes!.buffer.asUint8List());
     });
     debugDisableShadows = true;
   });
