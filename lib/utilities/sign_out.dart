@@ -10,12 +10,20 @@ import 'push/push_service.dart';
 
 /// Signing out, the same way from every button that offers it.
 ///
-/// The device is the part that must always succeed: a member who taps sign out leaves the session
-/// on this phone whatever the network does. The server call that ends the token is best effort —
-/// when it fails, the token stays valid until it expires, but the phone is signed out either way.
-/// The old code returned early when the site did not answer 200, so a refused or failed request
-/// left the button doing nothing at all, which is what he saw.
+/// Two things have to hold, and the first version of this file got the second one wrong:
+///
+/// 1. The phone leaves the session whatever the network does. The server call that ends the token is
+///    best effort; the account, its token and its notifications go either way.
+/// 2. The screen actually changes. The drawer pops itself before it calls this, which unmounts the
+///    context it passed in, and a `context.mounted` guard then returned before navigating — the
+///    token was gone but the member stayed looking at the same screen. So the router, the notifier
+///    and the account id are taken up front, before any await and before anything is popped, and
+///    the navigation goes through the router, which outlives the widget.
 Future<void> signOutCurrentAccount(BuildContext context, WidgetRef ref) async {
+  final router = context.router;
+  final notifier = ref.read(userProvider.notifier);
+  final id = accountIdOf(ref.read(userProvider));
+
   try {
     await sendAPIRequest('auth/signout', method: 'POST');
   } catch (_) {
@@ -28,17 +36,20 @@ Future<void> signOutCurrentAccount(BuildContext context, WidgetRef ref) async {
   }
 
   AccountSession? left;
-  final id = accountIdOf(ref.read(userProvider));
   if (id == null) {
     await clearAccounts();
   } else {
     left = await removeAccount(id);
   }
-  if (!context.mounted) return;
+
   if (left == null) {
-    context.router.replaceAll([const SignInRoute()]);
+    /* nothing is left on this phone: the session in memory goes too, so no screen can still draw
+       the member who just left */
+    notifier.set(<String, dynamic>{});
+    router.replaceAll([const SignInRoute()]);
   } else {
-    ref.read(userProvider.notifier).set(left.user);
-    goHome(ref, context: context);
+    notifier.set(left.user);
+    final ctx = router.navigatorKey.currentContext;
+    if (ctx != null) goHome(ref, context: ctx);
   }
 }

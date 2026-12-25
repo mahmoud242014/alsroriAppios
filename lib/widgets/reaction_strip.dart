@@ -1,11 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:flutter/material.dart';
-import 'crystal_face.dart';
 import 'root_dock_overlay.dart' show floatingLayerOpen;
-import 'crystal_heart.dart';
-import 'like_sphere.dart';
-import 'reaction_art.dart';
 import 'site_reaction_art.dart';
 
 /// What one reaction looks like in the strip.
@@ -222,31 +218,15 @@ class _Item extends StatelessWidget {
 /// viewer: [verified] is that member's flag, so the same post shows both skins to everybody.
 Widget reactionFace(String type, double size,
     {Widget? fallback, Key? key, bool play = false, bool verified = false}) {
-  /* The glossy set is the app's reaction set for everybody, not only for verified members:
-     he looked at the reaction details and said every icon there was still the old shape, and
-     the site's own sweep is moving the whole system to the new set. The [verified] parameter
-     stays because callers pass it, and because a member's own skin still follows them; it no
-     longer decides whether the new set is used. */
-  if (type == 'like') {
-    return LikeSphere(key: key, size: size, play: play);
-  }
-  if (type == 'love') {
-    return CrystalHeart(key: key, size: size, play: play);
-  }
-  if (const {'haha', 'wow', 'sad', 'angry', 'yay'}.contains(type)) {
-    return CrystalFace(key: key, type: type, size: size, play: play);
-  }
-  final bytes = reactionPngBytes(type);
-  if (bytes == null) return fallback ?? SizedBox(key: key, width: size, height: size);
-  return Image.memory(
-    bytes,
-    key: key,
-    gaplessPlayback: true,
-    width: size,
-    height: size,
-    errorBuilder: (_, __, ___) =>
-        fallback ?? SizedBox(width: size, height: size),
-  );
+  /* Every reaction on every screen is the website's own picture.
+   *
+   * This used to draw a set of its own — a glossy sphere for like, a crystal heart for love, drawn
+   * faces for the rest — which is what a member kept seeing after the picker was fixed: the picker
+   * had the site's pictures and every other place on the card still had the app's. One function is
+   * what all of them call, so it draws the site's picture and they all follow. [play] and
+   * [verified] stay in the signature because callers pass them; nothing here depends on them now.
+   */
+  return SiteReactionImage(key: key, type: type, size: size);
 }
 
 /// The site's own words for each reaction, exactly as its picker prints them.

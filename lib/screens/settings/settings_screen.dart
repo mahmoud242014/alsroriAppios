@@ -17,11 +17,10 @@ import 'package:flutter_svg/svg.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../routes/router.gr.dart';
-import '../../utilities/accounts.dart';
+import '../../utilities/app_version.dart';
 import '../../utilities/sign_out.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/push/push_registration.dart';
-import '../../utilities/push/push_service.dart';
 import '../../widgets/account_switcher.dart';
 import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
@@ -325,7 +324,12 @@ class _BodyState extends ConsumerState<_Body> {
                   onAddAccount: () => context.router.push(const SignInRoute()),
                   onSwitched: (_) => goHome(ref, context: context),
                   onSignedOut: (left) {
-                    if (left == null) context.router.replaceAll([const SignInRoute()]);
+                    /* the sheet signs one account out; when it was the last one the session in
+                       memory goes with it, or the shell keeps drawing a member who has left */
+                    if (left == null) {
+                      ref.read(userProvider.notifier).set(<String, dynamic>{});
+                      context.router.replaceAll([const SignInRoute()]);
+                    }
                   },
                 ),
                 key: 'row_accounts',
@@ -373,6 +377,16 @@ class _BodyState extends ConsumerState<_Body> {
               ], key: 'group_support'),
             ],
             const SizedBox(height: 14),
+            /* the number a member reads back when he reports something: it has to be on a screen he
+               can open, not only in the store listing */
+            Center(
+              child: Text(
+                '${tr('Version')} $kAppVersionLine',
+                key: const Key('settings_version'),
+                style: TextStyle(fontSize: 12, color: ink.withValues(alpha: 0.6)),
+              ),
+            ),
+            const SizedBox(height: 8),
             FilledButton.tonal(
               key: const Key('sign_out'),
               style: FilledButton.styleFrom(backgroundColor: tile, foregroundColor: ink, minimumSize: const Size.fromHeight(48)),
