@@ -73,6 +73,9 @@ class SocketCall {
      nowhere to deliver */
   String peerSid = '';
   final Map<String, String> _sids = {};
+  /* the room this call lives in, so leaving it can say so: the site's own client sends
+     `leave_room` after the hangups, and a socket that never leaves keeps the room counted */
+  String room = '';
   String callId = '';
   bool video = true;
 
@@ -385,6 +388,7 @@ class SocketCall {
   void _finish({bool notify = true}) {
     if (_closed) return;
     _closed = true;
+    if (room.isNotEmpty && socket.isOpen) socket.send('leave_room', {'room': room});
     if (notify) _setState(SocketCallState.ended);
     _grace?.cancel();
     _grace = null;

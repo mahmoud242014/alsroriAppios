@@ -214,6 +214,7 @@ class SocketCallEngine implements CallEngine {
         }
       },
     );
+    call.room = room;
     _call = call;
     call.remoteStreams.listen((stream) {
       _remotePresent.value = true;
