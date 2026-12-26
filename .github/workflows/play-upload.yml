@@ -32,6 +32,14 @@ on:
         required: false
         type: string
         default: ''
+      track:
+        description: 'Upload only: which track takes the bundle. internal for a test build, alpha for closed testing.'
+        required: false
+        type: choice
+        default: alpha
+        options:
+          - internal
+          - alpha
 
 permissions:
   contents: read
@@ -49,7 +57,7 @@ jobs:
       API: https://androidpublisher.googleapis.com/androidpublisher/v3
       # media uploads live under /upload/; without it the API parses the bundle as JSON
       API_UPLOAD: https://androidpublisher.googleapis.com/upload/androidpublisher/v3
-      TRACK: alpha
+      TRACK: ${{ github.event.inputs.track || 'alpha' }}
     steps:
       - id: auth
         uses: google-github-actions/auth@v2
