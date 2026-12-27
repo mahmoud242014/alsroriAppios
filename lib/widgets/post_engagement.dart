@@ -1267,7 +1267,7 @@ class _CommentActionsState extends State<CommentActions> {
   @override
   Widget build(BuildContext context) {
     final look = _look(_reaction);
-    final label = _reaction == null ? tr('Like') : look.$2;
+    final label = reactionActionLabel(_reaction);
     return Row(children: [
       TextButton.icon(
         key: ValueKey('cl-${widget.comment['comment_id']}'),

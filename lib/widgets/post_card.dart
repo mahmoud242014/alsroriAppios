@@ -1095,14 +1095,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                 onLongPressMoveUpdate: (d) => _strip.moveTo(d.globalPosition),
                 onLongPressEnd: (d) => _strip.release(d.globalPosition),
                 child: action(
-                    visuals.$1, '$_count', () => _react(_reaction ?? 'like'),
+                    visuals.$1, reactionActionLabel(_reaction),
+                    () => _react(_reaction ?? 'like'),
                     color: _reacted ? visuals.$3 : Colors.white,
-                    lead: _reacted
-                        ? reactionFace(_reaction ?? 'like', 24,
-                            verified: _iAmVerified,
-                            play: _reaction == 'like',
-                            fallback: Icon(visuals.$1, size: 22))
-                        : null),
+                    /* the button carries the site's own word and the site's own picture, before and
+                       after: «أحبته» with the purple heart, then the member's own reaction */
+                    lead: reactionFace(_reaction ?? 'love', 24,
+                        verified: _iAmVerified,
+                        play: _reaction == 'like',
+                        fallback: Icon(visuals.$1, size: 22))),
               );
                 })),
             /* The site's own rule: the review control is not drawn on your own post at all, and a

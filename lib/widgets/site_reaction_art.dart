@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -73,3 +74,18 @@ class SiteReactionImage extends StatelessWidget {
       ? Icon(Icons.thumb_up, size: size, color: const Color(0xFF1877D2))
       : Image.memory(bytes, width: size, height: size, fit: BoxFit.contain, gaplessPlayback: true);
 }
+
+
+/// The word the site puts on its reaction button: the member's own reaction once they have one,
+/// and «أحبته» before that. It is never a fixed word, because a button that says the same thing
+/// before and after tells the member nothing about what they did.
+String reactionActionLabel(String? reaction) => switch (reaction) {
+      'like' => tr('Liked'),
+      'love' => tr('Loved it'),
+      'haha' => tr('Laughed'),
+      'wow' => tr('Surprised'),
+      'sad' => tr('Saddened'),
+      'angry' => tr('Angered'),
+      'yay' => tr('Cheered'),
+      _ => tr('Liked it'),
+    };
