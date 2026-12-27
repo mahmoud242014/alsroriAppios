@@ -192,7 +192,24 @@ class _Item extends StatelessWidget {
           AnimatedScale(
               scale: hovered ? 1.35 : 1.0,
               duration: const Duration(milliseconds: 120),
-              child: Semantics(label: look.label, button: true, child: face)),
+              /* the purple heart carries a soft glow, the way the reference draws it: a halo of
+                 its own colour behind the picture, never a box or a ring around the others */
+              child: Semantics(
+                  label: look.label,
+                  button: true,
+                  child: type == 'love'
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                  color: const Color(0xFFB14BFF).withValues(alpha: 0.55),
+                                  blurRadius: 18,
+                                  spreadRadius: 2),
+                            ],
+                          ),
+                          child: face)
+                      : face)),
           SizedBox(
               height: 6,
               child: selected
