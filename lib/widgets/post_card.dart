@@ -689,14 +689,14 @@ class _PostCardState extends ConsumerState<PostCard> {
                   onLongPressEnd: (d) => _strip.release(d.globalPosition),
                   child: TextButton.icon(
                     onPressed: () => _react(reaction ?? 'like'),
-                    icon: reacted
-                        ? reactionFace(reaction ?? 'like', 22,
-                            verified: _iAmVerified,
-                            fallback: Icon(visuals.$1, size: 20),
-                            play: reaction == 'like')
-                        : Icon(visuals.$1, size: 20),
-                    /* one line: at 360dp "تفاعل" used to break after "تفاع" and leave a bare "ل" */
-                    label: Text(visuals.$2,
+                    /* the site's own button: the purple heart and «أحبته» before the member reacts,
+                       then their own reaction's picture and word */
+                    icon: reactionFace(reaction ?? 'love', 22,
+                        verified: _iAmVerified,
+                        fallback: Icon(visuals.$1, size: 20),
+                        play: reaction == 'like'),
+                    /* one line: at 360dp the old word broke after "تفاع" and left a bare "ل" */
+                    label: Text(reactionActionLabel(reaction),
                         maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
                     style: TextButton.styleFrom(
                       foregroundColor:
