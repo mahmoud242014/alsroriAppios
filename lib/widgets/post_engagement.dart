@@ -1177,7 +1177,7 @@ class _CommentActionsState extends State<CommentActions> {
 
   /* The site's own set, in its order. Every one of them can be picked on a comment: a comment is
      not limited to a like just because it is a comment. */
-  static const _types = ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+  static const _types = siteReactionTypes;
 
   (IconData, String, Color) _look(String? reaction) {
     switch (reaction) {

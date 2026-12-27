@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/common/themes.dart' show appTheme;
 import 'package:alsrori_app/screens/feed/reactors_sheet.dart';
 import 'package:alsrori_app/widgets/reaction_strip.dart';
+import 'package:alsrori_app/widgets/site_reaction_art.dart';
 
 import 'support/app_fonts.dart';
 import 'support/material_font.dart';
@@ -63,7 +64,7 @@ class _HarnessState extends State<_Harness> {
                 onLongPressStart: (_) => _strip.show(
                   bctx,
                   anchor: anchor(),
-                  types: const ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'],
+                  types: siteReactionTypes,
                   selected: null,
                   look: (t) => (icon: Icons.circle, color: Colors.blue, label: t),
                   onPick: (_) {},

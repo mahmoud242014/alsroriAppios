@@ -17,7 +17,10 @@ const String siteReactionSvgBase = 'https://alsrori.com/content/themes/default/i
 
 /// The seven types, in the site's own order (its picker reads like · love · haha · wow · sad ·
 /// angry · yay; right to left on an Arabic screen).
-const List<String> siteReactionTypes = ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+/// The site's own picker order, read from its live DOM on /posts/31: yay, angry, sad, wow,
+/// haha, love, like. The strip draws them in this order in both languages, so the row a member
+/// sees is the row the website shows.
+const List<String> siteReactionTypes = ['yay', 'angry', 'sad', 'wow', 'haha', 'love', 'like'];
 
 /// The picture for one type: the site's uploaded picture when it has one, else its theme SVG.
 String siteReactionUrl(String type, [Map? enabled]) {

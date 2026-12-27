@@ -1134,7 +1134,7 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   /// The site's reaction order and pictures when its settings are loaded, else the built in set.
   void _openStrip(BuildContext context, Rect anchor) {
-    var types = const ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+    var types = siteReactionTypes;
     Map? enabled;
     try {
       final sys = ref.read(systemProvider);

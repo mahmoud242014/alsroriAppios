@@ -799,7 +799,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   }
 
   void _openStrip(BuildContext btnContext) {
-    var types = const ['like', 'love', 'haha', 'wow', 'sad', 'angry', 'yay'];
+    var types = siteReactionTypes;
     Map? enabled;
     try {
       final sys = ProviderScope.containerOf(context).read(systemProvider);

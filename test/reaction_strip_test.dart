@@ -141,10 +141,10 @@ void main() {
       (t) async {
     await pump(t, post(), dir: TextDirection.rtl);
     final g = await hold(t);
-    /* the client asked for one order in both languages: like stays at the left end in Arabic too */
+    /* one order in both languages, and it is the site's: yay sits at the left end in Arabic too */
     expect(
-        t.getCenter(find.byKey(const Key('reaction_item_like'))).dx,
-        lessThan(t.getCenter(find.byKey(const Key('reaction_item_yay'))).dx));
+        t.getCenter(find.byKey(const Key('reaction_item_yay'))).dx,
+        lessThan(t.getCenter(find.byKey(const Key('reaction_item_like'))).dx));
     await g.moveTo(t.getCenter(find.byKey(const Key('reaction_item_love'))));
     await t.pump(const Duration(milliseconds: 200));
     double sc(String r) => t
