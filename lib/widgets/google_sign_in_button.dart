@@ -47,6 +47,9 @@ class _GoogleSignInButtonState extends ConsumerState<GoogleSignInButton> {
       GoogleSignInProblem.cancelled => tr('Google sign-in was cancelled'),
       GoogleSignInProblem.noAccount => tr(
           'No Google account on this device. Add one in the phone settings and try again.'),
+      /* the phone's own account is the thing that needs fixing, and the app cannot do it */
+      GoogleSignInProblem.reauthRequired => tr(
+          'Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.'),
       GoogleSignInProblem.network =>
         tr('Could not reach the server. Check your connection and try again.'),
       /* the site's own Arabic line says more than a generic one here: it names the account */

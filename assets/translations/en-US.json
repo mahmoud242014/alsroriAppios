@@ -1728,5 +1728,6 @@
   "Choose an icon": "Choose an icon",
   "Upload": "Upload",
   "The app keeps its current icon": "The app keeps its current icon",
-  "The icon limit for this hour is used up. Try again in an hour.": "The icon limit for this hour is used up. Try again in an hour."
+  "The icon limit for this hour is used up. Try again in an hour.": "The icon limit for this hour is used up. Try again in an hour.",
+  "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.": "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile."
 }

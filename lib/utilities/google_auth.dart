@@ -58,6 +58,11 @@ enum GoogleSignInProblem {
   /// Google says the address on this account is not verified.
   unverifiedEmail,
 
+  /// The account itself has to be signed in again on this phone: Play Services answered
+  /// "Account reauth failed" (status 16), which no retry inside the app can fix. The person has to
+  /// re-add the Google account on the device, and telling them so is the whole fix.
+  reauthRequired,
+
   /// The site has Google sign-in switched off.
   disabled,
 
@@ -120,6 +125,12 @@ GoogleSignInOutcome _fromException(GoogleSignInException e) {
   final said = (e.description ?? '').toLowerCase();
   /* the plugin's own words, carried to the screen and the log */
   final detail = '${e.code.name}: ${e.description ?? ''}'.trim();
+  /* "Account reauth failed" arrives as a cancellation: Play Services refused to re-authenticate the
+     account, which is a state of the account on the phone, not a person closing the sheet. It is
+     checked before the code so the screen can say what to do instead of "cancelled". */
+  if (said.contains('reauth')) {
+    return GoogleSignInOutcome.problem(GoogleSignInProblem.reauthRequired, detail: detail);
+  }
   switch (e.code) {
     case GoogleSignInExceptionCode.canceled:
     case GoogleSignInExceptionCode.interrupted:
