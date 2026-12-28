@@ -41,12 +41,12 @@ def brand_gradient(size=SIZE):
 
 
 GLASS = {
-    # each icon has its own glass, not one colour behind five backgrounds
+    # the background is the same in all five; the mark itself is what changes colour
     "default": (56, 189, 248),    # sky blue
-    "dark": (124, 58, 237),       # deep violet
-    "gradient": (236, 72, 153),   # pink, blended into indigo across the mark
-    "pink": (255, 45, 110),       # hot pink
-    "clear": (226, 232, 240),     # no fill: glass edges only
+    "dark": (139, 92, 246),       # violet
+    "gradient": (255, 45, 110),   # pink
+    "pink": (245, 158, 11),       # gold
+    "clear": (255, 255, 255),     # white
 }
 
 
@@ -79,7 +79,7 @@ def glass(mark, key):
     w, h = mark.size
     alpha = mark.getchannel("A")
     colour = GLASS[key]
-    body = _tint(mark, colour, (94, 114, 228) if key == "gradient" else None)
+    body = _tint(mark, colour)
 
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
@@ -143,22 +143,10 @@ def build(logo):
 
     icons = {}
 
-    # 1. default: sky-blue glass on the project's gradient
-    icons["default"] = _compose(brand_gradient(), glass(mark, "default"))
-
-    # 2. dark: deep-violet glass on charcoal
-    icons["dark"] = _compose(Image.new("RGBA", (SIZE, SIZE), DARK), glass(mark, "dark"))
-
-    # 3. gradient: pink into indigo, both in the glass and behind it
-    icons["gradient"] = _compose(brand_gradient(), glass(mark, "gradient"))
-
-    # 4. pink: hot-pink glass on hot pink
-    icons["pink"] = _compose(Image.new("RGBA", (SIZE, SIZE), PINK), glass(mark, "pink"))
-
-    # 5. clear: no fill, the glass edges alone
-    icons["clear"] = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    g = glass(mark, "clear")
-    icons["clear"].alpha_composite(g, ((SIZE - g.width) // 2, (SIZE - g.height) // 2))
+    # one background for all five; the glass mark carries the colour that changes
+    back = brand_gradient()
+    for key in ("default", "dark", "gradient", "pink", "clear"):
+        icons[key] = _compose(back, glass(mark, key))
 
     return icons
 
