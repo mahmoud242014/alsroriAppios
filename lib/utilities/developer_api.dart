@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'functions.dart' show sendAPIRequest;
 
@@ -154,6 +155,32 @@ class DeveloperCategory {
         _first(row, const ['name', 'category_name', 'title']),
       );
 }
+
+/// What the icon route answered: the file name the site now holds, and how many uploads are left
+/// this hour (the site's own ceiling, -1 when it did not say).
+class DeveloperIconUploaded {
+  final String file;
+  final int remaining;
+  const DeveloperIconUploaded(this.file, this.remaining);
+}
+
+/// Uploads one picture and answers the name the site gave it. Injected so a test never posts.
+typedef DeveloperIconUploader = Future<DeveloperIconUploaded> Function(File file);
+
+Future<DeveloperIconUploaded> _siteIconUpload(File file) async {
+  final response = await sendAPIRequest(
+    'feed/developer/apps/icon',
+    method: 'UPLOAD',
+    body: const <String, String>{},
+    files: [file.path],
+  );
+  final data = _dataOf(response);
+  final name = _first(data, const ['file', 'filename', 'icon']);
+  if (name.isEmpty) throw const DeveloperError('The site did not send a file name');
+  return DeveloperIconUploaded(name, int.tryParse('${data['remaining'] ?? ''}') ?? -1);
+}
+
+DeveloperIconUploader developerIconUpload = _siteIconUpload;
 
 /// The key the site showed once. Nothing here is stored: it is drawn, copied if the member asks,
 /// and gone when the screen closes.

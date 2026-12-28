@@ -1723,5 +1723,10 @@
   "Redirect address": "Redirect address",
   "Icon file on the site": "Icon file on the site",
   "The name of a file already uploaded to the site": "The name of a file already uploaded to the site",
-  "200 characters at most": "200 characters at most"
+  "200 characters at most": "200 characters at most",
+  "Choose an icon first.": "Choose an icon first.",
+  "Choose an icon": "Choose an icon",
+  "Upload": "Upload",
+  "The app keeps its current icon": "The app keeps its current icon",
+  "The icon limit for this hour is used up. Try again in an hour.": "The icon limit for this hour is used up. Try again in an hour."
 }

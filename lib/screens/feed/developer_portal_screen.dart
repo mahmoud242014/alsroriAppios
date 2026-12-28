@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/developer_api.dart';
 
@@ -507,6 +510,10 @@ class _DeveloperAppFormScreenState extends State<DeveloperAppFormScreen> {
   List<DeveloperCategory> _categories = const [];
   bool _busy = false;
   String? _error;
+  /* the icon goes up before the app is created: the site wants the name of a file it already
+     holds, not an address, and it answers with that name */
+  int _uploadsLeft = -1;
+  bool _uploadingIcon = false;
 
   bool get _editing => widget.existing != null;
 
@@ -534,10 +541,43 @@ class _DeveloperAppFormScreenState extends State<DeveloperAppFormScreen> {
     } catch (_) {/* the form still works: a category is one field, not the app */}
   }
 
+  Future<void> _pickIcon() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+    setState(() {
+      _uploadingIcon = true;
+      _error = null;
+    });
+    try {
+      final uploaded = await developerIconUpload(File(picked.path));
+      if (!mounted) return;
+      setState(() {
+        _icon.text = uploaded.file;
+        _uploadsLeft = uploaded.remaining;
+      });
+    } on DeveloperError catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          /* the site's own ceiling reached: stop offering the button until the hour turns */
+          if (e.message.toLowerCase().contains('limit')) _uploadsLeft = 0;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _uploadingIcon = false);
+    }
+  }
+
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
       setState(() => _error = tr('A name is required.'));
+      return;
+    }
+    if (_icon.text.trim().isEmpty) {
+      setState(() => _error = tr('Choose an icon first.'));
       return;
     }
     setState(() {
@@ -610,15 +650,44 @@ class _DeveloperAppFormScreenState extends State<DeveloperAppFormScreen> {
             decoration: InputDecoration(labelText: tr('Redirect address'), border: const OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('developer_icon'),
-            controller: _icon,
-            decoration: InputDecoration(
-              labelText: tr('Icon file on the site'),
-              helperText: tr('The name of a file already uploaded to the site'),
-              border: const OutlineInputBorder(),
+          /* the picture is uploaded first, and the name the site answers is what a create or an
+             edit sends. An edit keeps the app's own icon unless a new file is picked. */
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(6),
             ),
+            child: Row(children: [
+              const Icon(Icons.image_outlined),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _icon.text.isEmpty
+                      ? (_editing ? tr('The app keeps its current icon') : tr('Choose an icon'))
+                      : _icon.text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                key: const ValueKey('developer_pick_icon'),
+                onPressed: (_uploadingIcon || _uploadsLeft == 0) ? null : _pickIcon,
+                child: _uploadingIcon
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(_icon.text.isEmpty ? tr('Upload') : tr('Change')),
+              ),
+            ]),
           ),
+          if (_uploadsLeft == 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(tr('The icon limit for this hour is used up. Try again in an hour.'),
+                  key: const ValueKey('developer_icon_limit'),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error)),
+            ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: const ValueKey('developer_category'),

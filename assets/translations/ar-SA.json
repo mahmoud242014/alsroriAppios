@@ -1826,5 +1826,10 @@
   "Redirect address": "رابط الرجوع",
   "Icon file on the site": "ملف الأيقونة على الموقع",
   "The name of a file already uploaded to the site": "اسم ملف مرفوع على الموقع بالفعل",
-  "200 characters at most": "٢٠٠ حرف بالكتير"
+  "200 characters at most": "٢٠٠ حرف بالكتير",
+  "Choose an icon first.": "اختار أيقونة الأول.",
+  "Choose an icon": "اختار أيقونة",
+  "Upload": "ارفع",
+  "The app keeps its current icon": "التطبيق هيفضل على أيقونته الحالية",
+  "The icon limit for this hour is used up. Try again in an hour.": "حد الأيقونات للساعة دي خلص. جرّب تاني بعد ساعة."
 }
