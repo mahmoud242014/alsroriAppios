@@ -11,6 +11,11 @@ import 'package:alsrori_app/utilities/call_diagnostics.dart';
 /// nobody is holding a console when a call fails.
 void main() {
   testWidgets('every number a silent call needs is on the panel', (t) async {
+    /* a phone-sized surface: the panel is drawn inside the call screen's column, and a short
+       surface would measure the test harness rather than the screen */
+    t.view.physicalSize = const Size(520, 1600);
+    t.view.devicePixelRatio = 2.0;
+    addTearDown(t.view.reset);
     callDiagStart(callId: 'c-77', room: '77', peer: '182', socketOpen: true);
     callDiagUpdate(
       offerSent: '21:40:02',
