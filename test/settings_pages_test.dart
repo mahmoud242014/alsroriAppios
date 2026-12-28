@@ -73,4 +73,55 @@ void main() {
     expect(rows.last.label, 'Order 2');
     expect(rows.last.value, '250');
   });
+
+  group('membership writes', membershipWrites);
+}
+
+/// The membership page is the one of the three the site lets a member change, and these are the
+/// two writes it proved: cancelling the package, and setting the categories it covers. A refusal
+/// keeps the site's own sentence, and an empty selection is never sent as a body the site would
+/// answer "Nothing to update" to.
+void membershipWrites() {
+  test('cancelling the package posts the site\'s own action', () async {
+    final sent = <Map<String, dynamic>>[];
+    MembershipSettings.post = (path, body) async {
+      expect(path, 'feed/settings/membership');
+      sent.add(body);
+      return wrap({'status': 'unsubscribed'});
+    };
+    final answer = await MembershipSettings.unsubscribe();
+    expect(answer.ok, isTrue);
+    expect(sent.single, {'action': 'unsubscribe'});
+  });
+
+  test('the category write carries both lists', () async {
+    final sent = <Map<String, dynamic>>[];
+    MembershipSettings.post = (path, body) async {
+      sent.add(body);
+      return wrap({'saved': true});
+    };
+    final answer = await MembershipSettings.saveCategories(videos: ['3', '7'], blogs: ['1']);
+    expect(answer.ok, isTrue);
+    expect(sent.single['package_videos_categories'], ['3', '7']);
+    expect(sent.single['package_blogs_categories'], ['1']);
+  });
+
+  test('an empty selection is not sent at all', () async {
+    var calls = 0;
+    MembershipSettings.post = (path, body) async {
+      calls++;
+      return wrap({});
+    };
+    final answer = await MembershipSettings.saveCategories(videos: const [], blogs: const []);
+    expect(answer.ok, isFalse);
+    expect(calls, 0);
+  });
+
+  test('a refusal keeps the site\'s sentence', () async {
+    MembershipSettings.post = (path, body) async =>
+        {'statusCode': 400, 'body': {'status': 'error', 'message': 'You are not subscribed to a package'}};
+    final answer = await MembershipSettings.unsubscribe();
+    expect(answer.ok, isFalse);
+    expect(answer.said, 'You are not subscribed to a package');
+  });
 }

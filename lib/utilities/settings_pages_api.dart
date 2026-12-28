@@ -155,3 +155,78 @@ Future<({List<SettingsSection> sections, String? said})> loadSettingsPage(Settin
   }
   return (sections: settingsPageSections(data), said: null);
 }
+
+/// The one settings page the site lets a member change from the app: the membership page.
+///
+/// Two writes, both proven on the site with real calls:
+/// - `{"action":"unsubscribe"}` cancels the package.
+/// - `{"package_videos_categories":[...], "package_blogs_categories":[...]}` sets the categories the
+///   package covers.
+/// The site refuses with HTTP 400 and its own sentence: "You are not subscribed to a package",
+/// "Nothing to update", "Invalid action". Those are shown as they arrive, never replaced.
+class MembershipSettings {
+  MembershipSettings._();
+
+  static const String route = 'feed/settings/membership';
+
+  /// Replaceable in tests: the POST behind both writes.
+  static Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) post =
+      (path, body) => sendAPIRequest(path, method: 'POST', body: body);
+
+  static Future<({bool ok, String? said})> _send(Map<String, dynamic> body) async {
+    final response = await post(route, body);
+    final code = response['statusCode'];
+    final said = settingsPageRefusal(response);
+    if (code == 200 && settingsPageData(response) != null) return (ok: true, said: null);
+    return (ok: false, said: said.isEmpty ? null : said);
+  }
+
+  static Future<({bool ok, String? said})> unsubscribe() => _send({'action': 'unsubscribe'});
+
+  static Future<({bool ok, String? said})> saveCategories({
+    required List<String> videos,
+    required List<String> blogs,
+  }) {
+    if (videos.isEmpty && blogs.isEmpty) {
+      /* the site answers "Nothing to update" to an empty body; asking it is a wasted round trip */
+      return Future.value((ok: false, said: null));
+    }
+    return _send({'package_videos_categories': videos, 'package_blogs_categories': blogs});
+  }
+
+  /// The category ids the page says the package covers, when it carries them.
+  static List<String> idsOf(Object? raw) {
+    if (raw is! List) return const [];
+    final ids = <String>[];
+    for (final item in raw) {
+      if (item is Map) {
+        final id = item['category_id'] ?? item['id'];
+        if (id != null && '$id'.isNotEmpty) ids.add('$id');
+      } else if (item != null && '$item'.isNotEmpty) {
+        ids.add('$item');
+      }
+    }
+    return ids;
+  }
+
+  /// A catalogue of categories to choose from, when the page carries one combined list.
+  ///
+  /// Only `categories` is read. The page's two typed lists are the package's current choice, not a
+  /// catalogue: using one of them as the picker would put a blog id into the videos write.
+  static List<({String id, String name})> catalogueOf(Map<String, dynamic> data) {
+    for (final key in const ['categories', 'package_categories']) {
+      final raw = data[key];
+      if (raw is List && raw.isNotEmpty && raw.first is Map) {
+        return [
+          for (final row in raw.whereType<Map>())
+            if (row['category_id'] != null || row['id'] != null)
+              (
+                id: '${row['category_id'] ?? row['id']}',
+                name: '${row['category_name'] ?? row['name'] ?? row['title'] ?? row['category_id'] ?? row['id']}',
+              ),
+        ];
+      }
+    }
+    return const [];
+  }
+}
