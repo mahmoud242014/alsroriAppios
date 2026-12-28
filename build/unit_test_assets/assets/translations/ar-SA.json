@@ -1788,5 +1788,12 @@
   "Surprised": "انبهرت",
   "Saddened": "حزنت",
   "Angered": "غضبت",
-  "Cheered": "يااه"
+  "Cheered": "يااه",
+  "App icon": "أيقونة التطبيق",
+  "Choose the icon for your device home screen.": "اختر شكل أيقونة التطبيق على الشاشة الرئيسية.",
+  "This icon is locked": "الأيقونة دي مقفولة",
+  "Change the app icon?": "تغيير أيقونة التطبيق؟",
+  "On some phones the app closes and opens again while the icon changes.": "على بعض الأجهزة التطبيق بيقفل ويفتح تاني وقت تغيير الأيقونة.",
+  "Saving…": "بيتحفظ…",
+  "Saved on this phone. The account will take it when it can be reached.": "اتحفظ على الجهاز، وهيتزامن مع الحساب أول ما الشبكة ترجع."
 }

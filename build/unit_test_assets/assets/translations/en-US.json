@@ -1685,5 +1685,12 @@
   "Surprised": "Surprised",
   "Saddened": "Saddened",
   "Angered": "Angered",
-  "Cheered": "Cheered"
+  "Cheered": "Cheered",
+  "App icon": "App icon",
+  "Choose the icon for your device home screen.": "Choose the icon for your device home screen.",
+  "This icon is locked": "This icon is locked",
+  "Change the app icon?": "Change the app icon?",
+  "On some phones the app closes and opens again while the icon changes.": "On some phones the app closes and opens again while the icon changes.",
+  "Saving…": "Saving…",
+  "Saved on this phone. The account will take it when it can be reached.": "Saved on this phone. The account will take it when it can be reached."
 }

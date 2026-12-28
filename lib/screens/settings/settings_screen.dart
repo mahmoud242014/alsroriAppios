@@ -25,6 +25,7 @@ import '../../widgets/account_switcher.dart';
 import '../../widgets/snackbar.dart';
 import '../../modals/qr_modal.dart';
 import '../feed/account_overview_screens.dart';
+import 'app_icon_screen.dart';
 import 'settings_edit_screens.dart';
 import 'account_details_screen.dart';
 import 'account_security_screen.dart';
@@ -315,6 +316,7 @@ class _BodyState extends ConsumerState<_Body> {
               const _NotificationPermissionRow(),
               row(Icons.language, tr('Language'), () => context.router.push(const SettingsLanguagesRoute())),
               row(Icons.brightness_6_outlined, tr('Appearance'), () => context.router.push(const SettingsThemeRoute())),
+              row(Icons.apps, tr('App icon'), () => _push(const AppIconScreen()), key: 'row_app_icon'),
               row(Icons.block, tr('Blocking'), () => context.router.push(const SettingsBlockingRoute())),
               row(
                 Icons.switch_account_outlined,
