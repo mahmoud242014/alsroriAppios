@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Wow">
+  <defs>
+    <linearGradient id="wBody" gradientUnits="userSpaceOnUse" x1="14" y1="12" x2="88" y2="90"><stop offset="0.0" stop-color="#fff7ee"/><stop offset="0.18" stop-color="#ffdcaa"/><stop offset="0.38" stop-color="#ffb75c"/><stop offset="0.58" stop-color="#fb8a1c"/><stop offset="0.76" stop-color="#d9600c"/><stop offset="0.9" stop-color="#a33f06"/><stop offset="1.0" stop-color="#682602"/></linearGradient>
+    <radialGradient id="wCore" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#7a3200" stop-opacity="0.6"/><stop offset="0.55" stop-color="#7a3200" stop-opacity="0.27"/><stop offset="1" stop-color="#7a3200" stop-opacity="0"/></radialGradient>
+    <radialGradient id="wExit" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0.24750000000000003"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="wSpec" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="1.0"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0.45"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="wBounce" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0.3375"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="wInner" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="0.45"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0.2025"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wEdge" gradientUnits="userSpaceOnUse" x1="12" y1="16" x2="84" y2="92"><stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="0.4" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <linearGradient id="wEdge2" gradientUnits="userSpaceOnUse" x1="12" y1="16" x2="84" y2="92"><stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="0.4" stop-color="#ffffff" stop-opacity="0.4"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.1"/></linearGradient>
+    <linearGradient id="wRim" gradientUnits="userSpaceOnUse" x1="22" y1="94" x2="80" y2="68"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.85"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="wSheenG" x1="0" y1="0" x2="1" y2="0.3"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.4"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0.4"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <filter id="wSoft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.2"/></filter>
+    <filter id="wSoft2" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.3"/></filter>
+    <filter id="wGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <clipPath id="wClip"><circle cx="50" cy="50" r="45"/></clipPath>
+    <style>.wpulse{animation:wPulse 3s ease-in-out infinite;transform-origin:50% 58%}@keyframes wPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}.wsheen{animation:wSheen 5.4s cubic-bezier(.42,0,.3,1) infinite}@keyframes wSheen{0%{transform:translateX(0)}60%{transform:translateX(184px)}100%{transform:translateX(184px)}}.winner{animation:wInner 6.5s ease-in-out infinite}@keyframes wInner{0%,100%{transform:translate(0,0) scale(1);opacity:.78}50%{transform:translate(3px,-2px) scale(1.07);opacity:1}}@media (prefers-reduced-motion:reduce){.wpulse,.wsheen,.winner{animation:none}}</style>
+  </defs>
+  <g class="wpulse">
+    <g clip-path="url(#wClip)">
+      <rect x="0" y="0" width="100" height="100" fill="url(#wBody)"/>
+        <polygon points="50,50 50.0,5.0 72.5,11.0" fill="#ffffff" fill-opacity="0.11"/>
+        <line x1="50.0" y1="31.1" x2="50.0" y2="5.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="59.5" y1="33.6" x2="72.5" y2="11.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 72.5,11.0 89.0,27.5" fill="#000000" fill-opacity="0.06"/>
+        <line x1="59.5" y1="33.6" x2="72.5" y2="11.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="66.4" y1="40.5" x2="89.0" y2="27.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 89.0,27.5 95.0,50.0" fill="#ffffff" fill-opacity="0.11"/>
+        <line x1="66.4" y1="40.5" x2="89.0" y2="27.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="68.9" y1="50.0" x2="95.0" y2="50.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 95.0,50.0 89.0,72.5" fill="#000000" fill-opacity="0.06"/>
+        <line x1="68.9" y1="50.0" x2="95.0" y2="50.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="66.4" y1="59.5" x2="89.0" y2="72.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 89.0,72.5 72.5,89.0" fill="#ffffff" fill-opacity="0.11"/>
+        <line x1="66.4" y1="59.5" x2="89.0" y2="72.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="59.5" y1="66.4" x2="72.5" y2="89.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 72.5,89.0 50.0,95.0" fill="#000000" fill-opacity="0.06"/>
+        <line x1="59.5" y1="66.4" x2="72.5" y2="89.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="50.0" y1="68.9" x2="50.0" y2="95.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 50.0,95.0 27.5,89.0" fill="#ffffff" fill-opacity="0.11"/>
+        <line x1="50.0" y1="68.9" x2="50.0" y2="95.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="40.5" y1="66.4" x2="27.5" y2="89.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 27.5,89.0 11.0,72.5" fill="#000000" fill-opacity="0.06"/>
+        <line x1="40.5" y1="66.4" x2="27.5" y2="89.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="33.6" y1="59.5" x2="11.0" y2="72.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 11.0,72.5 5.0,50.0" fill="#ffffff" fill-opacity="0.11"/>
+        <line x1="33.6" y1="59.5" x2="11.0" y2="72.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="31.1" y1="50.0" x2="5.0" y2="50.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 5.0,50.0 11.0,27.5" fill="#000000" fill-opacity="0.06"/>
+        <line x1="31.1" y1="50.0" x2="5.0" y2="50.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="33.6" y1="40.5" x2="11.0" y2="27.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 11.0,27.5 27.5,11.0" fill="#ffffff" fill-opacity="0.11"/>
+        <line x1="33.6" y1="40.5" x2="11.0" y2="27.5" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="40.5" y1="33.6" x2="27.5" y2="11.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <polygon points="50,50 27.5,11.0 50.0,5.0" fill="#000000" fill-opacity="0.06"/>
+        <line x1="40.5" y1="33.6" x2="27.5" y2="11.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+        <line x1="50.0" y1="31.1" x2="50.0" y2="5.0" stroke="url(#wEdge2)" stroke-width="0.5"/>
+      <ellipse cx="50" cy="84" rx="24" ry="26" fill="url(#wCore)" filter="url(#wGlow)"/>
+      <ellipse class="winner" cx="45" cy="74" rx="21" ry="19" fill="url(#wInner)" opacity="0.35" filter="url(#wGlow)"/>
+      <ellipse cx="42" cy="84" rx="17" ry="11" fill="url(#wExit)" filter="url(#wGlow)"/>
+      <ellipse cx="30" cy="27" rx="15" ry="10" fill="url(#wSpec)" filter="url(#wSoft)"/>
+      <ellipse cx="26" cy="23" rx="5" ry="3.2" fill="#ffffff" opacity="0.95" filter="url(#wSoft2)"/>
+      <ellipse cx="72" cy="64" rx="9" ry="7" fill="url(#wBounce)" filter="url(#wSoft)"/>
+      <ellipse cx="36" cy="42" rx="6.4" ry="7.4" fill="#5C2400"/>
+      <ellipse cx="64" cy="42" rx="6.4" ry="7.4" fill="#5C2400"/>
+      <circle cx="34" cy="39.5" r="2.1" fill="#ffffff" opacity="0.9"/>
+      <circle cx="62" cy="39.5" r="2.1" fill="#ffffff" opacity="0.9"/>
+      <path d="M26 30 Q36 25 45 29" fill="none" stroke="#5C2400" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M55 29 Q64 25 74 30" fill="none" stroke="#5C2400" stroke-width="4.6" stroke-linecap="round"/>
+      <ellipse cx="50" cy="66" rx="11" ry="13.5" fill="#5C2400"/>
+      <ellipse cx="50" cy="70" rx="6.5" ry="7.5" fill="#C2500E"/>
+      <rect class="wsheen" x="-72" y="-20" width="44" height="140" fill="url(#wSheenG)" opacity="0.45"/>
+    </g>
+  </g>
+</svg>

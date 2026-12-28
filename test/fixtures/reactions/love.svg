@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Love">
+  <defs>
+    <linearGradient id="gBody" gradientUnits="userSpaceOnUse" x1="14" y1="12" x2="86" y2="96">
+      <stop offset="0.00" stop-color="#ffffff"/>
+      <stop offset="0.09" stop-color="#e6f5ff"/>
+      <stop offset="0.20" stop-color="#9ec6ff"/>
+      <stop offset="0.31" stop-color="#8b93ff"/>
+      <stop offset="0.41" stop-color="#a066ff"/>
+      <stop offset="0.50" stop-color="#e83bff"/>
+      <stop offset="0.58" stop-color="#ff1f9e"/>
+      <stop offset="0.66" stop-color="#ff0f5e"/>
+      <stop offset="0.74" stop-color="#ff2f5e"/>
+      <stop offset="0.84" stop-color="#8f0d3a"/>
+      <stop offset="0.93" stop-color="#4a0728"/>
+      <stop offset="1.00" stop-color="#1e0518"/>
+    </linearGradient>
+    <radialGradient id="gCore" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#2b0721" stop-opacity="0.72"/>
+      <stop offset="0.5" stop-color="#5e1240" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#5e1240" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gSpec" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gBounce" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe4f5" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffe4f5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gEdge" gradientUnits="userSpaceOnUse" x1="10" y1="14" x2="86" y2="94">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="gRim" gradientUnits="userSpaceOnUse" x1="24" y1="94" x2="78" y2="66">
+      <stop offset="0" stop-color="#ffe9f7" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffe9f7" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ffe9f7" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gSheen" x1="0" y1="0" x2="1" y2="0.3">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gFacA" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#bfe4ff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#bfe4ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gFacB" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffd0f2" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#ff3fa8" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ff3fa8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gFacC" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#7fd4ff" stop-opacity="0.45"/>
+      <stop offset="0.6" stop-color="#a45cff" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#2b0721" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="gShadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b0721" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#2b0721" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#16040f" stop-opacity="0.62"/>
+    </linearGradient>
+    <filter id="fSoft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.4"/></filter>
+    <filter id="fTight" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="0.7"/></filter>
+    <filter id="fGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <clipPath id="cHeart">
+      <path d="M50 30 L35 19 L27 17 L19 23 L9 43 L18 63 L33 77 L50 93 L67 77 L82 63 L91 43 L81 23 L73 17 L65 19 Z"/>
+    </clipPath>
+    <style>
+      .hpulse{animation:hPulse 3.2s ease-in-out infinite;transform-origin:50% 58%}
+      @keyframes hPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+      .hsheen{animation:hSheen 5.6s cubic-bezier(.42,0,.3,1) infinite}
+      @keyframes hSheen{0%{transform:translateX(0)}60%{transform:translateX(186px)}100%{transform:translateX(186px)}}
+      .hinner{animation:hInner 6.5s ease-in-out infinite}
+      @keyframes hInner{0%,100%{transform:translate(0,0) scale(1);opacity:.7}50%{transform:translate(3px,-2px) scale(1.06);opacity:1}}
+      @media (prefers-reduced-motion:reduce){.hpulse,.hsheen,.hinner{animation:none}}
+    </style>
+  </defs>
+  <g class="hpulse">
+    <g clip-path="url(#cHeart)">
+      <rect x="0" y="0" width="100" height="100" fill="url(#gBody)"/>
+
+      <g stroke="url(#gEdge)" stroke-width="0.4" stroke-linejoin="round">
+        <polygon points="50,30 27,17 35,19" fill="#a8ccff" fill-opacity="0.38"/>
+        <polygon points="50,30 19,23 27,17" fill="#7f9dff" fill-opacity="0.3"/>
+        <polygon points="50,30 19,23 9,43 33,45" fill="#6f8bff" fill-opacity="0.26"/>
+        <polygon points="33,45 9,43 18,63" fill="#4356d8" fill-opacity="0.28"/>
+        <polygon points="33,45 18,63 33,77 49,66" fill="#a45cff" fill-opacity="0.3"/>
+        <polygon points="49,66 33,77 50,93" fill="#5e1240" fill-opacity="0.42"/>
+        <polygon points="50,30 33,45 49,66" fill="#ff4fa8" fill-opacity="0.24"/>
+        <polygon points="50,30 49,66 64,47" fill="#ff2f6e" fill-opacity="0.26"/>
+        <polygon points="50,30 73,17 65,19" fill="#c07bff" fill-opacity="0.34"/>
+        <polygon points="50,30 81,23 73,17" fill="#ff5fb0" fill-opacity="0.32"/>
+        <polygon points="50,30 81,23 91,43 64,47" fill="#ff2f8e" fill-opacity="0.3"/>
+        <polygon points="64,47 91,43 82,63" fill="#d61f63" fill-opacity="0.32"/>
+        <polygon points="64,47 82,63 67,77 49,66" fill="#ff4f9e" fill-opacity="0.26"/>
+        <polygon points="49,66 67,77 50,93" fill="#5e1240" fill-opacity="0.42"/>
+        <polygon points="50,30 19,23 9,43 33,45" fill="url(#gFacA)" opacity="0.55"/>
+        <polygon points="50,30 81,23 91,43 64,47" fill="url(#gFacB)" opacity="0.6"/>
+        <polygon points="33,45 18,63 33,77 49,66" fill="url(#gFacC)" opacity="0.5"/>
+      </g>
+
+      <rect x="0" y="58" width="100" height="42" fill="url(#gShadow)"/>
+      <ellipse cx="50" cy="76" rx="24" ry="22" fill="url(#gCore)" filter="url(#fGlow)"/>
+      <ellipse class="hinner" cx="47" cy="56" rx="20" ry="17" fill="#ff7ad6" opacity="0.30" filter="url(#fGlow)"/>
+      <ellipse cx="46" cy="86" rx="15" ry="9" fill="#ffffff" opacity="0.28" filter="url(#fGlow)"/>
+
+      <ellipse cx="28" cy="26" rx="15" ry="11" fill="url(#gSpec)" filter="url(#fSoft)" opacity="0.9"/>
+      <ellipse cx="26" cy="24" rx="6.2" ry="3.8" fill="#ffffff" filter="url(#fTight)"/>
+      <ellipse cx="38" cy="34" rx="3.2" ry="2" fill="#ffffff" opacity="0.85" filter="url(#fTight)"/>
+      <ellipse cx="72" cy="62" rx="9" ry="7" fill="url(#gBounce)" filter="url(#fSoft)"/>
+      <path d="M24 72 L50 93 L76 72" fill="none" stroke="url(#gRim)" stroke-width="2.2" filter="url(#fTight)"/>
+      <rect class="hsheen" x="-74" y="-20" width="44" height="140" fill="url(#gSheen)" opacity="0.5"/>
+    </g>
+  </g>
+</svg>

@@ -47,26 +47,28 @@ class SiteReactionImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    /* The site's own picture, fetched from the site. The copy embedded in this build is the
+       fallback for the moment before the picture arrives and for an offline member — never the
+       first choice: the site redraws its reactions (the love is an animated heart now) and an
+       embedded copy is frozen at the day it was taken. */
+    final url = siteReactionUrl(type, enabled);
     final embedded = reactionPngBytes(type);
-    final row = enabled?[type];
-    final custom = row is Map ? '${row['image_url'] ?? ''}'.trim() : '';
-    if (custom.isNotEmpty && !custom.toLowerCase().endsWith('.svg')) {
-      return CachedNetworkImage(
-        imageUrl: custom,
+    if (url.toLowerCase().endsWith('.svg')) {
+      return SvgPicture.network(
+        url,
         width: size,
         height: size,
         fit: BoxFit.contain,
-        placeholder: (_, __) => _embedded(embedded),
-        errorWidget: (_, __, ___) => _embedded(embedded),
+        placeholderBuilder: (_) => _embedded(embedded),
       );
     }
-    if (embedded != null) return _embedded(embedded);
-    return SvgPicture.network(
-      siteReactionUrl(type, enabled),
+    return CachedNetworkImage(
+      imageUrl: url,
       width: size,
       height: size,
       fit: BoxFit.contain,
-      placeholderBuilder: (_) => const SizedBox.shrink(),
+      placeholder: (_, __) => _embedded(embedded),
+      errorWidget: (_, __, ___) => _embedded(embedded),
     );
   }
 

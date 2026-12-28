@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart' show tr;
 import 'package:flutter/material.dart';
 import 'root_dock_overlay.dart' show floatingLayerOpen;
@@ -18,10 +17,11 @@ class ReactionStripController {
   List<String> _order = const [];
   late void Function(String) _onPick;
 
-  static const double maxItemW = 44, padH = 8, pillH = 56;
+  static const double maxItemW = 36, padH = 6, pillH = 46;
 
-  /// The gap between the strip and the button it belongs to.
-  static const double gap = 8;
+  /// The gap between the strip and the button it belongs to: small, so the strip reads as part of
+  /// that button instead of a panel floating over the post.
+  static const double gap = 2;
   double itemW = maxItemW;
 
   bool get isOpen => _entry != null;
@@ -174,15 +174,10 @@ class _Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    /* the website's own picture for every type: an uploaded file when the site has one, else the
-       copy of its reaction art that ships in the app (the theme SVG if this build has neither) */
-    final face = imageUrl.isEmpty || imageUrl.toLowerCase().endsWith('.svg')
-        ? SiteReactionImage(type: type, size: width - 10)
-        : CachedNetworkImage(
-            imageUrl: imageUrl,
-            width: width - 10,
-            height: width - 10,
-            errorWidget: (_, __, ___) => SiteReactionImage(type: type, size: width - 10));
+    /* the website's own picture for every type, read from the site itself: the uploaded file when
+       it has one, otherwise its theme SVG. The app's embedded copy is only the fallback, so a
+       reaction the site redraws shows up here without a new build. */
+    final face = SiteReactionImage(type: type, size: width - 6);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
