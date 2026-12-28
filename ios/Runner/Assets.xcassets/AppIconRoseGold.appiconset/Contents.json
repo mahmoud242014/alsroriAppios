@@ -1,398 +1,116 @@
 {
   "images": [
     {
-      "size": "60x60",
-      "expected-size": "180",
-      "filename": "rosegold_180.png",
+      "filename": "rosegold_iphone_40.png",
       "idiom": "iphone",
-      "scale": "3x"
+      "scale": "2x",
+      "size": "20x20"
     },
     {
-      "size": "40x40",
-      "expected-size": "80",
-      "filename": "rosegold_80.png",
+      "filename": "rosegold_iphone_60.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "3x",
+      "size": "20x20"
     },
     {
-      "size": "40x40",
-      "expected-size": "120",
-      "filename": "rosegold_120.png",
+      "filename": "rosegold_iphone_58.png",
       "idiom": "iphone",
-      "scale": "3x"
+      "scale": "2x",
+      "size": "29x29"
     },
     {
-      "size": "60x60",
-      "expected-size": "120",
-      "filename": "rosegold_120.png",
+      "filename": "rosegold_iphone_87.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "3x",
+      "size": "29x29"
     },
     {
-      "size": "57x57",
-      "expected-size": "57",
-      "filename": "rosegold_57.png",
+      "filename": "rosegold_iphone_80.png",
       "idiom": "iphone",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "40x40"
     },
     {
-      "size": "29x29",
-      "expected-size": "58",
-      "filename": "rosegold_58.png",
+      "filename": "rosegold_iphone_120.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "3x",
+      "size": "40x40"
     },
     {
-      "size": "29x29",
-      "expected-size": "29",
-      "filename": "rosegold_29.png",
+      "filename": "rosegold_iphone_120.png",
       "idiom": "iphone",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "60x60"
     },
     {
-      "size": "29x29",
-      "expected-size": "87",
-      "filename": "rosegold_87.png",
+      "filename": "rosegold_iphone_180.png",
       "idiom": "iphone",
-      "scale": "3x"
+      "scale": "3x",
+      "size": "60x60"
     },
     {
-      "size": "57x57",
-      "expected-size": "114",
-      "filename": "rosegold_114.png",
+      "filename": "rosegold_iphone_1024.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "1024x1024"
     },
     {
-      "size": "20x20",
-      "expected-size": "40",
-      "filename": "rosegold_40.png",
-      "idiom": "iphone",
-      "scale": "2x"
-    },
-    {
-      "size": "20x20",
-      "expected-size": "60",
-      "filename": "rosegold_60.png",
-      "idiom": "iphone",
-      "scale": "3x"
-    },
-    {
-      "size": "1024x1024",
-      "filename": "rosegold_1024.png",
-      "expected-size": "1024",
-      "idiom": "ios-marketing",
-      "scale": "1x"
-    },
-    {
-      "size": "40x40",
-      "expected-size": "80",
-      "filename": "rosegold_80.png",
+      "filename": "rosegold_ipad_20.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "20x20"
     },
     {
-      "size": "72x72",
-      "expected-size": "72",
-      "filename": "rosegold_72.png",
+      "filename": "rosegold_ipad_40.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "20x20"
     },
     {
-      "size": "76x76",
-      "expected-size": "152",
-      "filename": "rosegold_152.png",
+      "filename": "rosegold_ipad_29.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "29x29"
     },
     {
-      "size": "50x50",
-      "expected-size": "100",
-      "filename": "rosegold_100.png",
+      "filename": "rosegold_ipad_58.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "2x",
+      "size": "29x29"
     },
     {
-      "size": "29x29",
-      "expected-size": "58",
-      "filename": "rosegold_58.png",
+      "filename": "rosegold_ipad_40.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "40x40"
     },
     {
-      "size": "76x76",
-      "expected-size": "76",
-      "filename": "rosegold_76.png",
+      "filename": "rosegold_ipad_80.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "40x40"
     },
     {
-      "size": "29x29",
-      "expected-size": "29",
-      "filename": "rosegold_29.png",
+      "filename": "rosegold_ipad_76.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "1x",
+      "size": "76x76"
     },
     {
-      "size": "50x50",
-      "expected-size": "50",
-      "filename": "rosegold_50.png",
+      "filename": "rosegold_ipad_152.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "76x76"
     },
     {
-      "size": "72x72",
-      "expected-size": "144",
-      "filename": "rosegold_144.png",
+      "filename": "rosegold_ipad_167.png",
       "idiom": "ipad",
-      "scale": "2x"
-    },
-    {
-      "size": "40x40",
-      "expected-size": "40",
-      "filename": "rosegold_40.png",
-      "idiom": "ipad",
-      "scale": "1x"
-    },
-    {
-      "size": "83.5x83.5",
-      "expected-size": "167",
-      "filename": "rosegold_167.png",
-      "idiom": "ipad",
-      "scale": "2x"
-    },
-    {
-      "size": "20x20",
-      "expected-size": "20",
-      "filename": "rosegold_20.png",
-      "idiom": "ipad",
-      "scale": "1x"
-    },
-    {
-      "size": "20x20",
-      "expected-size": "40",
-      "filename": "rosegold_40.png",
-      "idiom": "ipad",
-      "scale": "2x"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_172.png",
-      "subtype": "38mm",
       "scale": "2x",
-      "size": "86x86",
-      "expected-size": "172",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_80.png",
-      "subtype": "38mm",
-      "scale": "2x",
-      "size": "40x40",
-      "expected-size": "80",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_88.png",
-      "subtype": "40mm",
-      "scale": "2x",
-      "size": "44x44",
-      "expected-size": "88",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_102.png",
-      "subtype": "45mm",
-      "scale": "2x",
-      "size": "51x51",
-      "expected-size": "102",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_108.png",
-      "subtype": "49mm",
-      "scale": "2x",
-      "size": "54x54",
-      "expected-size": "108",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_92.png",
-      "subtype": "41mm",
-      "scale": "2x",
-      "size": "46x46",
-      "expected-size": "92",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_100.png",
-      "subtype": "44mm",
-      "scale": "2x",
-      "size": "50x50",
-      "expected-size": "100",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_196.png",
-      "subtype": "42mm",
-      "scale": "2x",
-      "size": "98x98",
-      "expected-size": "196",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_216.png",
-      "subtype": "44mm",
-      "scale": "2x",
-      "size": "108x108",
-      "expected-size": "216",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_234.png",
-      "subtype": "45mm",
-      "scale": "2x",
-      "size": "117x117",
-      "expected-size": "234",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_258.png",
-      "subtype": "49mm",
-      "scale": "2x",
-      "size": "129x129",
-      "expected-size": "258",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_48.png",
-      "subtype": "38mm",
-      "scale": "2x",
-      "size": "24x24",
-      "expected-size": "48",
-      "role": "notificationCenter"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_55.png",
-      "subtype": "42mm",
-      "scale": "2x",
-      "size": "27.5x27.5",
-      "expected-size": "55",
-      "role": "notificationCenter"
-    },
-    {
-      "idiom": "watch",
-      "filename": "rosegold_66.png",
-      "subtype": "45mm",
-      "scale": "2x",
-      "size": "33x33",
-      "expected-size": "66",
-      "role": "notificationCenter"
-    },
-    {
-      "size": "29x29",
-      "expected-size": "87",
-      "filename": "rosegold_87.png",
-      "idiom": "watch",
-      "role": "companionSettings",
-      "scale": "3x"
-    },
-    {
-      "size": "29x29",
-      "expected-size": "58",
-      "filename": "rosegold_58.png",
-      "idiom": "watch",
-      "role": "companionSettings",
-      "scale": "2x"
-    },
-    {
-      "size": "1024x1024",
-      "expected-size": "1024",
-      "filename": "rosegold_1024.png",
-      "idiom": "watch-marketing",
-      "scale": "1x"
-    },
-    {
-      "size": "128x128",
-      "expected-size": "128",
-      "filename": "rosegold_128.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "256x256",
-      "expected-size": "256",
-      "filename": "rosegold_256.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "128x128",
-      "expected-size": "256",
-      "filename": "rosegold_256.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "256x256",
-      "expected-size": "512",
-      "filename": "rosegold_512.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "32x32",
-      "expected-size": "32",
-      "filename": "rosegold_32.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "512x512",
-      "expected-size": "512",
-      "filename": "rosegold_512.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "16x16",
-      "expected-size": "16",
-      "filename": "rosegold_16.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "16x16",
-      "expected-size": "32",
-      "filename": "rosegold_32.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "32x32",
-      "expected-size": "64",
-      "filename": "rosegold_64.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "512x512",
-      "expected-size": "1024",
-      "filename": "rosegold_1024.png",
-      "idiom": "mac",
-      "scale": "2x"
+      "size": "83.5x83.5"
     }
-  ]
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
 }

@@ -81,30 +81,60 @@ def ios_sizes():
 
 
 def write_ios(tiles, doc, sizes):
-    """The primary set from the base tile, then one set per choice, all flattened on white."""
+    """The primary set from the base tile, then one set per choice, all flattened on white.
+
+    An alternate set carries only the sizes iOS asks for — iPhone and iPad, every scale — because
+    that is the shape Xcode compiles into the catalog. The primary set keeps every idiom the
+    project already shipped (watch and mac included); an alternate that repeats them is dropped by
+    actool without a word, which is a silent failure on the phone.
+    """
+    # the entries Xcode expects in an alternate app icon set, and nothing else
+    ios_rows = [
+        ("20x20", "2x", 40), ("20x20", "3x", 60),
+        ("29x29", "2x", 58), ("29x29", "3x", 87),
+        ("40x40", "2x", 80), ("40x40", "3x", 120),
+        ("60x60", "2x", 120), ("60x60", "3x", 180),
+        ("1024x1024", "1x", 1024),
+    ]
+    ipad_rows = [
+        ("20x20", "1x", 20), ("20x20", "2x", 40),
+        ("29x29", "1x", 29), ("29x29", "2x", 58),
+        ("40x40", "1x", 40), ("40x40", "2x", 80),
+        ("76x76", "1x", 76), ("76x76", "2x", 152),
+        ("83.5x83.5", "2x", 167),
+    ]
+
     for key, ios_name, _android in VARIANTS:
         folder_name = "AppIcon" if ios_name is None else ios_name
         folder = os.path.join(IOS_ICONS, f"{folder_name}.appiconset")
-        if ios_name is not None:
-            if os.path.isdir(folder):
-                shutil.rmtree(folder)
-            os.makedirs(folder)
         source = tiles[key]
-        out_doc = {"images": []}
-        for image in doc["images"]:
-            row = dict(image)
-            name = row.get("filename")
-            if name:
-                if ios_name is not None:
-                    row["filename"] = f"{key}_{name}"
-                target = os.path.join(folder, row["filename"])
-                square(source, sizes[name]).convert("RGB").save(target)
-            if ios_name is not None:
-                row.pop("folder", None)
-            out_doc["images"].append(row)
-        if ios_name is not None:
-            with open(os.path.join(folder, "Contents.json"), "w", encoding="utf-8") as fh:
-                json.dump(out_doc, fh, indent=2)
+        if ios_name is None:
+            # the app's own icon: the same entries the project already declares, rewritten in place
+            out_doc = {"images": []}
+            for image in doc["images"]:
+                row = dict(image)
+                name = row.get("filename")
+                if name:
+                    square(source, sizes[name]).convert("RGB").save(os.path.join(folder, name))
+                out_doc["images"].append(row)
+            continue
+
+        if os.path.isdir(folder):
+            shutil.rmtree(folder)
+        os.makedirs(folder)
+        rows = []
+        for idiom, source_rows in (("iphone", ios_rows), ("ipad", ipad_rows)):
+            for size, scale, pixels in source_rows:
+                filename = f"{key}_{idiom}_{pixels}.png"
+                square(source, pixels).convert("RGB").save(os.path.join(folder, filename))
+                rows.append({
+                    "filename": filename,
+                    "idiom": idiom,
+                    "scale": scale,
+                    "size": size,
+                })
+        with open(os.path.join(folder, "Contents.json"), "w", encoding="utf-8") as fh:
+            json.dump({"images": rows, "info": {"author": "xcode", "version": 1}}, fh, indent=2)
 
 
 def foreground(tile_image, size):

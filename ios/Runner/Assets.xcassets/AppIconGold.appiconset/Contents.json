@@ -1,398 +1,116 @@
 {
   "images": [
     {
-      "size": "60x60",
-      "expected-size": "180",
-      "filename": "goldmetal_180.png",
+      "filename": "goldmetal_iphone_40.png",
       "idiom": "iphone",
-      "scale": "3x"
+      "scale": "2x",
+      "size": "20x20"
     },
     {
-      "size": "40x40",
-      "expected-size": "80",
-      "filename": "goldmetal_80.png",
+      "filename": "goldmetal_iphone_60.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "3x",
+      "size": "20x20"
     },
     {
-      "size": "40x40",
-      "expected-size": "120",
-      "filename": "goldmetal_120.png",
+      "filename": "goldmetal_iphone_58.png",
       "idiom": "iphone",
-      "scale": "3x"
+      "scale": "2x",
+      "size": "29x29"
     },
     {
-      "size": "60x60",
-      "expected-size": "120",
-      "filename": "goldmetal_120.png",
+      "filename": "goldmetal_iphone_87.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "3x",
+      "size": "29x29"
     },
     {
-      "size": "57x57",
-      "expected-size": "57",
-      "filename": "goldmetal_57.png",
+      "filename": "goldmetal_iphone_80.png",
       "idiom": "iphone",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "40x40"
     },
     {
-      "size": "29x29",
-      "expected-size": "58",
-      "filename": "goldmetal_58.png",
+      "filename": "goldmetal_iphone_120.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "3x",
+      "size": "40x40"
     },
     {
-      "size": "29x29",
-      "expected-size": "29",
-      "filename": "goldmetal_29.png",
+      "filename": "goldmetal_iphone_120.png",
       "idiom": "iphone",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "60x60"
     },
     {
-      "size": "29x29",
-      "expected-size": "87",
-      "filename": "goldmetal_87.png",
+      "filename": "goldmetal_iphone_180.png",
       "idiom": "iphone",
-      "scale": "3x"
+      "scale": "3x",
+      "size": "60x60"
     },
     {
-      "size": "57x57",
-      "expected-size": "114",
-      "filename": "goldmetal_114.png",
+      "filename": "goldmetal_iphone_1024.png",
       "idiom": "iphone",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "1024x1024"
     },
     {
-      "size": "20x20",
-      "expected-size": "40",
-      "filename": "goldmetal_40.png",
-      "idiom": "iphone",
-      "scale": "2x"
-    },
-    {
-      "size": "20x20",
-      "expected-size": "60",
-      "filename": "goldmetal_60.png",
-      "idiom": "iphone",
-      "scale": "3x"
-    },
-    {
-      "size": "1024x1024",
-      "filename": "goldmetal_1024.png",
-      "expected-size": "1024",
-      "idiom": "ios-marketing",
-      "scale": "1x"
-    },
-    {
-      "size": "40x40",
-      "expected-size": "80",
-      "filename": "goldmetal_80.png",
+      "filename": "goldmetal_ipad_20.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "20x20"
     },
     {
-      "size": "72x72",
-      "expected-size": "72",
-      "filename": "goldmetal_72.png",
+      "filename": "goldmetal_ipad_40.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "20x20"
     },
     {
-      "size": "76x76",
-      "expected-size": "152",
-      "filename": "goldmetal_152.png",
+      "filename": "goldmetal_ipad_29.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "29x29"
     },
     {
-      "size": "50x50",
-      "expected-size": "100",
-      "filename": "goldmetal_100.png",
+      "filename": "goldmetal_ipad_58.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "2x",
+      "size": "29x29"
     },
     {
-      "size": "29x29",
-      "expected-size": "58",
-      "filename": "goldmetal_58.png",
+      "filename": "goldmetal_ipad_40.png",
       "idiom": "ipad",
-      "scale": "2x"
+      "scale": "1x",
+      "size": "40x40"
     },
     {
-      "size": "76x76",
-      "expected-size": "76",
-      "filename": "goldmetal_76.png",
+      "filename": "goldmetal_ipad_80.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "40x40"
     },
     {
-      "size": "29x29",
-      "expected-size": "29",
-      "filename": "goldmetal_29.png",
+      "filename": "goldmetal_ipad_76.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "1x",
+      "size": "76x76"
     },
     {
-      "size": "50x50",
-      "expected-size": "50",
-      "filename": "goldmetal_50.png",
+      "filename": "goldmetal_ipad_152.png",
       "idiom": "ipad",
-      "scale": "1x"
+      "scale": "2x",
+      "size": "76x76"
     },
     {
-      "size": "72x72",
-      "expected-size": "144",
-      "filename": "goldmetal_144.png",
+      "filename": "goldmetal_ipad_167.png",
       "idiom": "ipad",
-      "scale": "2x"
-    },
-    {
-      "size": "40x40",
-      "expected-size": "40",
-      "filename": "goldmetal_40.png",
-      "idiom": "ipad",
-      "scale": "1x"
-    },
-    {
-      "size": "83.5x83.5",
-      "expected-size": "167",
-      "filename": "goldmetal_167.png",
-      "idiom": "ipad",
-      "scale": "2x"
-    },
-    {
-      "size": "20x20",
-      "expected-size": "20",
-      "filename": "goldmetal_20.png",
-      "idiom": "ipad",
-      "scale": "1x"
-    },
-    {
-      "size": "20x20",
-      "expected-size": "40",
-      "filename": "goldmetal_40.png",
-      "idiom": "ipad",
-      "scale": "2x"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_172.png",
-      "subtype": "38mm",
       "scale": "2x",
-      "size": "86x86",
-      "expected-size": "172",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_80.png",
-      "subtype": "38mm",
-      "scale": "2x",
-      "size": "40x40",
-      "expected-size": "80",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_88.png",
-      "subtype": "40mm",
-      "scale": "2x",
-      "size": "44x44",
-      "expected-size": "88",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_102.png",
-      "subtype": "45mm",
-      "scale": "2x",
-      "size": "51x51",
-      "expected-size": "102",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_108.png",
-      "subtype": "49mm",
-      "scale": "2x",
-      "size": "54x54",
-      "expected-size": "108",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_92.png",
-      "subtype": "41mm",
-      "scale": "2x",
-      "size": "46x46",
-      "expected-size": "92",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_100.png",
-      "subtype": "44mm",
-      "scale": "2x",
-      "size": "50x50",
-      "expected-size": "100",
-      "role": "appLauncher"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_196.png",
-      "subtype": "42mm",
-      "scale": "2x",
-      "size": "98x98",
-      "expected-size": "196",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_216.png",
-      "subtype": "44mm",
-      "scale": "2x",
-      "size": "108x108",
-      "expected-size": "216",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_234.png",
-      "subtype": "45mm",
-      "scale": "2x",
-      "size": "117x117",
-      "expected-size": "234",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_258.png",
-      "subtype": "49mm",
-      "scale": "2x",
-      "size": "129x129",
-      "expected-size": "258",
-      "role": "quickLook"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_48.png",
-      "subtype": "38mm",
-      "scale": "2x",
-      "size": "24x24",
-      "expected-size": "48",
-      "role": "notificationCenter"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_55.png",
-      "subtype": "42mm",
-      "scale": "2x",
-      "size": "27.5x27.5",
-      "expected-size": "55",
-      "role": "notificationCenter"
-    },
-    {
-      "idiom": "watch",
-      "filename": "goldmetal_66.png",
-      "subtype": "45mm",
-      "scale": "2x",
-      "size": "33x33",
-      "expected-size": "66",
-      "role": "notificationCenter"
-    },
-    {
-      "size": "29x29",
-      "expected-size": "87",
-      "filename": "goldmetal_87.png",
-      "idiom": "watch",
-      "role": "companionSettings",
-      "scale": "3x"
-    },
-    {
-      "size": "29x29",
-      "expected-size": "58",
-      "filename": "goldmetal_58.png",
-      "idiom": "watch",
-      "role": "companionSettings",
-      "scale": "2x"
-    },
-    {
-      "size": "1024x1024",
-      "expected-size": "1024",
-      "filename": "goldmetal_1024.png",
-      "idiom": "watch-marketing",
-      "scale": "1x"
-    },
-    {
-      "size": "128x128",
-      "expected-size": "128",
-      "filename": "goldmetal_128.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "256x256",
-      "expected-size": "256",
-      "filename": "goldmetal_256.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "128x128",
-      "expected-size": "256",
-      "filename": "goldmetal_256.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "256x256",
-      "expected-size": "512",
-      "filename": "goldmetal_512.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "32x32",
-      "expected-size": "32",
-      "filename": "goldmetal_32.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "512x512",
-      "expected-size": "512",
-      "filename": "goldmetal_512.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "16x16",
-      "expected-size": "16",
-      "filename": "goldmetal_16.png",
-      "idiom": "mac",
-      "scale": "1x"
-    },
-    {
-      "size": "16x16",
-      "expected-size": "32",
-      "filename": "goldmetal_32.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "32x32",
-      "expected-size": "64",
-      "filename": "goldmetal_64.png",
-      "idiom": "mac",
-      "scale": "2x"
-    },
-    {
-      "size": "512x512",
-      "expected-size": "1024",
-      "filename": "goldmetal_1024.png",
-      "idiom": "mac",
-      "scale": "2x"
+      "size": "83.5x83.5"
     }
-  ]
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
 }
