@@ -1,0 +1,89 @@
+name: Play audit (read only)
+
+# Answers "what is left before this app can be seen by the public on Google Play" from the store's
+# own records rather than from memory. Read only by design: one edit is opened, everything the
+# Developer API can see is printed, and the edit is thrown away without a commit.
+#
+# The API cannot answer everything the Play Console shows — account type, the content rating
+# questionnaire, Data safety, target audience, app access, the ads declaration, tester counts and
+# policy warnings live only in the Console UI. Those are listed at the end of the log so nobody
+# reads this run as the whole picture.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: play-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE: site.alsrori.app
+      API: https://androidpublisher.googleapis.com/androidpublisher/v3
+    steps:
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/814933263679/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-uploader@alsrori-8c4ec.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Read everything the Developer API holds
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -uo pipefail
+          get() { curl -sS -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT/$1" -w '\n[%{http_code}]\n'; }
+
+          EDIT=$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits" | jq -r '.id // empty')
+          if [ -z "$EDIT" ]; then echo "no edit: the service account cannot open one"; exit 1; fi
+          echo "edit: $EDIT"
+
+          echo "===== tracks"
+          get tracks
+          echo "===== details"
+          get details
+          echo "===== app details (contact, default language)"
+          get appdetails
+          echo "===== country availability"
+          get countryavailability
+
+          echo "===== listings, every language the store holds"
+          LANGS=$(curl -sS -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT/listings" | jq -r '(.listings // [])[].language')
+          echo "languages: ${LANGS:-none}"
+          for L in $LANGS; do
+            echo "--- listing $L"
+            get "listings/$L"
+            for T in icon featureGraphic phoneScreenshots sevenInchScreenshots tenInchScreenshots tvScreenshots wearScreenshots; do
+              N=$(curl -sS -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT/listings/$L/$T" | jq -r '(.images // []) | length')
+              echo "    $T: $N"
+            done
+          done
+
+          echo "===== testers per track"
+          for T in internal alpha beta production; do
+            echo "--- $T"
+            get "testers/$T"
+          done
+
+          curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
+          echo "edit deleted, nothing was written"
+
+          cat <<'NOTES'
+===== what this API cannot answer (Play Console only)
+  account type (personal or organisation) and the 12-tester rule that follows from it
+  content rating questionnaire
+  Data safety form
+  target audience and content settings
+  app access (test credentials for reviewers)
+  ads declaration
+  data deletion URL
+  closed testing tester count and how long they have been opted in
+  red or amber policy warnings
+NOTES
