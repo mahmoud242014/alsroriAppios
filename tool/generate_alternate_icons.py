@@ -204,12 +204,15 @@ def build(logo):
 
     icons = {}
 
-    # 1. the base icon: the app's own icon, untouched. It is the reference the others sit beside,
-    #    so nothing is applied to it at all - no glass, no highlight, no shadow, no colour change.
-    icons["base"] = Image.open(BASE_ICON).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
-
-    # 2-6. one background, the glass mark carrying the colour that changes
+    # 1. the base icon: the app's own mark, in its own colours, on the same white tile as the
+    #    rest. The stored 1024.png has a transparent background, which on a phone shows as black;
+    #    the client asked for one white background across all seven, so the mark is re-laid on
+    #    white at the same size and position as the coloured ones and nothing is recoloured.
+    #    tool/brand/ keeps the original file untouched for the launcher itself.
     back = Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 255))
+    icons["base"] = _compose(back, _mark(logo))
+
+    # 2-6. the same background, the glass mark carrying the colour that changes
     for key in ("blue", "violet", "red", "silver"):
         icons[key] = _compose(back, glass(mark, key))
     for key in ("goldmetal", "rosegold"):
