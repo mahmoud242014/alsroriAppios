@@ -1834,5 +1834,7 @@
   "The icon limit for this hour is used up. Try again in an hour.": "حد الأيقونات للساعة دي خلص. جرّب تاني بعد ساعة.",
   "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.": "جوجل عايزة تتأكد من حسابك على التليفون ده تاني. افتح إعدادات التليفون، ثم الحسابات، ثم Google، ثم شيل الحساب وضيفه من جديد، وبعدها جرّب تاني. وتقدر تدخل بكلمة السر في الوقت ده.",
   "Media failed": "فشل الاتصال — لا صوت ولا صورة",
-  "Could not prepare the connection": "تعذّر تجهيز الاتصال"
+  "Could not prepare the connection": "تعذّر تجهيز الاتصال",
+  "The site refused to open this live": "السيرفر رفض فتح البث",
+  "Could not reach the live server": "تعذّر الوصول لسيرفر البث — جرّب تاني"
 }

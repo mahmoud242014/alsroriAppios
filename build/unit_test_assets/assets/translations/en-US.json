@@ -1731,5 +1731,7 @@
   "The icon limit for this hour is used up. Try again in an hour.": "The icon limit for this hour is used up. Try again in an hour.",
   "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.": "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.",
   "Media failed": "Media failed",
-  "Could not prepare the connection": "Could not prepare the connection"
+  "Could not prepare the connection": "Could not prepare the connection",
+  "The site refused to open this live": "The site refused to open this live",
+  "Could not reach the live server": "Could not reach the live server"
 }

@@ -380,7 +380,15 @@ class _CallScreenState extends State<CallScreen> {
                 childrenPadding: const EdgeInsets.only(bottom: 8),
                 title: const Text('التفاصيل',
                     style: TextStyle(color: Colors.white70, fontSize: 13)),
+                /* the rows scroll inside a fixed height: the panel is drawn in the middle of the
+                   call screen, and twelve numbers plus the log would push the name off the top */
                 children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 300),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                   for (final row in diag.rows)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 1),
@@ -423,6 +431,10 @@ class _CallScreenState extends State<CallScreen> {
                           textDirection: ui.TextDirection.ltr,
                           style: const TextStyle(color: Colors.white54, fontSize: 11)),
                     ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             );

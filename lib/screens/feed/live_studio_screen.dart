@@ -58,6 +58,11 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   @override
   void dispose() {
+    /* the studio going away while a room is still live is the line that explains a broadcast that
+       died on the server while the phone kept counting: without it there is nothing to read */
+    if (_engine != null) {
+      debugPrint('live: the studio screen was disposed while live room=$_livePostId');
+    }
     /* backing out of the screen is still stopping: the site has to hear it, on both surfaces */
     _reporter?.end();
     _reporter = null;
@@ -70,6 +75,43 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       e.dispose();
     }
     super.dispose();
+  }
+
+  /// The room this studio is publishing into, kept here so a lost broadcast can name it.
+  String _livePostId = '';
+
+  /// True once the server is known to have lost this broadcast. The screen says so instead of
+  /// counting a live that is not there.
+  bool _publishLost = false;
+
+  void _onPublishAlive() {
+    final e = _engine;
+    if (e is! SfuLiveEngine) return;
+    if (e.publishAlive.value || _publishLost) return;
+    unawaited(_publishLostNow(e));
+  }
+
+  Future<void> _publishLostNow(SfuLiveEngine e) async {
+    if (!mounted || _publishLost) return;
+    setState(() => _publishLost = true);
+    final post = _livePostId;
+    /* the site's own row and the socket room both stop with it: the phone must not be the only
+       place that still believes this live exists */
+    try {
+      await _reporter?.end();
+    } catch (_) {}
+    _reporter = null;
+    try {
+      await e.stopPublishing();
+    } catch (_) {}
+    _announcer?.end();
+    _announcer = null;
+    if (post.isNotEmpty) {
+      try {
+        await LiveApi.end(post);
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
   }
 
   Future<bool> _started(LiveCredentials c, String privacy) async {
@@ -105,9 +147,13 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         return false;
       }
       e.streamAspect.addListener(_onAspect);
+      final started = e;
+      if (started is SfuLiveEngine) started.publishAlive.addListener(_onPublishAlive);
       setState(() {
         _engine = e;
+        _livePostId = c.postId;
         _aspect = e.streamAspect.value;
+        _publishLost = false;
       });
       /* the channel is publishing: tell the site, so the room exists for everybody else */
       _reporter = LiveReporter(
@@ -145,7 +191,8 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LiveHostScreen(
+    return Stack(children: [
+      LiveHostScreen(
       streamAspect: _aspect,
       previewBuilder: (live) {
         final view = _engine?.localView(key: const ValueKey('live_host_camera'));
@@ -172,6 +219,25 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => LiveWatchScreen(postId: postId)));
       },
-    );
+      ),
+      if (_publishLost)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 96,
+          child: IgnorePointer(
+            child: Container(
+              key: const ValueKey('live_publish_lost'),
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFB3261E), borderRadius: BorderRadius.circular(12)),
+              child: const Text('انقطع البث — السيرفر لم يعد يستقبل من هذا الجهاز',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 13)),
+            ),
+          ),
+        ),
+    ]);
   }
 }

@@ -31,11 +31,30 @@ Future<Map<String, dynamic>> _siteSfuCall(String action, Map<String, dynamic> bo
       : await livePost('live/sfu-$action', body);
   /* the site's verdict, not just its payload: a refused session read as an empty one is what
      turned "the site said no" into "the sfu opened no session" on the screen */
-  return liveChecked(response);
+  final answer = liveChecked(response);
+  _recordSfuAnswer(action, answer);
+  return answer;
 }
 
 /// Swapped in tests; the site's actions otherwise.
 SfuCall sfuCall = _siteSfuCall;
+
+/// The site's own error code from every `sfu-*` answer, newest last.
+///
+/// The room 617 failure came back as HTTP 200 with the reason inside the body
+/// (`not_found_track_error`), and the app threw it away: a failure with no code is a report nobody
+/// can act on. Every answer that is not ok is written here and drawn on the details panel.
+final ValueNotifier<List<String>> sfuErrorLog = ValueNotifier<List<String>>(const []);
+
+void _recordSfuAnswer(String action, Map<String, dynamic> body) {
+  final code = '${body['errorCode'] ?? body['error_code'] ?? body['error'] ?? ''}'.trim();
+  final ok = body['ok'];
+  if (code.isEmpty && ok != false) return;
+  final line = '$action ${code.isEmpty ? 'not ok' : code}';
+  final next = [...sfuErrorLog.value, line];
+  sfuErrorLog.value = next.length > 8 ? next.sublist(next.length - 8) : next;
+  debugPrint('live: sfu $line');
+}
 
 /// The live room's engine. One line here is the whole transport decision, so a build that has to
 /// go back to a peer-to-peer room can be pointed at another [LiveEngine] without touching a screen.
@@ -80,6 +99,17 @@ class SfuLiveEngine implements LiveEngine {
   /// console to read, and the first session id and the real track keys are what explains a room
   /// that will not open.
   final ValueNotifier<List<String>> diagnostics = ValueNotifier<List<String>>([]);
+
+  /// False the moment the broadcast is known to be gone, so no screen keeps counting a live that
+  /// the server has already ended. A publish that dies is not a detail: the host was told he was
+  /// on air for three minutes over a room the server had removed.
+  final ValueNotifier<bool> publishAlive = ValueNotifier<bool>(true);
+
+  void _markPublishLost(String why) {
+    if (!publishAlive.value) return;
+    _note('publish lost: $why');
+    publishAlive.value = false;
+  }
 
   void _note(String line) {
     final next = [...diagnostics.value, line];
@@ -141,6 +171,7 @@ class SfuLiveEngine implements LiveEngine {
       rethrow;
     }
     _publishing = true;
+    publishAlive.value = true;
     debugPrint('live: sfu publishing room=$_postId uid=$_selfUid');
   }
 
@@ -187,7 +218,10 @@ class SfuLiveEngine implements LiveEngine {
     /* the keep is tied to the publish, not to a clock that outlives it: the first beat starts when
        publishing starts, every beat re-checks, and the last one stops the timer */
     _keep?.cancel();
-    _keep = Timer.periodic(const Duration(seconds: 30), (t) {
+    /* the server gives a publish about twelve seconds before it marks it dead, so a thirty second
+       beat was already too late: the room 617 publish died at 21:42:36 with the first keep still
+       eighteen seconds away. Eight seconds is inside that window on every retry. */
+    _keep = Timer.periodic(const Duration(seconds: 8), (t) {
       if (!_publishing || _disposed || _pubSession.isEmpty) {
         t.cancel();
         _keep = null;
@@ -195,13 +229,17 @@ class SfuLiveEngine implements LiveEngine {
       }
       /* ok can be false under a success envelope: that is a session that has died, and carrying on
          as if it were alive is exactly how a room looks connected while nothing is published */
-      sfuCall('keep', {'post_id': _postId}).then((r) {
+      /* the session id goes with the beat: a host who also watches his own room has a second
+         session open, and a keep with no session on it can land on the wrong one */
+      sfuCall('keep', {'post_id': _postId, 'session_id': _pubSession}).then((r) {
         if (r['ok'] == false) {
           _note('keep refused: the session is gone');
+          _markPublishLost('the site no longer has this publish');
           t.cancel();
           _keep = null;
         }
       }).catchError((Object e) {
+        _note('keep failed: $e');
         debugPrint('live: sfu keep failed room=$_postId: $e');
       });
     });
@@ -277,6 +315,12 @@ class SfuLiveEngine implements LiveEngine {
       for (final p in pubs) {
         final uid = int.tryParse('${p['uid'] ?? ''}') ?? 0;
         final tracks = (p['tracks'] as List? ?? const []);
+        /* our own publish is not something to receive: the room 617 log shows a second session
+           opened two seconds after the publish, and the SFU then answered not_found_track_error on
+           the track that had been working. The session id is the honest test - the uid the room
+           reports is not always the one this engine was handed. */
+        final sid = '${p['sessionId'] ?? ''}';
+        if (sid.isNotEmpty && sid == _pubSession) continue;
         if (uid == 0 || '$uid' == _selfUid) continue;
         if (tracks.isEmpty) continue;
         wanted.add(uid);

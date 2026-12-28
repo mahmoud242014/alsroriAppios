@@ -199,7 +199,9 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
       if (mounted) {
         setState(() {
           _joining = false;
-          _error = e.message.isNotEmpty ? e.message : tr('Could not join this live.');
+          /* the site's own words when it has them, so the person knows whether the room is
+             closed, the network is out, or something else refused; never a bare "failed" */
+          _error = e.message.isNotEmpty ? e.message : tr('The site refused to open this live');
         });
       }
     } catch (e, st) {
@@ -422,7 +424,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
       if (mounted) {
         setState(() {
           _joining = false;
-          _error = tr('The live could not open on our server.');
+          _error = tr('Could not reach the live server');
         });
       }
     }
