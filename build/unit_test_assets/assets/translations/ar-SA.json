@@ -1760,7 +1760,7 @@
   "Private event": "مناسبة خاصة",
   "Only the people you invite see it": "اللي بتدعوهم بس هما اللي يشوفوها",
   "Give the group a name": "اكتب اسم المجموعة",
-  "The username takes letters, digits and dots only": "اسم المستخدم حروف وأرقام ونقاط بس",
+  "The username takes letters, digits, the underscore and the dot, at least three characters": "اسم المستخدم بيقبل حروف وأرقام و _ و . وبثلاث حروف على الأقل",
   "Edit group": "تعديل المجموعة",
   "Create group": "إنشاء مجموعة",
   "Group name": "اسم المجموعة",
@@ -1831,5 +1831,8 @@
   "Choose an icon": "اختار أيقونة",
   "Upload": "ارفع",
   "The app keeps its current icon": "التطبيق هيفضل على أيقونته الحالية",
-  "The icon limit for this hour is used up. Try again in an hour.": "حد الأيقونات للساعة دي خلص. جرّب تاني بعد ساعة."
+  "The icon limit for this hour is used up. Try again in an hour.": "حد الأيقونات للساعة دي خلص. جرّب تاني بعد ساعة.",
+  "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.": "جوجل عايزة تتأكد من حسابك على التليفون ده تاني. افتح إعدادات التليفون، ثم الحسابات، ثم Google، ثم شيل الحساب وضيفه من جديد، وبعدها جرّب تاني. وتقدر تدخل بكلمة السر في الوقت ده.",
+  "Media failed": "فشل الاتصال — لا صوت ولا صورة",
+  "Could not prepare the connection": "تعذّر تجهيز الاتصال"
 }

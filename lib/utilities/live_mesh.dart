@@ -58,6 +58,7 @@ abstract class LivePeer {
 
   /// Cap every video sender, as the site does before and after negotiation.
   Future<void> capVideoBitrate(int bitsPerSecond);
+
 }
 
 /// Builds peers. A test supplies fakes; the app supplies flutter_webrtc.

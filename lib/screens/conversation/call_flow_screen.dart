@@ -8,6 +8,8 @@ import '../../utilities/call_api.dart';
 import '../../utilities/call_ring.dart';
 import '../../utilities/call_gift_route.dart';
 import '../../utilities/frame_probe.dart';
+import '../../utilities/call_diagnostics.dart';
+import '../../utilities/call_socket_engine.dart' show SocketCallEngine;
 import '../../utilities/call_engine.dart';
 import '../feed/money_gifts.dart' show SendGiftSheet;
 import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController;
@@ -68,6 +70,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   /// placeholder it drew before the other side was in the room, for the whole call.
   ValueListenable<bool>? _remoteWatch;
   String? _error;
+
+  /// Set when the site says the call was answered but the media never came up. The screen keeps
+  /// drawing (the details panel is the whole point) and the status line says what happened.
+  String? _statusOverride;
   bool _video = false;
   /// Closing a call is idempotent: the button, a back gesture, the app going to the background and
   /// the route going away can all land on the same call, and the site must hear it once.
@@ -193,6 +199,12 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
          already in the room before the listener went on */
       _watchRemote(s.engine);
       if (mounted) setState(() => _stage = CallStage.outgoing);
+    } on CallSetupRefused {
+      /* the call could not be given a relay: it is refused here, with the reason on the details
+         panel, instead of starting on STUN alone and showing "connected" over silence */
+      _watchRemote(null);
+      await s.hangUp(notifySite: false);
+      if (mounted) setState(() => _error = tr('Could not prepare the connection'));
     } catch (_) {
       /* the engine may have half-joined before it failed: stop it rather than leave it running
          behind an error screen */
@@ -213,7 +225,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
         if (!mounted) return timer.cancel();
         if (s.isAnswered) {
           timer.cancel();
-          setState(() => _stage = CallStage.connected);
+          /* the site answered the row: that is not the media. The stage only turns "connected"
+             when the peer connection says so, and a call that never gets there says that out loud
+             instead of counting a timer over silence. */
+          unawaited(_awaitMedia());
         } else if (s.isOver) {
           timer.cancel();
           setState(() => _stage = CallStage.ended);
@@ -225,6 +240,43 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
         /* a failed poll is not proof the call ended; keep watching */
       }
     });
+  }
+
+  /// Wait for the media itself after the site says the call was answered.
+  ///
+  /// `connectionState` (or, on a peer that only reports ICE, the ICE state) reaching `connected`
+  /// is the only proof that packets flow. A `failed` state, or a quarter of a minute with neither,
+  /// turns into the failure line rather than a timer over a silent call.
+  Future<void> _awaitMedia() async {
+    /* only the socket engine reports a peer connection; on any other engine (and in a test with a
+       fake one) the answered row is all there is to go on, exactly as before */
+    if (_session?.engine is! SocketCallEngine) {
+      if (mounted) setState(() => _stage = CallStage.connected);
+      return;
+    }
+    final deadline = DateTime.now().add(const Duration(seconds: 25));
+    while (mounted && DateTime.now().isBefore(deadline)) {
+      final diag = callDiagnostic.value;
+      final conn = diag.connectionState;
+      final ice = diag.iceState;
+      if (conn == 'connected' || ice == 'connected') {
+        if (mounted) {
+          setState(() {
+            _statusOverride = null;
+            _stage = CallStage.connected;
+          });
+        }
+        return;
+      }
+      if (conn == 'failed' || ice == 'failed') {
+        if (mounted) setState(() => _statusOverride = tr('Media failed'));
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+    if (mounted && _stage != CallStage.connected) {
+      setState(() => _statusOverride = tr('Media failed'));
+    }
   }
 
   /// The callee picked up: the site answers with this side's own room and token, and only then
@@ -389,6 +441,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       peerVerified: widget.peerVerified,
       kind: _video ? CallKind.video : CallKind.audio,
       stage: _stage,
+      statusOverride: _statusOverride,
       onHangUp: _hangUp,
       onDecline: widget.incoming ? _decline : _hangUp,
       onAccept: widget.incoming ? _accept : () {},

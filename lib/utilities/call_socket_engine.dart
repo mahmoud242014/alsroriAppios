@@ -11,6 +11,7 @@ import 'call_switch.dart';
 
 export 'call_switch.dart' show socketCallsEnabled;
 import 'call_engine.dart';
+import 'call_diagnostics.dart';
 import 'call_socket.dart';
 import 'chat_socket.dart' show chatPush;
 import 'functions.dart' show getSharedPref;
@@ -183,6 +184,19 @@ class SocketCallEngine implements CallEngine {
     await socket.connect(room: room.isEmpty ? null : room);
     if (room.isNotEmpty) socket.send('join', {'room': room});
     final ice = await _iceServers();
+    final turnCount = ice.where((server) {
+      final urls = server['urls'];
+      final list = urls is List ? urls.whereType<String>() : <String>['$urls'];
+      return list.any((u) => u.toLowerCase().startsWith('turn:') || u.toLowerCase().startsWith('turns:'));
+    }).length;
+    /* a fresh record for this call: every number the panel shows starts at nothing */
+    callDiagStart(
+      callId: callId,
+      room: room,
+      peer: peerUid,
+      socketOpen: socket.isOpen,
+    );
+    callDiagUpdate(iceServers: ice.length, turnServers: turnCount);
     callDropped.value = false;
     noteCallDiagnostic('call ${callId.isEmpty ? '?' : callId} to ${peerUid.isEmpty ? '?' : peerUid}');
     final states = StreamController<String>.broadcast();
@@ -197,7 +211,16 @@ class SocketCallEngine implements CallEngine {
       onPeerReady: (peer) {
         /* the plugin's connection state drives the grace window and the ICE restart inside the
            signalling, which is where the socket also lives */
-        if (peer is RtcLivePeer) peer.onConnectionState(states.add);
+        if (peer is RtcLivePeer) {
+          peer.onConnectionState(states.add);
+          /* and the connection as a whole is what the screen reports: ICE can read connected on a
+             pair that never carries a packet, and that is exactly the case that looked like a
+             working call with no picture */
+          peer.onPeerConnectionState((state) {
+            callDiagUpdate(connectionState: state);
+            noteCallDiagnostic('connection: $state');
+          });
+        }
       },
       restartOffer: () async {
         final peer = call.peer;
@@ -215,6 +238,10 @@ class SocketCallEngine implements CallEngine {
       },
     );
     call.room = room;
+    call.selectedPairReader = () async {
+      final peer = call.peer;
+      return peer is RtcLivePeer ? await peer.selectedPairType() : '';
+    };
     _call = call;
     call.remoteStreams.listen((stream) {
       _remotePresent.value = true;
@@ -237,26 +264,52 @@ class SocketCallEngine implements CallEngine {
   /// fallback list: a call that might connect is better than a call refused for a missing list,
   /// and the log line says which one it got.
   Future<List<Map<String, dynamic>>> _iceServers() async {
+    final CallIceAnswer answer;
     try {
-      final answer = await fetchCallIceServers();
-      final servers = answer.servers;
-      if (servers.isNotEmpty) {
-        final ttl = answer.ttl;
-        noteCallDiagnostic('ice: ${describeIceServers(servers)}'
-            '${ttl == null ? ', ttl not stated' : ', ttl ${ttl}s'}');
-        if (ttl != null && ttl < 3600) {
-          /* a credential that dies inside the hour would need a refresh mid-call, which this call
-             path does not do yet. It is written down so it is a known limit, not a surprise. */
-          noteCallDiagnostic('ice: ttl under an hour - a long call would outlive it');
-        }
-        return servers;
-      }
-      noteCallDiagnostic('ice: the site answered with no servers');
+      answer = await fetchCallIceServers();
+    } on CallSetupRefused {
+      rethrow;
     } catch (e) {
-      noteCallDiagnostic('ice: the site did not answer (${e.runtimeType})');
+      callDiagUpdate(iceNote: 'the site did not answer (${e.runtimeType})');
+      throw const CallSetupRefused('the site did not answer for the ICE list');
     }
-    noteCallDiagnostic('ice: fallback ${describeIceServers(callIceFallback)}');
-    return callIceFallback;
+    final servers = answer.servers;
+    final turn = servers.where(_isTurn).length;
+    if (servers.isEmpty) {
+      callDiagUpdate(iceNote: 'the site answered with no servers');
+      throw const CallSetupRefused('the site answered with no ICE servers');
+    }
+    if (turn == 0) {
+      /* a STUN only list is a call that connects on one network and carries nothing across a
+         phone network - the exact failure the client reported. Refused, not hidden. */
+      callDiagUpdate(iceNote: 'no TURN in the list (${servers.length} servers)');
+      throw const CallSetupRefused('the site answered without a relay');
+    }
+    final ttl = answer.ttl;
+    callDiagUpdate(
+      iceServers: servers.length,
+      turnServers: turn,
+      iceNote: 'ok: ${servers.length} servers, turn $turn'
+          '${ttl == null ? ', ttl not stated' : ', ttl ${ttl}s'}',
+    );
+    noteCallDiagnostic('ice: ${describeIceServers(servers)}'
+        '${ttl == null ? ', ttl not stated' : ', ttl ${ttl}s'}');
+    if (ttl != null && ttl < 3600) {
+      /* a credential that dies inside the hour would need a refresh mid-call, which this call
+         path does not do yet. It is written down so it is a known limit, not a surprise. */
+      noteCallDiagnostic('ice: ttl under an hour - a long call would outlive it');
+    }
+    return servers;
+  }
+
+  /// Whether one entry of the site's list is a relay.
+  static bool _isTurn(Map<String, dynamic> server) {
+    final urls = server['urls'];
+    final list = urls is List ? urls.whereType<String>() : <String>['$urls'];
+    return list.any((u) {
+      final lower = u.toLowerCase();
+      return lower.startsWith('turn:') || lower.startsWith('turns:');
+    });
   }
 
   Future<Object?> _getMedia(bool video) async {

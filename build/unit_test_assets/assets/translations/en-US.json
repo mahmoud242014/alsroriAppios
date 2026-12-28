@@ -1657,7 +1657,7 @@
   "Private event": "Private event",
   "Only the people you invite see it": "Only the people you invite see it",
   "Give the group a name": "Give the group a name",
-  "The username takes letters, digits and dots only": "The username takes letters, digits and dots only",
+  "The username takes letters, digits, the underscore and the dot, at least three characters": "The username takes letters, digits, the underscore and the dot, at least three characters",
   "Edit group": "Edit group",
   "Create group": "Create group",
   "Group name": "Group name",
@@ -1728,5 +1728,8 @@
   "Choose an icon": "Choose an icon",
   "Upload": "Upload",
   "The app keeps its current icon": "The app keeps its current icon",
-  "The icon limit for this hour is used up. Try again in an hour.": "The icon limit for this hour is used up. Try again in an hour."
+  "The icon limit for this hour is used up. Try again in an hour.": "The icon limit for this hour is used up. Try again in an hour.",
+  "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.": "Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.",
+  "Media failed": "Media failed",
+  "Could not prepare the connection": "Could not prepare the connection"
 }

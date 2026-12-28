@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'live_mesh.dart' show LivePeer, LivePeerFactory;
+import 'call_diagnostics.dart';
 import 'live_socket.dart';
 
 /// A one-to-one call over the realtime socket: the signalling half only.
@@ -97,7 +98,13 @@ class SocketCall {
     _cancels.add(socket.on('peer_joined', (m) {
       final uid = '${m['uid'] ?? ''}';
       final sid = '${m['sid'] ?? ''}';
-      if (uid.isNotEmpty && sid.isNotEmpty) _sids[uid] = sid;
+      if (uid.isEmpty || sid.isEmpty) return;
+      _sids[uid] = sid;
+      if (uid == peerUid) {
+        peerSid = sid;
+        _log('signalling: the other side is in the room');
+        _resendOfferIfUnanswered();
+      }
     }));
     _cancels.add(socket.on('call_undelivered', (m) {
       /* the other side has no socket at all: nobody is going to answer, so this ends
@@ -118,6 +125,7 @@ class SocketCall {
     await _buildPeer();
     final peer = _peer!;
     await _sendOffer(peer);
+    _watchSelectedPair();
   }
 
   /// Wait for the other side's offer and answer it as soon as it lands.
@@ -155,6 +163,8 @@ class SocketCall {
       final answer = await peer.createAnswer();
       await peer.setLocal(answer, type: 'answer');
       _send('answer', {'sdp': answer});
+      callDiagUpdate(answerReceived: callDiagnosticClock());
+      _watchSelectedPair();
       _setState(SocketCallState.connecting);
     } catch (_) {
       _setState(SocketCallState.ended);
@@ -209,6 +219,27 @@ class SocketCall {
 
   void _log(String line) => log?.call(line);
 
+  /// Reads the candidate pair the connection picked, for the diagnostics panel. Set by the engine
+  /// that owns a peer which can answer it; a peer that cannot leaves it null.
+  Future<String> Function()? selectedPairReader;
+  Timer? _pairTimer;
+
+  void _watchSelectedPair() {
+    _pairTimer?.cancel();
+    final reader = selectedPairReader;
+    if (reader == null) return;
+    _pairTimer = Timer.periodic(const Duration(seconds: 3), (t) async {
+      if (_closed || _peer == null) return t.cancel();
+      try {
+        final pair = await reader();
+        if (pair.isNotEmpty && pair != callDiagnostic.value.selectedPair) {
+          callDiagUpdate(selectedPair: pair);
+          _log('ice: selected pair $pair');
+        }
+      } catch (_) {/* a peer that cannot say is not an error */}
+    });
+  }
+
   Future<void> _buildPeer() async {
     if (_peer != null) return;
     final peer = peerFactory(iceServers);
@@ -224,6 +255,7 @@ class SocketCall {
     });
     peer.onIce((candidate) {
       onLocalCandidate?.call(candidate);
+      callDiagLocalCandidate();
       _send('ice', {'ice': candidate});
     });
     final media = getMedia == null ? null : await getMedia!(video);
@@ -237,6 +269,7 @@ class SocketCall {
   /// renewed, and two renewals before it is over. This is the site's own behaviour, and the reason
   /// it exists: a phone that switches between Wi-Fi and mobile data would otherwise end the call.
   void _onPeerState(String state) {
+    callDiagUpdate(iceState: state);
     if (_closed) return;
     switch (state) {
       case 'connected':
@@ -283,7 +316,9 @@ class SocketCall {
       }
       try {
         await _peer?.setLocal(sdp, type: 'offer');
+        _lastOfferSdp = sdp;
         _send('offer', {'sdp': sdp});
+        callDiagOffered();
         /* the same window again, and then the count above decides */
         _grace = Timer(graceWindow, _restart);
       } catch (_) {
@@ -301,7 +336,9 @@ class SocketCall {
       await peer.capVideoBitrate(videoBitrate);
       final offer = await peer.createOffer();
       await peer.setLocal(offer, type: 'offer');
+      _lastOfferSdp = offer;
       _send('offer', {'sdp': offer});
+      callDiagOffered();
       _setState(SocketCallState.connecting);
     } catch (_) {
       _setState(SocketCallState.ended);
@@ -328,6 +365,8 @@ class SocketCall {
         if (_peer == null) return;
         final sdp = '${m['sdp'] ?? ''}';
         if (sdp.isEmpty) return;
+        _answered = true;
+        callDiagAnswered();
         _peer!.setRemote(sdp, type: 'answer').then((_) => _flushIce(_peer!)).catchError((_) {
           _setState(SocketCallState.ended);
         });
@@ -335,6 +374,7 @@ class SocketCall {
       case 'ice':
         final ice = m['ice'];
         if (ice is! Map) return;
+        callDiagRemoteCandidate();
         final candidate = Map<String, dynamic>.from(ice);
         final peer = _peer;
         if (peer == null || !peer.hasRemote) {
@@ -372,6 +412,20 @@ class SocketCall {
     } catch (_) {/* a fake stream without tracks is fine */}
   }
 
+  /* The offer this side last put on the wire, and whether an answer has come back. The site routes a
+     `call` by `to_sid`, and the callee's app may not have opened its socket when the caller sends:
+     the message then has no destination and the caller sits on "connecting" for ever while its own
+     ICE gathers relay candidates - exactly what the client saw on both phones. So the offer is
+     re-sent the moment `peer_joined` names that socket, and only while it is still unanswered. */
+  String _lastOfferSdp = '';
+  bool _answered = false;
+
+  void _resendOfferIfUnanswered() {
+    if (_lastOfferSdp.isEmpty || _answered) return;
+    _log('signalling: the offer goes out again to the socket that just joined');
+    _send('offer', {'sdp': _lastOfferSdp});
+  }
+
   void _send(String action, Map<String, dynamic> payload) {
     if (!socket.isOpen || peerUid.isEmpty) return;
     socket.send('call', {
@@ -386,6 +440,8 @@ class SocketCall {
   }
 
   void _finish({bool notify = true}) {
+    _pairTimer?.cancel();
+    _pairTimer = null;
     if (_closed) return;
     _closed = true;
     if (room.isNotEmpty && socket.isOpen) socket.send('leave_room', {'room': room});

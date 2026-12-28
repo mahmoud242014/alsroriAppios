@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:characters/characters.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../utilities/call_diagnostics.dart';
 import '../../utilities/call_socket_engine.dart' show callDiagnostics, callDropped;
 import '../../utilities/functions.dart' show absoluteImageUrl;
 import '../../widgets/family_badge.dart' show VerifiedMarks;
@@ -65,6 +67,11 @@ class CallScreen extends StatefulWidget {
   final bool initialSpeaker;
   final bool initialCameraOn;
 
+  /// Replaces the status line when the call is up but the media is not. The screen keeps drawing -
+  /// the details panel is exactly what has to stay reachable when a call carries nothing - and the
+  /// line says the truth instead of counting a timer over a silent call.
+  final String? statusOverride;
+
   const CallScreen({
     super.key,
     required this.peerName,
@@ -85,6 +92,7 @@ class CallScreen extends StatefulWidget {
     this.localBuilder,
     this.initialSpeaker = false,
     this.initialCameraOn = false,
+    this.statusOverride,
   });
 
   @override
@@ -164,7 +172,13 @@ class _CallScreenState extends State<CallScreen> {
 
   String get _kindLabel => _kind == CallKind.video ? tr('Video call') : tr('Voice call');
 
-  String get _statusLine => switch (_stage) {
+  String get _statusLine {
+    final override = widget.statusOverride;
+    if (override != null && override.isNotEmpty && _stage != CallStage.ended) return override;
+    return _stageLine;
+  }
+
+  String get _stageLine => switch (_stage) {
         CallStage.incoming => '$_kindLabel · ${tr('Incoming')}',
         CallStage.outgoing => '$_kindLabel · ${tr('Calling…')}',
         CallStage.connected => _timer,
@@ -343,35 +357,76 @@ class _CallScreenState extends State<CallScreen> {
     );
   }
 
-  /// The log of this call, on the phone itself.
+  /// What this call actually did, on the phone itself.
   ///
-  /// A call that rings and carries nothing has to say why where it happened: nobody is holding a
-  /// console when a phone call fails. It lists how many ICE servers the site handed over, whether
-  /// any of them is a relay, and whether a relay candidate was gathered. It draws nothing until
-  /// the engine has written a line, so an ordinary screen looks the same.
+  /// The screen used to say "connected" on the strength of the site's call row being answered,
+  /// which is a fact about a poll and not about the media. These are the numbers that tell a
+  /// working call from a silent one: whether the offer went out, whether an answer came back, how
+  /// many candidates each side gathered, what the two connection states say, and which pair was
+  /// picked. The whole record is one line that can be copied off the phone and sent as it is.
   Widget _diagnostics() {
-    return ValueListenableBuilder<List<String>>(
-      valueListenable: callDiagnostics,
-      builder: (context, lines, _) {
-        if (lines.isEmpty) return const SizedBox.shrink();
-        return Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            key: const ValueKey('call_diagnostics'),
-            tilePadding: const EdgeInsets.symmetric(horizontal: 24),
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            title: const Text('التفاصيل',
-                style: TextStyle(color: Colors.white70, fontSize: 13)),
-            children: [
-              for (final line in lines)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
-                  child: Text(line,
-                      textDirection: ui.TextDirection.ltr,
-                      style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                ),
-            ],
-          ),
+    return ValueListenableBuilder<CallDiagnostic>(
+      valueListenable: callDiagnostic,
+      builder: (context, diag, _) {
+        return ValueListenableBuilder<List<String>>(
+          valueListenable: callDiagnostics,
+          builder: (context, lines, __) {
+            if (lines.isEmpty && diag.callId.isEmpty) return const SizedBox.shrink();
+            return Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                key: const ValueKey('call_diagnostics'),
+                tilePadding: const EdgeInsets.symmetric(horizontal: 24),
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                title: const Text('التفاصيل',
+                    style: TextStyle(color: Colors.white70, fontSize: 13)),
+                children: [
+                  for (final row in diag.rows)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 1),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 132,
+                            child: Text(row.$1,
+                                textDirection: ui.TextDirection.ltr,
+                                style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                          ),
+                          Expanded(
+                            child: Text(row.$2,
+                                textDirection: ui.TextDirection.ltr,
+                                style: const TextStyle(color: Colors.white, fontSize: 11)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: TextButton.icon(
+                      key: const ValueKey('call_diagnostics_copy'),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: callDiagnostic.value.summary));
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                          const SnackBar(content: Text('تم نسخ التفاصيل'), duration: Duration(seconds: 2)),
+                        );
+                      },
+                      icon: const Icon(Icons.copy, size: 16, color: Colors.white70),
+                      label: const Text('انسخ السطر',
+                          style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    ),
+                  ),
+                  for (final line in lines)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+                      child: Text(line,
+                          textDirection: ui.TextDirection.ltr,
+                          style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
     );

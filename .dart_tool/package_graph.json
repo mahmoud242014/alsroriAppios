@@ -5,7 +5,7 @@
   "packages": [
     {
       "name": "alsrori_app",
-      "version": "2.2.109+3109",
+      "version": "2.2.117+3117",
       "dependencies": [
         "agora_rtc_engine",
         "audioplayers",

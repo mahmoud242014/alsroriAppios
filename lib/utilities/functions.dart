@@ -48,7 +48,7 @@ final HtmlUnescape _htmlUnescape = HtmlUnescape();
 /// this decodes until the text stops changing, with a hard stop so a string that cannot settle
 /// never loops. Decoding only ever produces text: the result is never parsed as markup here, and
 /// every caller shows it in a plain Text.
-String decodeHtmlEntities(String? text) {
+String _decodeEntities(String? text) {
   if (text == null || text.isEmpty) return text ?? '';
   var out = text;
   for (var i = 0; i < 3; i++) {
@@ -57,6 +57,43 @@ String decodeHtmlEntities(String? text) {
     out = next;
   }
   return out;
+}
+
+/// Every string the site writes and the app draws goes through here: entities decoded, line
+/// breaks kept as real newlines, and markup removed. See [plainText] for why the markup goes.
+String decodeHtmlEntities(String? text) => plainText(text);
+
+/// The site writes some text with HTML in it: `nl2br` turns a message's newlines into `<br>`,
+/// the editor leaves `</br>` behind, and a post body arrives with `<p>`/`<div>` around it. Shown
+/// in a plain Text those tags are visible as characters - the client's message read
+/// "استني </br> بقى عشان حوار الـ call" - so every user-written string is flattened here before it
+/// is drawn: entities decoded, line breaks kept as real newlines, and every other tag removed.
+/// Decoding runs again after the tags go, because an escaped tag (`&lt;br/&gt;`) is a tag too.
+final RegExp _lineBreakTag = RegExp(r'<\s*/?\s*br\s*/?\s*>|<\s*/?\s*p\s*>|<\s*/?\s*div\s*>',
+    caseSensitive: false);
+/* a tag starts with a name, never with a space or a digit: "5 < 6 and 7 > 3" is arithmetic, not
+   markup, and losing half of a sentence to a loose pattern is worse than leaving a stray "<" */
+final RegExp _anyTag = RegExp(r'<\s*/?\s*[a-zA-Z][^<>]{0,400}>');
+final RegExp _trailingSpace = RegExp(r'[ \t]+$', multiLine: true);
+final RegExp _manyBreaks = RegExp(r'\n{3,}');
+final RegExp _spaceAroundBreak = RegExp(r'[ \t]*\n[ \t]*');
+
+String plainText(String? text) {
+  if (text == null || text.isEmpty) return text ?? '';
+  var out = text;
+  for (var i = 0; i < 3; i++) {
+    final next = _decodeEntities(out)
+        .replaceAll(_lineBreakTag, '\n')
+        .replaceAll(_anyTag, '');
+    if (next == out) break;
+    out = next;
+  }
+  return out
+      .replaceAll('\r\n', '\n')
+      .replaceAll(_spaceAroundBreak, '\n')
+      .replaceAll(_trailingSpace, '')
+      .replaceAll(_manyBreaks, '\n\n')
+      .trim();
 }
 
 /// The text of one chat message, from whichever field the site actually filled.
@@ -79,7 +116,7 @@ String chatMessageText(Map message) {
       continue;
     }
     if (s.isEmpty) continue;
-    final decoded = decodeHtmlEntities(s);
+    final decoded = plainText(s);
     if (decoded.length > best.length) best = decoded;
   }
   return best;

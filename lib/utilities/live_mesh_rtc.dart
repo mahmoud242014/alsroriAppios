@@ -21,6 +21,7 @@ class RtcLivePeer implements LivePeer {
   void Function(Object stream)? _onStream;
   void Function(Map<String, dynamic> candidate)? _onIce;
   void Function(String state)? _onConnection;
+  void Function(String state)? _onConnectionState;
   String? _localSdp;
   bool _hasRemote = false;
   bool _closed = false;
@@ -54,6 +55,9 @@ class RtcLivePeer implements LivePeer {
       final stream = event.streams.isNotEmpty ? event.streams.first : null;
       if (stream != null) _onStream?.call(stream);
     };
+    pc.onConnectionState = (rtc.RTCPeerConnectionState state) {
+      _onConnectionState?.call(state.toString().split('.').last);
+    };
     pc.onIceConnectionState = (rtc.RTCIceConnectionState state) {
       /* the plugin's enum as a plain word: connected, disconnected, failed, closed. What to do
          about each is the caller's decision, not this file's. */
@@ -66,6 +70,41 @@ class RtcLivePeer implements LivePeer {
   /// Watch the connection itself, so a call can survive the network changing under it.
   void onConnectionState(void Function(String state) handler) {
     _onConnection = handler;
+  }
+
+  /// Watch the peer connection as a whole, which is what "the media is flowing" means; the ICE
+  /// state alone can read `connected` on a pair that never carries a packet.
+  void onPeerConnectionState(void Function(String state) handler) {
+    _onConnectionState = handler;
+  }
+
+  /// The candidate pair the connection picked. Read from the platform's own stats: a pair that is
+  /// nominated and succeeded, then the type of its local candidate. Empty when there is none yet.
+  /// Not on [LivePeer]: the diagnostics panel is the only reader, and a fake peer has no stats.
+  Future<String> selectedPairType() async {
+    final pc = _pc;
+    if (pc == null) return '';
+    try {
+      final reports = await pc.getStats();
+      final byId = <String, Map<String, Object?>>{};
+      for (final report in reports) {
+        byId[report.id] = <String, Object?>{'type': report.type, ...report.values};
+      }
+      String? localId;
+      for (final entry in byId.values) {
+        if (entry['type'] != 'candidate-pair') continue;
+        final selected = entry['selected'] == true || entry['nominated'] == true;
+        final state = '${entry['state'] ?? ''}';
+        if (!selected && state != 'succeeded') continue;
+        localId = '${entry['localCandidateId'] ?? ''}';
+        if (localId.isNotEmpty) break;
+      }
+      if (localId == null || localId.isEmpty) return '';
+      final local = byId[localId];
+      return '${local?['candidateType'] ?? ''}';
+    } catch (_) {
+      return '';
+    }
   }
 
   /// A fresh offer with new ICE credentials: what reconnects a call after the network under it
