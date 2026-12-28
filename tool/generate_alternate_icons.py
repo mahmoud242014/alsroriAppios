@@ -41,13 +41,15 @@ def brand_gradient(size=SIZE):
 
 
 GLASS = {
-    # the background is the same in all five; the mark itself is what changes colour
-    "default": (56, 189, 248),    # sky blue
-    "dark": (139, 92, 246),       # violet
-    "gradient": (255, 45, 110),   # pink
-    "pink": (245, 158, 11),       # gold
-    "clear": (255, 255, 255),     # white
+    # the background is the same in all five glass icons; the mark is what changes colour
+    "blue": (56, 189, 248),
+    "violet": (139, 92, 246),
+    "red": (239, 68, 68),
+    "gold": (245, 158, 11),
+    "silver": (203, 213, 225),
 }
+
+BASE_ICON = "ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png"
 
 
 def _tint(mark, colour, second=None):
@@ -143,9 +145,13 @@ def build(logo):
 
     icons = {}
 
-    # one background for all five; the glass mark carries the colour that changes
+    # 1. the base icon: the app's own icon, untouched. It is the reference the others sit beside,
+    #    so nothing is applied to it at all - no glass, no highlight, no shadow, no colour change.
+    icons["base"] = Image.open(BASE_ICON).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
+
+    # 2-6. one background, the glass mark carrying the colour that changes
     back = brand_gradient()
-    for key in ("default", "dark", "gradient", "pink", "clear"):
+    for key in ("blue", "violet", "red", "gold", "silver"):
         icons[key] = _compose(back, glass(mark, key))
 
     return icons
