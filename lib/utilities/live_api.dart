@@ -100,6 +100,10 @@ class LiveRefused implements Exception {
   String toString() => 'LiveRefused(code=$code, http=$httpStatus, message=$message)';
 }
 
+/// The same check, for the modules that speak the site's live actions themselves (the SFU engine).
+/// A refusal read as data is how a room that the site refused looked like a room with no session.
+Map<String, dynamic> liveChecked(Map<String, dynamic> response) => _checked(response);
+
 Map<String, dynamic> _checked(Map<String, dynamic> response) {
   final v = liveVerdict(response);
   if (!v.ok) {

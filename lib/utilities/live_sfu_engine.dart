@@ -29,7 +29,9 @@ Future<Map<String, dynamic>> _siteSfuCall(String action, Map<String, dynamic> bo
   final response = get
       ? await liveGet('live/sfu-$action', body.map((k, v) => MapEntry(k, '$v')))
       : await livePost('live/sfu-$action', body);
-  return liveData(response);
+  /* the site's verdict, not just its payload: a refused session read as an empty one is what
+     turned "the site said no" into "the sfu opened no session" on the screen */
+  return liveChecked(response);
 }
 
 /// Swapped in tests; the site's actions otherwise.

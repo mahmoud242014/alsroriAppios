@@ -389,6 +389,12 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
       if (mounted) {
         setState(() {
           _joining = false;
+          /* the site's own code and HTTP status stay on the panel: on a phone there is no console,
+             and "the site said no" without the code is a report nobody can act on */
+          _diag = [
+            'live refused code=${e.code} http=${e.httpStatus}',
+            if (e.message.isNotEmpty) e.message,
+          ];
           _error = e.message.isNotEmpty ? e.message : tr('Could not join this live.');
         });
       }
