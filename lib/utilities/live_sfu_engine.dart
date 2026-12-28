@@ -491,10 +491,12 @@ class SfuLiveEngine implements LiveEngine {
         renderer.srcObject = media;
       }).catchError((Object _) {}));
     }
-    /* not mirrored: the client asked for the camera's own picture, the way the site shows it. The
-       published stream was never mirrored, so this only makes the preview match what viewers get */
+    /* Mirrored, and only here. The host is looking at himself, and every app he knows shows that
+       picture as a mirror; unmirrored it reads to him as "the camera is flipped". This renderer is
+       the host's own (`_localRenderer`), separate from every viewer's (`_renderers[uid]`), and the
+       published frame is never mirrored, so nothing a viewer receives changes. */
     return rtc.RTCVideoView(renderer,
-        key: key, mirror: false, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
+        key: key, mirror: true, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
   }
 
   /// The first remote picture: the room's main tile keeps working exactly as it did.
