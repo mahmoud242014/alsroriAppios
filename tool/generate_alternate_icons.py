@@ -40,45 +40,90 @@ def brand_gradient(size=SIZE):
     return g.convert("RGBA")
 
 
-def glass(mark):
-    """The same mark in a glass material: a hard top highlight, a lit rim, a soft drop shadow.
+GLASS = {
+    # each icon has its own glass, not one colour behind five backgrounds
+    "default": (56, 189, 248),    # sky blue
+    "dark": (124, 58, 237),       # deep violet
+    "gradient": (236, 72, 153),   # pink, blended into indigo across the mark
+    "pink": (255, 45, 110),       # hot pink
+    "clear": (226, 232, 240),     # no fill: glass edges only
+}
 
-    Every effect is clipped to the mark's own alpha, so the letters keep their exact shape and the
-    word is untouched. The glass reads through the highlight and the rim, not through colour, which
-    is what keeps it from looking like plastic.
+
+def _tint(mark, colour, second=None):
+    """The mark's own shape, coloured: luminance keeps the lettering readable, the hue is the glass."""
+    grey = mark.convert("L")
+    base = ImageOps.colorize(grey, black=(0, 0, 0), white=colour).convert("RGBA")
+    base.putalpha(mark.getchannel("A"))
+    if second is not None:
+        w, h = mark.size
+        blend = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        bp = blend.load()
+        for x in range(w):
+            t = x / max(1, w - 1)
+            c = tuple(round(colour[i] + (second[i] - colour[i]) * t) for i in range(3))
+            for y in range(h):
+                bp[x, y] = c + (255,)
+        blended = Image.composite(blend, Image.new("RGBA", (w, h), (0, 0, 0, 0)), mark.getchannel("A"))
+        base = Image.blend(base, blended, 0.55)
+        base.putalpha(mark.getchannel("A"))
+    return base
+
+
+def glass(mark, key):
+    """The mark as a slab of glass: a thick edge, an inner shadow, a lit rim, and a specular streak.
+
+    Every layer is clipped to the mark's own alpha, so the letters keep their exact shape: the depth
+    is in the material, never in the word.
     """
     w, h = mark.size
     alpha = mark.getchannel("A")
+    colour = GLASS[key]
+    body = _tint(mark, colour, (94, 114, 228) if key == "gradient" else None)
 
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
-    # the soft shadow the mark sits on, never heavy
+    # the shadow the slab sits on
     shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(max(2, w // 90))).point(lambda v: int(v * 0.45)))
-    out.alpha_composite(shadow, (0, max(1, h // 120)))
+    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(max(2, w // 80))).point(lambda v: int(v * 0.5)))
+    out.alpha_composite(shadow, (0, max(1, h // 90)))
 
-    body = mark.copy()
+    # the thickness: the same mark, darker, stepped behind the face, which is what makes it a block
+    step = max(2, w // 150)
+    for i in range(step * 3, 0, -1):
+        dark = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        edge = body.point(lambda v: int(v * 0.55))
+        edge.putalpha(alpha)
+        dark.alpha_composite(edge)
+        out.alpha_composite(dark, (i // 2, i))
 
-    # the highlight: bright at the top of every letter, gone by the middle
-    hi = Image.new("RGBA", (w, h), (255, 255, 255, 0))
-    hp = hi.load()
+    # the face, then the inner shadow along its lower edges
+    out.alpha_composite(body)
+    inner = alpha.filter(ImageFilter.MinFilter(max(3, (w // 160) * 2 + 1)))
+    band = ImageChops.subtract(alpha, inner)
+    lower = ImageChops.multiply(band, Image.linear_gradient("L").rotate(180).resize((w, h)))
+    shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    shade.putalpha(lower.point(lambda v: int(v * 0.55)))
+    out.alpha_composite(shade)
+
+    # the lit rim on the upper edges
+    upper = ImageChops.multiply(band, Image.linear_gradient("L").resize((w, h)))
+    lit = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    lit.putalpha(upper.point(lambda v: int(v * 0.95)))
+    out.alpha_composite(lit)
+
+    # the specular streak across the top of the letters
+    streak = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    sp = streak.load()
     for y in range(h):
-        t = max(0.0, 1.0 - (y / (h * 0.55)))
-        a = int(200 * (t ** 1.6))
+        t = max(0.0, 1.0 - abs((y / h) - 0.28) / 0.22)
+        a = int(235 * (t ** 2))
         if a:
             for x in range(w):
-                hp[x, y] = (255, 255, 255, a)
-    hi.putalpha(ImageChops.multiply(hi.getchannel("A"), alpha))
-    body.alpha_composite(hi)
+                sp[x, y] = (255, 255, 255, a)
+    streak.putalpha(ImageChops.multiply(streak.getchannel("A"), alpha))
+    out.alpha_composite(streak)
 
-    # the rim: the outer band of the mark, lit, which is what makes an edge read as glass
-    inner = alpha.filter(ImageFilter.MinFilter(max(3, (w // 220) * 2 + 1)))
-    band = ImageChops.subtract(alpha, inner).point(lambda v: int(v * 0.85))
-    rim = Image.new("RGBA", (w, h), (255, 255, 255, 0))
-    rim.putalpha(band)
-    body.alpha_composite(rim)
-
-    out.alpha_composite(body)
     return out
 
 
@@ -95,25 +140,25 @@ def build(logo):
     # colour, so it reads on any background without inventing a different mark
     white = Image.new("RGBA", mark.size, (255, 255, 255, 255))
     white.putalpha(mark.getchannel("A"))
-    white = glass(white)
 
     icons = {}
 
-    # 1. the default: the logo on the project's own gradient, the icon the app already ships
-    icons["default"] = _compose(brand_gradient(), mark)
+    # 1. default: sky-blue glass on the project's gradient
+    icons["default"] = _compose(brand_gradient(), glass(mark, "default"))
 
-    # 2. dark: the light mark on charcoal
-    icons["dark"] = _compose(Image.new("RGBA", (SIZE, SIZE), DARK), mark)
+    # 2. dark: deep-violet glass on charcoal
+    icons["dark"] = _compose(Image.new("RGBA", (SIZE, SIZE), DARK), glass(mark, "dark"))
 
-    # 3. gradient: the site's gradient, and the mark in white so it reads on every stop of it
-    icons["gradient"] = _compose(brand_gradient(), white)
+    # 3. gradient: pink into indigo, both in the glass and behind it
+    icons["gradient"] = _compose(brand_gradient(), glass(mark, "gradient"))
 
-    # 4. pink: the secondary brand colour
-    icons["pink"] = _compose(Image.new("RGBA", (SIZE, SIZE), PINK), white)
+    # 4. pink: hot-pink glass on hot pink
+    icons["pink"] = _compose(Image.new("RGBA", (SIZE, SIZE), PINK), glass(mark, "pink"))
 
-    # 5. clear: the mark alone, transparent, for a launcher that wants its own backdrop
+    # 5. clear: no fill, the glass edges alone
     icons["clear"] = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    icons["clear"].alpha_composite(mark, ((SIZE - mark.width) // 2, (SIZE - mark.height) // 2))
+    g = glass(mark, "clear")
+    icons["clear"].alpha_composite(g, ((SIZE - g.width) // 2, (SIZE - g.height) // 2))
 
     return icons
 
