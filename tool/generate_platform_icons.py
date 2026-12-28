@@ -190,11 +190,35 @@ def write_android(tiles):
             fh.write(xml)
 
 
+PBXPROJ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "ios", "Runner.xcodeproj", "project.pbxproj")
+PRIMARY_ICON_SETTING = "\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;\n"
+ALL_ICONS_SETTING = "\t\t\t\tASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;\n"
+
+
+def keep_every_icon_set_in_the_build():
+    """Xcode 14 and later compile only the icon named in ASSETCATALOG_COMPILER_APPICON_NAME.
+
+    Without this setting the alternate icon sets sit in the catalogue and never reach
+    Assets.car, so UISupportsAlternateIcons still answers yes while nothing changes.
+    """
+    if not os.path.exists(PBXPROJ):
+        return
+    with open(PBXPROJ, encoding="utf-8") as fh:
+        text = fh.read()
+    if "INCLUDE_ALL_APPICON_ASSETS" in text:
+        return
+    text = text.replace(PRIMARY_ICON_SETTING, PRIMARY_ICON_SETTING + ALL_ICONS_SETTING)
+    with open(PBXPROJ, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
 def main():
     tiles = {key: tile(key) for key, _ios, _android in VARIANTS}
     doc, sizes = ios_sizes()
     write_ios(tiles, doc, sizes)
     write_android(tiles)
+    keep_every_icon_set_in_the_build()
     print("wrote the iOS icon sets and the Android launcher icons")
 
 
