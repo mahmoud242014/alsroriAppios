@@ -76,11 +76,20 @@ class GoogleSignInOutcome {
   /// The site's own words when it refused in words; shown instead of a generic line.
   final String? message;
 
+  /// What Google's plugin actually said: its exception code and description.
+  ///
+  /// It is kept because the friendly sentence cannot tell a person closing the sheet from the
+  /// plugin interrupting the flow on a configuration problem, and those two need opposite fixes.
+  /// The button shows it in brackets and it goes to the log, so a report of "sign-in cancelled"
+  /// stops being a guess.
+  final String detail;
+
   const GoogleSignInOutcome.session(this.session)
       : problem = null,
-        message = null;
+        message = null,
+        detail = '';
 
-  const GoogleSignInOutcome.problem(this.problem, {this.message})
+  const GoogleSignInOutcome.problem(this.problem, {this.message, this.detail = ''})
       : session = null;
 
   bool get ok => session != null;
@@ -109,10 +118,12 @@ Future<void> _ensureInitialised() {
 
 GoogleSignInOutcome _fromException(GoogleSignInException e) {
   final said = (e.description ?? '').toLowerCase();
+  /* the plugin's own words, carried to the screen and the log */
+  final detail = '${e.code.name}: ${e.description ?? ''}'.trim();
   switch (e.code) {
     case GoogleSignInExceptionCode.canceled:
     case GoogleSignInExceptionCode.interrupted:
-      return const GoogleSignInOutcome.problem(GoogleSignInProblem.cancelled);
+      return GoogleSignInOutcome.problem(GoogleSignInProblem.cancelled, detail: detail);
     case GoogleSignInExceptionCode.clientConfigurationError:
     case GoogleSignInExceptionCode.providerConfigurationError:
       /* Android reports "there is no Google account on this phone" through the provider, so the
@@ -120,14 +131,28 @@ GoogleSignInOutcome _fromException(GoogleSignInException e) {
       if (said.contains('no credential') ||
           said.contains('no account') ||
           said.contains('nocredential')) {
-        return const GoogleSignInOutcome.problem(GoogleSignInProblem.noAccount);
+        return GoogleSignInOutcome.problem(GoogleSignInProblem.noAccount, detail: detail);
       }
-      return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
+      return GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable, detail: detail);
     case GoogleSignInExceptionCode.uiUnavailable:
-      return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
+      return GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable, detail: detail);
     case GoogleSignInExceptionCode.userMismatch:
     case GoogleSignInExceptionCode.unknownError:
-      return const GoogleSignInOutcome.problem(GoogleSignInProblem.other);
+      return GoogleSignInOutcome.problem(GoogleSignInProblem.other, detail: detail);
+  }
+}
+
+/// One call into the native flow, with a single second try when the plugin reports the flow was
+/// interrupted: Credential Manager interrupts for reasons that are gone a moment later, and a person
+/// who tapped the button should not have to tap it twice.
+Future<GoogleSignInAccount> _authenticateOnce() async {
+  final run = googleAuthenticateOverride ?? GoogleSignIn.instance.authenticate;
+  try {
+    return await run();
+  } on GoogleSignInException catch (e) {
+    if (e.code != GoogleSignInExceptionCode.interrupted) rethrow;
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    return await run();
   }
 }
 
@@ -149,7 +174,7 @@ Future<GoogleSignInOutcome> continueWithGoogle() async {
 
   GoogleSignInAccount account;
   try {
-    account = await (googleAuthenticateOverride ?? GoogleSignIn.instance.authenticate)();
+    account = await _authenticateOnce();
   } on GoogleSignInException catch (e) {
     return _fromException(e);
   } on UnsupportedError {

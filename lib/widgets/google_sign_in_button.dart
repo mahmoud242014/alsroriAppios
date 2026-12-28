@@ -62,9 +62,15 @@ class _GoogleSignInButtonState extends ConsumerState<GoogleSignInButton> {
       GoogleSignInProblem.other || null =>
         outcome.message ?? tr('Google sign-in did not complete. Try again.'),
     };
+    /* the plugin's own code rides along in brackets: without it "cancelled" cannot be told from a
+       configuration interruption, and the two need opposite fixes */
+    final shown = outcome.detail.isEmpty ? message : '$message (${outcome.detail})';
+    if (outcome.detail.isNotEmpty) {
+      debugPrint('google: sign-in failed ${outcome.problem} ${outcome.detail}');
+    }
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()
-      ..showSnackBar(snackBarError(message));
+      ..showSnackBar(snackBarError(shown));
   }
 
   @override
