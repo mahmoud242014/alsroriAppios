@@ -103,6 +103,7 @@ flutter:
     - assets/images/
     - assets/images/brand/
     - assets/app_icons/
+    - assets/app_logos/
     - assets/images/developer/
     - assets/images/icons/
     - assets/images/icons/chat/

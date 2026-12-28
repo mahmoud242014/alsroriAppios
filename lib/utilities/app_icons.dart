@@ -8,6 +8,8 @@
 /// icon, and its answer wins the moment the field exists. Until then only the base icon is open.
 library;
 
+import 'package:flutter/foundation.dart';
+
 class AppIconOption {
   const AppIconOption({
     required this.key,
@@ -115,3 +117,18 @@ AppIconOption appIconByKey(String? key) => kAppIcons.firstWhere(
       (i) => i.key == (key ?? kBaseIconKey),
       orElse: () => kAppIcons.first,
     );
+
+/// The variant the app is drawing right now. It is a notifier so the logo changes everywhere the
+/// moment the member saves a choice, without rebuilding the screens around it.
+///
+/// It holds the key, not the picture: the transparent logo for that key is what the app draws
+/// inside itself, and the square icon of the same key is what the launcher shows.
+final ValueNotifier<String> appLogoVariant = ValueNotifier<String>(kBaseIconKey);
+
+/// The transparent logo for a key, the one drawn inside the app. The square icon is never used
+/// here: it carries a background, and a white or black tile around the wordmark on a screen is the
+/// very thing the client asked to avoid.
+String appLogoAsset(String key) {
+  final safe = kAppIcons.any((i) => i.key == key) ? key : kBaseIconKey;
+  return 'assets/app_logos/$safe.png';
+}

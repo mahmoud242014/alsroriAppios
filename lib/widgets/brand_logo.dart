@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utilities/app_icons.dart';
+
 /// The Alsrori wordmark, taken from the website logo.
 class BrandLogo extends StatelessWidget {
   final double? width;
@@ -11,13 +13,16 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      assetPath,
-      width: width,
-      height: height,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      semanticLabel: 'Alsrori',
+    return ValueListenableBuilder<String>(
+      valueListenable: appLogoVariant,
+      builder: (context, key, _) => Image.asset(
+        appLogoAsset(key),
+        width: width,
+        height: height,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        semanticLabel: 'Alsrori',
+      ),
     );
   }
 }
