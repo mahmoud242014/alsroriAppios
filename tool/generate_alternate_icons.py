@@ -45,11 +45,16 @@ GLASS = {
     "blue": (56, 189, 248),
     "violet": (139, 92, 246),
     "red": (239, 68, 68),
-    "gold": (245, 158, 11),
     "silver": (203, 213, 225),
 }
 
 BASE_ICON = "ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png"
+
+# polished metals: shadow, body, highlight. A metal reads from its ramp, not from one flat colour.
+METAL = {
+    "goldmetal": ((139, 105, 20), (212, 175, 55), (255, 243, 196)),
+    "rosegold": ((150, 82, 82), (224, 154, 141), (255, 226, 220)),
+}
 
 
 def _tint(mark, colour, second=None):
@@ -70,6 +75,59 @@ def _tint(mark, colour, second=None):
         base = Image.blend(base, blended, 0.55)
         base.putalpha(mark.getchannel("A"))
     return base
+
+
+def metal(mark, key):
+    """The mark as a polished metal: a three-stop ramp on its own luminance, a tight specular band,
+    and a hard rim. The letters are the logo's own; only the material changes."""
+    lo, mid, hi = METAL[key]
+    alpha = mark.getchannel("A")
+    grey = mark.convert("L")
+
+    ramp = Image.new("RGB", (256, 1))
+    rp = ramp.load()
+    for i in range(256):
+        t = i / 255
+        if t < 0.5:
+            u = t / 0.5
+            c = tuple(round(lo[k] + (mid[k] - lo[k]) * u) for k in range(3))
+        else:
+            u = (t - 0.5) / 0.5
+            c = tuple(round(mid[k] + (hi[k] - mid[k]) * u) for k in range(3))
+        rp[i, 0] = c
+    # colour the grey through the ramp
+    lut = [ramp.getpixel((i, 0)) for i in range(256)]
+    r = grey.point([c[0] for c in lut])
+    g = grey.point([c[1] for c in lut])
+    b = grey.point([c[2] for c in lut])
+    body = Image.merge("RGBA", (r, g, b, alpha))
+
+    w, h = mark.size
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(max(2, w // 110))).point(lambda v: int(v * 0.40)))
+    out.alpha_composite(shadow, (0, max(1, h // 140)))
+    out.alpha_composite(body)
+
+    # a narrow specular band: metals show one sharp streak, not a wide wash
+    streak = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+    sp = streak.load()
+    for y in range(h):
+        t = max(0.0, 1.0 - abs((y / h) - 0.34) / 0.07)
+        a = int(255 * (t ** 3))
+        if a:
+            for x in range(w):
+                sp[x, y] = (255, 252, 240, a)
+    streak.putalpha(ImageChops.multiply(streak.getchannel("A"), alpha))
+    out.alpha_composite(streak)
+
+    # the rim: a hard bright edge, which is what makes it read as cut metal
+    inner = alpha.filter(ImageFilter.MinFilter(max(3, (w // 260) * 2 + 1)))
+    band = ImageChops.subtract(alpha, inner)
+    rim = Image.new("RGBA", (w, h), (255, 250, 235, 0))
+    rim.putalpha(band.point(lambda v: int(v * 0.9)))
+    out.alpha_composite(rim)
+    return out
 
 
 def glass(mark, key):
@@ -151,8 +209,10 @@ def build(logo):
 
     # 2-6. one background, the glass mark carrying the colour that changes
     back = brand_gradient()
-    for key in ("blue", "violet", "red", "gold", "silver"):
+    for key in ("blue", "violet", "red", "silver"):
         icons[key] = _compose(back, glass(mark, key))
+    for key in ("goldmetal", "rosegold"):
+        icons[key] = _compose(back, metal(mark, key))
 
     return icons
 
