@@ -204,10 +204,10 @@ class TabNavigator extends StatelessWidget {
 
 /// Opens [page] on the home tab's navigator, replacing any section already
 /// open so the stack never grows from bottom-bar taps.
-void openHomeSection(String name, WidgetBuilder page) {
+void openHomeSection(String name, WidgetBuilder page, {bool force = false}) {
   final nav = homeNavigatorKey.currentState;
   if (nav == null) return;
-  if (homeSection.value == name) return;
+  if (homeSection.value == name && !force) return;
   nav.popUntil((r) => r.isFirst);
   nav.push(
       MaterialPageRoute(settings: RouteSettings(name: name), builder: page));

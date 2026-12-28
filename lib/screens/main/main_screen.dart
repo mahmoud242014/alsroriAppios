@@ -58,8 +58,12 @@ void dockSelect(DockItem item) {
       openHomeSection('reels', (_) => const ReelsScreen());
       break;
     case DockItem.explore:
+      /* the storefront in the bar is the market, and the explore screen opens on its live tab by
+         default: a tap on the shop that landed on «مباشر» is what he reported. The market tab is
+         the one the site titles «سوق المنتجات», and a fresh push is what makes the tab change when
+         the section is already open. */
       tabs?.setActiveIndex(0);
-      openHomeSection('explore', (_) => const ExploreScreen());
+      openHomeSection('explore', (_) => const ExploreScreen(initialTab: 'product'), force: true);
       break;
     case DockItem.live:
       /* the live section, one tap from anywhere: he went looking for it and found nothing */

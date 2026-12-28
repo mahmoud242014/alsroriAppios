@@ -104,7 +104,7 @@ void main() {
     addTearDown(t.view.reset);
     liveGet = (p, q) async => hostGet(p);
     await t.pumpWidget(MaterialApp(
-      home: LiveHostScreen(onStarted: (c) {
+      home: LiveHostScreen(onStarted: (c, privacy) {
         asked++;
         return gate.future;
       }),
@@ -143,7 +143,7 @@ void main() {
     addTearDown(t.view.reset);
     liveGet = (p, q) async => hostGet(p);
     await t.pumpWidget(MaterialApp(
-      home: LiveHostScreen(onStarted: (c) async => publishing),
+      home: LiveHostScreen(onStarted: (c, privacy) async => publishing),
     ));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/live_api.dart';
 import '../../utilities/live_engine.dart';
 import '../../utilities/live_sfu_engine.dart';
+import '../../utilities/live_room_announcer.dart';
 import '../../utilities/live_site.dart';
 import '../../widgets/live_camera_preview.dart';
 import 'live_host_screen.dart';
@@ -46,15 +47,22 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
   /// when the host stops. Without it the room is real on Agora and invisible on the site.
   LiveReporter? _reporter;
 
+  /// The room as the site's realtime server knows it. The SFU carries the picture, but a viewer's
+  /// join is answered `join_denied ... reason: ended` until this side sends `live:create`: the
+  /// server keeps its own list of rooms and nothing else fills it.
+  LiveRoomAnnouncer? _announcer;
+
   /// The phone's own camera, held by the preview while the form is filled. The studio lets it go
   /// before the channel opens the camera for publishing.
   final GlobalKey<LiveCameraPreviewState> _preview = GlobalKey<LiveCameraPreviewState>();
 
   @override
   void dispose() {
-    /* backing out of the screen is still stopping: the site has to hear it */
+    /* backing out of the screen is still stopping: the site has to hear it, on both surfaces */
     _reporter?.end();
     _reporter = null;
+    _announcer?.end();
+    _announcer = null;
     final e = _engine;
     _engine = null;
     if (e != null) {
@@ -64,7 +72,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
     super.dispose();
   }
 
-  Future<bool> _started(LiveCredentials c) async {
+  Future<bool> _started(LiveCredentials c, String privacy) async {
     try {
       /* the preview lets go of the camera first: one camera, one owner, before the publish. The
          form is still on screen at this point, so the preview is alive to be asked; when it is not,
@@ -72,6 +80,17 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       final preview = _preview.currentState;
       if (preview == null) {
         debugPrint('live: the studio preview was gone before the handover room=${c.postId}');
+      }
+      /* the room has to exist on the socket before anybody can come in: announcing it first means
+         a viewer who opens the room while the camera is still starting is let in rather than told
+         the live has ended */
+      if (_announcer == null || !(_announcer?.created ?? false)) {
+        _announcer ??= LiveRoomAnnouncer();
+        final announced = await _announcer!.announce(
+            roomId: c.postId, title: c.title.isEmpty ? 'live' : c.title, privacy: privacy);
+        if (!announced) {
+          debugPrint('live: the room was not announced on the socket room=${c.postId}');
+        }
       }
       late final LiveEngine e;
       await handOverCamera(

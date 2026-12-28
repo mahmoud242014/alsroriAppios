@@ -30,7 +30,7 @@ class LiveHostScreen extends StatefulWidget {
   /// just created. Answers true only when the channel is publishing: the screen says "you are live"
   /// on that answer and not before, because a room that exists on the site with a dead camera is
   /// not a broadcast.
-  final Future<bool> Function(LiveCredentials credentials)? onStarted;
+  final Future<bool> Function(LiveCredentials credentials, String privacy)? onStarted;
 
   /// The room was handed to somebody else: this side stops being the host. The studio owns the
   /// channel, so it is the studio that stops publishing; this screen only stops its clocks.
@@ -160,7 +160,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
          what unmounted the phone's camera preview, and an unmounted preview closes the camera
          without waiting: Agora then opened a camera that was still closing, the publish failed, and
          the screen said "you are live" over a black frame. One state, in order. */
-      final publishing = await (widget.onStarted?.call(c) ?? Future<bool>.value(true));
+      final publishing = await (widget.onStarted?.call(c, _closed ? 'closed' : 'open') ?? Future<bool>.value(true));
       if (!mounted) return;
       if (!publishing) {
         setState(() {
@@ -189,7 +189,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
       _starting = true;
       _error = null;
     });
-    final publishing = await (widget.onStarted?.call(c) ?? Future<bool>.value(true));
+    final publishing = await (widget.onStarted?.call(c, _closed ? 'closed' : 'open') ?? Future<bool>.value(true));
     if (!mounted) return;
     if (!publishing) {
       setState(() {
