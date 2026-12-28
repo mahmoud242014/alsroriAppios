@@ -1760,7 +1760,7 @@
   "Private event": "مناسبة خاصة",
   "Only the people you invite see it": "اللي بتدعوهم بس هما اللي يشوفوها",
   "Give the group a name": "اكتب اسم المجموعة",
-  "The username takes letters, digits and dots only": "اسم المستخدم حروف وأرقام ونقاط بس",
+  "The username takes letters, digits, the underscore and the dot, at least three characters": "اسم المستخدم بيقبل حروف وأرقام و _ و . وبثلاث حروف على الأقل",
   "Edit group": "تعديل المجموعة",
   "Create group": "إنشاء مجموعة",
   "Group name": "اسم المجموعة",

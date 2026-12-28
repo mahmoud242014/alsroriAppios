@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../feed/market_cart_screens.dart';
 import 'apps_screen.dart';
 import 'information_screen.dart';
+import '../../utilities/settings_pages_api.dart';
+import 'settings_page_screen.dart';
 import '../packages/packages_screen.dart';
 import '../feed/market_orders_screens.dart';
 
@@ -354,6 +356,14 @@ class _BodyState extends ConsumerState<_Body> {
               row(Icons.apps, tr('Apps'), () => _push(const ConnectedAppsScreen()), key: 'row_apps'),
               row(Icons.download_outlined, tr('Your information'), () => _push(const InformationScreen()),
                   key: 'row_information'),
+              /* the site's own membership, market and funding settings pages: separate forms on
+                 alsrori.com, and the app had no screen for any of them */
+              row(Icons.workspace_premium_outlined, tr('Membership settings'),
+                  () => _push(const SettingsPageScreen(page: SettingsPage.membership)), key: 'row_settings_membership'),
+              row(Icons.storefront_outlined, tr('Market settings'),
+                  () => _push(const SettingsPageScreen(page: SettingsPage.market)), key: 'row_settings_market'),
+              row(Icons.volunteer_activism_outlined, tr('Funding settings'),
+                  () => _push(const SettingsPageScreen(page: SettingsPage.funding)), key: 'row_settings_funding'),
               row(Icons.link, tr('Linked accounts'), () => _push(const AccountsSettingsScreen()),
                   key: 'row_linked_accounts'),
               if (familyRequestsOpen(ref.watch(familyFlagsProvider)))

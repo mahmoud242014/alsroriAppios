@@ -1657,7 +1657,7 @@
   "Private event": "Private event",
   "Only the people you invite see it": "Only the people you invite see it",
   "Give the group a name": "Give the group a name",
-  "The username takes letters, digits and dots only": "The username takes letters, digits and dots only",
+  "The username takes letters, digits, the underscore and the dot, at least three characters": "The username takes letters, digits, the underscore and the dot, at least three characters",
   "Edit group": "Edit group",
   "Create group": "Create group",
   "Group name": "Group name",

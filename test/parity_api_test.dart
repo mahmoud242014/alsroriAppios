@@ -81,7 +81,7 @@ void main() {
       endAt: DateTime(2027, 1, 5, 22, 0),
       categoryId: '4',
     );
-    expect(calls.single, 'POST events/create ${['title', 'location', 'start_at', 'end_at', 'category_id', 'description', 'privacy']}');
+    expect(calls.single, 'POST events/create ${['title', 'location', 'start_date', 'end_date', 'category_id', 'description', 'privacy']}');
     expect(r.event?['event_id'], '7');
   });
 

@@ -7,7 +7,7 @@ import '../../utilities/functions.dart';
 /// here, so a rename changes this file and nothing else.
 ///
 /// - GET  events/list    page
-/// - POST events/create  title, description?, start_at, end_at, location, privacy, category_id?
+/// - POST events/create  title, description?, start_date, end_date, location, privacy, category_id?
 /// - POST events/update  event_id + any create field
 /// - POST events/delete  event_id
 /// - POST events/rsvp    event_id, answer = going|interested|declined
@@ -89,10 +89,11 @@ class EventsApi {
       if (id.isNotEmpty) 'event_id': id,
       'title': title.trim(),
       'location': location.trim(),
-      /* the site's create takes `start_at` / `end_at`; its list answers back `start_date` /
-         `end_date`, which is what the form reads when it edits an existing one */
-      'start_at': eventDate(startAt),
-      'end_at': eventDate(endAt),
+      /* the site's own two names, proven with a real call that created an event and deleted it:
+         start_date / end_date as `yyyy-MM-dd HH:mm`. The app used to post start_at / end_at, which
+         the site does not read, so an event created from the phone had no time at all. */
+      'start_date': eventDate(startAt),
+      'end_date': eventDate(endAt),
       'category_id': categoryId,
       'description': description.trim(),
       'privacy': privacy,

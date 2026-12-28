@@ -49,8 +49,10 @@ class _GroupWriteScreenState extends State<GroupWriteScreen> {
     super.dispose();
   }
 
-  /// The site's username rule: letters, digits and dots only.
-  static bool validUsername(String v) => RegExp(r'^[A-Za-z0-9.]+$').hasMatch(v);
+  /// The site's username rule, taken from its own refusal: letters, digits, the underscore and the
+  /// dot, at least three characters, and a hyphen is refused
+  /// («Please enter a valid web address (a-z0-9_.) with minimum 3 characters long»).
+  static bool validUsername(String v) => RegExp(r'^[A-Za-z0-9_.]{3,}$').hasMatch(v);
 
   Future<void> _save() async {
     final name = _name.text.trim();
@@ -60,7 +62,7 @@ class _GroupWriteScreenState extends State<GroupWriteScreen> {
       return;
     }
     if (!validUsername(username)) {
-      setState(() => _error = tr('The username takes letters, digits and dots only'));
+      setState(() => _error = tr('The username takes letters, digits, the underscore and the dot, at least three characters'));
       return;
     }
     if ((_category ?? '').isEmpty) {
