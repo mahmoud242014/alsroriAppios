@@ -75,15 +75,13 @@ jobs:
           curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
           echo "edit deleted, nothing was written"
 
-          cat <<'NOTES'
-===== what this API cannot answer (Play Console only)
-  account type (personal or organisation) and the 12-tester rule that follows from it
-  content rating questionnaire
-  Data safety form
-  target audience and content settings
-  app access (test credentials for reviewers)
-  ads declaration
-  data deletion URL
-  closed testing tester count and how long they have been opted in
-  red or amber policy warnings
-NOTES
+          echo "===== what this API cannot answer (Play Console only)"
+          echo "  account type (personal or organisation) and the 12-tester rule that follows from it"
+          echo "  content rating questionnaire"
+          echo "  Data safety form"
+          echo "  target audience and content settings"
+          echo "  app access (test credentials for reviewers)"
+          echo "  ads declaration"
+          echo "  data deletion URL"
+          echo "  closed testing tester count and how long they have been opted in"
+          echo "  red or amber policy warnings"
