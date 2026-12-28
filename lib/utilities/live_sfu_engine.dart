@@ -509,7 +509,11 @@ class SfuLiveEngine implements LiveEngine {
     final id = int.tryParse(uid) ?? 0;
     final renderer = _renderers[id];
     if (id == 0 || renderer == null) return null;
-    return rtc.RTCVideoView(renderer, key: key, mirror: false, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitContain);
+    /* cover, not contain: the room's picture fills the phone the way the reference app does it.
+       contain drew a narrow column with black at both sides, which is what the client saw. The
+       mirror stays off: a viewer must see the room as it is, and the published frame is never
+       mirrored in the first place. */
+    return rtc.RTCVideoView(renderer, key: key, mirror: false, objectFit: rtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
   }
 
   /// True while this uid has a picture.
