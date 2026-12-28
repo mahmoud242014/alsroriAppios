@@ -148,9 +148,17 @@ class SfuLiveEngine implements LiveEngine {
   @override
   Future<void> startPublishing() async {
     if (_disposed || _publishing) return;
+    /* a phone's own default for getUserMedia is whatever the platform feels like - often 640x480 -
+       and a live that looks soft is the first thing anybody notices. The ideal is 720p at 30, and
+       the bitrate is capped below so a moving picture does not eat the uplink. */
     final media = await rtc.navigator.mediaDevices.getUserMedia({
       'audio': true,
-      'video': {'facingMode': 'user'},
+      'video': {
+        'facingMode': 'user',
+        'width': {'ideal': 1280},
+        'height': {'ideal': 720},
+        'frameRate': {'ideal': 30, 'max': 30},
+      },
     });
     _local = media;
     try {
@@ -189,6 +197,20 @@ class SfuLiveEngine implements LiveEngine {
     for (final track in media.getTracks()) {
       await pc.addTrack(track, media);
     }
+    /* one and a half megabits is enough for 720p30 and leaves room for the audio on a phone
+       uplink; a failure to apply it never stops the broadcast */
+    try {
+      for (final sender in await pc.getSenders()) {
+        if (sender.track?.kind != 'video') continue;
+        final params = sender.parameters;
+        params.encodings ??= [rtc.RTCRtpEncoding()];
+        for (final e in params.encodings!) {
+          e.maxBitrate = 1500000;
+          e.maxFramerate = 30;
+        }
+        await sender.setParameters(params);
+      }
+    } catch (_) {}
     final offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     await _waitForIce(pc);
