@@ -8,8 +8,8 @@ import '../../utilities/app_icons.dart';
 ///
 /// The grid is built from the keys the account lists, so a variant the site adds later shows up
 /// here without a build; when the account cannot be reached the app's own list is used, which is
-/// the same seven. Only the base icon is open until the account says otherwise, and nothing is
-/// unlocked in the app itself.
+/// the same seven. Every icon is open: the site neither sells nor gates them, so the app must not
+/// put a lock on one that nobody can lift.
 class AppIconScreen extends StatefulWidget {
   const AppIconScreen({super.key});
 
@@ -44,7 +44,7 @@ class _AppIconScreenState extends State<AppIconScreen> {
     });
   }
 
-  bool _isLocked(String key) => _locked[key] ?? true;
+  bool _isLocked(String key) => _locked[key] ?? false;
 
   void _pick(String key) {
     if (_isLocked(key)) {

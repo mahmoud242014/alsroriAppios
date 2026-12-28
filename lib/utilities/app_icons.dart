@@ -4,7 +4,9 @@
 /// header and the profile. Using one picture for both is what keeps the icon and the logo the same
 /// colour, instead of a tinted copy that is a shade off.
 ///
-/// [locked] is the default the app ships with, not the rule: the server decides who may pick which
+/// [locked] is the default the app ships with, not the rule: the server decides who may pick which.
+/// It ships open: nothing on the site charges for an icon or gates it, so a lock here would be the
+/// app inventing a rule the member cannot satisfy.
 /// icon, and its answer wins the moment the field exists. Until then only the base icon is open.
 library;
 
@@ -18,7 +20,7 @@ class AppIconOption {
     required this.asset,
     required this.iosName,
     required this.androidAlias,
-    this.locked = true,
+    this.locked = false,
   });
 
   /// The key the server stores and the app reads back.
