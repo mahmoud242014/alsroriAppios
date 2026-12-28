@@ -121,7 +121,9 @@ Future<void> _ensureInitialised() {
   );
 }
 
-GoogleSignInOutcome _fromException(GoogleSignInException e) {
+/// The plugin's failure, read as the screen's own vocabulary. Public so the mapping can be
+/// tested without a phone, a Google account or a network.
+GoogleSignInOutcome googleProblemFromException(GoogleSignInException e) {
   final said = (e.description ?? '').toLowerCase();
   /* the plugin's own words, carried to the screen and the log */
   final detail = '${e.code.name}: ${e.description ?? ''}'.trim();
@@ -178,7 +180,7 @@ Future<GoogleSignInOutcome> continueWithGoogle() async {
   try {
     await _ensureInitialised();
   } on GoogleSignInException catch (e) {
-    return _fromException(e);
+    return googleProblemFromException(e);
   } catch (_) {
     return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
   }
@@ -187,7 +189,7 @@ Future<GoogleSignInOutcome> continueWithGoogle() async {
   try {
     account = await _authenticateOnce();
   } on GoogleSignInException catch (e) {
-    return _fromException(e);
+    return googleProblemFromException(e);
   } on UnsupportedError {
     return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
   } catch (_) {
@@ -238,7 +240,7 @@ Future<({String? token, GoogleSignInProblem? problem, String? message})> googleI
       serverClientId: client,
     ));
   } on GoogleSignInException catch (e) {
-    final out = _fromException(e);
+    final out = googleProblemFromException(e);
     return (token: null, problem: out.problem, message: out.message);
   } catch (_) {
     /* already initialised with another client: the existing configuration stands */
@@ -248,7 +250,7 @@ Future<({String? token, GoogleSignInProblem? problem, String? message})> googleI
   try {
     account = await (googleAuthenticateOverride ?? GoogleSignIn.instance.authenticate)();
   } on GoogleSignInException catch (e) {
-    final out = _fromException(e);
+    final out = googleProblemFromException(e);
     return (token: null, problem: out.problem, message: out.message);
   } on UnsupportedError {
     return (token: null, problem: GoogleSignInProblem.unavailable, message: null);

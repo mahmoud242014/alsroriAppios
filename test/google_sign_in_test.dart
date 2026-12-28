@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:google_sign_in/google_sign_in.dart';
+import 'dart:io';
 /* The Google path, as far as it can be tested without a phone or a Google account: the shapes the
    site can answer an ID token with, and the guard that keeps a build with no client ID from
    offering the button. */
@@ -117,5 +121,26 @@ void main() {
     expect(googleSignInReady, isFalse);
     final outcome = await continueWithGoogle();
     expect(outcome.problem, GoogleSignInProblem.unavailable);
+  });
+
+  test('Play Services answering "Account reauth failed" is its own problem, not a cancel', () async {
+    final outcome = googleProblemFromException(const GoogleSignInException(
+      code: GoogleSignInExceptionCode.canceled,
+      description: 'Account reauth failed. [16]',
+    ));
+    expect(outcome.problem, GoogleSignInProblem.reauthRequired);
+    expect(outcome.detail.contains('reauth'), isTrue,
+        reason: 'the plugin\'s own words ride along so the log and the screen can show them');
+  });
+
+  test('the reauth sentence is translated, not a raw key', () async {
+    const key =
+        'Google needs you to sign in to your account on this phone again. Open the phone settings, Accounts, Google, remove the account and add it back, then try once more. You can sign in with your password meanwhile.';
+    for (final file in ['assets/translations/ar-SA.json', 'assets/translations/en-US.json']) {
+      final raw = await File(file).readAsString();
+      expect(raw.contains(key), isTrue, reason: '$file carries the reauth sentence');
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      expect((map[key] ?? '').toString().trim().isNotEmpty, isTrue, reason: '$file fills it in');
+    }
   });
 }
