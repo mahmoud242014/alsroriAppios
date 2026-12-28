@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'functions.dart' show getDeviceInfo, sendAPIRequest;
@@ -111,6 +112,32 @@ Future<Map<String, dynamic>> Function() googleDeviceInfo = getDeviceInfo;
 /// Replaceable in tests: the native flow itself.
 Future<GoogleSignInAccount> Function()? googleAuthenticateOverride;
 
+/// Every step of a Google sign-in, in order, so a phone that fails can be read without a console.
+///
+/// The client's two phones answered "Account reauth failed" and nobody could tell which call
+/// produced it: the native sheet, the quiet attempt, or the site. Each attempt writes one line here
+/// with the path it took and what came back.
+final ValueNotifier<List<String>> googleSignInLog = ValueNotifier<List<String>>(const []);
+
+void _logGoogle(String line) {
+  final next = [...googleSignInLog.value, line];
+  googleSignInLog.value = next.length > 12 ? next.sublist(next.length - 12) : next;
+  debugPrint('google: $line');
+}
+
+/// The quiet attempt: an account already signed in on the phone answers without a sheet. It is the
+/// first thing tried because it cannot fail for the reason the sheet does.
+Future<GoogleSignInAccount?> _attemptQuietly() async {
+  try {
+    final pending = GoogleSignIn.instance.attemptLightweightAuthentication();
+    if (pending == null) return null;
+    return await pending;
+  } catch (e) {
+    _logGoogle('quiet attempt failed: $e');
+    return null;
+  }
+}
+
 Future<void>? _initialising;
 
 Future<void> _ensureInitialised() {
@@ -186,14 +213,24 @@ Future<GoogleSignInOutcome> continueWithGoogle() async {
   }
 
   GoogleSignInAccount account;
+  final quiet = await _attemptQuietly();
+  if (quiet != null) {
+    _logGoogle('quiet attempt: an account answered');
+    account = quiet;
+  } else {
   try {
     account = await _authenticateOnce();
+    _logGoogle('sheet: answered');
   } on GoogleSignInException catch (e) {
+    _logGoogle('sheet refused: ${e.code.name} ${e.description ?? ''}');
     return googleProblemFromException(e);
   } on UnsupportedError {
+    _logGoogle('sheet: unsupported on this device');
     return const GoogleSignInOutcome.problem(GoogleSignInProblem.unavailable);
-  } catch (_) {
+  } catch (e) {
+    _logGoogle('sheet failed: $e');
     return const GoogleSignInOutcome.problem(GoogleSignInProblem.other);
+  }
   }
 
   final token = account.authentication.idToken;
