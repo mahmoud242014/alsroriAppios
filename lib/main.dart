@@ -33,6 +33,7 @@ import 'screens/conversation/incoming_call_watcher.dart';
 import 'widgets/root_dock_overlay.dart';
 import 'widgets/upload_progress_bar.dart';
 import 'widgets/push_banner.dart';
+import 'utilities/app_icon_service.dart';
 import 'utilities/push/pending_notification.dart';
 import 'utilities/push/push_route.dart';
 
@@ -50,6 +51,9 @@ Future<void> main() async {
   await EasyLocalization.ensureInitialized();
   /* the zone the site would read from a browser: asked once, and a failure changes nothing */
   await initLocalTimeZone();
+  /* the icon the member picked last time, read before the first frame so the splash and the
+     sign-in screen draw that logo instead of the default one flashing first */
+  await AppIconService.loadLocal();
   /* the upload service is registered before the app can start one, so a job handed to it from a
      composer always has a handler waiting */
   if (Platform.isAndroid) {

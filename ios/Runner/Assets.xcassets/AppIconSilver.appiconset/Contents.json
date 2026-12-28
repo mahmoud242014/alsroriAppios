@@ -1,0 +1,398 @@
+{
+  "images": [
+    {
+      "size": "60x60",
+      "expected-size": "180",
+      "filename": "silver_180.png",
+      "idiom": "iphone",
+      "scale": "3x"
+    },
+    {
+      "size": "40x40",
+      "expected-size": "80",
+      "filename": "silver_80.png",
+      "idiom": "iphone",
+      "scale": "2x"
+    },
+    {
+      "size": "40x40",
+      "expected-size": "120",
+      "filename": "silver_120.png",
+      "idiom": "iphone",
+      "scale": "3x"
+    },
+    {
+      "size": "60x60",
+      "expected-size": "120",
+      "filename": "silver_120.png",
+      "idiom": "iphone",
+      "scale": "2x"
+    },
+    {
+      "size": "57x57",
+      "expected-size": "57",
+      "filename": "silver_57.png",
+      "idiom": "iphone",
+      "scale": "1x"
+    },
+    {
+      "size": "29x29",
+      "expected-size": "58",
+      "filename": "silver_58.png",
+      "idiom": "iphone",
+      "scale": "2x"
+    },
+    {
+      "size": "29x29",
+      "expected-size": "29",
+      "filename": "silver_29.png",
+      "idiom": "iphone",
+      "scale": "1x"
+    },
+    {
+      "size": "29x29",
+      "expected-size": "87",
+      "filename": "silver_87.png",
+      "idiom": "iphone",
+      "scale": "3x"
+    },
+    {
+      "size": "57x57",
+      "expected-size": "114",
+      "filename": "silver_114.png",
+      "idiom": "iphone",
+      "scale": "2x"
+    },
+    {
+      "size": "20x20",
+      "expected-size": "40",
+      "filename": "silver_40.png",
+      "idiom": "iphone",
+      "scale": "2x"
+    },
+    {
+      "size": "20x20",
+      "expected-size": "60",
+      "filename": "silver_60.png",
+      "idiom": "iphone",
+      "scale": "3x"
+    },
+    {
+      "size": "1024x1024",
+      "filename": "silver_1024.png",
+      "expected-size": "1024",
+      "idiom": "ios-marketing",
+      "scale": "1x"
+    },
+    {
+      "size": "40x40",
+      "expected-size": "80",
+      "filename": "silver_80.png",
+      "idiom": "ipad",
+      "scale": "2x"
+    },
+    {
+      "size": "72x72",
+      "expected-size": "72",
+      "filename": "silver_72.png",
+      "idiom": "ipad",
+      "scale": "1x"
+    },
+    {
+      "size": "76x76",
+      "expected-size": "152",
+      "filename": "silver_152.png",
+      "idiom": "ipad",
+      "scale": "2x"
+    },
+    {
+      "size": "50x50",
+      "expected-size": "100",
+      "filename": "silver_100.png",
+      "idiom": "ipad",
+      "scale": "2x"
+    },
+    {
+      "size": "29x29",
+      "expected-size": "58",
+      "filename": "silver_58.png",
+      "idiom": "ipad",
+      "scale": "2x"
+    },
+    {
+      "size": "76x76",
+      "expected-size": "76",
+      "filename": "silver_76.png",
+      "idiom": "ipad",
+      "scale": "1x"
+    },
+    {
+      "size": "29x29",
+      "expected-size": "29",
+      "filename": "silver_29.png",
+      "idiom": "ipad",
+      "scale": "1x"
+    },
+    {
+      "size": "50x50",
+      "expected-size": "50",
+      "filename": "silver_50.png",
+      "idiom": "ipad",
+      "scale": "1x"
+    },
+    {
+      "size": "72x72",
+      "expected-size": "144",
+      "filename": "silver_144.png",
+      "idiom": "ipad",
+      "scale": "2x"
+    },
+    {
+      "size": "40x40",
+      "expected-size": "40",
+      "filename": "silver_40.png",
+      "idiom": "ipad",
+      "scale": "1x"
+    },
+    {
+      "size": "83.5x83.5",
+      "expected-size": "167",
+      "filename": "silver_167.png",
+      "idiom": "ipad",
+      "scale": "2x"
+    },
+    {
+      "size": "20x20",
+      "expected-size": "20",
+      "filename": "silver_20.png",
+      "idiom": "ipad",
+      "scale": "1x"
+    },
+    {
+      "size": "20x20",
+      "expected-size": "40",
+      "filename": "silver_40.png",
+      "idiom": "ipad",
+      "scale": "2x"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_172.png",
+      "subtype": "38mm",
+      "scale": "2x",
+      "size": "86x86",
+      "expected-size": "172",
+      "role": "quickLook"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_80.png",
+      "subtype": "38mm",
+      "scale": "2x",
+      "size": "40x40",
+      "expected-size": "80",
+      "role": "appLauncher"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_88.png",
+      "subtype": "40mm",
+      "scale": "2x",
+      "size": "44x44",
+      "expected-size": "88",
+      "role": "appLauncher"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_102.png",
+      "subtype": "45mm",
+      "scale": "2x",
+      "size": "51x51",
+      "expected-size": "102",
+      "role": "appLauncher"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_108.png",
+      "subtype": "49mm",
+      "scale": "2x",
+      "size": "54x54",
+      "expected-size": "108",
+      "role": "appLauncher"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_92.png",
+      "subtype": "41mm",
+      "scale": "2x",
+      "size": "46x46",
+      "expected-size": "92",
+      "role": "appLauncher"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_100.png",
+      "subtype": "44mm",
+      "scale": "2x",
+      "size": "50x50",
+      "expected-size": "100",
+      "role": "appLauncher"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_196.png",
+      "subtype": "42mm",
+      "scale": "2x",
+      "size": "98x98",
+      "expected-size": "196",
+      "role": "quickLook"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_216.png",
+      "subtype": "44mm",
+      "scale": "2x",
+      "size": "108x108",
+      "expected-size": "216",
+      "role": "quickLook"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_234.png",
+      "subtype": "45mm",
+      "scale": "2x",
+      "size": "117x117",
+      "expected-size": "234",
+      "role": "quickLook"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_258.png",
+      "subtype": "49mm",
+      "scale": "2x",
+      "size": "129x129",
+      "expected-size": "258",
+      "role": "quickLook"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_48.png",
+      "subtype": "38mm",
+      "scale": "2x",
+      "size": "24x24",
+      "expected-size": "48",
+      "role": "notificationCenter"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_55.png",
+      "subtype": "42mm",
+      "scale": "2x",
+      "size": "27.5x27.5",
+      "expected-size": "55",
+      "role": "notificationCenter"
+    },
+    {
+      "idiom": "watch",
+      "filename": "silver_66.png",
+      "subtype": "45mm",
+      "scale": "2x",
+      "size": "33x33",
+      "expected-size": "66",
+      "role": "notificationCenter"
+    },
+    {
+      "size": "29x29",
+      "expected-size": "87",
+      "filename": "silver_87.png",
+      "idiom": "watch",
+      "role": "companionSettings",
+      "scale": "3x"
+    },
+    {
+      "size": "29x29",
+      "expected-size": "58",
+      "filename": "silver_58.png",
+      "idiom": "watch",
+      "role": "companionSettings",
+      "scale": "2x"
+    },
+    {
+      "size": "1024x1024",
+      "expected-size": "1024",
+      "filename": "silver_1024.png",
+      "idiom": "watch-marketing",
+      "scale": "1x"
+    },
+    {
+      "size": "128x128",
+      "expected-size": "128",
+      "filename": "silver_128.png",
+      "idiom": "mac",
+      "scale": "1x"
+    },
+    {
+      "size": "256x256",
+      "expected-size": "256",
+      "filename": "silver_256.png",
+      "idiom": "mac",
+      "scale": "1x"
+    },
+    {
+      "size": "128x128",
+      "expected-size": "256",
+      "filename": "silver_256.png",
+      "idiom": "mac",
+      "scale": "2x"
+    },
+    {
+      "size": "256x256",
+      "expected-size": "512",
+      "filename": "silver_512.png",
+      "idiom": "mac",
+      "scale": "2x"
+    },
+    {
+      "size": "32x32",
+      "expected-size": "32",
+      "filename": "silver_32.png",
+      "idiom": "mac",
+      "scale": "1x"
+    },
+    {
+      "size": "512x512",
+      "expected-size": "512",
+      "filename": "silver_512.png",
+      "idiom": "mac",
+      "scale": "1x"
+    },
+    {
+      "size": "16x16",
+      "expected-size": "16",
+      "filename": "silver_16.png",
+      "idiom": "mac",
+      "scale": "1x"
+    },
+    {
+      "size": "16x16",
+      "expected-size": "32",
+      "filename": "silver_32.png",
+      "idiom": "mac",
+      "scale": "2x"
+    },
+    {
+      "size": "32x32",
+      "expected-size": "64",
+      "filename": "silver_64.png",
+      "idiom": "mac",
+      "scale": "2x"
+    },
+    {
+      "size": "512x512",
+      "expected-size": "1024",
+      "filename": "silver_1024.png",
+      "idiom": "mac",
+      "scale": "2x"
+    }
+  ]
+}

@@ -20,6 +20,40 @@ import frame_probe
       /* The native video frame hook: the same channel the Android side answers, so one Dart file
          drives both. Off unless a probe build asks for it. */
       FrameProbe.attach(to: controller.binaryMessenger)
+      /* The home-screen icon. iOS will only switch to an icon that is declared in Info.plist and
+         compiled into the bundle, so the app sends the name it wants and iOS does the rest. An
+         empty name means the app's own icon. */
+      let iconChannel = FlutterMethodChannel(
+        name: "alsrori/app_icon",
+        binaryMessenger: controller.binaryMessenger
+      )
+      iconChannel.setMethodCallHandler { call, result in
+        guard call.method == "setIcon" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        let args = call.arguments as? [String: Any] ?? [:]
+        let requested = (args["ios"] as? String) ?? ""
+        DispatchQueue.main.async {
+          guard UIApplication.shared.supportsAlternateIcons else {
+            result(false)
+            return
+          }
+          let target: String? = requested.isEmpty ? nil : requested
+          if UIApplication.shared.alternateIconName == target {
+            result(true)
+            return
+          }
+          UIApplication.shared.setAlternateIconName(target) { error in
+            if let error = error {
+              NSLog("alsrori app icon: %@", error.localizedDescription)
+              result(false)
+            } else {
+              result(true)
+            }
+          }
+        }
+      }
     }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }

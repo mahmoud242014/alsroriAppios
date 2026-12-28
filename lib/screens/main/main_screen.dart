@@ -1,3 +1,4 @@
+import '../../utilities/app_icon_service.dart';
 import '../../utilities/keyboard_dismiss.dart';
 import 'dart:ui';
 import 'dart:async';
@@ -205,6 +206,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     super.initState();
     initHeartbeat();
     registerOneSignalId();
+    /* the account's own icon, when the site answers: it follows the member to a new phone. A
+       failure leaves the phone's copy in place, which is why the result is not waited on. */
+    AppIconService.loadRemote();
     _startChatPush();
     //_initSocket();
   }
