@@ -20,6 +20,30 @@
       "languageVersion": "3.5"
     },
     {
+      "name": "app_links",
+      "rootUri": "file:///home/sandbox/.pub-cache/hosted/pub.dev/app_links-7.0.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.10"
+    },
+    {
+      "name": "app_links_linux",
+      "rootUri": "file:///home/sandbox/.pub-cache/hosted/pub.dev/app_links_linux-1.0.3",
+      "packageUri": "lib/",
+      "languageVersion": "3.2"
+    },
+    {
+      "name": "app_links_platform_interface",
+      "rootUri": "file:///home/sandbox/.pub-cache/hosted/pub.dev/app_links_platform_interface-2.0.2",
+      "packageUri": "lib/",
+      "languageVersion": "3.2"
+    },
+    {
+      "name": "app_links_web",
+      "rootUri": "file:///home/sandbox/.pub-cache/hosted/pub.dev/app_links_web-1.0.4",
+      "packageUri": "lib/",
+      "languageVersion": "3.2"
+    },
+    {
       "name": "archive",
       "rootUri": "file:///home/sandbox/.pub-cache/hosted/pub.dev/archive-4.7.1",
       "packageUri": "lib/",
@@ -600,6 +624,12 @@
       "rootUri": "file:///home/sandbox/.pub-cache/hosted/pub.dev/graphs-2.3.2",
       "packageUri": "lib/",
       "languageVersion": "3.4"
+    },
+    {
+      "name": "gtk",
+      "rootUri": "file:///home/sandbox/.pub-cache/hosted/pub.dev/gtk-2.2.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.0"
     },
     {
       "name": "html",

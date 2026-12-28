@@ -1733,5 +1733,6 @@
   "Media failed": "Media failed",
   "Could not prepare the connection": "Could not prepare the connection",
   "The site refused to open this live": "The site refused to open this live",
-  "Could not reach the live server": "Could not reach the live server"
+  "Could not reach the live server": "Could not reach the live server",
+  "Try another way": "Try another way"
 }

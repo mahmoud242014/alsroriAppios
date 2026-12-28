@@ -7,6 +7,7 @@
 // ignore_for_file: type=lint
 
 import 'package:agora_rtc_engine/agora_rtc_engine_web.dart';
+import 'package:app_links_web/app_links_web.dart';
 import 'package:audio_session/audio_session_web.dart';
 import 'package:audioplayers_web/audioplayers_web.dart';
 import 'package:camera_web/camera_web.dart';
@@ -31,6 +32,7 @@ import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 void registerPlugins([final Registrar? pluginRegistrar]) {
   final Registrar registrar = pluginRegistrar ?? webPluginRegistrar;
   AgoraRtcEngineWeb.registerWith(registrar);
+  AppLinksPluginWeb.registerWith(registrar);
   AudioSessionWeb.registerWith(registrar);
   AudioplayersPlugin.registerWith(registrar);
   CameraPlugin.registerWith(registrar);

@@ -6,6 +6,7 @@ import '../providers/user_provider.dart';
 import '../utilities/accounts.dart';
 import '../utilities/functions.dart';
 import '../utilities/google_auth.dart';
+import '../utilities/google_browser_auth.dart';
 import 'snackbar.dart';
 import 'social_login_button.dart';
 
@@ -32,14 +33,7 @@ class _GoogleSignInButtonState extends ConsumerState<GoogleSignInButton> {
     setState(() => _busy = false);
 
     if (outcome.ok) {
-      final data = outcome.session!;
-      final user = Map<String, dynamic>.from(data['user'] as Map);
-      /* the same two steps the password form does, so this account keeps its own token and the
-         rest of the app cannot tell which door it came through */
-      await addAccount(user: user, token: data['token'].toString());
-      ref.read(userProvider.notifier).set(user);
-      if (!mounted) return;
-      goHome(ref, context: context);
+      await _accept(outcome);
       return;
     }
 
@@ -71,6 +65,52 @@ class _GoogleSignInButtonState extends ConsumerState<GoogleSignInButton> {
     if (outcome.detail.isNotEmpty) {
       debugPrint('google: sign-in failed ${outcome.problem} ${outcome.detail}');
     }
+    /* a phone whose Play Services refuses gets a second door instead of only a sentence: the
+       browser flow asks Google directly and never touches Play Services */
+    final fallback = outcome.problem == GoogleSignInProblem.reauthRequired ||
+        outcome.problem == GoogleSignInProblem.unavailable ||
+        outcome.problem == GoogleSignInProblem.other;
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(fallback
+          ? SnackBar(
+              content: Text(shown),
+              action: SnackBarAction(
+                label: tr('Try another way'),
+                onPressed: _runInBrowser,
+              ),
+            )
+          : snackBarError(shown));
+  }
+
+  /// The same two steps the password form does, so this account keeps its own token and the rest
+  /// of the app cannot tell which door it came through.
+  Future<void> _accept(GoogleSignInOutcome outcome) async {
+    final data = outcome.session!;
+    final user = Map<String, dynamic>.from(data['user'] as Map);
+    await addAccount(user: user, token: data['token'].toString());
+    ref.read(userProvider.notifier).set(user);
+    if (!mounted) return;
+    goHome(ref, context: context);
+  }
+
+  /// Google through the phone's browser: the path for a device where the native sheet cannot get a
+  /// token at all.
+  Future<void> _runInBrowser() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final outcome = await continueWithGoogleBrowser();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (outcome.ok) {
+      await _accept(outcome);
+      return;
+    }
+    final message = outcome.message ??
+        (outcome.problem == GoogleSignInProblem.cancelled
+            ? tr('Google sign-in was cancelled')
+            : tr('Google sign-in did not complete. Try again.'));
+    final shown = outcome.detail.isEmpty ? message : '$message (${outcome.detail})';
     ScaffoldMessenger.of(context)
       ..removeCurrentSnackBar()
       ..showSnackBar(snackBarError(shown));

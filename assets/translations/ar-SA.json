@@ -1836,5 +1836,6 @@
   "Media failed": "فشل الاتصال — لا صوت ولا صورة",
   "Could not prepare the connection": "تعذّر تجهيز الاتصال",
   "The site refused to open this live": "السيرفر رفض فتح البث",
-  "Could not reach the live server": "تعذّر الوصول لسيرفر البث — جرّب تاني"
+  "Could not reach the live server": "تعذّر الوصول لسيرفر البث — جرّب تاني",
+  "Try another way": "جرّب طريقة تانية"
 }
