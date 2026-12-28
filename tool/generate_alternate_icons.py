@@ -45,15 +45,16 @@ GLASS = {
     "blue": (56, 189, 248),
     "violet": (139, 92, 246),
     "red": (239, 68, 68),
-    "silver": (203, 213, 225),
+    "silver": (150, 162, 178),
 }
 
 BASE_ICON = "ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png"
 
 # polished metals: shadow, body, highlight. A metal reads from its ramp, not from one flat colour.
 METAL = {
-    "goldmetal": ((139, 105, 20), (212, 175, 55), (255, 243, 196)),
-    "rosegold": ((150, 82, 82), (224, 154, 141), (255, 226, 220)),
+    # deepened so the metal still reads on a white tile at 60 px: a pale gold on white disappears
+    "goldmetal": ((120, 88, 12), (204, 160, 38), (255, 240, 186)),
+    "rosegold": ((138, 68, 68), (219, 140, 126), (255, 220, 212)),
 }
 
 
@@ -208,7 +209,7 @@ def build(logo):
     icons["base"] = Image.open(BASE_ICON).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
 
     # 2-6. one background, the glass mark carrying the colour that changes
-    back = brand_gradient()
+    back = Image.new("RGBA", (SIZE, SIZE), (255, 255, 255, 255))
     for key in ("blue", "violet", "red", "silver"):
         icons[key] = _compose(back, glass(mark, key))
     for key in ("goldmetal", "rosegold"):
