@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:alsrori_app/utilities/functions.dart' show uploadPhotoSource;
+import 'package:alsrori_app/utilities/functions.dart' show uploadPhotoSource, uploadSourceOf;
 
 /// The story's picture goes up the site's own upload route, and a plain-text 200 is success.
 ///
@@ -58,6 +58,18 @@ void main() {
           {'statusCode': 200, 'body': '{"status":"success","data":{"src":"photos/2026/12/x.jpg"}}'},
     );
     expect(source, 'photos/2026/12/x.jpg');
+  });
+
+  test('the shared reader takes the plain text, the wrapped object and the src map', () {
+    expect(uploadSourceOf({'statusCode': 200, 'body': 'photos/2026/12/a.jpg'}), 'photos/2026/12/a.jpg');
+    expect(uploadSourceOf({'statusCode': 200, 'body': '{"data":"photos/2026/12/b.jpg"}'}),
+        'photos/2026/12/b.jpg');
+    expect(uploadSourceOf({'statusCode': 200, 'body': {'data': 'photos/2026/12/c.jpg'}}),
+        'photos/2026/12/c.jpg');
+    expect(uploadSourceOf({'statusCode': 200, 'body': {'data': {'src': 'photos/2026/12/d.jpg'}}}),
+        'photos/2026/12/d.jpg');
+    expect(uploadSourceOf({'statusCode': 400, 'body': '{"message":"نوع غير صالح"}'}), isNull);
+    expect(uploadSourceOf({'statusCode': 200, 'body': ''}), isNull);
   });
 
   test('a refusal is not a source', () async {

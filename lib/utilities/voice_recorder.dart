@@ -78,6 +78,7 @@ class VoiceRecorder {
       final response = await sendAPIRequest(
         'data/upload',
         method: 'UPLOAD',
+        rawBody: true,
         body: <String, String>{
           'type': 'audio',
           'handle': 'voice_notes',
@@ -87,8 +88,9 @@ class VoiceRecorder {
         },
         files: [_recordPath!],
       );
-      if (response['statusCode'] == 200) {
-        return response['body']['data'];
+      final stored = uploadSourceOf(response);
+      if (response['statusCode'] == 200 && stored != null) {
+        return stored;
       } else {
         ScaffoldMessenger.of(context)
           ..removeCurrentSnackBar()

@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-import 'functions.dart' show getGUID;
+import 'functions.dart' show getGUID, uploadSourceOf;
 
 typedef ChunkSender = Future<Map> Function(Map<String, String> body, String chunkPath);
 
@@ -105,12 +105,10 @@ String describeUploadError(Object? error) {
 }
 
 /// The stored path the site answers with, when its answer carries one.
-String _sourceOf(Map up) {
-  final body = up['body'];
-  if (body is! Map) return '';
-  final d = body['data'];
-  return d == null ? '' : d.toString();
-}
+///
+/// The site answers with the path as plain text; a wrapped answer is read too. One reader for every
+/// upload path, so a plain-text 200 can never be mistaken for a failure.
+String _sourceOf(Map up) => uploadSourceOf(up) ?? '';
 
 /// The site's own words for a refusal, when its answer carries any.
 String _said(Map up) {

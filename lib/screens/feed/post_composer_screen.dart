@@ -525,7 +525,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
         file: file,
         type: uploadType,
         isCancelled: isCancelled,
-        send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+        send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', rawBody: true, body: body, files: [path]),
         onProgress: (done, total) => onProgress(((done * length) / total).round(), length),
       );
       final poster = await _uploadPoster(file);

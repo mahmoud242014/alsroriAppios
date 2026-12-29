@@ -1,4 +1,5 @@
 import 'chunk_upload.dart' show describeUploadError, rawAnswer, uploadTypeFor, withAnswer;
+import 'functions.dart' show uploadSourceOf;
 import 'upload_job.dart';
 
 /// One request to the site. Injected so the worker can be tested without a network, and so the
@@ -107,7 +108,9 @@ Future<UploadJobResult> runUploadJob(
         uploaded: uploaded,
       );
     }
-    final data = up['data'];
+    /* the caller's seam hands `data` back directly; a raw site answer carries the path as plain
+       text inside `body`. The shared reader takes every shape, so a plain-text 200 is success. */
+    final data = up['data'] ?? uploadSourceOf(up);
     if (up['statusCode'] != 200 || data == null) {
       final said = (up['message'] ?? '').toString().trim();
       /* the answer itself travels with the failure: "HTTP 500" alone costs a round trip to

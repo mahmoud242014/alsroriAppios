@@ -37,7 +37,7 @@ Future<String?> _defaultAdVideoPicker(BuildContext context, void Function(bool) 
     return await uploadChunked(
       file: File(f.path),
       type: 'video',
-      send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', body: body, files: [path]),
+      send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', rawBody: true, body: body, files: [path]),
     );
   } on String catch (m) {
     if (context.mounted) {

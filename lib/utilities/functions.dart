@@ -834,6 +834,7 @@ Future<String?> uploadImage({
     final response = await sendAPIRequest(
       'data/upload',
       method: 'UPLOAD',
+      rawBody: true,
       body: <String, String>{
         'type': 'photos',
         'handle': handle!,
@@ -843,9 +844,10 @@ Future<String?> uploadImage({
       },
       files: [uploadPath],
     );
-    if (response['statusCode'] == 200) {
+    final stored = uploadSourceOf(response);
+    if (response['statusCode'] == 200 && stored != null) {
       setUploadingState(false);
-      return response['body']['data'];
+      return stored;
     } else {
       setUploadingState(false);
       ScaffoldMessenger.of(context)
@@ -861,6 +863,41 @@ Future<String?> uploadImage({
       ..showSnackBar(
         snackBarError(tr('There is something that went wrong!')),
       );
+  }
+  return null;
+}
+
+/// The stored source in a `data/upload` answer, whichever shape it arrives in.
+///
+/// The site answers with the path as **plain text** (`photos/2026/12/alsrori_<hash>.jpg`); some
+/// answers wrap it in `{"data": "..."}`. Both mean the file is on the site. Reading only the second
+/// shape is what made a working upload report "upload failed" — so every upload path in the app
+/// reads its answer through this one function.
+String? uploadSourceOf(Map answer) {
+  final body = answer['body'];
+  if (body is String) {
+    final said = body.trim();
+    if (said.isEmpty) return null;
+    if (said.startsWith('{')) {
+      try {
+        final map = jsonDecode(said);
+        return map is Map ? uploadSourceOf({'body': map}) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    return said;
+  }
+  if (body is Map) {
+    final data = body['data'];
+    if (data is String) {
+      final said = data.trim();
+      return said.isEmpty ? null : said;
+    }
+    if (data is Map) {
+      final src = '${data['src'] ?? data['source'] ?? ''}'.trim();
+      return src.isEmpty ? null : src;
+    }
   }
   return null;
 }
