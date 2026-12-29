@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../providers/user_provider.dart';
 import 'mention_suggestions.dart';
 import 'like_burst.dart';
+import 'reaction_art.dart' show reactionPngBytes;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -1235,10 +1236,15 @@ class _CommentActionsState extends State<CommentActions> {
     if (_busy) return;
     final snapR = _reaction, snapC = _count;
     if (snapR == null && type != null) {
+      /* the site's own picture, from the copy this build carries: a comment's burst is a small
+         mark and must not wait on a network fetch to draw */
+      final bytes = reactionPngBytes(type);
       showLikeBurst(context, _buttonAt,
           size: 90,
           reacting: true,
-          icon: reactionFace(type, 90, play: true));
+          icon: bytes == null
+              ? reactionFace(type, 90, play: true)
+              : Image.memory(bytes, width: 90, height: 90, fit: BoxFit.contain));
     }
     setState(() {
       _busy = true;
