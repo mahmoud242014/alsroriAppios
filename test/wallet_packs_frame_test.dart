@@ -73,7 +73,7 @@ void main() {
     await (FontLoader('MaterialIcons')..addFont(File(mi).readAsBytes().then(bd))).load();
   });
 
-  testWidgets('six packs, one not sold by the store', (t) async {
+  testWidgets('the six packs as the store really has them, and the unavailable state', (t) async {
     final g = _G()
       ..products = [
         _P('wallet_pack_10', 'EGP 14.99', 'شحن 10 رصيد'),
@@ -81,6 +81,7 @@ void main() {
         _P('wallet_pack_50', 'EGP 67.00', 'شحن 50 رصيد'),
         _P('wallet_pack_100', 'EGP 134.00', 'شحن 100 رصيد'),
         _P('wallet_pack_250', 'EGP 335.00', 'شحن 250 رصيد'),
+        _P('wallet_pack_500', 'EGP 671.00', 'شحن 500 رصيد'),
       ];
     final billing = PlayBilling(
       gateway: g,
@@ -140,7 +141,8 @@ void main() {
     await t.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 2.0);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('/downloads/wallet_packs_six.png').writeAsBytes(bytes!.buffer.asUint8List());
+      /* the real state first: all six packs on the store */
+      await File('/downloads/wallet_packs_real.png').writeAsBytes(bytes!.buffer.asUint8List());
     });
     debugDisableShadows = true;
   });
