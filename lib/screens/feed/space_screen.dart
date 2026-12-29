@@ -321,6 +321,22 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 ],
                 if ((info['description'] ?? '').toString().isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 8), child: Text(decodeHtml('${info['description']}'))),
+                /* At a glance: only the facts this answer actually carries. A field the server left
+                   empty is not drawn, so the card never shows a blank row or an invented value. */
+                if (widget.type == 'page')
+                  _AtAGlance(
+                    key: const Key('space_at_a_glance'),
+                    rows: <(IconData, String)>[
+                      if ('${info['category_name'] ?? ''}'.isNotEmpty) (Icons.flag_outlined, '${info['category_name']}'),
+                      if ('${info['company'] ?? ''}'.isNotEmpty) (Icons.business_outlined, '${info['company']}'),
+                      if ('${info['location'] ?? ''}'.isNotEmpty)
+                        (Icons.place_outlined, [info['location'], info['country_name']].where((e) => '${e ?? ''}'.isNotEmpty).join(', ')),
+                      if ('${info['website'] ?? ''}'.isNotEmpty) (Icons.link, '${info['website']}'),
+                      if ('${info['phone'] ?? ''}'.isNotEmpty) (Icons.call_outlined, '${info['phone']}'),
+                      if ('${info['language_name'] ?? ''}'.isNotEmpty) (Icons.translate, '${info['language_name']}'),
+                    ],
+                    likes: int.tryParse('${info['likes'] ?? info['count'] ?? 0}') ?? 0,
+                  ),
                 /* contract D: page events carry read-only ticketing facts; the app never sells tickets */
                 if (widget.type == 'event' && isTrue(info['is_page_event'])) ...[
                   if ((info['prices'] ?? '').toString().isNotEmpty)
@@ -427,6 +443,63 @@ class _AttendeesRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text(tr('Attendees'), style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
       ]),
+    );
+  }
+}
+
+
+/// The page's own facts, in the shape the site's "At a glance" block uses: an icon, a value, and a
+/// follower count that is only drawn when the server sent one.
+class _AtAGlance extends StatelessWidget {
+  const _AtAGlance({super.key, required this.rows, required this.likes});
+
+  final List<(IconData, String)> rows;
+  final int likes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty && likes <= 0) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('At a glance'), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Icon(row.$1, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: 10),
+                Expanded(child: Text(row.$2, maxLines: 2, overflow: TextOverflow.ellipsis)),
+              ]),
+            ),
+          if (likes > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Icon(Icons.favorite_border, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(arCount(likes,
+                      arabic: Localizations.localeOf(context).languageCode == 'ar',
+                      one: tr('like one'),
+                      two: tr('like two'),
+                      few: tr('like few'),
+                      many: tr('like many'),
+                      plural: tr('likes'))),
+                ),
+              ]),
+            ),
+        ]),
+      ),
     );
   }
 }
