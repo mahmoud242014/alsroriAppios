@@ -213,4 +213,70 @@ void main() {
     expect(directName(File('/tmp/image_picker_ABC'), 'reel'), endsWith('.mp4'));
     expect(directName(File('/tmp/a.b/c'), 'video'), endsWith('.mp4'));
   });
+
+  test('a dropped connection retries the PUT once and still uploads', () async {
+    resetDirectRefusals();
+    final file = File('${Directory.systemTemp.path}/reel_15mb.mp4')
+      ..writeAsBytesSync(List<int>.filled(2048, 7));
+    var puts = 0;
+    final notes = <String>[];
+    final src = await uploadDirect(
+      file: file,
+      kind: 'video',
+      call: (endpoint, body) async {
+        if (endpoint.endsWith('/mint')) {
+          return {
+            'statusCode': 200,
+            'body': {
+              'data': {
+                'key': 'videos/a.mp4',
+                'url': 'https://r2.example/put',
+                'mime': 'video/mp4',
+                'max_size': 157286400,
+              }
+            }
+          };
+        }
+        return {'statusCode': 200, 'body': {'data': {'src': 'videos/2026/12/a.mp4'}}};
+      },
+      put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {
+        puts++;
+        if (puts == 1) throw const SocketException('connection dropped');
+      },
+      onNote: notes.add,
+    );
+    expect(puts, 2, reason: 'one retry, then the upload goes through');
+    expect(src, 'videos/2026/12/a.mp4');
+    expect(notes.any((n) => n.startsWith('put:') && n.contains('retrying once')), isTrue);
+  });
+
+  test('a refused extension does not poison the whole kind for the session', () async {
+    resetDirectRefusals();
+    final mov = File('${Directory.systemTemp.path}/reel.mov')..writeAsBytesSync(const [1, 2, 3]);
+    final mp4 = File('${Directory.systemTemp.path}/reel.mp4')..writeAsBytesSync(const [4, 5, 6]);
+    final asked = <String>[];
+    Future<Map<String, dynamic>> call(String endpoint, Map<String, String> body) async {
+      if (endpoint.endsWith('/mint')) {
+        asked.add(body['name']!);
+        if ((body['name'] ?? '').endsWith('.mov')) {
+          return {'statusCode': 400, 'body': {'message': 'The file type is not valid or not supported'}};
+        }
+        return {
+          'statusCode': 200,
+          'body': {
+            'data': {'key': 'videos/b.mp4', 'url': 'https://r2.example/put', 'mime': 'video/mp4'}
+          }
+        };
+      }
+      return {'statusCode': 200, 'body': {'data': {'src': 'videos/2026/12/b.mp4'}}};
+    }
+
+    Future<void> put(String url, File f, String mime,
+        {void Function(int, int)? onProgress, Duration timeout = const Duration(minutes: 10)}) async {}
+
+    expect(await uploadDirect(file: mov, kind: 'video', call: call, put: put), isNull);
+    /* the .mov was refused and remembered for that extension only; a .mp4 still goes direct */
+    expect(await uploadDirect(file: mp4, kind: 'video', call: call, put: put), 'videos/2026/12/b.mp4');
+    expect(asked.where((n) => n.endsWith('.mp4')).length, 1);
+  });
 }

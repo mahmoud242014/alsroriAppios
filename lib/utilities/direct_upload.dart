@@ -26,14 +26,25 @@ class UploadTooLarge implements Exception {
 /// Nothing here is allowed to fail a post. Every step that goes wrong is logged and answered with
 /// null, and the caller sends the file through the host path exactly as it did before.
 
-/// Mint answers that will not change this session: a 4xx with a body is the site saying this kind
+/// Mint answers that will not change this session: a 4xx with a body is the site saying this file
 /// will not go direct. Paying a doomed mint round-trip on every file is part of why an upload feels
 /// broken, and a silent fallback that repeats forever is the other part. A refusal that could pass
 /// on a retry (401, 408, 429, or anything 5xx) is never remembered.
-final Map<String, String> _refusedMintByKind = {};
+///
+/// The key is the kind **and the extension**, not the kind alone: a reel picked as `.mov` that the
+/// site will not take used to make every later `.mp4` reel this session skip the fast route and go
+/// the slow way through the host, which is what made uploads feel broken after one bad file.
+final Map<String, String> _refusedMint = {};
 
 /// Test seam: forget what this session learned about refused mints.
-void resetDirectRefusals() => _refusedMintByKind.clear();
+void resetDirectRefusals() => _refusedMint.clear();
+
+/// The file's extension, lower case, as the site tests the type against.
+String directExtOf(String name) {
+  final base = name.split(RegExp(r'[/\\]')).last;
+  final dot = base.lastIndexOf('.');
+  return dot > 0 && dot < base.length - 1 ? base.substring(dot + 1).toLowerCase() : '';
+}
 
 /// Whether a mint answer is the kind that will keep failing, so it is worth remembering.
 bool permanentMintRefusal(int code) =>
@@ -145,42 +156,44 @@ Future<String?> uploadDirect({
      guessing which of the three steps is the one taking the minutes */
   final watch = Stopwatch()..start();
   try {
-    final known = _refusedMintByKind[kind];
+    final said0 = name ?? directName(file, kind);
+    final refusalKey = '$kind|${directExtOf(said0)}';
+    final known = _refusedMint[refusalKey];
     if (known != null) {
-      onNote?.call('mint refused earlier this session for $kind: $known');
+      onNote?.call('mint: refused earlier this session for $refusalKey: $known');
       return null;
     }
     final size = await file.length();
     if (size <= 0) return null;
     final sha = await sha256OfFile(file);
-    onNote?.call('hashing ${size}B took ${watch.elapsedMilliseconds}ms');
+    onNote?.call('hash: ${size}B took ${watch.elapsedMilliseconds}ms');
     watch.reset();
     final mint = await ask('data/upload/direct/mint', <String, String>{
       'kind': kind,
       'handle': 'publisher-$kind',
-      'name': name ?? directName(file, kind),
+      'name': said0,
       'size': '$size',
       'sha256': sha,
     });
     final mintCode = mint['statusCode'];
     if (mintCode != 200) {
       final said = rawAnswer(mint);
-      if (mintCode is int && permanentMintRefusal(mintCode)) _refusedMintByKind[kind] = said;
-      onNote?.call('mint refused in ${watch.elapsedMilliseconds}ms: $said');
+      if (mintCode is int && permanentMintRefusal(mintCode)) _refusedMint[refusalKey] = said;
+      onNote?.call('mint: refused in ${watch.elapsedMilliseconds}ms: $said');
       return null;
     }
-    onNote?.call('mint answered in ${watch.elapsedMilliseconds}ms');
+    onNote?.call('mint: answered in ${watch.elapsedMilliseconds}ms');
     final body = mint['body'];
     final data = body is Map ? body['data'] : null;
     if (data is! Map) {
-      onNote?.call('mint answered without a data block');
+      onNote?.call('mint: answered without a data block');
       return null;
     }
     final url = (data['url'] ?? '').toString();
     final key = (data['key'] ?? '').toString();
     final mime = (data['mime'] ?? '').toString();
     if (url.isEmpty || key.isEmpty || mime.isEmpty) {
-      onNote?.call('mint answered without url, key or mime');
+      onNote?.call('mint: answered without url, key or mime');
       return null;
     }
     final cap = int.tryParse('${data['max_size'] ?? 0}') ?? 0;
@@ -189,29 +202,38 @@ Future<String?> uploadDirect({
       throw UploadTooLarge(cap, size);
     }
     watch.reset();
-    await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
-    onNote?.call('put of ${size}B took ${watch.elapsedMilliseconds}ms');
+    /* one retry, and only for a connection that dropped: a phone on a moving network loses a 15 MB
+       PUT far more often than a small one, and the storage's own refusal is never retried. */
+    try {
+      await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
+    } catch (e) {
+      if (e is UploadRejected) rethrow;
+      onNote?.call('put: failed after ${watch.elapsedMilliseconds}ms (${describeUploadError(e)}), retrying once');
+      watch.reset();
+      await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
+    }
+    onNote?.call('put: ${size}B took ${watch.elapsedMilliseconds}ms');
     final confirm = await ask('data/upload/direct/confirm', <String, String>{
       'key': key,
       'size': '$size',
       'sha256': sha,
     });
     if (confirm['statusCode'] != 200) {
-      onNote?.call('confirm refused in ${watch.elapsedMilliseconds}ms: ${rawAnswer(confirm)}');
+      onNote?.call('confirm: refused in ${watch.elapsedMilliseconds}ms: ${rawAnswer(confirm)}');
       return null;
     }
     final stored = confirm['body'];
     final out = stored is Map ? stored['data'] : null;
     final src = out is Map ? (out['src'] ?? '').toString() : '';
     if (src.isEmpty) {
-      onNote?.call('confirm answered without a source');
+      onNote?.call('confirm: answered without a source');
       return null;
     }
     return src;
   } on UploadTooLarge {
     rethrow;
   } catch (e) {
-    onNote?.call('direct upload failed: ${describeUploadError(e)}');
+    onNote?.call('direct: failed: ${describeUploadError(e)}');
     return null;
   }
 }
