@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'session_expired.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
@@ -370,11 +371,32 @@ Future<Map<String, dynamic>> sendAPIRequest(
   }
   /* reads only: show the site's resized copy where it sends one (never touches writes/uploads) */
   if (method == 'GET') useThumbs(decoded);
+  /* a 401 that says the member is not signed in ends the session: the phone goes back to sign-in
+     instead of staying on a screen where every action fails. The sign-in call itself is never one
+     of these - it answers 401 for a wrong password - and neither is the token exchange. */
+  if (isAuth &&
+      saysNotSignedIn(response.statusCode, decoded) &&
+      !_neverSignsOut.contains(endpoint)) {
+    unawaited(endExpiredSession());
+  }
   return {
     "statusCode": response.statusCode,
     "body": decoded,
   };
 }
+
+/// Calls whose 401 is not an ended session.
+///
+/// The sign-in routes answer 401 for wrong credentials, and the token exchanges answer 401 for a
+/// code that no longer works; signing the phone out over those would be wrong.
+const Set<String> _neverSignsOut = {
+  'auth/signin',
+  'auth/signup',
+  'auth/forget',
+  'auth/reset',
+  'auth/google',
+  'live/rtc',
+};
 
 /// What a response that is not JSON means, in one line a screen can show: the status, the type the
 /// host sent, and a short look at the body. A host error page, an empty reply and a proxy timeout

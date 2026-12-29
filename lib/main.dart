@@ -79,6 +79,7 @@ Future<void> main() async {
         code); /* register once so any screen can format */
   }
   final appRouter = AppRouter();
+  appRouterRef = appRouter;
   runApp(
     ProviderScope(
       child: EasyLocalization(

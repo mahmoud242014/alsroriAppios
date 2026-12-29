@@ -183,3 +183,9 @@ class AppRouter extends RootStackRouter {
         ),
       ];
 }
+
+/// The one router, for code that has no BuildContext.
+///
+/// A 401 that ends the session is answered from inside a request, where there is no widget to read
+/// the router from; main() hands it over once at startup.
+AppRouter? appRouterRef;
