@@ -34,6 +34,7 @@ import 'reaction_strip.dart'
         anyVerifiedReaction,
         reactionFace,
         reactionLabel;
+import 'reaction_sync.dart';
 import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
 import 'site_reaction_art.dart';
@@ -197,6 +198,9 @@ class _PostCardState extends ConsumerState<PostCard> {
   /// A press that takes a reaction off draws nothing, the same way the site only celebrates the one
   /// that goes on.
   void _reactFromButton(BuildContext button, String type) {
+    /* while the strip is up it owns the button: a tap that lands as the finger lifts from a long
+       press must not toggle the reaction and rebuild the card under the open strip */
+    if (_strip.isOpen) return;
     if (!_reacted) {
       showLikeBurst(context, burstPointFrom(button),
           size: 120,
@@ -324,7 +328,19 @@ class _PostCardState extends ConsumerState<PostCard> {
             oldWidget.post['comments_disabled'] != post['comments_disabled'])) {
       _syncMeta();
     }
-    if (!_reactBusy && _late == null && !_srvUnknown) _syncFromPost();
+    /* only a post whose own reaction fields changed may replace a confirmed reaction: see
+       shouldTakeReactionFromPost for why a plain rebuild must not */
+    if (shouldTakeReactionFromPost(
+      oldReacted: oldWidget.post['i_react'] == true,
+      oldReaction: oldWidget.post['i_reaction']?.toString(),
+      newReacted: post['i_react'] == true,
+      newReaction: post['i_reaction']?.toString(),
+      busy: _reactBusy,
+      late: _late != null,
+      unknown: _srvUnknown,
+    )) {
+      _syncFromPost();
+    }
   }
 
   void _syncFromPost() {
