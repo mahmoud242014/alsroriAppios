@@ -45,6 +45,7 @@ import 'verification_screen.dart';
 import 'monetization_settings_screen.dart' show MonetizationSettingsScreen;
 import 'accounts_settings_screen.dart' show AccountsSettingsScreen;
 import 'invitations_screen.dart';
+import '../../utilities/unshipped.dart';
 import '../../widgets/family_badge.dart';
 import '../ads/ads_campaigns_screen.dart';
 
@@ -379,7 +380,9 @@ class _BodyState extends ConsumerState<_Body> {
                   key: 'row_linked_accounts'),
               if (familyRequestsOpen(ref.watch(familyFlagsProvider)))
                 row(Icons.family_restroom, tr('Al-Sorori family verification'), () => _push(const FamilyScreen()), key: 'row_family'),
-              if (_invitationsOn) row(Icons.mail_outline, tr('Invitations'), () => _push(const InvitationsScreen()), key: 'row_invitations'),
+              /* the row needs both: the site's own switch and the routes behind it
+                 (feed/invitations, /generate, /email all answer 404 today) */
+              if (_invitationsOn && kInvitations) row(Icons.mail_outline, tr('Invitations'), () => _push(const InvitationsScreen()), key: 'row_invitations'),
               row(Icons.delete_outline, tr('Delete Account'), () => context.router.push(const SettingsDeleteRoute()),
                   color: Colors.red.shade400),
             ], key: 'group_settings'),
