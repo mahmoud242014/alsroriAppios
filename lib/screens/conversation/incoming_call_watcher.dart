@@ -26,7 +26,7 @@ class IncomingCallWatcher extends StatefulWidget {
   State<IncomingCallWatcher> createState() => _IncomingCallWatcherState();
 }
 
-class _IncomingCallWatcherState extends State<IncomingCallWatcher> {
+class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsBindingObserver {
   Timer? _timer;
   final Set<String> _seen = {};
   bool _showing = false;
@@ -34,12 +34,22 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(widget.interval, (_) => _check());
     _check();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    /* a phone that was asleep or in another app comes back with a call already ringing: the timer
+       may have been frozen while the app was away, so ask the site right now instead of waiting for
+       the next tick */
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
