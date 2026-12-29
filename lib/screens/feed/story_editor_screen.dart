@@ -187,21 +187,37 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
   /// timeout, so a request that never answered left the share sheet spinning for ever — which is
   /// exactly what he saw.
   Future<String?> _uploadPhoto(File file) async {
+    final name = 'story_${DateTime.now().millisecondsSinceEpoch}.png';
+    /* A story picture is a picture: the site's own upload route is the one that takes it, and the
+       direct route (mint -> PUT -> confirm) refuses anything but video and reel. This used to go
+       through the direct route, so the share never left the phone and the sheet spun for ever. */
+    final notes = <String>[];
+    try {
+      final source = await uploadPhotoSource(
+        file: file,
+        handle: 'story',
+        name: name,
+        onNote: notes.add,
+      );
+      if (source != null && source.isNotEmpty) return source;
+    } catch (e) {
+      notes.add('data/upload threw: $e');
+    }
+    /* kept as a second chance for a site that answers the direct route for pictures after all */
     try {
       final source = await uploadDirect(
         file: file,
         kind: 'photos',
-        name: 'story_${DateTime.now().millisecondsSinceEpoch}.png',
+        name: name,
+        onNote: notes.add,
       ).timeout(const Duration(minutes: 3), onTimeout: () => null);
-      if (source == null || source.isEmpty) {
-        _toast(tr('Photo upload failed'));
-        return null;
-      }
-      return source;
-    } catch (_) {
-      _toast(tr('Photo upload failed'));
-      return null;
+      if (source != null && source.isNotEmpty) return source;
+    } catch (e) {
+      notes.add('direct upload threw: $e');
     }
+    debugPrint('story upload failed · ${notes.join(' · ')}');
+    _toast(tr('Photo upload failed'));
+    return null;
   }
 
   Future<void> _share() async {

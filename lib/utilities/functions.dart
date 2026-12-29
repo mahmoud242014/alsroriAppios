@@ -270,6 +270,10 @@ Future<Map<String, dynamic>> sendAPIRequest(
   /// How long one request may take before it is reported as stalled. Null keeps the old
   /// behaviour (wait forever), which is only right for a request nobody is watching.
   Duration? timeout,
+  /// Hand back the body exactly as the site sent it. The upload route answers with a bare path
+  /// (`photos/2026/12/alsrori_<hash>.jpg`), and reading that as an object is what turned a
+  /// successful upload into "upload failed".
+  bool rawBody = false,
 }) async {
   http.Response response;
   final sensitiveExchange = endpoint == 'live/rtc' || endpoint == 'auth/google';
@@ -353,7 +357,9 @@ Future<Map<String, dynamic>> sendAPIRequest(
     if (!sensitiveExchange) logger.i('Response Body ➜ ${response.body}');
   }
   final dynamic decoded;
-  if (sensitiveExchange) {
+  if (rawBody) {
+    decoded = response.body;
+  } else if (sensitiveExchange) {
     try {
       decoded = jsonDecode(response.body);
     } on FormatException {
@@ -835,6 +841,56 @@ Future<String?> uploadImage({
       );
   }
   return null;
+}
+
+/// Uploads one picture through the site's own upload route and returns the stored path.
+///
+/// This is the route the site's server measured working (`data/upload`, 200): it wants five fields
+/// - `type`, `handle`, `multiple`, `guid`, `name` - plus the file, and it answers with the path as
+/// **plain text** (`photos/2026/12/alsrori_<hash>.jpg`). A JSON answer is read too, so a change of
+/// shape on the site does not silently break it. The direct-upload route (mint -> PUT -> confirm)
+/// only accepts `video` and `reel`, so a picture must not go through it.
+Future<String?> uploadPhotoSource({
+  required File file,
+  String handle = 'story',
+  String? name,
+  bool multiple = false,
+  void Function(String note)? onNote,
+  Duration timeout = const Duration(minutes: 3),
+}) async {
+  try {
+    final said = name ?? (file.uri.pathSegments.isEmpty ? 'photo.jpg' : file.uri.pathSegments.last);
+    final answer = await sendAPIRequest(
+      'data/upload',
+      method: 'UPLOAD',
+      rawBody: true,
+      timeout: timeout,
+      body: <String, String>{
+        'type': 'photos',
+        'handle': handle,
+        'multiple': '$multiple',
+        'name': said,
+        'guid': getGUID(),
+      },
+      files: [file.path],
+    );
+    final code = answer['statusCode'];
+    final body = '${answer['body'] ?? ''}'.trim();
+    onNote?.call('data/upload $code: ${body.length > 140 ? '${body.substring(0, 140)}…' : body}');
+    if (code != 200 || body.isEmpty) return null;
+    if (body.startsWith('{')) {
+      final map = jsonDecode(body);
+      final data = map is Map ? map['data'] : null;
+      final src = data is Map
+          ? '${data['src'] ?? data['source'] ?? ''}'.trim()
+          : (map is Map ? '${map['message'] ?? ''}'.trim() : '');
+      return src.isEmpty ? null : src;
+    }
+    return body;
+  } catch (e) {
+    onNote?.call('data/upload failed: $e');
+    return null;
+  }
 }
 
 // showVideoUploadOptions
