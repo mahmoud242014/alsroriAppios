@@ -1837,5 +1837,7 @@
   "Could not prepare the connection": "تعذّر تجهيز الاتصال",
   "The site refused to open this live": "السيرفر رفض فتح البث",
   "Could not reach the live server": "تعذّر الوصول لسيرفر البث — جرّب تاني",
-  "Try another way": "جرّب طريقة تانية"
+  "Try another way": "جرّب طريقة تانية",
+  "Preparing the video": "جاري تجهيز الفيديو",
+  "Uploading the video": "جاري رفع الفيديو"
 }

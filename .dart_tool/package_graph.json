@@ -5,7 +5,7 @@
   "packages": [
     {
       "name": "alsrori_app",
-      "version": "2.2.119+3119",
+      "version": "2.2.123+3123",
       "dependencies": [
         "agora_rtc_engine",
         "app_links",
@@ -51,6 +51,7 @@
         "timeago_flutter",
         "url_launcher",
         "uuid",
+        "video_compress",
         "video_player",
         "video_thumbnail",
         "visibility_detector",
@@ -130,6 +131,13 @@
         "stream_channel",
         "test_api",
         "vector_math"
+      ]
+    },
+    {
+      "name": "video_compress",
+      "version": "3.1.4",
+      "dependencies": [
+        "flutter"
       ]
     },
     {

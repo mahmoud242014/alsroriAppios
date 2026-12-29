@@ -17,17 +17,42 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 class WalletPack {
   final String productId;
   final num credit;
+
+  /// What the site sells this credit for, when it says. Display only, and only on the site's own
+  /// route: on Play the store's price is what is charged, so the two are never added together or
+  /// substituted for one another.
+  final num? price;
   final String currency;
-  const WalletPack({required this.productId, required this.credit, required this.currency});
+  const WalletPack({
+    required this.productId,
+    required this.credit,
+    required this.currency,
+    this.price,
+  });
+
+  /// The Play product id the site's pack is sold under. The site's `/wallet/packs` names the credit
+  /// and the price but not a product, so the id follows the credit - the same naming the console
+  /// uses for the packs that already exist (`wallet_pack_50` and so on). A site that does name a
+  /// product keeps its name.
+  static String productIdFor(num credit) {
+    final whole = credit == credit.roundToDouble() ? credit.round().toString() : credit.toString();
+    return 'wallet_pack_$whole';
+  }
 
   static WalletPack? fromJson(Map m) {
-    final id = (m['product_id'] ?? '').toString().trim();
-    if (id.isEmpty) return null;
     final credit = m['credit'];
+    final creditValue = credit is num ? credit : num.tryParse('$credit');
+    final named = (m['product_id'] ?? '').toString().trim();
+    final id = named.isNotEmpty
+        ? named
+        : (creditValue != null && creditValue > 0 ? productIdFor(creditValue) : '');
+    if (id.isEmpty) return null;
+    final price = m['price'];
     return WalletPack(
       productId: id,
-      credit: credit is num ? credit : num.tryParse('$credit') ?? 0,
+      credit: creditValue ?? 0,
       currency: (m['currency'] ?? 'EGP').toString(),
+      price: price is num ? price : num.tryParse('$price'),
     );
   }
 }

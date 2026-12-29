@@ -1734,5 +1734,7 @@
   "Could not prepare the connection": "Could not prepare the connection",
   "The site refused to open this live": "The site refused to open this live",
   "Could not reach the live server": "Could not reach the live server",
-  "Try another way": "Try another way"
+  "Try another way": "Try another way",
+  "Preparing the video": "Preparing the video",
+  "Uploading the video": "Uploading the video"
 }

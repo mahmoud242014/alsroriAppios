@@ -34,24 +34,37 @@ PlayBilling walletBilling() => _billing ??= PlayBilling(
       verify: postPlayVerify,
     );
 
-/// The four credit packs the site's own table carries (50, 100, 250 and 500 EGP), in the ids the
-/// Play console uses for them.
+/// The credit packs the console has, by credit, in the ids the console uses for them.
 ///
-/// They are the fallback for the window in which the store has the products but the site's product
-/// route does not answer yet: the store still sets the price, and the site still decides the credit
-/// at verify time, so a pack listed here can be bought and can still be refused by the site.
+/// They are the fallback for the window in which the store has the products but the site's pack
+/// route does not answer: the store still sets the price, and the site still decides the credit at
+/// verify time, so a pack listed here can be bought and can still be refused by the site. No price
+/// is carried here on purpose - the site owns what a pack is worth, Play owns what it costs, and
+/// this table is only the list of ids the store knows.
 const List<WalletPack> kDefaultPlayPacks = [
+  WalletPack(productId: 'wallet_pack_10', credit: 10, currency: 'EGP'),
+  WalletPack(productId: 'wallet_pack_25', credit: 25, currency: 'EGP'),
   WalletPack(productId: 'wallet_pack_50', credit: 50, currency: 'EGP'),
   WalletPack(productId: 'wallet_pack_100', credit: 100, currency: 'EGP'),
   WalletPack(productId: 'wallet_pack_250', credit: 250, currency: 'EGP'),
   WalletPack(productId: 'wallet_pack_500', credit: 500, currency: 'EGP'),
 ];
 
-/// Test seam: the product-list read, so the fallback table can be exercised without a site.
-Future<Map<String, dynamic>> Function() playPacksRequest = () async =>
-    await sendAPIRequest('feed/wallet/play/products');
+/// Test seam: the pack-list read, so the fallback table can be exercised without a site.
+///
+/// `GET wallet/packs` is the site's own price list: credit, price and currency per pack, with no
+/// product id. `feed/wallet/play/products` is the older product list, kept as a second read so an
+/// app built before the new route shipped still sees the site's answer rather than the stand-in
+/// table.
+Future<Map<String, dynamic>> Function() playPacksRequest = () async {
+  final packs = await sendAPIRequest('wallet/packs');
+  final body = packs['body'];
+  final data = body is Map ? body['data'] : null;
+  if (data is List && data.isNotEmpty) return packs;
+  return await sendAPIRequest('feed/wallet/play/products');
+};
 
-/// The packs to offer, from `GET feed/wallet/play/products`.
+/// The packs to offer, from `GET wallet/packs`.
 ///
 /// The site's own list wins whenever it answers: it says what may be credited, so a pack it does
 /// not list is never offered. When the route is not there yet the four named packs stand in, and
