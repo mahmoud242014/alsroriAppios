@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+
 import '../common/config.dart' as config;
 import 'functions.dart' show getSharedPref;
 
@@ -155,6 +157,28 @@ class LiveSocket {
 
   LiveSocketState state = LiveSocketState.closed;
 
+  /// Watches the phone itself. A socket that died while the app was in the background has nobody
+  /// to notice it: the timer that would retry is frozen with the process, so the room came back
+  /// looking open while nothing was connected. On resume the socket reconnects at once instead of
+  /// waiting for a tick that may be minutes late.
+  AppLifecycleListener? _lifecycle;
+
+  void _watchLifecycle() {
+    if (_lifecycle != null) return;
+    try {
+      _lifecycle = AppLifecycleListener(onResume: _onAppResumed);
+    } catch (_) {/* no binding (a pure Dart test): the socket still works, it just cannot watch */}
+  }
+
+  void _onAppResumed() {
+    if (_closedByUs || _connecting || state == LiveSocketState.open) return;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _attempt = 0;
+    _log('socket: app resumed, reconnecting now');
+    unawaited(connect(room: _room.isEmpty ? null : _room).catchError((Object _) {}));
+  }
+
   /// The uid the server said this socket belongs to, from `hello`.
   String uid = '';
 
@@ -202,6 +226,7 @@ class LiveSocket {
   Future<void> connect({String? room}) async {
     if (state == LiveSocketState.open || _connecting) return;
     _closedByUs = false;
+    _watchLifecycle();
     _connecting = true;
     _setState(LiveSocketState.connecting);
     try {
@@ -276,6 +301,8 @@ class LiveSocket {
 
   /// Close for good: no reconnect, no ping, nothing queued afterwards.
   Future<void> close() async {
+    _lifecycle?.dispose();
+    _lifecycle = null;
     _helloTimer?.cancel();
     _helloTimer = null;
     _closedByUs = true;
