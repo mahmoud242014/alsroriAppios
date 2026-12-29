@@ -401,8 +401,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 verified: isTrue(row['verified']),
                 guest: '${row['mode'] ?? 'viewer'}' == 'guest',
                 actions: [
-                  (label: tr('Viewer'), key: ValueKey('live_member_viewer_${row['user_id']}'), filled: false, tap: () => change(row, 'viewer')),
-                  (label: tr('Guest'), key: ValueKey('live_member_guest_${row['user_id']}'), filled: false, tap: () => change(row, 'guest')),
+                  /* both of these go through live/set_mode, which the site answers 404: the tap
+                     would report a change that never happened */
+                  if (kLiveStageRequests)
+                    (label: tr('Viewer'), key: ValueKey('live_member_viewer_${row['user_id']}'), filled: false, tap: () => change(row, 'viewer')),
+                  if (kLiveStageRequests)
+                    (label: tr('Guest'), key: ValueKey('live_member_guest_${row['user_id']}'), filled: false, tap: () => change(row, 'guest')),
                   /* only a guest who is on the stage can be the other side of a round. The site has
                      no battle route yet, so the button stays off rather than promising a round that
                      never starts. */
