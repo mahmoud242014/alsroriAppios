@@ -330,7 +330,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 ],
               ),
             const Divider(height: 1),
-            _InviteBox(postId: widget.postId),
+            /* the box searches live/member_search, which the site answers 404: every search came
+               back empty and the invite button beside it had nothing to send */
+            if (kLiveStageRequests) _InviteBox(postId: widget.postId),
           ]),
         );
       }),
