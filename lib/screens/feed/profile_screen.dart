@@ -99,11 +99,21 @@ Future<void> Function(BuildContext context, Map profile) profileOpenChat =
 class ProfileScreen extends ConsumerStatefulWidget {
   final String username;
 
+  /// The id, for the rows that carry no username. The site answers `?user_id=` as readily as
+  /// `?username=`, so a profile still opens when only the id survived the payload.
+  final String userId;
+
   /// Test seam: a render test draws local bytes here instead of fetching the site's images.
   /// Production passes nothing and the cached network providers are used.
   final ImageProvider Function(String url)? imageProvider;
 
-  const ProfileScreen({super.key, required this.username, this.imageProvider});
+  const ProfileScreen({super.key, this.username = '', this.userId = '', this.imageProvider});
+
+  /// What the site is asked for: the name if there is one, otherwise the id, otherwise nothing -
+  /// and nothing means the screen says so instead of opening an empty profile.
+  String get profileKey => username.isNotEmpty
+      ? username
+      : (userId.isNotEmpty ? 'id:$userId' : '');
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -133,7 +143,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() => _loadingPosts = true);
     try {
       final r = await sendAPIRequest('feed/profile', queryParameters: {
-        'username': widget.username,
+        if (widget.username.isNotEmpty) 'username': widget.username else 'user_id': widget.userId,
         'offset': '${_postPage + 1}'
       });
       if (r['statusCode'] == 200) {
@@ -356,7 +366,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               await Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => EditProfileScreen(
                       editable: Map<String, dynamic>.from(ed))));
-              if (mounted) ref.invalidate(profileProvider(widget.username));
+              if (mounted) ref.invalidate(profileProvider(widget.profileKey));
             },
           ),
           if (money.gifts)
@@ -431,7 +441,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         spaceTitle:
                             '${profile['user_firstname'] ?? profile['user_name'] ?? ''}')));
                 if (r != null && mounted)
-                  ref.invalidate(profileProvider(widget.username));
+                  ref.invalidate(profileProvider(widget.profileKey));
               },
         icon: const Icon(Icons.edit_note, size: 18),
         label: Text(tr('Write on wall')),
@@ -509,7 +519,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final async = ref.watch(profileProvider(widget.username));
+    /* No name and no id: there is nothing to ask the site for, and opening a profile that can only
+       404 is worse than saying so. */
+    if (widget.profileKey.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(tr('Could not open this profile'),
+                key: const Key('profile_unavailable'), textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
+    final async = ref.watch(profileProvider(widget.profileKey));
     return Scaffold(
       appBar: AppBar(title: Text(widget.username), actions: [
         if (_otherUserProfile != null)
@@ -767,7 +791,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => EditProfileScreen(
             editable: Map<String, dynamic>.from(p['editable'] as Map))));
-    if (mounted) ref.invalidate(profileProvider(widget.username));
+    if (mounted) ref.invalidate(profileProvider(widget.profileKey));
   }
 
   void _openAboutSheet() {
@@ -872,7 +896,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             Text(tr('Could not load the profile')),
             const SizedBox(height: 8),
             OutlinedButton(
-              onPressed: () => ref.invalidate(profileProvider(widget.username)),
+              onPressed: () => ref.invalidate(profileProvider(widget.profileKey)),
               child: Text(tr('Retry')),
             ),
           ],

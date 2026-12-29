@@ -391,7 +391,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                 ? null
                 : () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) =>
-                        ProfileScreen(username: _authorUsername()!))),
+                        ProfileScreen(
+                            username: _authorUsername()!,
+                            userId: '${post['post_author_id'] ?? post['user_id'] ?? ''}'))),
             leading: PostCard.debugAvatarBuilder != null
                 ? PostCard.debugAvatarBuilder!(
                     post['post_author_picture']?.toString() ?? '')

@@ -163,7 +163,9 @@ class _AdCardState extends State<AdCard> {
     }
     if (_advertiserUserName.isNotEmpty && _advertiserUserId > 0) {
       Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ProfileScreen(username: _advertiserUserName)));
+          MaterialPageRoute(builder: (_) => ProfileScreen(
+                    username: _advertiserUserName,
+                    userId: '${widget.ad['advertiser_user_id'] ?? widget.ad['user_id'] ?? ''}')));
       return;
     }
     if (_advertiserUrl.isNotEmpty) openExternalLink(context, _advertiserUrl);

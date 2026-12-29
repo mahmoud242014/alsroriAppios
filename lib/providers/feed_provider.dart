@@ -161,8 +161,12 @@ final postCommentsProvider = FutureProvider.family<List<dynamic>, String>(retry:
 });
 
 /// Public profile + posts.
-final profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, username) async {
-  final response = await sendAPIRequest('feed/profile', queryParameters: {'username': username});
+/// The key is the username, or `id:<user_id>` when the caller only has the id. The site accepts
+/// either (`?username=` or `?user_id=`), and an id is what the app has when a row carries no name -
+/// sending no identifier at all is what made the site answer 404 and the profile open headerless.
+final profileProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, who) async {
+  final query = who.startsWith('id:') ? {'user_id': who.substring(3)} : {'username': who};
+  final response = await sendAPIRequest('feed/profile', queryParameters: query);
   if (response['statusCode'] != 200) return {};
   return Map<String, dynamic>.from(response['body']['data'] ?? {});
 });
