@@ -1755,5 +1755,9 @@
   "Complicated": "Complicated",
   "Separated": "Separated",
   "Could not use the microphone or camera. Allow them in Settings and try again.": "Could not use the microphone or camera. Allow them in Settings and try again.",
-  "Open settings": "Open settings"
+  "Open settings": "Open settings",
+  "My pages": "My pages",
+  "Discover pages": "Discover pages",
+  "You have no pages yet": "You have no pages yet",
+  "Could not load your pages": "Could not load your pages"
 }

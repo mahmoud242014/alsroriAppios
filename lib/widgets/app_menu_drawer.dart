@@ -34,6 +34,7 @@ import '../screens/settings/settings_screen.dart';
 import '../screens/settings/verification_screen.dart';
 import 'account_switcher.dart';
 import 'developer_card.dart';
+import '../screens/feed/my_pages_screen.dart';
 import '../../screens/feed/forums_screen.dart';
 import '../screens/ads/ads_campaigns_screen.dart';
 
@@ -154,7 +155,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 _row(key: 'ads', icon: Icons.insights, label: tr('Control panel'), onTap: () => _go(const AdsCampaignsScreen())),
                 _row(key: 'saved_row', icon: Icons.bookmark_border, label: tr('Saved row'),
                     onTap: () => _go(const FeedSectionScreen(section: 'saved'))),
-                _row(key: 'pages_row', icon: Icons.flag_outlined, label: tr('Pages'), onTap: () => _go(const DirectoryScreen())),
+                _row(key: 'my_pages_row', icon: Icons.flag_outlined, label: tr('My pages'), onTap: () => _go(const MyPagesScreen())),
+                _row(key: 'pages_row', icon: Icons.travel_explore_outlined, label: tr('Discover pages'), onTap: () => _go(const DirectoryScreen())),
                 _row(key: 'reels_row', icon: Icons.movie_outlined, label: tr('Reels'), onTap: () => _go(const ReelsScreen())),
                 _row(key: 'groups_row', icon: Icons.groups_outlined, label: tr('Groups'),
                     onTap: () => _go(const GroupsScreen())),
