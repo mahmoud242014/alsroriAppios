@@ -48,13 +48,24 @@ import 'invitations_screen.dart';
 import '../../widgets/family_badge.dart';
 import '../ads/ads_campaigns_screen.dart';
 
-/// Replaceable in tests: probes whether the site's invitation system is on (the route 404s
-/// while disabled). The invitations entry stays hidden unless the probe answers enabled.
+/// Replaceable in tests: whether the site's invitation system is on, read from the settings the
+/// app already loads rather than by calling a route that 404s while the feature is off.
+///
+/// The site answers `system.invitation_enabled` (0/1) and `user.can_invite_users`. Both have to be
+/// on: the switch says the feature exists, the flag says this member may use it. The entry stays
+/// hidden otherwise, so no button is offered that would answer 404.
 Future<bool> Function() invitationsEnabledProbe = () async {
   try {
-    final r = await sendAPIRequest('feed/invitations');
+    final r = await sendAPIRequest('app/settings');
+    if (r['statusCode'] != 200) return false;
     final b = r['body'];
-    return r['statusCode'] == 200 && b is Map && b['status'] == 'success';
+    final data = b is Map ? b['data'] : null;
+    if (data is! Map) return false;
+    final system = data['system'];
+    final user = data['user'];
+    final enabled = system is Map && isTrue(system['invitation_enabled']);
+    final allowed = user is Map ? isTrue(user['can_invite_users']) : false;
+    return enabled && allowed;
   } catch (_) {
     return false;
   }
