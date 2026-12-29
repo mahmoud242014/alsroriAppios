@@ -242,7 +242,14 @@ class LiveSocket {
       _attempt = 0;
       _flush();
       _startPing();
-    } catch (_) {
+    } catch (e) {
+      /* A 200 instead of 101 is the server answering with a page: dart:io says the connection was
+         not upgraded. Name it, so the screen and the log say what happened instead of "closed". */
+      final text = e.toString();
+      if (text.contains('not upgraded') || text.contains('200')) {
+        closeInfo = 'the server answered without upgrading the socket (HTTP 200)';
+        _log('socket: $closeInfo');
+      }
       _connecting = false;
       _setState(LiveSocketState.closed);
       _scheduleReconnect();
@@ -345,7 +352,13 @@ class LiveSocket {
     _sub = null;
     _transport = null;
     _setState(LiveSocketState.closed);
-    if (!_closedByUs) _scheduleReconnect();
+    if (!_closedByUs) {
+      /* A dropped connection is not a refusal: the server went away (EPIPE) or the phone lost the
+         network. Waiting out a growing backoff left the room dead for half a minute, so the attempt
+         count starts again and the first retry comes at the base step. The cap still stops a loop. */
+      if (!closeInfo.startsWith('closed 1')) _attempt = 0;
+      _scheduleReconnect();
+    }
   }
 
   void _scheduleReconnect() {
