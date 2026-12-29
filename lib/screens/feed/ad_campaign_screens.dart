@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import '../../utilities/ads_api.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
 
@@ -307,9 +308,12 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
   Map<String, dynamic> _body() => {
         if (_edit) 'id': widget.campaign!['campaign_id'].toString(),
         'campaign_title': _t('title').text.trim(),
-        'campaign_start_date': _start == null ? '' : '${_fmtDate(_start!)} 00:00:00',
-        'campaign_end_date': _end == null ? '' : '${_fmtDate(_end!)} 23:59:00',
-        'campaign_budget': _t('budget').text.trim(),
+        /* the contract (29 Dec) takes Y-m-d for both dates: the server stores its own clock's
+           midnight and end of day, so a time sent from the phone is at best ignored */
+        'campaign_start_date': _start == null ? '' : adsSiteStamp(_start),
+        'campaign_end_date': _end == null ? '' : adsSiteStamp(_end!, endOfDay: true),
+        /* a number, not a string: the budget is charged from the wallet on the server */
+        'campaign_budget': num.tryParse(_t('budget').text.trim()) ?? _t('budget').text.trim(),
         'campaign_bidding': _bidding,
         'audience_gender': _gender,
         'audience_relationship': _rel,
