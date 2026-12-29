@@ -1078,7 +1078,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             Row(children: [
               _paneTab('viewers', tr('Viewers'), setSheet),
               if (s.members.isNotEmpty) _paneTab('members', tr('Members'), setSheet),
-              if (s.requests.isNotEmpty)
+              /* the requests list comes from live/requests and live/member_search, which the site
+                 answers 404, so the chip would open an empty sheet over a dead route */
+              if (kLiveStageRequests && s.requests.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(left: 10, right: 10),
                   child: GestureDetector(

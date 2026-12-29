@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import '../../utilities/live_api.dart';
+import '../../utilities/unshipped.dart';
 import '../../utilities/live_engine.dart';
 import '../../utilities/live_sfu_engine.dart';
 import '../../utilities/live_rtc_viewer.dart';
@@ -550,7 +551,9 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
                   child: Text(tr('Cancel request'), style: const TextStyle(color: Colors.white70)),
                 ),
               ],
-              if (_door == LiveDoor.closed || _door == LiveDoor.refused) ...[
+              /* asking to join the stage needs live/request_access, which the site answers 404, so
+                 the button stays off rather than opening a sheet whose answer never arrives */
+              if (kLiveStageRequests && (_door == LiveDoor.closed || _door == LiveDoor.refused)) ...[
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const ValueKey('live_ask_to_enter'),
