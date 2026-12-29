@@ -1753,5 +1753,6 @@
   "Interests (optional)": "Interests (optional)",
   "Allow people to message from the ad": "Allow people to message from the ad",
   "Complicated": "Complicated",
-  "Separated": "Separated"
+  "Separated": "Separated",
+  "Could not use the microphone or camera. Allow them in Settings and try again.": "Could not use the microphone or camera. Allow them in Settings and try again."
 }

@@ -1854,5 +1854,6 @@
   "Interests (optional)": "الاهتمامات (اختياري)",
   "Allow people to message from the ad": "السماح للناس بمراسلتك من الإعلان",
   "Complicated": "علاقة معقّدة",
-  "Separated": "منفصل"
+  "Separated": "منفصل",
+  "Could not use the microphone or camera. Allow them in Settings and try again.": "مش قادر أستخدم المايك أو الكاميرا. اسمح بيهم من الإعدادات وجرّب تاني."
 }
