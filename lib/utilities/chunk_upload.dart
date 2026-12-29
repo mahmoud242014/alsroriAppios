@@ -167,7 +167,13 @@ Future<String> uploadChunked({
   required File file,
   required String type,
   required ChunkSender send,
-  int chunkSize = 2 * 1024 * 1024,
+  /* One request for the whole file. The site's data/upload handler answers a whole file - a 20 MB
+     upload in the `file` field with `multiple` comes back 200 - but it has no idea what a chunk is:
+     it stores what it is given and the last piece is what it calls the file. Sending a 15 MB reel
+     as eight 2 MB pieces made each piece a file of its own and the handler answered 400/500, which
+     is the upload failure the owner reported. Chunking stays here for the day the handler says it
+     accepts pieces, but the default is one request. */
+  int chunkSize = 512 * 1024 * 1024,
   String Function()? guidFn,
   Directory? tempDir,
   void Function(int done, int total)? onProgress,
