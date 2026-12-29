@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart' show isTrue;
 import '../../utilities/live_api.dart';
+import '../../utilities/unshipped.dart';
 import '../../utilities/live_gifts.dart';
 import '../../utilities/live_room.dart' as socket_room;
 import '../../utilities/money_text.dart';
@@ -402,8 +403,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 actions: [
                   (label: tr('Viewer'), key: ValueKey('live_member_viewer_${row['user_id']}'), filled: false, tap: () => change(row, 'viewer')),
                   (label: tr('Guest'), key: ValueKey('live_member_guest_${row['user_id']}'), filled: false, tap: () => change(row, 'guest')),
-                  /* only a guest who is on the stage can be the other side of a round */
-                  if ('${row['mode'] ?? 'viewer'}' == 'guest' && _battle == null)
+                  /* only a guest who is on the stage can be the other side of a round. The site has
+                     no battle route yet, so the button stays off rather than promising a round that
+                     never starts. */
+                  if (kLiveBattles && '${row['mode'] ?? 'viewer'}' == 'guest' && _battle == null)
                     (label: tr('Battle'), key: ValueKey('live_battle_start_${row['user_id']}'), filled: true, tap: () => _startBattle('${row['user_id']}')),
                   /* the site offers the hand-over on a guest, and only the host can give it */
                   if (_isHost && '${row['mode'] ?? 'viewer'}' == 'guest')
@@ -914,7 +917,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             /* the talk sits on black, under the band */
             Expanded(
               child: Column(children: [
-                if (_isHost && _battle != null && !_ended)
+                if (kLiveBattles && _isHost && _battle != null && !_ended)
                   TextButton(key: const ValueKey('live_battle_end'), onPressed: _endBattle,
                     child: Text(tr('End battle'))),
                 Expanded(child: _chatList()),
