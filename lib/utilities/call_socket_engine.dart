@@ -178,6 +178,9 @@ class SocketCallEngine implements CallEngine {
       throw StateError('a socket call needs the other person');
     }
     final socket = _socket ?? chatPush?.socket ?? LiveSocket();
+    /* the socket's own lines (the URL it opened, the server's hello, why it ended) go into the
+       same log the call screen shows, so the phone can answer "did we even reach the server" */
+    socket.onLog ??= noteCallDiagnostic;
     /* the call's own room, the one the API answered with: a socket in any other room never meets
        the site's page, and the media has nowhere to go */
     final room = channel.isEmpty ? '' : channel;
@@ -194,7 +197,11 @@ class SocketCallEngine implements CallEngine {
       callId: callId,
       room: room,
       peer: peerUid,
-      socketOpen: socket.isOpen,
+      /* open means the server greeted this socket, not merely that a local socket object exists:
+         a socket the far end never answered cannot be reached by the other person */
+      socketOpen: socket.isOpen && socket.greeted,
+      socketUrl: socket.urlOpened,
+      socketClose: socket.closeInfo,
     );
     callDiagUpdate(iceServers: ice.length, turnServers: turnCount);
     callDropped.value = false;

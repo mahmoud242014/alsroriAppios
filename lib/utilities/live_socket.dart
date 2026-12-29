@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'dart:io';
 
 import '../common/config.dart' as config;
@@ -65,6 +66,10 @@ class IoLiveSocketTransport implements LiveSocketTransport {
   WebSocket? _socket;
   final _out = StreamController<Map<String, dynamic>>.broadcast();
 
+  /// Why the socket ended, as the platform reports it: `code reason`, or the error that arrived
+  /// instead of a clean close. Empty while it is up.
+  String closeInfo = '';
+
   @override
   Stream<Map<String, dynamic>> get messages => _out.stream;
 
@@ -86,8 +91,16 @@ class IoLiveSocketTransport implements LiveSocketTransport {
           if (decoded is Map) _out.add(Map<String, dynamic>.from(decoded));
         } catch (_) {/* a frame that is not JSON is not ours */}
       },
-      onError: (Object e) => _out.addError(e),
-      onDone: () => _out.close(),
+      onError: (Object e) {
+        closeInfo = 'error $e';
+        _out.addError(e);
+      },
+      onDone: () {
+        final code = _socket?.closeCode;
+        final reason = _socket?.closeReason ?? '';
+        closeInfo = code == null ? 'closed' : 'closed $code${reason.isEmpty ? '' : ' $reason'}';
+        _out.close();
+      },
       cancelOnError: false,
     );
   }
@@ -150,6 +163,21 @@ class LiveSocket {
 
   bool get isOpen => state == LiveSocketState.open;
 
+  /// The URL this socket actually opened on, with the token masked, and whether the server has
+  /// greeted it. `hello` is the only proof the far end can see this socket: a local socket object
+  /// that was never greeted is a socket the other side cannot reach.
+  String urlOpened = '';
+  bool greeted = false;
+
+  /// Where a line about this socket goes: the call screen's own log, so the phone can say what it
+  /// opened and why it ended without anyone holding a console.
+  void Function(String line)? onLog;
+
+  void _log(String line) => onLog?.call(line);
+
+  /// Why the last connection ended, from the transport (`closed 1006 ...`) or an error.
+  String closeInfo = '';
+
   /// Connection state changes, for a screen that wants to show "reconnecting".
   Stream<LiveSocketState> get states => _states.stream;
 
@@ -185,7 +213,12 @@ class LiveSocket {
         onDone: _onDrop,
         cancelOnError: false,
       );
-      await transport.connect(Uri.parse('${token.url}?token=${Uri.encodeQueryComponent(token.token)}'));
+      final url = Uri.parse('${token.url}?token=${Uri.encodeQueryComponent(token.token)}');
+      urlOpened = '${url.scheme}://${url.host}${url.port <= 0 ? '' : ':${url.port}'}${url.path}?token=***';
+      greeted = false;
+      closeInfo = '';
+      _log('socket: opening $urlOpened');
+      await transport.connect(url);
       if (_closedByUs) {
         await transport.close();
         throw StateError('Realtime socket closed');
@@ -267,6 +300,8 @@ class LiveSocket {
     if (type == 'hello') {
       uid = '${msg['uid'] ?? ''}';
       sid = '${msg['sid'] ?? ''}';
+      greeted = true;
+      _log('socket: server hello uid=${uid.isEmpty ? '?' : uid} sid=${sid.isEmpty ? '?' : sid}');
     }
     final handlers = <void Function(Map<String, dynamic>)>[
       ...?_listeners[type],
@@ -281,6 +316,10 @@ class LiveSocket {
 
   void _onDrop() {
     if (state == LiveSocketState.closed) return;
+    final t = _transport;
+    if (t is IoLiveSocketTransport && t.closeInfo.isNotEmpty) closeInfo = t.closeInfo;
+    if (closeInfo.isEmpty) closeInfo = 'closed without a code';
+    _log('socket: $closeInfo');
     _pingTimer?.cancel();
     _sub?.cancel();
     _sub = null;

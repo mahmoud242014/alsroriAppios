@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart';
 class CallDiagnostic {
   const CallDiagnostic({
     this.socketOpen = false,
+    this.socketUrl = '',
+    this.socketClose = '',
     this.callId = '',
     this.room = '',
     this.peer = '',
@@ -27,8 +29,14 @@ class CallDiagnostic {
     this.selectedPair = '',
   });
 
-  /// Whether the signalling socket was open when the call started.
+  /// Whether the signalling socket was open when the call started, and the server had already
+  /// greeted it: a socket the server never answered is not a socket the other side can reach.
   final bool socketOpen;
+
+  /// The URL the socket actually opened on, with the token masked, and why it ended when it did
+  /// (`code reason`, or the error that arrived instead). Both turn "connecting" into a fact.
+  final String socketUrl;
+  final String socketClose;
   final String callId;
   final String room;
   final String peer;
@@ -60,6 +68,8 @@ class CallDiagnostic {
 
   CallDiagnostic copyWith({
     bool? socketOpen,
+    String? socketUrl,
+    String? socketClose,
     String? callId,
     String? room,
     String? peer,
@@ -76,6 +86,8 @@ class CallDiagnostic {
   }) =>
       CallDiagnostic(
         socketOpen: socketOpen ?? this.socketOpen,
+        socketUrl: socketUrl ?? this.socketUrl,
+        socketClose: socketClose ?? this.socketClose,
         callId: callId ?? this.callId,
         room: room ?? this.room,
         peer: peer ?? this.peer,
@@ -94,6 +106,8 @@ class CallDiagnostic {
   /// The panel's rows, in the order they answer "why did no picture arrive".
   List<(String, String)> get rows => <(String, String)>[
         ('signaling socket', socketOpen ? 'open' : 'closed'),
+        ('socket url', socketUrl.isEmpty ? '-' : socketUrl),
+        ('socket close', socketClose.isEmpty ? '-' : socketClose),
         ('callId', callId.isEmpty ? '-' : callId),
         ('room', room.isEmpty ? '-' : room),
         ('peer uid', peer.isEmpty ? '-' : peer),
@@ -135,12 +149,21 @@ String Function() callDiagnosticClock = () {
 };
 
 /// Start a fresh record for a call that is about to ring or dial.
-void callDiagStart({String callId = '', String room = '', String peer = '', bool socketOpen = false}) {
+void callDiagStart({
+  String callId = '',
+  String room = '',
+  String peer = '',
+  bool socketOpen = false,
+  String socketUrl = '',
+  String socketClose = '',
+}) {
   callDiagnostic.value = CallDiagnostic(
     callId: callId,
     room: room,
     peer: peer,
     socketOpen: socketOpen,
+    socketUrl: socketUrl,
+    socketClose: socketClose,
   );
 }
 

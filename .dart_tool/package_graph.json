@@ -5,7 +5,7 @@
   "packages": [
     {
       "name": "alsrori_app",
-      "version": "2.2.126+3126",
+      "version": "2.2.127+3127",
       "dependencies": [
         "agora_rtc_engine",
         "app_links",
