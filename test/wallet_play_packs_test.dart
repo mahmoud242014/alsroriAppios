@@ -81,13 +81,18 @@ void main() {
     expect(find.byKey(const Key('play_packs_loading')), findsNothing);
   });
 
-  testWidgets('a pack the store cannot price is not offered', (tester) async {
+  testWidgets('a pack the store cannot price is shown as not available, never with a price',
+      (tester) async {
     final g = _Gateway()..products = [_Product('wallet_pack_100', 'EGP 100.00', '100 credit')];
     await tester.pumpWidget(_host(WalletPlayPacksSheet(billing: _billing(g))));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('play_pack_wallet_pack_100')), findsOneWidget);
-    expect(find.byKey(const Key('play_pack_wallet_pack_250')), findsNothing);
+    /* the store does not know 250: the row stays, greyed, with no figure of the app's own */
+    final row = find.byKey(const Key('play_pack_wallet_pack_250'));
+    expect(row, findsOneWidget);
+    final price = tester.widget<Text>(find.byKey(const Key('play_price_wallet_pack_250')));
+    expect(price.data, 'Not available');
   });
 
   testWidgets('nothing to sell says so instead of showing an empty list', (tester) async {

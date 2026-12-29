@@ -62,10 +62,23 @@ class WalletPack {
 /// does not list: Play would sell it and the site would refuse to credit it.
 class PackOffer {
   final WalletPack pack;
+
+  /// What Play charges for this pack, from the store's own product. Empty when the store does not
+  /// know the product: the sheet then says it is not available instead of showing a number of its
+  /// own, so the figure next to a buy button is always the figure Play will charge.
   final String price;
   final String title;
-  final Object raw;
-  const PackOffer({required this.pack, required this.price, required this.title, required this.raw});
+  final Object? raw;
+
+  /// Whether the store can sell this pack right now.
+  bool get available => raw != null && price.isNotEmpty;
+
+  const PackOffer({
+    required this.pack,
+    required this.price,
+    required this.title,
+    required this.raw,
+  });
 }
 
 /// What Play hands back when something is bought. Kept as plain fields so the flow can be tested
@@ -157,7 +170,13 @@ List<PackOffer> joinOffers({
   final out = <PackOffer>[];
   for (final pack in packs) {
     final product = byId[pack.productId];
-    if (product == null) continue;
+    if (product == null) {
+      /* the site lists the pack but the store cannot sell it: it stays on the sheet, greyed, with
+         "not available" instead of a price, so a member sees the pack exists and is not offered
+         today rather than wondering where it went */
+      out.add(PackOffer(pack: pack, price: '', title: '', raw: null));
+      continue;
+    }
     out.add(PackOffer(
       pack: pack,
       price: gateway.priceOf(product),

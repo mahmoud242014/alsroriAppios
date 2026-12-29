@@ -72,13 +72,18 @@ const purchase = BillingPurchase(
 );
 
 void main() {
-  test('only a pack both the site and the store know is offered, at the store\'s price', () async {
+  test('a pack the store knows is offered at the store\'s price, and one it does not is listed as unavailable', () async {
     final g = FakeGateway()
       ..products = [FakeProduct('wallet_pack_100', 'EGP 100.00'), FakeProduct('wallet_pack_999', 'EGP 9.00')];
     final offers = await billingWith(g, packs: const [pack100, WalletPack(productId: 'wallet_pack_250', credit: 250, currency: 'EGP')]).offers();
-    expect(offers.length, 1);
-    expect(offers.single.pack.productId, 'wallet_pack_100');
-    expect(offers.single.price, 'EGP 100.00');
+    expect(offers.length, 2);
+    final known = offers.firstWhere((o) => o.pack.productId == 'wallet_pack_100');
+    expect(known.price, 'EGP 100.00');
+    expect(known.available, isTrue);
+    final unknown = offers.firstWhere((o) => o.pack.productId == 'wallet_pack_250');
+    expect(unknown.available, isFalse);
+    expect(unknown.price, isEmpty,
+        reason: 'no price of the app\'s own: the figure beside a buy button is the store\'s');
   });
 
   test('nothing is offered when the store is unavailable or the site lists nothing', () async {

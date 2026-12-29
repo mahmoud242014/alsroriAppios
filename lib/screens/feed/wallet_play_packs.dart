@@ -205,7 +205,7 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
                    currently above the credit, every row shows both numbers, and they are two
                    genuinely different numbers, not the same one twice. */
                 final differs = amountInPrice(offer.price) != offer.pack.credit;
-                final locked = _busyProduct != null || _unresolved;
+                final locked = _busyProduct != null || _unresolved || !offer.available;
                 return ListTile(
                   key: Key('play_pack_${offer.pack.productId}'),
                   enabled: !locked,
@@ -221,9 +221,11 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
                   trailing: _busyProduct == offer.pack.productId
                       ? const SizedBox(
                           width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(offer.price,
+                      : Text(offer.available ? offer.price : tr('Not available'),
                           key: Key('play_price_${offer.pack.productId}'),
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: offer.available ? null : Colors.grey)),
                   onTap: locked ? null : () => _buy(offer),
                 );
               }),
