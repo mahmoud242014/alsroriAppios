@@ -73,7 +73,8 @@ void main() {
     expect(calls[0][0], 'feed/ads/campaign');
     final b = calls[0][1] as Map;
     expect(b['campaign_title'], 'Sale');
-    expect(b['campaign_budget'], '100');
+    /* the contract (29 Dec) takes a number, not the text of a field */
+    expect(b['campaign_budget'], 100);
     expect(b['campaign_bidding'], 'click');
     expect(b['ads_type'], 'url');
     expect(b['ads_url'], 'https://example.com');
@@ -103,7 +104,8 @@ void main() {
     expect(b['id'], '11');
     expect(b['campaign_bidding'], 'view');
     expect(b['ads_placement'], 'reels');
-    expect(b['campaign_start_date'], '2026-12-01 00:00:00');
+    /* a plain calendar day: the server stores its own midnight */
+    expect(b['campaign_start_date'], '2026-12-01');
   });
 
   testWidgets('stop and delete need confirmation; cancel sends nothing', (t) async {
@@ -139,6 +141,9 @@ void main() {
 
   testWidgets('potential reach uses the reach route', (t) async {
     await pump(t, CampaignFormScreen(info: info, post: fake));
+    /* the form now carries the whole targeting contract, so the reach row is below the fold */
+    await t.scrollUntilVisible(find.byKey(const ValueKey('ad-reach')), 200,
+        scrollable: find.byType(Scrollable).first);
     await t.tap(find.byKey(const ValueKey('ad-reach')));
     await t.pumpAndSettle();
     expect(calls[0][0], 'feed/ads/reach');

@@ -1736,5 +1736,22 @@
   "Could not reach the live server": "Could not reach the live server",
   "Try another way": "Try another way",
   "Preparing the video": "Preparing the video",
-  "Uploading the video": "Uploading the video"
+  "Uploading the video": "Uploading the video",
+  "Goal": "Goal",
+  "Awareness": "Awareness",
+  "Traffic": "Traffic",
+  "Engagement": "Engagement",
+  "Video views": "Video views",
+  "Daily budget (optional)": "Daily budget (optional)",
+  "Call to action (optional)": "Call to action (optional)",
+  "Countries": "Countries",
+  "All countries": "All countries",
+  "Could not read the country list.": "Could not read the country list.",
+  "Age from": "Age from",
+  "Age to": "Age to",
+  "Cities (optional)": "Cities (optional)",
+  "Interests (optional)": "Interests (optional)",
+  "Allow people to message from the ad": "Allow people to message from the ad",
+  "Complicated": "Complicated",
+  "Separated": "Separated"
 }

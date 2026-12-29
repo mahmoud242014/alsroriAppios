@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../../utilities/ads_api.dart';
+import '../../utilities/ads_countries.dart' show AdsCountry, fetchAdsCountries;
 import 'package:flutter/material.dart';
 import 'dart:io';
 
@@ -169,6 +170,12 @@ class CampaignFormScreen extends StatefulWidget {
 class _CampaignFormScreenState extends State<CampaignFormScreen> {
   final _c = <String, TextEditingController>{};
   String _bidding = 'click', _placement = 'all', _type = 'url', _gender = 'all', _rel = 'all';
+  /* the rest of the contract's targeting: an objective, a daily cap, a call to action, whether the
+     ad may open a chat, the countries, the ages, the cities and the interests */
+  String _objective = 'traffic';
+  final Set<String> _countryIds = <String>{};
+  List<AdsCountry>? _countryList;
+  int _ageMin = 0, _ageMax = 0;
   DateTime? _start, _end;
   String _image = '', _video = '', _target = '';
   Map<String, List<Map>>? _targets; // pages / groups / events the viewer administers
@@ -206,6 +213,18 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
       if (_type == 'post') WidgetsBinding.instance.addPostFrameCallback((_) => _loadMyPosts());
       _gender = c['audience_gender']?.toString() ?? 'all';
       _rel = c['audience_relationship']?.toString() ?? 'all';
+      final ob = c['campaign_objective']?.toString() ?? 'traffic';
+      _objective = const ['awareness', 'traffic', 'engagement', 'video_views', 'messages'].contains(ob) ? ob : 'traffic';
+      final daily = c['campaign_daily_budget'];
+      if (daily != null && '$daily'.isNotEmpty && '$daily' != '0') _t('daily').text = '$daily';
+      _t('cta').text = (c['ads_cta'] ?? '').toString();
+      _t('cities').text = (c['audience_cities'] ?? '').toString();
+      _t('interests').text = (c['audience_interests'] ?? '').toString();
+      _allowMessages = '${c['ads_allow_messages'] ?? '1'}' != '0';
+      _ageMin = int.tryParse('${c['audience_age_min'] ?? 0}') ?? 0;
+      _ageMax = int.tryParse('${c['audience_age_max'] ?? 0}') ?? 0;
+      final ctry = c['audience_countries'];
+      if (ctry is List) _countryIds.addAll(ctry.map((e) => '$e'));
       _start = DateTime.tryParse('${c['campaign_start_date']}');
       _end = DateTime.tryParse('${c['campaign_end_date']}');
       _image = c['ads_image']?.toString() ?? '';
@@ -305,7 +324,13 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     if (v != null && mounted) setState(() => _video = v);
   }
 
-  Map<String, dynamic> _body() => {
+  Map<String, dynamic> _body() {
+    _ageMin = int.tryParse(_t('age-min').text.trim()) ?? _ageMin;
+    _ageMax = int.tryParse(_t('age-max').text.trim()) ?? _ageMax;
+    return _bodyMap();
+  }
+
+  Map<String, dynamic> _bodyMap() => {
         if (_edit) 'id': widget.campaign!['campaign_id'].toString(),
         'campaign_title': _t('title').text.trim(),
         /* the contract (29 Dec) takes Y-m-d for both dates: the server stores its own clock's
@@ -329,6 +354,14 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         'ads_image': _image,
         'ads_video': _video,
         'ads_allow_messages': _allowMessages ? '1' : '0',
+        'campaign_objective': _objective,
+        'campaign_daily_budget': num.tryParse(_t('daily').text.trim()) ?? 0,
+        'ads_cta': _t('cta').text.trim(),
+        'audience_countries': _countryIds.toList(),
+        'audience_age_min': _ageMin,
+        'audience_age_max': _ageMax,
+        'audience_cities': _t('cities').text.trim(),
+        'audience_interests': _t('interests').text.trim(),
       };
 
   Future<void> _reachCheck() async {
@@ -448,6 +481,74 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         ),
       );
 
+  /// The countries an ad may be shown in, from the site's own list (GET app/countries).
+  Widget _countriesButton() => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: OutlinedButton.icon(
+          key: const ValueKey('ad-countries'),
+          onPressed: _pickCountries,
+          icon: const Icon(Icons.public),
+          label: Text(_countryIds.isEmpty
+              ? tr('All countries')
+              : '${tr('Countries')}: ${_countryIds.length}'),
+        ),
+      );
+
+  Future<void> _pickCountries() async {
+    if (_countryList == null) {
+      try {
+        _countryList = await fetchAdsCountries();
+      } catch (_) {
+        _countryList = const [];
+      }
+      if (!mounted) return;
+      setState(() {});
+    }
+    final list = _countryList ?? const <AdsCountry>[];
+    final arabic = context.locale.languageCode.startsWith('ar');
+    final picked = Set<String>.from(_countryIds);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        key: const ValueKey('ad-countries-dialog'),
+        title: Text(tr('Countries')),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 380,
+          child: list.isEmpty
+              ? Text(tr('Could not read the country list.'))
+              : ListView.builder(
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final co = list[i];
+                    return CheckboxListTile(
+                      key: ValueKey('ad-country-${co.id}'),
+                      value: picked.contains(co.id),
+                      title: Text(co.label(arabic)),
+                      onChanged: (v) => setState(() {
+                        if (v == true) {
+                          picked.add(co.id);
+                        } else {
+                          picked.remove(co.id);
+                        }
+                      }),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('OK'))),
+        ],
+      ),
+    );
+    if (ok == true && mounted) setState(() {
+      _countryIds
+        ..clear()
+        ..addAll(picked);
+    });
+  }
+
   Widget _targetPicker() {
     if (_targetsLoading) return const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator(key: ValueKey('ad-target-loading')));
     if (_targetsError != null || _targets == null) {
@@ -538,6 +639,14 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         const SizedBox(height: 10),
         _tf('budget', 'Budget', type: const TextInputType.numberWithOptions(decimal: true)),
         _dd('bidding', 'Pay per', _bidding, {'click': tr('Click'), 'view': tr('View')}, (v) => _bidding = v),
+        _dd('objective', 'Goal', _objective, {
+          'awareness': tr('Awareness'),
+          'traffic': tr('Traffic'),
+          'engagement': tr('Engagement'),
+          'video_views': tr('Video views'),
+          'messages': tr('Messages'),
+        }, (v) => _objective = v),
+        _tf('daily', 'Daily budget (optional)', type: const TextInputType.numberWithOptions(decimal: true)),
         _dd('placement', 'Where to show', _placement,
             {'all': tr('Everywhere'), 'newsfeed': tr('News feed'), 'sidebar': tr('Sidebar'), 'reels': tr('Reels'), 'stories': tr('Stories')}, (v) => _placement = v),
         _dd('type', 'Ad target', _type, {'url': tr('Website link'), 'post': tr('One of my posts'), 'page': tr('One of my pages'), 'group': tr('One of my groups'), 'event': tr('One of my events')}, (v) {
@@ -546,7 +655,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
           if ((v == 'page' || v == 'group' || v == 'event') && _targets == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadTargets());
           if (v == 'post' && _myPosts == null) WidgetsBinding.instance.addPostFrameCallback((_) => _loadMyPosts());
         }),
-        if (_type == 'url') _tf('url', 'Link (https://...)', type: TextInputType.url),
+        if (_type == 'url') _tf('url', 'Link', type: TextInputType.url),
         if (_type == 'post') ...[
           _myPostsPicker(),
           _tf('url', 'Post link', type: TextInputType.url),
@@ -554,6 +663,7 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         if (_type == 'page' || _type == 'group' || _type == 'event') _targetPicker(),
         _tf('ads_title', 'Ad title'),
         _tf('desc', 'Ad description', lines: 3),
+        _tf('cta', 'Call to action (optional)'),
         OutlinedButton.icon(
           key: const ValueKey('ad-image'),
           onPressed: _uploading ? null : _pickImage,
@@ -578,19 +688,60 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
           'single': tr('Single'),
           'relationship': tr('In a relationship'),
           'married': tr('Married'),
+          'complicated': tr('Complicated'),
+          'separated': tr('Separated'),
+          'divorced': tr('Divorced'),
+          'widowed': tr('Widowed'),
         }, (v) => _rel = v),
+        _countriesButton(),
         Row(children: [
-          TextButton(key: const ValueKey('ad-reach'), onPressed: _reachCheck, child: Text(tr('Check potential reach'))),
+          Expanded(child: _tf('age-min', 'Age from', type: TextInputType.number)),
+          const SizedBox(width: 8),
+          Expanded(child: _tf('age-max', 'Age to', type: TextInputType.number)),
+        ]),
+        _tf('cities', 'Cities (optional)'),
+        _tf('interests', 'Interests (optional)'),
+        SwitchListTile(
+          key: const ValueKey('ad-allow-messages'),
+          contentPadding: EdgeInsets.zero,
+          value: _allowMessages,
+          onChanged: (v) => setState(() => _allowMessages = v),
+          title: Text(tr('Allow people to message from the ad')),
+        ),
+        Row(children: [
+          /* the Arabic label is wider than the row at phone width: the button gives way, the
+             reach figure never does */
+          Flexible(
+            child: TextButton(
+                key: const ValueKey('ad-reach'),
+                onPressed: _reachCheck,
+                child: Text(tr('Check potential reach'), overflow: TextOverflow.ellipsis)),
+          ),
           if (_reach != null) Text(_reach!, key: const ValueKey('ad-reach-value'), style: const TextStyle(fontWeight: FontWeight.w700)),
         ]),
-        if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_error!, key: const ValueKey('ad-error'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        const SizedBox(height: 8),
-        FilledButton(
-          key: const ValueKey('ad-submit'),
-          onPressed: (_busy || _uploading) ? null : _submit,
-          child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_edit ? tr('Save') : tr('Create campaign')),
-        ),
       ]),
+      /* the error and the submit button sit outside the list: the form is long, and a button that
+         has to be scrolled to is a button people miss, and a refusal that is scrolled off is a
+         refusal nobody reads */
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(_error!,
+                  key: const ValueKey('ad-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ),
+          FilledButton(
+            key: const ValueKey('ad-submit'),
+            onPressed: (_busy || _uploading) ? null : _submit,
+            child: _busy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(_edit ? tr('Save') : tr('Create campaign')),
+          ),
+        ]),
+      ),
     );
   }
 }

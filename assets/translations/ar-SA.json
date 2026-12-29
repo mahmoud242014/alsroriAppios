@@ -1839,5 +1839,20 @@
   "Could not reach the live server": "تعذّر الوصول لسيرفر البث — جرّب تاني",
   "Try another way": "جرّب طريقة تانية",
   "Preparing the video": "جاري تجهيز الفيديو",
-  "Uploading the video": "جاري رفع الفيديو"
+  "Uploading the video": "جاري رفع الفيديو",
+  "Goal": "الهدف",
+  "Awareness": "الوعي",
+  "Traffic": "الزيارات",
+  "Engagement": "التفاعل",
+  "Video views": "مشاهدات الفيديو",
+  "Daily budget (optional)": "الميزانية اليومية (اختياري)",
+  "Call to action (optional)": "زر الإجراء (اختياري)",
+  "Could not read the country list.": "مش قادر أقرا قايمة الدول.",
+  "Age from": "السن من",
+  "Age to": "السن إلى",
+  "Cities (optional)": "المدن (اختياري)",
+  "Interests (optional)": "الاهتمامات (اختياري)",
+  "Allow people to message from the ad": "السماح للناس بمراسلتك من الإعلان",
+  "Complicated": "علاقة معقّدة",
+  "Separated": "منفصل"
 }
