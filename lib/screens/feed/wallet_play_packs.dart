@@ -209,10 +209,18 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
                 return ListTile(
                   key: Key('play_pack_${offer.pack.productId}'),
                   enabled: !locked,
-                  title: Text(offer.title.isEmpty ? offer.price : offer.title,
+                  /* a pack the store cannot sell has no store title and no price: the row is
+                     named by its credit instead, so it never appears as a nameless line */
+                  title: Text(
+                      offer.title.isNotEmpty
+                          ? offer.title
+                          : (offer.available
+                              ? offer.price
+                              : moneyAmount('${offer.pack.credit.toStringAsFixed(2)}',
+                                  currency: offer.pack.currency)),
                       key: Key('play_title_${offer.pack.productId}'),
                       style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: differs
+                  subtitle: differs && offer.available
                       ? Text(moneyAmount('${offer.pack.credit.toStringAsFixed(2)}',
                           currency: offer.pack.currency),
                           key: Key('play_credit_${offer.pack.productId}'),
