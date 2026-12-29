@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../utilities/video_prepare.dart';
 import '../../widgets/mention_suggestions.dart';
 import 'dart:io';
 
@@ -425,7 +426,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     required void Function(int sent, int total) onProgress,
     required bool Function() isCancelled,
   }) async {
-    final file = File(item.path);
+    var file = File(item.path);
     if (item.isPhoto) {
       final hit = await checkUploaded(file, 'photos');
       if (hit != null && hit.found) {
@@ -471,6 +472,28 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       }
     }
     final uploadType = uploadTypeFor(item.kind);
+    /* a video is re-encoded on the phone before it is sent: the minutes are spent on the phone's
+       uplink, not on the site, so a third of the bytes is a third of the wait */
+    if (item.kind == 'video' || item.kind == 'reel') {
+      if (mounted) setState(() => _uploadNote = tr('Preparing the video'));
+      final prepared = await prepareVideoForUpload(
+        file,
+        onProgress: (p) {
+          if (!mounted) return;
+          setState(() => _uploadNote =
+              '${tr('Preparing the video')} · ${(p * 100).round()}%');
+        },
+      );
+      logger.w('video prepare: ${prepared.summary}');
+      if (prepared.compressed) {
+        file = prepared.file;
+        if (mounted) {
+          setState(() => _uploadNote =
+              '${tr('Preparing the video')} · ${prepared.summary}');
+        }
+      }
+      if (mounted) setState(() => _uploadNote = tr('Uploading the video'));
+    }
     final hit = await checkUploaded(file, uploadType);
     if (hit != null && hit.found) {
       if (mounted) setState(() => _uploadNote = tr('Already uploaded, publishing instantly'));
