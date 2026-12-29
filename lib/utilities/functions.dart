@@ -879,23 +879,33 @@ Future<String?> uploadPhotoSource({
   bool multiple = false,
   void Function(String note)? onNote,
   Duration timeout = const Duration(minutes: 3),
+  /// The call itself, replaceable so a test can see the fields and the answer without a phone.
+  Future<Map<String, dynamic>> Function(
+          String endpoint,
+          Map<String, String> body,
+          List<String> files,
+          bool rawBody,
+          Duration timeout)? send,
 }) async {
   try {
     final said = name ?? (file.uri.pathSegments.isEmpty ? 'photo.jpg' : file.uri.pathSegments.last);
-    final answer = await sendAPIRequest(
-      'data/upload',
-      method: 'UPLOAD',
-      rawBody: true,
-      timeout: timeout,
-      body: <String, String>{
-        'type': 'photos',
-        'handle': handle,
-        'multiple': '$multiple',
-        'name': said,
-        'guid': getGUID(),
-      },
-      files: [file.path],
-    );
+    final fields = <String, String>{
+      'type': 'photos',
+      'handle': handle,
+      'multiple': '$multiple',
+      'name': said,
+      'guid': getGUID(),
+    };
+    final answer = send == null
+        ? await sendAPIRequest(
+            'data/upload',
+            method: 'UPLOAD',
+            rawBody: true,
+            timeout: timeout,
+            body: fields,
+            files: [file.path],
+          )
+        : await send('data/upload', fields, [file.path], true, timeout);
     final code = answer['statusCode'];
     final body = '${answer['body'] ?? ''}'.trim();
     onNote?.call('data/upload $code: ${body.length > 140 ? '${body.substring(0, 140)}…' : body}');

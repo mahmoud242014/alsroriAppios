@@ -1,0 +1,79 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:alsrori_app/utilities/functions.dart' show uploadPhotoSource;
+
+/// The story's picture goes up the site's own upload route, and a plain-text 200 is success.
+///
+/// The site's server measured this route on 29/12: it takes `type` · `handle` · `multiple` · `guid` ·
+/// `name` plus the file, and answers with the stored path as **plain text**
+/// (`photos/2026/12/alsrori_<hash>.jpg`). The app used to read that answer as an object, which is
+/// what made a working upload look like a failure, and it sent pictures down the direct route that
+/// only accepts video. Both are checked here without a phone.
+void main() {
+  late File file;
+
+  setUpAll(() {
+    file = File('${Directory.systemTemp.path}/story_upload_probe.png')
+      ..writeAsBytesSync(const [137, 80, 78, 71]);
+  });
+
+  test('the five fields go up, the file with them, and the answer is read raw', () async {
+    String? path;
+    Map<String, String>? sent;
+    List<String>? files;
+    bool? raw;
+
+    final source = await uploadPhotoSource(
+      file: file,
+      handle: 'story',
+      name: 'story_1.png',
+      send: (endpoint, body, fileList, rawBody, timeout) async {
+        path = endpoint;
+        sent = body;
+        files = fileList;
+        raw = rawBody;
+        return {'statusCode': 200, 'body': 'photos/2026/12/alsrori_abc123.png'};
+      },
+    );
+
+    expect(path, 'data/upload');
+    expect(raw, true, reason: 'the answer is a bare path, not an object');
+    expect(files, [file.path]);
+    expect(sent!.keys.toSet(), {'type', 'handle', 'multiple', 'guid', 'name'});
+    expect(sent!['type'], 'photos');
+    expect(sent!['handle'], 'story');
+    expect(sent!['multiple'], 'false');
+    expect(sent!['name'], 'story_1.png');
+    expect(sent!['guid'], isNotEmpty);
+    /* the whole point: the plain-text path is the source of the story */
+    expect(source, 'photos/2026/12/alsrori_abc123.png');
+  });
+
+  test('a JSON answer is read too, so a change of shape does not break it', () async {
+    final source = await uploadPhotoSource(
+      file: file,
+      send: (_, __, ___, ____, _____) async =>
+          {'statusCode': 200, 'body': '{"status":"success","data":{"src":"photos/2026/12/x.jpg"}}'},
+    );
+    expect(source, 'photos/2026/12/x.jpg');
+  });
+
+  test('a refusal is not a source', () async {
+    final source = await uploadPhotoSource(
+      file: file,
+      send: (_, __, ___, ____, _____) async =>
+          {'statusCode': 400, 'body': '{"status":"error","message":"نوع غير صالح"}'},
+    );
+    expect(source, isNull);
+  });
+
+  test('an empty 200 is not a source either', () async {
+    final source = await uploadPhotoSource(
+      file: file,
+      send: (_, __, ___, ____, _____) async => {'statusCode': 200, 'body': '   '},
+    );
+    expect(source, isNull);
+  });
+}
