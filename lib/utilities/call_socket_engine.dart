@@ -319,26 +319,50 @@ class SocketCallEngine implements CallEngine {
     });
   }
 
+  /// Whether the call is running without a camera because the camera was refused or missing.
+  /// A voice call is still a call: the screen says so instead of pretending the picture failed.
+  bool audioOnly = false;
+
+  /// Ask for the microphone and camera before the site is told the call was answered.
+  ///
+  /// Answering is a promise that this side can hear and speak. Sending the answer first and only
+  /// then finding out the camera and microphone are refused leaves the caller connected to
+  /// silence, which is exactly the call that was lost. This is idempotent: the media it acquired is
+  /// the media the call then uses.
+  Future<void> prepareMedia({required bool video}) async {
+    await _getMedia(video);
+  }
+
   Future<Object?> _getMedia(bool video) async {
-    final stream = await rtc.navigator.mediaDevices.getUserMedia({
-      'audio': true,
-      'video': video
-          ? {
-              'facingMode': 'user',
-              'width': {'ideal': 720},
-              'height': {'ideal': 1280},
-              'frameRate': {'ideal': 20},
-            }
-          : false,
-    });
-    _media = stream;
+    if (_media != null) return _media;
     if (video) {
-      final renderer = _localRenderer ??= rtc.RTCVideoRenderer();
-      await renderer.initialize();
-      renderer.srcObject = stream;
+      try {
+        final stream = await rtc.navigator.mediaDevices.getUserMedia({
+          'audio': true,
+          'video': {
+            'facingMode': 'user',
+            'width': {'ideal': 720},
+            'height': {'ideal': 1280},
+            'frameRate': {'ideal': 20},
+          },
+        });
+        _media = stream;
+        final renderer = _localRenderer ??= rtc.RTCVideoRenderer();
+        await renderer.initialize();
+        renderer.srcObject = stream;
+        return stream;
+      } catch (e) {
+        /* the camera was refused or is not there: a voice call is still a call, so the audio is
+           asked for on its own instead of failing the whole call */
+        audioOnly = true;
+        noteCallDiagnostic('media: no camera ($e) - asking for sound only');
+      }
     }
+    final stream = await rtc.navigator.mediaDevices.getUserMedia({'audio': true, 'video': false});
+    _media = stream;
     return stream;
   }
+
 
   @override
   Future<void> leave() async {

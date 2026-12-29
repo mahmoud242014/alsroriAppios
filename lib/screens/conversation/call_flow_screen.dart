@@ -289,6 +289,24 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
          the local ring is torn down alongside it: waiting for the audio to stop before answering
          left the caller ringing */
       unawaited(stopCallRing());
+      /* ask for the microphone and camera BEFORE telling the site this call was answered: an
+         answer is a promise that this side can hear and speak, and a call that answers into silence
+         is worse than a call that never picked up. A refused camera falls back to voice inside the
+         engine; a refused microphone stops here, with the caller still ringing. */
+      final engine = _session?.engine;
+      if (engine != null) {
+        try {
+          await engine.prepareMedia(video: t.isVideo);
+        } catch (e) {
+          if (mounted) {
+            setState(() {
+              _error = tr('Could not use the microphone or camera. Allow them in Settings and try again.');
+              _stage = CallStage.ended;
+            });
+          }
+          return;
+        }
+      }
       final answered = await answerCall(t.callId, uidFallback: widget.selfUid);
       if (!mounted) return;
       var ticket = answered ?? t;

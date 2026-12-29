@@ -14,6 +14,13 @@ import 'call_api.dart';
 /// below is the only place the SDK is named. Tests use [FakeCallEngine], so the screen's states can
 /// be checked without a device, a network or a token.
 abstract class CallEngine {
+  /// Ask for the microphone and camera before the site is told the call was answered.
+  ///
+  /// Answering is a promise that this side can hear and speak. An engine that cannot acquire the
+  /// media throws here, and the screen then leaves the caller ringing instead of answering into
+  /// silence. Agora acquires its own media on join, so it has nothing to do.
+  Future<void> prepareMedia({required bool video}) async {}
+
   Future<void> join({
     required String appId,
     required String channel,
@@ -48,6 +55,11 @@ Future<CallEngine> Function() createCallEngine = () async => AgoraCallEngine();
 
 /// Agora, and the only file that knows its name.
 class AgoraCallEngine implements CallEngine {
+  /// Agora asks for its own camera and microphone when it joins, so this has nothing to acquire;
+  /// it exists so the screen can treat every engine the same way.
+  @override
+  Future<void> prepareMedia({required bool video}) async {}
+
   RtcEngine? _engine;
   int _remoteUid = 0;
   /* the uid this side actually joined as: when the site's uid is not a number we join as 0 and the
@@ -330,6 +342,18 @@ class FakeCallEngine implements CallEngine {
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   bool joined = false;
   String? appId, channel, token, uid;
+
+  /// A test can make the media step fail, the way a refused microphone does.
+  Object? mediaError;
+  bool mediaAsked = false;
+  bool? mediaWantedVideo;
+
+  @override
+  Future<void> prepareMedia({required bool video}) async {
+    mediaAsked = true;
+    mediaWantedVideo = video;
+    if (mediaError != null) throw mediaError!;
+  }
   bool video = false;
 
   @override
