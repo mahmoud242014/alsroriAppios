@@ -178,6 +178,13 @@ class LiveSocket {
   /// Why the last connection ended, from the transport (`closed 1006 ...`) or an error.
   String closeInfo = '';
 
+  /// How long a socket may stay ungreeted after the handshake before it is treated as dead. The
+  /// server sends `hello` as its first frame, immediately, before anything the client says: a
+  /// socket that never gets one is a socket the far end cannot route to, whatever the local state
+  /// says.
+  Duration helloTimeout = const Duration(seconds: 2);
+  Timer? _helloTimer;
+
   /// Connection state changes, for a screen that wants to show "reconnecting".
   Stream<LiveSocketState> get states => _states.stream;
 
@@ -224,6 +231,14 @@ class LiveSocket {
         throw StateError('Realtime socket closed');
       }
       _setState(LiveSocketState.open);
+      _helloTimer?.cancel();
+      _helloTimer = Timer(helloTimeout, () {
+        if (greeted || _closedByUs) return;
+        closeInfo = 'no hello within ${helloTimeout.inSeconds}s';
+        _log('socket: $closeInfo');
+        _onDrop();
+        transport.close();
+      });
       _attempt = 0;
       _flush();
       _startPing();
@@ -254,6 +269,8 @@ class LiveSocket {
 
   /// Close for good: no reconnect, no ping, nothing queued afterwards.
   Future<void> close() async {
+    _helloTimer?.cancel();
+    _helloTimer = null;
     _closedByUs = true;
     _reconnectTimer?.cancel();
     _pingTimer?.cancel();
@@ -301,6 +318,7 @@ class LiveSocket {
       uid = '${msg['uid'] ?? ''}';
       sid = '${msg['sid'] ?? ''}';
       greeted = true;
+      _helloTimer?.cancel();
       _log('socket: server hello uid=${uid.isEmpty ? '?' : uid} sid=${sid.isEmpty ? '?' : sid}');
     }
     final handlers = <void Function(Map<String, dynamic>)>[
@@ -316,6 +334,8 @@ class LiveSocket {
 
   void _onDrop() {
     if (state == LiveSocketState.closed) return;
+    _helloTimer?.cancel();
+    _helloTimer = null;
     final t = _transport;
     if (t is IoLiveSocketTransport && t.closeInfo.isNotEmpty) closeInfo = t.closeInfo;
     if (closeInfo.isEmpty) closeInfo = 'closed without a code';

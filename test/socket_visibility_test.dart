@@ -67,4 +67,21 @@ void main() {
     expect(log.any((l) => l.startsWith('socket: ')), isTrue);
     await socket.close();
   });
+
+  test('a socket the server never greets is treated as dead, not left looking open', () async {
+    final transport = _Fake();
+    final log = <String>[];
+    final socket = LiveSocket(
+      tokenFetcher: ({String? room}) async => const LiveToken(token: 't', uid: '1'),
+      transportFactory: () => transport,
+    )..helloTimeout = const Duration(milliseconds: 30);
+    socket.onLog = log.add;
+    await socket.connect();
+    expect(socket.isOpen, isTrue, reason: 'the handshake did land');
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(socket.greeted, isFalse);
+    expect(socket.closeInfo, contains('no hello'),
+        reason: 'a socket with no hello is a socket nobody can route to');
+    expect(socket.isOpen, isFalse);
+  });
 }

@@ -37,6 +37,19 @@ class CallDiagnostic {
   /// (`code reason`, or the error that arrived instead). Both turn "connecting" into a fact.
   final String socketUrl;
   final String socketClose;
+
+  /// The close read back in words, for the two cases that look like a network fault and are not:
+  /// the server never greeting the socket, and the account holding too many sockets open.
+  String get socketNote {
+    if (socketClose.isEmpty) return '';
+    if (socketClose.contains('no hello')) {
+      return 'opened but the server never greeted it';
+    }
+    if (socketClose.contains('503')) {
+      return 'the server refused it (503): too many open sockets on this account';
+    }
+    return '';
+  }
   final String callId;
   final String room;
   final String peer;
@@ -108,6 +121,7 @@ class CallDiagnostic {
         ('signaling socket', socketOpen ? 'open' : 'closed'),
         ('socket url', socketUrl.isEmpty ? '-' : socketUrl),
         ('socket close', socketClose.isEmpty ? '-' : socketClose),
+        if (socketNote.isNotEmpty) ('socket note', socketNote),
         ('callId', callId.isEmpty ? '-' : callId),
         ('room', room.isEmpty ? '-' : room),
         ('peer uid', peer.isEmpty ? '-' : peer),
