@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import '../../utilities/call_api.dart';
 import '../../utilities/call_ring.dart';
@@ -70,6 +71,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   /// placeholder it drew before the other side was in the room, for the whole call.
   ValueListenable<bool>? _remoteWatch;
   String? _error;
+  bool _mediaError = false;
 
   /// Set when the site says the call was answered but the media never came up. The screen keeps
   /// drawing (the details panel is the whole point) and the status line says what happened.
@@ -301,6 +303,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
           if (mounted) {
             setState(() {
               _error = tr('Could not use the microphone or camera. Allow them in Settings and try again.');
+              _mediaError = true;
               _stage = CallStage.ended;
             });
           }
@@ -426,6 +429,18 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, fontSize: 16)),
                 const SizedBox(height: 16),
+                /* the message asks him to allow the microphone in Settings, so give him the door
+                   instead of making him hunt through the phone's settings app */
+                if (_mediaError) ...[
+                  FilledButton(
+                    key: const Key('call_error_settings'),
+                    onPressed: () {
+                      openAppSettings();
+                    },
+                    child: Text(tr('Open settings')),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 TextButton(
                   key: const Key('call_error_close'),
                   onPressed: () => Navigator.of(context).maybePop(),
