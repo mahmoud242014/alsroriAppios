@@ -487,6 +487,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       logger.w('video prepare: ${prepared.summary}');
       if (prepared.compressed) {
         file = prepared.file;
+        /* the queue and the background service send this file too, so a post handed off when the
+           app is backgrounded does not quietly go back to the big original */
+        item.preparedPath = prepared.file.path;
         if (mounted) {
           setState(() => _uploadNote =
               '${tr('Preparing the video')} · ${prepared.summary}');
@@ -694,7 +697,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     final job = UploadJob(
       files: [
         for (final i in left)
-          UploadJobFile(path: i.path, kind: i.kind, name: i.name),
+          UploadJobFile(path: i.uploadPath, kind: i.kind, name: i.name),
       ],
       publish: _publishBody(),
       token: headers['x-auth-token'] ?? '',

@@ -28,6 +28,13 @@ class UploadItem {
   /// The site's upload type: photos, video, reel, audio.
   final String kind;
 
+  /// The file that should actually be sent, when the runner made a smaller copy of it (a video the
+  /// phone re-encoded before upload). Null means [path] is what goes.
+  String? preparedPath;
+
+  /// What to send: the prepared copy when there is one, the picked file otherwise.
+  String get uploadPath => preparedPath ?? path;
+
   /// Bytes the request will carry, when known. Zero until the runner reports it.
   int bytes;
   int sent = 0;

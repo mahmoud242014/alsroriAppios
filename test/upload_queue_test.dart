@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/utilities/upload_queue.dart';
+import 'package:alsrori_app/utilities/upload_job.dart';
 import 'package:alsrori_app/widgets/upload_queue_view.dart';
 
 /// The queue is what a person sees while files go up: one row per file, its own percentage, its own
@@ -217,5 +218,28 @@ void main() {
     await queue.start();
     expect(videoOverlap, isFalse, reason: 'the chunked video must never share the connection');
     expect(queue.sources.length, 4);
+  });
+
+  test('a re-encoded video is what the queue and the background job send', () {
+    final item = UploadItem(
+      id: 'i1',
+      path: '/tmp/reel_original.mp4',
+      name: 'reel.mp4',
+      kind: 'reel',
+    );
+    expect(item.uploadPath, '/tmp/reel_original.mp4');
+    item.preparedPath = '/tmp/reel_1080p.mp4';
+    expect(item.uploadPath, '/tmp/reel_1080p.mp4',
+        reason: 'the smaller copy is the one that goes up');
+
+    final job = UploadJob(
+      files: [UploadJobFile(path: item.uploadPath, kind: item.kind, name: item.name)],
+      publish: const {'text': 'hi'},
+      token: 't',
+      lang: 'ar',
+    );
+    final back = UploadJob.decode(job.encode())!;
+    expect(back.files.single.path, '/tmp/reel_1080p.mp4',
+        reason: 'a hand-off to the background service keeps the prepared file');
   });
 }
