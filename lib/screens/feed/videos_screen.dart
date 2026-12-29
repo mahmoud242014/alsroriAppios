@@ -1,5 +1,6 @@
 import '../../widgets/tab_navigator.dart' show mediaRoute;
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../widgets/like_burst.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:video_player/video_player.dart';
@@ -372,15 +373,27 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(post['text_plain'].toString())),
         const Divider(height: 1),
         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          TextButton.icon(
+          /* the burst leaves the button the finger pressed, not the middle of the screen */
+          Builder(builder: (bctx) => TextButton.icon(
             key: const ValueKey('watch-like'),
-            onPressed: _like,
+            onPressed: () {
+              if (!_reacted) {
+                showLikeBurst(context, burstPointFrom(bctx),
+                    size: 120,
+                    reacting: true,
+                    icon: reactionFace('like', 120,
+                        play: true,
+                        fallback: const Icon(Icons.thumb_up,
+                            size: 120, color: Color(0xFF1877F2))));
+              }
+              _like();
+            },
             icon: _reacted
                 ? reactionFace('like', 18,
                     fallback: const Icon(Icons.thumb_up, size: 18))
                 : const Icon(Icons.thumb_up_outlined, size: 18),
             label: Text('$_count'),
-          ),
+          )),
           TextButton.icon(
             key: const ValueKey('watch-comment'),
             onPressed: () => showCommentsSheet(context, post['post_id'].toString(),

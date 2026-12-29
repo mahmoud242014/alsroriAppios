@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../providers/user_provider.dart';
+import 'mention_suggestions.dart';
+import 'like_burst.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -1090,6 +1092,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                   ]),
                 ),
               const Divider(height: 1),
+              MentionSuggestions(controller: _text),
               Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1200,9 +1203,15 @@ class _CommentActionsState extends State<CommentActions> {
     }
   }
 
-  void _openPicker() {
+  /// Where the comment's own reaction button sits, so a burst starts on the button the finger used.
+  Offset? _buttonAt;
+
+  void _openPicker(BuildContext button) {
     if (_busy) return;
-    final box = context.findRenderObject() as RenderBox?;
+    final box = button.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      _buttonAt = box.localToGlobal(box.size.center(Offset.zero));
+    }
     final anchor = box == null
         ? const Rect.fromLTWH(24, 400, 48, 28)
         : Rect.fromPoints(
@@ -1225,6 +1234,12 @@ class _CommentActionsState extends State<CommentActions> {
   Future<void> _send(String? type) async {
     if (_busy) return;
     final snapR = _reaction, snapC = _count;
+    if (snapR == null && type != null) {
+      showLikeBurst(context, _buttonAt,
+          size: 90,
+          reacting: true,
+          icon: reactionFace(type, 90, play: true));
+    }
     setState(() {
       _busy = true;
       if (type == null) {
@@ -1269,9 +1284,9 @@ class _CommentActionsState extends State<CommentActions> {
     final look = _look(_reaction);
     final label = reactionActionLabel(_reaction);
     return Row(children: [
-      TextButton.icon(
+      Builder(builder: (bctx) => TextButton.icon(
         key: ValueKey('cl-${widget.comment['comment_id']}'),
-        onPressed: _busy ? null : _openPicker,
+        onPressed: _busy ? null : () => _openPicker(bctx),
         icon: _reaction == null
             ? Icon(look.$1, size: 15, color: look.$3)
             : reactionFace(_reaction!, 15,
@@ -1286,7 +1301,7 @@ class _CommentActionsState extends State<CommentActions> {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: _reaction == null ? Colors.grey : look.$3)),
-      ),
+      )),
       TextButton(
         key: ValueKey('cr-${widget.comment['comment_id']}'),
         onPressed: widget.onReply,

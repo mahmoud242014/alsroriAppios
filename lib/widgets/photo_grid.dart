@@ -14,7 +14,10 @@ class PostPhotosGrid extends StatelessWidget {
   final ImageProvider Function(String url)? galleryProvider;
 
   /// Double tap on any photo (react like Facebook). A single tap still opens the gallery.
-  final VoidCallback? onDoubleTap;
+  ///
+  /// The point is the finger's own screen position, so the burst can start where the tap landed
+  /// instead of in the middle of the picture.
+  final void Function(Offset globalPosition)? onDoubleTap;
   final WidgetBuilder? galleryFooter;
   final Listenable? galleryListenable;
 
@@ -51,7 +54,9 @@ class PostPhotosGrid extends StatelessWidget {
     return GestureDetector(
       key: Key('photo_tile_$i'),
       behavior: HitTestBehavior.opaque,
-      onDoubleTap: onDoubleTap,
+      onDoubleTapDown: onDoubleTap == null ? null : (d) => onDoubleTap!(d.globalPosition),
+      /* registered so the recognizer takes part in the arena; the work happens on the down */
+      onDoubleTap: onDoubleTap == null ? null : () {},
       onTap: () => Navigator.of(context).push(mediaRoute(
           (_) => PhotoGalleryScreen(
               urls: _urls,

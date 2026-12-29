@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// The double-tap burst, with the site's own numbers.
 ///
@@ -135,6 +136,116 @@ class _LikeBurstState extends State<LikeBurst> with SingleTickerProviderStateMix
         child: Transform.rotate(
           angle: math.pi / 18 * (i.isEven ? 1 : -1),
           child: Icon(Icons.favorite, size: 38, color: Colors.pinkAccent.withValues(alpha: 0.9)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Where a burst should start when a widget was just tapped: the middle of that widget.
+///
+/// Null when the widget has not been laid out yet, which the caller treats as "no burst".
+Offset? burstPointFrom(BuildContext context) {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.hasSize) return null;
+  return box.localToGlobal(box.size.center(Offset.zero));
+}
+
+/// Shows the burst once, starting where the touch happened, above everything else on the screen.
+///
+/// The mark used to be centred in the media box, so a reaction pressed at the right edge of a reel
+/// drew its thumb in the middle of the picture - the defect the client photographed. Drawing it on
+/// the overlay at the touched point makes one call correct for a double tap on a photo, a double tap
+/// on a reel and the reaction button itself, and no surrounding layout can move it.
+void showLikeBurst(
+  BuildContext context,
+  Offset? at, {
+  double size = 120,
+  bool reacting = true,
+  int miniHearts = 0,
+  Widget? icon,
+}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  final screen = MediaQuery.sizeOf(context);
+  final origin = at ?? Offset(screen.width / 2, screen.height / 2);
+  /* a light tap under the finger that started it, in step with the first frame of the pop */
+  HapticFeedback.lightImpact();
+  late OverlayEntry entry;
+  var removed = false;
+  void done() {
+    if (removed) return;
+    removed = true;
+    if (entry.mounted) entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (_) => _BurstAt(
+      at: origin,
+      size: size,
+      reacting: reacting,
+      miniHearts: miniHearts,
+      icon: icon,
+      onDone: done,
+    ),
+  );
+  overlay.insert(entry);
+}
+
+/// The burst, pinned to a point on the screen and taken away when it has finished.
+class _BurstAt extends StatefulWidget {
+  const _BurstAt({
+    required this.at,
+    required this.size,
+    required this.reacting,
+    required this.miniHearts,
+    required this.icon,
+    required this.onDone,
+  });
+
+  final Offset at;
+  final double size;
+  final bool reacting;
+  final int miniHearts;
+  final Widget? icon;
+  final VoidCallback onDone;
+
+  @override
+  State<_BurstAt> createState() => _BurstAtState();
+}
+
+class _BurstAtState extends State<_BurstAt> {
+  static const Duration _life = Duration(milliseconds: 900);
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(_life, () {
+      if (mounted) widget.onDone();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final screen = media.size;
+    final w = widget.size;
+    final minLeft = 6.0;
+    final maxLeft = math.max(minLeft, screen.width - w - 6);
+    final minTop = media.padding.top + 6;
+    final maxTop = math.max(minTop, screen.height - w - 6);
+    return Positioned(
+      left: (widget.at.dx - w / 2).clamp(minLeft, maxLeft),
+      top: (widget.at.dy - w / 2).clamp(minTop, maxTop),
+      width: w,
+      height: w,
+      child: IgnorePointer(
+        child: LikeBurst(
+          key: const Key('like_burst_overlay'),
+          size: w,
+          reacting: widget.reacting,
+          miniHearts: widget.miniHearts,
+          icon: widget.icon,
         ),
       ),
     );

@@ -582,7 +582,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   int _count = 0;
   int _comments = 0;
   bool _busy = false;
-  bool _burst = false;
+  /// Where the last double tap landed, in screen coordinates: the burst starts there.
+  Offset? _burstAt;
   bool _saved = false;
   bool _captionOpen = false;
 
@@ -731,6 +732,21 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   /// Rail tap: remove the current reaction, or Like when there is none.
   void _toggleLike() => _setReaction(_reacted ? null : 'like');
 
+  /// A tap on the rail's heart bursts out of the heart, which is where the finger was.
+  void _toggleLikeFromButton(BuildContext button) {
+    final wasReacted = _reacted;
+    if (!wasReacted) {
+      showLikeBurst(context, burstPointFrom(button),
+          size: 130,
+          reacting: true,
+          miniHearts: 6,
+          icon: reactionFace('like', 130,
+              play: true,
+              fallback: const Icon(Icons.thumb_up, size: 130, color: Colors.white)));
+    }
+    _toggleLike();
+  }
+
   /// Shows the chosen reaction at once. One request at a time, latest choice wins: a choice made
   /// while a request is open is sent after it settles (the server call sets state, so repeats are safe).
   Future<void> _setReaction(String? target) async {
@@ -844,7 +860,8 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
       Key? key,
       Widget? lead,
       VoidCallback? onLabel,
-      void Function(BuildContext)? onLong}) {
+      void Function(BuildContext)? onLong,
+      void Function(BuildContext)? onTapAt}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Builder(
@@ -858,7 +875,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                   : (d) => _strip.release(d.globalPosition),
               child: InkWell(
                 key: key,
-                onTap: onTap,
+                onTap: onTapAt == null ? onTap : () => onTapAt(bctx),
                 child: Column(children: [
                   lead ?? Icon(icon, color: color, size: 32),
                   if (label.isNotEmpty)
@@ -1098,13 +1115,19 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
     return Stack(fit: StackFit.expand, children: [
       GestureDetector(
         onTap: _tap,
-        /* default double-tap reaction is Like, same as on photos; it never removes a reaction */
+        /* default double-tap reaction is Like, same as on photos; it never removes a reaction.
+           The burst starts where the finger landed, not in the middle of the picture. */
+        onDoubleTapDown: (d) => _burstAt = d.globalPosition,
         onDoubleTap: () {
+          final wasReacted = _reacted;
           if (!_reacted) _setReaction('like');
-          setState(() => _burst = true);
-          Future.delayed(const Duration(milliseconds: 700), () {
-            if (mounted) setState(() => _burst = false);
-          });
+          showLikeBurst(context, _burstAt,
+              size: 130,
+              reacting: wasReacted || _reacted,
+              miniHearts: 6,
+              icon: reactionFace(_reaction ?? 'like', 130,
+                  play: true,
+                  fallback: const Icon(Icons.thumb_up, size: 130, color: Colors.white)));
         },
         child: Container(
           color: Colors.black,
@@ -1129,26 +1152,6 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                       child: SizedBox.expand(
                           child: Icon(Icons.play_circle_outline,
                               color: Colors.white24, size: 72)))),
-        ),
-      ),
-      IgnorePointer(
-        child: Center(
-          child: AnimatedScale(
-            scale: _burst ? 1.0 : 0.4,
-            duration: const Duration(milliseconds: 220),
-            child: _burst
-                ? LikeBurst(
-                    key: const Key('reel_double_tap_burst'),
-                    size: 130,
-                    reacting: _reacted,
-                    miniHearts: 6,
-                    icon: reactionFace(_reaction ?? 'like', 130,
-                        play: true,
-                        fallback: const Icon(Icons.thumb_up,
-                            size: 130, color: Colors.white)),
-                  )
-                : const SizedBox.shrink(),
-          ),
         ),
       ),
       if (!ready && !_failed && widget.active && widget.visible)
@@ -1301,6 +1304,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
              sound toggle are not rail buttons there, and the picture already pauses on a tap. */
           _rail(_reacted ? Icons.favorite : Icons.favorite_border, '$_count',
               _toggleLike,
+              onTapAt: _toggleLikeFromButton,
               color: _reacted ? const Color(0xFFFF2D6E) : Colors.white,
               key: const ValueKey('reel-like'),
               onLabel:

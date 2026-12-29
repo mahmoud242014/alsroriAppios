@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../widgets/mention_suggestions.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -987,7 +988,12 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                                 : null,
                           ),
                     padding: _pattern == null ? null : const EdgeInsets.all(16),
-                    child: TextField(
+                    child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                    MentionSuggestions(controller: _controller),
+                    TextField(
                     controller: _controller,
                     enabled: !_busy,
                     autofocus: true,
@@ -997,6 +1003,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(hintText: tr("What's on your mind?"), border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
                     style: TextStyle(fontSize: _pattern == null ? 18 : 24, fontWeight: _pattern == null ? null : FontWeight.w700, color: _pattern == null ? null : _hex(_pattern!['text_color'], Colors.white)),
+                  ),
+                  ],
                   ),
                   ),
                   if (_schedOn && !_inSpace)

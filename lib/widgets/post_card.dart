@@ -179,16 +179,31 @@ class _PostCardState extends ConsumerState<PostCard> {
 
   int _count = 0;
   bool _reactBusy = false;
-  bool _burst = false;
 
   /* Double tap on a photo adds a Like like Facebook. It never removes a reaction the viewer already has
-     (a stray double tap must not undo it); the heart only confirms. */
-  void _doubleTapReact() {
-    if (!_reacted) _react('like');
-    setState(() => _burst = true);
-    Future.delayed(const Duration(milliseconds: 700), () {
-      if (mounted) setState(() => _burst = false);
-    });
+     (a stray double tap must not undo it); the heart only confirms. The burst starts at the finger. */
+  void _doubleTapReact(Offset at) {
+    final wasReacted = _reacted;
+    if (!wasReacted) _react('like');
+    showLikeBurst(context, at,
+        size: 120,
+        reacting: wasReacted || _reacted,
+        icon: reactionFace(_reaction ?? 'like', 120,
+            verified: _iAmVerified, play: true));
+  }
+
+  /// The burst out of a reaction button the finger just pressed, starting at that button.
+  ///
+  /// A press that takes a reaction off draws nothing, the same way the site only celebrates the one
+  /// that goes on.
+  void _reactFromButton(BuildContext button, String type) {
+    if (!_reacted) {
+      showLikeBurst(context, burstPointFrom(button),
+          size: 120,
+          reacting: true,
+          icon: reactionFace(type, 120, verified: _iAmVerified, play: true));
+    }
+    _react(type);
   }
 
   bool _shareBusy = false;
@@ -556,18 +571,6 @@ class _PostCardState extends ConsumerState<PostCard> {
                   galleryProvider: widget.galleryProvider,
                   galleryFooter: _viewerFooter,
                   galleryListenable: _viewerTick),
-              if (_burst)
-                IgnorePointer(
-                  /* the site's own burst: 850 ms, 1.35 overshoot, then a 65 px rise and a
-                     fade, at 120 px on a post */
-                  child: LikeBurst(
-                    key: const Key('post_double_tap_burst'),
-                    size: 120,
-                    reacting: _reacted,
-                    icon: reactionFace(_reaction ?? 'like', 120,
-                        verified: _iAmVerified, play: true),
-                  ),
-                ),
             ]),
           if (postMedia(post) != null &&
               (post['post_type'] == 'reel' ||
@@ -688,7 +691,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                   onLongPressMoveUpdate: (d) => _strip.moveTo(d.globalPosition),
                   onLongPressEnd: (d) => _strip.release(d.globalPosition),
                   child: TextButton.icon(
-                    onPressed: () => _react(reaction ?? 'like'),
+                    onPressed: () => _reactFromButton(context, reaction ?? 'like'),
                     /* the site's own button: the purple heart and «أحبته» before the member reacts,
                        then their own reaction's picture and word */
                     icon: reactionFace(reaction ?? 'love', 22,
@@ -1096,7 +1099,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                 onLongPressEnd: (d) => _strip.release(d.globalPosition),
                 child: action(
                     visuals.$1, reactionActionLabel(_reaction),
-                    () => _react(_reaction ?? 'like'),
+                    () => _reactFromButton(bctx, _reaction ?? 'like'),
                     color: _reacted ? visuals.$3 : Colors.white,
                     /* the button carries the site's own word and the site's own picture, before and
                        after: «أحبته» with the purple heart, then the member's own reaction */

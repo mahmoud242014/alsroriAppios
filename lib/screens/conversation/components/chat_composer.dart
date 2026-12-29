@@ -12,6 +12,7 @@ import '../../../common/themes.dart';
 import '../../../providers/system_provider.dart';
 import '../../../utilities/chat_socket.dart';
 import '../../../utilities/functions.dart';
+import '../../../widgets/mention_suggestions.dart';
 import '../../../utilities/voice_recorder.dart';
 import '../../../widgets/snackbar.dart';
 import '../../../widgets/stickers.dart';
@@ -448,6 +449,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                   ),
                 );
               }),
+            /* the list sits above the box, where the keyboard leaves room for it: typing @ and a
+               couple of letters opens the site's own members, and a tap puts the handle in */
+            MentionSuggestions(controller: textMessageController),
             Row(
               children: [
                 /* Stickers Button (hidden unless the site answered the sticker list) */
