@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../utilities/functions.dart';
 import 'event_write_screen.dart';
 import 'space_screen.dart';
+import '../../common/app_tokens.dart';
 
 /// The site's own events section, carried over from GET events/list.
 ///
@@ -303,9 +304,11 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: on ? const Color(0xFF1877F2) : Colors.transparent,
+          color: on ? context.tokens.brand : Colors.transparent,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: on ? const Color(0xFF1877F2) : Colors.black26),
+          /* the off state used a black border and near-black text, which is invisible on the
+             night theme the site ships as its default */
+          border: Border.all(color: on ? context.tokens.brand : context.tokens.border),
         ),
         /* the filled background is the state; a tick glyph after an Arabic word renders as a
            stray mark in the app's font, so there is none */
@@ -313,7 +316,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: on ? Colors.white : Colors.black87)),
+                color: on ? context.tokens.onBrand : context.tokens.textPrimary)),
       ),
     );
   }
