@@ -115,6 +115,30 @@ class SpaceScreen extends ConsumerStatefulWidget {
 class _SpaceScreenState extends ConsumerState<SpaceScreen> {
   String? _state; /* override after an action */
   bool _busy = false;
+  /* which tab of a page is showing: the wall, its photos, or its reels */
+  String _mediaTab = 'all';
+  List<Map<String, dynamic>>? _media;
+
+  Future<void> _loadMedia(String kind) async {
+    setState(() {
+      _mediaTab = kind;
+      _media = null;
+    });
+    if (kind == 'all') return;
+    try {
+      final r = await sendAPIRequest('feed/space/media',
+          queryParameters: {'type': widget.type, 'id': widget.id, 'kind': kind});
+      final data = (r['body'] is Map) ? r['body']['data'] : null;
+      final rows = (data is List)
+          ? data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() => _media = rows);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _media = const []);
+    }
+  }
 
   String get _key => '${widget.type}|${widget.id}';
 
@@ -397,8 +421,48 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                   ),
               ]),
             ),
+            if (widget.type == 'page') ...[
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(children: [
+                  for (final tab in const [('all', 'All'), ('photos', 'Photos'), ('reels', 'Reels')])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: ChoiceChip(
+                        key: ValueKey('space_tab_${tab.$1}'),
+                        label: Text(tr(tab.$2)),
+                        selected: _mediaTab == tab.$1,
+                        onSelected: (_) => _loadMedia(tab.$1),
+                      ),
+                    ),
+                ]),
+              ),
+            ],
+            if (widget.type == 'page' && _mediaTab != 'all')
+              _media == null
+                  ? const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                  : _media!.isEmpty
+                      ? Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('Nothing here yet'))))
+                      : GridView.builder(
+                          key: const Key('space_media_grid'),
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(2),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 2, crossAxisSpacing: 2),
+                          itemCount: _media!.length,
+                          itemBuilder: (context, i) {
+                            final m = _media![i];
+                            final thumb = '${m['source_thumb'] ?? m['source'] ?? ''}';
+                            return thumb.isEmpty
+                                ? const ColoredBox(color: Color(0xFF222222))
+                                : CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF222222)));
+                          },
+                        ),
             const Divider(height: 1),
-            if (isTrue(d['locked']))
+            if (widget.type == 'page' && _mediaTab != 'all')
+              const SizedBox.shrink()
+            else if (isTrue(d['locked']))
               Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('Join to see the posts'))))
             else if (posts.isEmpty)
               Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('No posts yet'))))
