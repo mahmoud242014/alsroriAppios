@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../utilities/converting_posts.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -298,13 +300,24 @@ class NotifFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == ui.TextDirection.rtl;
     return SizedBox(
       height: 48,
-      /* every chip is built up front so a filter is never a scroll away */
-      child: SingleChildScrollView(
+      /* the strip runs past the edge of the screen, so its tail fades instead of a chip being cut
+         in half: the fade is the sign that it scrolls. The chips keep their own breathing room at
+         the reading edge, so the first one is never flush against the screen. */
+      child: ShaderMask(
+        shaderCallback: (rect) => LinearGradient(
+          begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+          end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+          colors: const [Colors.white, Colors.white, Colors.transparent],
+          stops: const [0, 0.9, 1],
+        ).createShader(rect),
+        blendMode: BlendMode.dstIn,
+        child: SingleChildScrollView(
         key: const ValueKey('notif-filters'),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Row(
           children: [
             for (final f in notifFilters)
@@ -318,6 +331,7 @@ class NotifFilterBar extends StatelessWidget {
                 ),
               ),
           ],
+        ),
         ),
       ),
     );
