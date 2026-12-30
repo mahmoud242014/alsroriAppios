@@ -62,7 +62,7 @@ jobs:
         with:
           name: alsrori-ios-unsigned-ipa
           path: Alsrori-unsigned.ipa
-      - name: Add the IPA to the release the Android build published
+      - name: Add the IPA to the release, opening it when no Android build made one
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -75,15 +75,18 @@ jobs:
           # The Android build creates the release, and this job can finish first: wait for it
           # instead of leaving the IPA behind on the run's artifacts (which is what happened on
           # 2.2.79 - the release did not exist yet when this step ran).
-          for i in $(seq 1 30); do
+          for i in $(seq 1 10); do
             if gh release view "$TAG" >/dev/null 2>&1; then break; fi
-            echo "waiting for release $TAG ($i/30)"
-            sleep 30
+            echo "waiting for release $TAG ($i/10)"
+            sleep 15
           done
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "Alsrori-$VERSION_ONLY-unsigned.ipa" --clobber
-            echo "IPA added to $(gh release view "$TAG" --json url -q .url)"
-          else
-            echo "::error::release $TAG never appeared; the IPA is on this run's artifacts only"
-            exit 1
+          # No Android build ran for this version: the release is ours to open. Creating it here is
+          # what turned 2.2.170 from a red run with the IPA stranded on the run's artifacts into a
+          # finished release, so the job does it instead of waiting out its whole budget.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            echo "no release $TAG yet: opening it"
+            gh release create "$TAG" --title "$VERSION_ONLY" --target "$GITHUB_SHA" \
+              --notes "Alsrori $VERSION_ONLY"
           fi
+          gh release upload "$TAG" "Alsrori-$VERSION_ONLY-unsigned.ipa" --clobber
+          echo "IPA added to $(gh release view "$TAG" --json url -q .url)"
