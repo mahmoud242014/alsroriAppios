@@ -65,9 +65,14 @@ class StoryEditorScreen extends StatefulWidget {
   static const routeName = '/story-editor';
 
   final List<File> photos;
+
+  /// A video story, when one was picked. It goes up by the site's direct route and is published
+  /// under `videos`; a picture goes up by data/upload and is published under `photos`.
+  final File? video;
+
   final bool textMode;
 
-  const StoryEditorScreen({super.key, this.photos = const [], this.textMode = false});
+  const StoryEditorScreen({super.key, this.photos = const [], this.video, this.textMode = false});
 
   @override
   State<StoryEditorScreen> createState() => _StoryEditorScreenState();
@@ -96,7 +101,11 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
   int _gradientIndex = 0;
   bool _busy = false;
 
-  int get _pageCount => widget.textMode ? 1 : widget.photos.length;
+  int get _pageCount =>
+      widget.textMode ? 1 : (widget.video != null ? 1 : widget.photos.length);
+
+  /// True when this story is a video: the frame is not captured, the file itself is the story.
+  bool get _isVideo => widget.video != null;
 
   List<_Overlay> _pageOverlays(int page) => _overlays.putIfAbsent(page, () => []);
 
@@ -225,6 +234,30 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
     return null;
   }
 
+  /// The story's video goes up the site's direct route, which is the only one that takes a video:
+  /// mint answers a presigned URL, the file is PUT there, and confirm answers the stored path.
+  Future<String?> _uploadVideo(File file) async {
+    final name = 'story_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    final notes = <String>[];
+    try {
+      final source = await uploadDirect(
+        file: file,
+        kind: 'video',
+        name: name,
+        onNote: notes.add,
+      ).timeout(const Duration(minutes: 3), onTimeout: () {
+        notes.add('direct upload timed out');
+        return null;
+      });
+      if (source != null && source.isNotEmpty) return source;
+    } catch (e) {
+      notes.add('direct upload threw: $e');
+    }
+    debugPrint('story video upload failed · ${notes.join(' · ')}');
+    _toast(tr('Video upload failed'));
+    return null;
+  }
+
   Future<void> _share() async {
     if (_busy) return;
     if (widget.textMode && _textStoryController.text.trim().isEmpty) {
@@ -236,7 +269,21 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
       final caption = _captionController.text.trim();
 
       Map<String, dynamic> body;
-      if (widget.textMode) {
+      if (_isVideo) {
+        /* the video goes up the site's direct route: mint, PUT, confirm - the general upload route
+           refuses a video with a 403. Then the story is published under `videos`. */
+        final source = await _uploadVideo(widget.video!);
+        if (source == null) {
+          setState(() => _busy = false);
+          return;
+        }
+        body = {
+          'message': caption,
+          'videos': jsonEncode([
+            {'source': source}
+          ]),
+        };
+      } else if (widget.textMode) {
         final file = await _capturePage(0);
         final bytes = await file.readAsBytes();
         body = {
@@ -423,6 +470,28 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
                       ),
                     ),
                   ),
+                )
+              else if (_isVideo)
+                Container(
+                  color: Colors.black,
+                  alignment: Alignment.center,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.movie_outlined, color: Colors.white70, size: 64),
+                    const SizedBox(height: 12),
+                    Text(tr('Video story'),
+                        style: const TextStyle(color: Colors.white, fontSize: 16)),
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(
+                          widget.video!.uri.pathSegments.isEmpty
+                              ? ''
+                              : widget.video!.uri.pathSegments.last,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                    ),
+                  ]),
                 )
               else
                 Image.file(widget.photos[page], fit: BoxFit.cover),

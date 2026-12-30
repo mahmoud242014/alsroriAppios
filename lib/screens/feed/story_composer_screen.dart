@@ -29,16 +29,24 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
   final ImagePicker _picker = ImagePicker();
   bool _opening = false;
 
-  Future<void> _openEditor({List<File> photos = const [], bool textMode = false}) async {
+  Future<void> _openEditor({List<File> photos = const [], File? video, bool textMode = false}) async {
     if (_opening) return;
     setState(() => _opening = true);
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => StoryEditorScreen(photos: photos, textMode: textMode),
+        builder: (_) => StoryEditorScreen(photos: photos, video: video, textMode: textMode),
         fullscreenDialog: true,
       ),
     );
     if (mounted) setState(() => _opening = false);
+  }
+
+  /// A video story: the site takes it by its own direct route (mint, PUT, confirm) and publishes it
+  /// under `videos`, which is a different path from a picture's.
+  Future<void> _pickVideo() async {
+    final f = await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60));
+    if (f == null) return;
+    await _openEditor(video: File(f.path));
   }
 
   Future<void> _pickFromGallery() async {
@@ -94,6 +102,13 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
                     label: tr('Photo'),
                     colors: const [Color(0xFF00C853), Color(0xFF005921)],
                     onTap: _pickFromGallery,
+                  ),
+                  const SizedBox(width: 12),
+                  _ModeCard(
+                    icon: Icons.videocam,
+                    label: tr('Video'),
+                    colors: const [Color(0xFFE1306C), Color(0xFF833AB4)],
+                    onTap: _pickVideo,
                   ),
                 ],
               ),

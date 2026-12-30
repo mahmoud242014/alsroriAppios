@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:alsrori_app/utilities/direct_upload.dart' show uploadDirect;
 import 'package:alsrori_app/utilities/functions.dart' show uploadPhotoSource, uploadSourceOf;
 
 /// The story's picture goes up the site's own upload route, and a plain-text 200 is success.
@@ -84,6 +85,47 @@ void main() {
         'photos/2026/12/d.jpg');
     expect(uploadSourceOf({'statusCode': 400, 'body': '{"message":"نوع غير صالح"}'}), isNull);
     expect(uploadSourceOf({'statusCode': 200, 'body': ''}), isNull);
+  });
+
+
+  test('a video story publishes under videos, with the path confirm answered', () async {
+    /* measured live on 30/12: direct/confirm answers
+       {"status":"success","data":{"src":"videos/2026/12/x.mp4","size":3041,"kind":"video"}} and
+       feed/story/publish takes it as videos=[{"source":"<src>"}]. */
+    final sent = <String, dynamic>{};
+    final source = await uploadDirect(
+      file: file,
+      kind: 'video',
+      name: 'story_1.mp4',
+      call: (endpoint, body) async {
+        if (endpoint == 'data/upload/direct/mint') {
+          return {
+            'statusCode': 200,
+            'body': {
+              'status': 'success',
+              'data': {
+                'key': 'videos/2026/12/x.mp4',
+                'url': 'https://upload.example/x',
+                'mime': 'video/mp4',
+              }
+            }
+          };
+        }
+        if (endpoint == 'data/upload/direct/confirm') {
+          return {
+            'statusCode': 200,
+            'body': {
+              'status': 'success',
+              'data': {'src': 'videos/2026/12/x.mp4', 'size': 3041, 'kind': 'video'}
+            }
+          };
+        }
+        sent[endpoint] = body;
+        return {'statusCode': 200, 'body': 'ok'};
+      },
+      put: (url, file, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {},
+    );
+    expect(source, 'videos/2026/12/x.mp4');
   });
 
   test('a refusal is not a source', () async {
