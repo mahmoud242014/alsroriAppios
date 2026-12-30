@@ -36,20 +36,35 @@ Future<String?> _defaultAdVideoPicker(BuildContext context, void Function(bool) 
   if (f == null) return null;
   busy(true);
   try {
-    return await uploadChunked(
-      file: File(f.path),
-      type: 'video',
-      send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', rawBody: true, body: body, files: [path]),
-    );
-  } on String catch (m) {
+    /* the same ads route the picture uses: it is the one the site keeps for a campaign's creative,
+       and it answers the stored path in one object instead of the general route's plain text */
+    final r = await adUploadRequest('ads/upload', File(f.path), 'video');
+    final body = r['body'];
+    final data = body is Map ? (body['data'] is Map ? body['data'] as Map : body) : null;
+    final file = data is Map ? '${data['file'] ?? ''}'.trim() : '';
+    if (r['statusCode'] == 200 && file.isNotEmpty) return file;
+    final message = body is Map ? '${body['message'] ?? body['error'] ?? ''}'.trim() : '';
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m == 'upload failed' || m == 'empty file' ? tr('Video upload failed') : m)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message.isNotEmpty ? message : tr('Video upload failed'))));
+    }
+    return null;
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('Video upload failed'))));
     }
     return null;
   } finally {
     busy(false);
   }
 }
+
+/// The ad picture upload. Replaceable in tests: the default posts one file to `ads/upload`.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String path, File file, String type) adUploadRequest =
+    (path, file, type) => sendAPIRequest(path,
+        method: 'UPLOAD', rawBody: true, body: {'type': type}, files: [file.path]);
 
 const adTargetTypes = ['url', 'post', 'page', 'group', 'event'];
 
@@ -197,7 +212,8 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     super.initState();
     final c = widget.campaign;
     if (c != null) {
-      _t('title').text = decodeHtmlEntities(c['campaign_title']?.toString() ?? '');
+      /* the site answers the campaign title as clean text now, so it is not decoded again here */
+      _t('title').text = c['campaign_title']?.toString() ?? '';
       _t('budget').text = '${c['campaign_budget'] ?? ''}';
       _t('ads_title').text = decodeHtmlEntities(c['ads_title']?.toString() ?? '');
       _t('desc').text = decodeHtmlEntities(c['ads_description']?.toString() ?? '');
@@ -248,15 +264,35 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
     if (d != null && mounted) setState(() => start ? _start = d : _end = d);
   }
 
+  /// The ad's picture goes up the ads route, not the general one: `ads/upload` is the endpoint the
+  /// site keeps for a campaign's creative, it answers `{file, url, type}` in one object, and the
+  /// general `data/upload` refuses an ad picture and asks for a guid and a handle instead.
   Future<void> _pickImage() async {
     final fx = adImageSourceOverride ?? _fxAdImage;
     if (fx.isNotEmpty) return setState(() => _image = fx);
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x == null || !mounted) return;
-    final src = await uploadImage(context: context, file: x, handle: 'x-image', multiple: false, setUploadingState: (v) {
-      if (mounted) setState(() => _uploading = v);
-    });
-    if (src != null && mounted) setState(() => _image = src);
+    setState(() => _uploading = true);
+    try {
+      final r = await adUploadRequest('ads/upload', File(x.path), 'photo');
+      final body = r['body'];
+      final data = body is Map ? (body['data'] is Map ? body['data'] as Map : body) : null;
+      final file = data is Map ? '${data['file'] ?? ''}'.trim() : '';
+      if (r['statusCode'] == 200 && file.isNotEmpty) {
+        if (mounted) setState(() => _image = file);
+      } else if (mounted) {
+        final message = body is Map ? '${body['message'] ?? body['error'] ?? ''}'.trim() : '';
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(message.isNotEmpty ? message : tr('Image upload failed'))));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr('Image upload failed'))));
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   Future<void> _loadTargets() async {
