@@ -311,7 +311,7 @@ class NotifFilterBar extends StatelessWidget {
           begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
           end: rtl ? Alignment.centerLeft : Alignment.centerRight,
           colors: const [Colors.white, Colors.white, Colors.transparent],
-          stops: const [0, 0.9, 1],
+          stops: const [0, 0.82, 0.97],
         ).createShader(rect),
         blendMode: BlendMode.dstIn,
         child: SingleChildScrollView(
