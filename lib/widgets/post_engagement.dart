@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../providers/feed_provider.dart';
 import '../utilities/functions.dart';
+import '../utilities/managed_pages.dart';
 import '../utilities/voice_recorder.dart';
 import 'reaction_art.dart';
 import 'site_reaction_art.dart';
@@ -465,6 +466,13 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   final Map<String, int> _repliesPage = {};
   bool _photosOk = false, _voiceOk = false;
 
+  /// The pages this account administers. Empty means the person writes as themselves only, and the
+  /// selector is not drawn at all.
+  List<ManagedPage> _pages = const <ManagedPage>[];
+
+  /// The page this comment is written as, when one is chosen. Null is the person themselves.
+  ManagedPage? _asPage;
+
   Future<void> _loadGates() async {
     try {
       final r = await commentOptionsFetcher();
@@ -478,6 +486,82 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         });
       }
     } catch (_) {}
+  }
+
+  /// Read the pages this account administers, once per sheet. A failed read leaves the selector
+  /// out rather than showing a page that may not exist.
+  Future<void> _loadPages() async {
+    final pages = await loadManagedPages();
+    if (!mounted || pages.isEmpty) return;
+    setState(() => _pages = pages);
+  }
+
+  /// The identity picker: the person themselves, or any page they administer. The choice holds for
+  /// this sheet and can be changed at any time, including between two comments.
+  Future<void> _pickIdentity() async {
+    final picked = await showModalBottomSheet<_IdentityPick>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return SafeArea(
+          child: ListView(shrinkWrap: true, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(tr('Comment as'),
+                  style: theme.textTheme.titleMedium),
+            ),
+            ListTile(
+              key: const ValueKey('comment_identity_me'),
+              leading: _IdentityAvatar(picture: _mePicture, name: _meName),
+              title: Text(_meName.isEmpty ? tr('You') : _meName),
+              subtitle: Text(tr('Account')),
+              trailing: _asPage == null ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(ctx, const _IdentityPick(null)),
+            ),
+            const Divider(height: 1),
+            for (final page in _pages)
+              ListTile(
+                key: ValueKey('comment_identity_page_${page.id}'),
+                leading: _IdentityAvatar(picture: page.picture, name: page.name),
+                title: Text(page.name),
+                subtitle: Text(tr('Page')),
+                trailing: _asPage?.id == page.id ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(ctx, _IdentityPick(page)),
+              ),
+          ]),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _asPage = picked.page);
+  }
+
+  /// The line above the composer: who this comment will be written as. Drawn only when there is a
+  /// page to choose, so a person with no pages sees the composer exactly as before.
+  Widget _identityBar() {
+    final theme = Theme.of(context);
+    final page = _asPage;
+    final name = page?.name ?? (_meName.isEmpty ? tr('You') : _meName);
+    return InkWell(
+      key: const ValueKey('comment_identity_bar'),
+      onTap: _sending ? null : _pickIdentity,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+        child: Row(children: [
+          _IdentityAvatar(picture: page?.picture ?? _mePicture, name: name, size: 22),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              '${tr('Comment as')} $name',
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          const Icon(Icons.expand_more, size: 18),
+        ]),
+      ),
+    );
   }
 
   Future<void> _moreReplies(String commentId) async {
@@ -519,6 +603,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
        Only a reopen revalidates: when the provider still has no value the
        first fetch is already in flight, so invalidating would just double it. */
     _loadGates();
+    _loadPages();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && ref.read(postCommentsProvider(widget.postId)).hasValue) {
         ref.invalidate(postCommentsProvider(widget.postId));
@@ -620,18 +705,22 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     });
     var ok = false;
     var unknown = false;
+    /* the answer's body and status, kept past the try so the row drawn for a posted comment can
+       use them */
+    Map? serverBody;
+    int? code;
     try {
       final r = await (editing
               ? commentSender('feed/comment/edit', {'id': _editId!, 'message': message})
               : commentSender(
                   'feed/comment',
                   _replyToId != null
-                      ? {'id': widget.postId, 'reply_to': _replyToId!, 'message': message, if (_photo.isNotEmpty) 'photo': _photo, if (_voice.isNotEmpty) 'voice_note': _voice}
-                      : {'id': widget.postId, 'message': message, if (_photo.isNotEmpty) 'photo': _photo, if (_voice.isNotEmpty) 'voice_note': _voice}))
+                      ? {'id': widget.postId, 'reply_to': _replyToId!, 'message': message, if (_photo.isNotEmpty) 'photo': _photo, if (_voice.isNotEmpty) 'voice_note': _voice, if (_asPage != null) 'as_page': _asPage!.id}
+                      : {'id': widget.postId, 'message': message, if (_photo.isNotEmpty) 'photo': _photo, if (_voice.isNotEmpty) 'voice_note': _voice, if (_asPage != null) 'as_page': _asPage!.id}))
           .timeout(commentSendTimeout);
-      final code = r['statusCode'];
+      code = r['statusCode'];
       final body = r['body'];
-      final serverBody = body is Map ? body : null;
+      serverBody = body is Map ? body : null;
       /* grounded contract: success is HTTP 200 with status "success"; the API's own rejections are
          400/401/403/404 with status "error" (anything else the server throws is a 500, which may come
          after the row was stored). A 200 without that body, a 5xx, or a 4xx that is not the API's own
@@ -659,6 +748,12 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       });
       if (parent == null) {
         final me = ref.read(userProvider);
+        /* what the server wrote back wins: it is the row that exists, with the name and picture the
+           site stored for it - which is the page's when this was written as a page. Only when the
+           answer carries no comment is the chosen identity drawn, and never a guess of the other
+           one. */
+        final answered = _answeredComment(serverBody);
+        final asPage = _asPage;
         setState(() => _sentLocal.insert(0, {
               'comment_id': 'local-${DateTime.now().microsecondsSinceEpoch}',
               'author_name': (me['user_fullname'] ?? '').toString(),
@@ -666,12 +761,16 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
               'author_id': (me['user_id'] ?? '').toString(),
               'user_id': (me['user_id'] ?? '').toString(),
               'author_verified': me['user_verified'],
+              /* written as a page: the row carries the page until the server's own row replaces it */
+              ...?(asPage?.asAuthor),
               'text_plain': message,
               'text': message,
               'replies': '0',
               'reactions_total_count': '0',
               'edit_comment': true,
               'delete_comment': true,
+              /* and the server's row wins over both when the answer carries it */
+              ...?answered,
             }));
       }
       /* quiet re-read: the cached list stays on screen while it refreshes */
@@ -691,10 +790,19 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
       ref.invalidate(postCommentsProvider(widget.postId));
       if (_replyToId != null) _loadReplies(_replyToId!, quiet: true);
     } else {
+      /* 403 is the site refusing the page: he is not an admin of it (any more). Saying so beats a
+         generic failure, and the identity goes back to himself so the retry is one tap. */
+      final refusedPage = !editing && _asPage != null && serverBody?['code'] == 403;
+      final refusedPageByStatus = !editing && _asPage != null && code == 403;
       setState(() {
         _sending = false;
-        _error = tr(
-            'Could not post your comment. Your text is kept, tap send to retry.');
+        if (refusedPage || refusedPageByStatus) {
+          _asPage = null;
+          _error = tr('You cannot comment as this page. Your text is kept; it will be posted as you.');
+        } else {
+          _error = tr(
+              'Could not post your comment. Your text is kept, tap send to retry.');
+        }
       });
     }
   }
@@ -920,6 +1028,14 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     }
   }
 
+  String get _mePicture {
+    try {
+      return (ref.read(userProvider)['user_picture'] ?? '').toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
   Widget _commentsList(List<dynamic> items, ScrollController scroll) {
     if (items.isEmpty && _sentLocal.isEmpty)
       return Center(child: Text(tr('No comments yet')));
@@ -1094,6 +1210,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                 ),
               const Divider(height: 1),
               MentionSuggestions(controller: _text),
+              if (_pages.isNotEmpty && _editId == null) _identityBar(),
               Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1119,7 +1236,9 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                         if (_notice != null) setState(() => _notice = null);
                       },
                       decoration: InputDecoration(
-                          hintText: _meName.isEmpty
+                          /* the identity is named on the bar above when there is one, so the hint
+                             does not repeat it */
+                          hintText: (_pages.isNotEmpty && _editId == null) || _meName.isEmpty
                               ? tr('Write a comment')
                               : '${tr('Comment as')} $_meName',
                           filled: true,
@@ -1150,6 +1269,79 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
           ),
         ));
   }
+}
+
+/// One choice in the identity picker: null is the person themselves.
+class _IdentityPick {
+  final ManagedPage? page;
+  const _IdentityPick(this.page);
+}
+
+/// The small round picture an identity is drawn with, with the name's initial when there is none.
+class _IdentityAvatar extends StatelessWidget {
+  final String picture;
+  final String name;
+  final double size;
+  const _IdentityAvatar({required this.picture, required this.name, this.size = 28});
+
+  @override
+  Widget build(BuildContext context) {
+    final url = picture.trim();
+    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    return ClipOval(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: url.isEmpty
+            ? ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: Center(
+                    child: Text(initial,
+                        style: TextStyle(fontSize: size * 0.45, fontWeight: FontWeight.w600))),
+              )
+            : CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                errorWidget: (_, __, ___) => ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: Center(child: Text(initial, style: TextStyle(fontSize: size * 0.45))),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// The comment the server wrote back, when its answer carries one, reduced to the fields a row is
+/// drawn from. Null means the answer did not say - and then nothing is claimed about it.
+Map<String, dynamic>? _answeredComment(Map? body) {
+  if (body == null) return null;
+  final data = body['data'];
+  Object? raw;
+  if (data is Map) raw = data['comment'] ?? data['data'];
+  raw ??= body['comment'];
+  if (raw is! Map) return null;
+  final row = Map<String, dynamic>.from(raw);
+  final out = <String, dynamic>{};
+  void take(String key, List<String> from) {
+    for (final k in from) {
+      final v = row[k];
+      if (v != null && '$v'.isNotEmpty) {
+        out[key] = v;
+        return;
+      }
+    }
+  }
+
+  take('author_name', const ['author_name', 'user_name', 'name']);
+  take('author_picture', const ['author_picture', 'user_picture', 'picture']);
+  take('author_id', const ['author_id', 'user_id', 'page_id']);
+  take('text_plain', const ['text_plain', 'text', 'message']);
+  take('text', const ['text', 'text_plain', 'message']);
+  take('author_verified', const ['author_verified', 'user_verified']);
+  final id = row['comment_id'] ?? row['id'];
+  if (id != null && '$id'.isNotEmpty) out['comment_id'] = id;
+  return out.isEmpty ? null : out;
 }
 
 /// Like / Reply row under a comment, with an optimistic like.
