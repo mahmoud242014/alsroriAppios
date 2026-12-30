@@ -146,7 +146,7 @@ String serverMoneyText(dynamic value, {String symbol = '', dynamic formatted}) {
   var sym = symbolOf(sample);
   if (sym.isEmpty) sym = cleanServerText(symbol);
   if (sym.isEmpty) sym = MoneyFormat.symbol;
-  return moneyWith(number, sym);
+  return moneyWith(number, normalizeCurrency(sym));
 }
 
 /// The text of one chat message, from whichever field the site actually filled.

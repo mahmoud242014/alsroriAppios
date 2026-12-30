@@ -54,6 +54,15 @@ String moneyText(String sample, num value) {
   return '${_grouped(value)}\u00A0$sym';
 }
 
+/// The site spells the local currency more than one way («م.ج» in one field, «ج.م» in another,
+/// «ج م» when a field lost its dot). The app prints one spelling, so the same money never shows
+/// two different symbols on the same screen.
+String normalizeCurrency(String symbol) {
+  final letters = symbol.replaceAll(RegExp(r'[^\u0600-\u06FF]'), '');
+  if (letters == 'جم' || letters == 'مج') return kEgyptianPound;
+  return symbol.trim();
+}
+
 /// An amount with a symbol the caller already resolved: "988,655.00\u00A0ج.م".
 ///
 /// [moneyText] learns the symbol from a sample string; this one takes it as it is, for the fields

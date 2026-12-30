@@ -23,6 +23,20 @@ void main() {
     expect(cleanServerText('I&amp;#039;m'), "I'm");
   });
 
+  test('an emoji or a symbol in the site\'s text is kept, never replaced', () {
+    /* the cleaner removes markup, not characters: a heart in a campaign title stays a heart */
+    expect(cleanServerText('حملة المطعم \u2665'), 'حملة المطعم \u2665');
+    expect(cleanServerText('&amp;hearts;'), '\u2665');
+    expect(cleanServerText('\u{1F600} رائع'), '\u{1F600} رائع');
+    expect(cleanServerText('حملة \uFFFD'), 'حملة \uFFFD');
+  });
+
+  test('the local currency has one spelling', () {
+    expect(normalizeCurrency('م.ج'), 'ج.م');
+    expect(normalizeCurrency('ج م'), 'ج.م');
+    expect(normalizeCurrency('USD'), 'USD');
+  });
+
   test('a number is read out of whatever wrapped it', () {
     expect(serverNumber('<span dir="ltr">1,000.00</span>'), 1000);
     expect(serverNumber('م.ج <span dir="ltr">1</span>'), 1);

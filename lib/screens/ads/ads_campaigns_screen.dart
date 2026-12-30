@@ -111,20 +111,20 @@ class _AdsCampaignsScreenState extends State<AdsCampaignsScreen> {
               children: [
                 _WalletLine(pricing: data.pricing),
                 const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: [
+                /* the four filters wrap onto a second line instead of scrolling: a scrolling row
+                   left the last chip cut in half at the screen edge */
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
                     for (final key in ['all', ...adsStatuses])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilterChip(
-                          key: ValueKey('ads-filter-$key'),
-                          selected: _filter == key,
-                          label: Text('${key == 'all' ? tr('All') : adsStatusLabel(key)} (${counts[key] ?? 0})'),
-                          onSelected: (_) => setState(() => _filter = key),
-                        ),
+                      FilterChip(
+                        key: ValueKey('ads-filter-$key'),
+                        selected: _filter == key,
+                        label: Text('${key == 'all' ? tr('All') : adsStatusLabel(key)} (${counts[key] ?? 0})'),
+                        onSelected: (_) => setState(() => _filter = key),
                       ),
-                  ]),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 if (shown.isEmpty)
@@ -135,7 +135,8 @@ class _AdsCampaignsScreenState extends State<AdsCampaignsScreen> {
                           key: const ValueKey('ads-empty')),
                     ),
                   ),
-                for (final c in shown) _CampaignCard(campaign: c, onTap: () => _open(c)),
+                for (final c in shown)
+                  _CampaignCard(campaign: c, symbol: data.pricing.symbol, onTap: () => _open(c)),
                 const SizedBox(height: 16),
                 Text(
                   tr('Approval and refusal happen on the site. The numbers here are the site\'s own.'),
@@ -184,16 +185,17 @@ class _WalletLine extends StatelessWidget {
 
 class _CampaignCard extends StatelessWidget {
   final Map<String, dynamic> campaign;
+  final String symbol;
   final VoidCallback onTap;
-  const _CampaignCard({required this.campaign, required this.onTap});
+  const _CampaignCard({required this.campaign, required this.onTap, this.symbol = ''});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final status = adsStatusOf(campaign);
     final title = decodeHtmlEntities('${campaign['title'] ?? ''}');
-    final budget = adsValue(campaign, 'budget');
-    final spend = adsValue(campaign, 'spend');
+    final budget = adsMoney(campaign, 'budget', symbol: symbol);
+    final spend = adsMoney(campaign, 'spend', symbol: symbol);
     final reason = '${campaign['decline_reason'] ?? ''}'.trim();
     final dailyPct = adsNum(campaign, 'daily_pct');
     return InkWell(
@@ -221,13 +223,14 @@ class _CampaignCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           _line(context, tr('Spent'), spend, tr('Budget'), budget),
-          _line(context, tr('Available to spend'), adsAvailable(campaign), tr('Views'), '${campaign['views'] ?? 0}'),
+          _line(context, tr('Available to spend'), adsMoney(campaign, 'remaining', symbol: symbol),
+              tr('Views'), '${campaign['views'] ?? 0}'),
           _line(context, tr('Clicks'), '${campaign['clicks'] ?? 0}', tr('CTR'), '${campaign['ctr'] ?? 0}'),
           if (dailyPct != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${tr('Today')}: ${adsValue(campaign, 'today_spend')} / ${adsValue(campaign, 'daily_limit')}',
+                Text('${tr('Today')}: ${adsMoney(campaign, 'today_spend', symbol: symbol)} / ${adsMoney(campaign, 'daily_limit', symbol: symbol)}',
                     style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 4),
                 ClipRRect(

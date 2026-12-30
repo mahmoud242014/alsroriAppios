@@ -107,10 +107,10 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 Row(children: [
-                  Expanded(child: _tile(context, tr('Today'), d.todaySpend, scheme.primary,
+                  Expanded(child: _tile(context, tr('Today'), d.todaySpendWith(symbol), scheme.primary,
                       sub: '${d.todayImpressions} ${tr('views')} · ${d.todayClicks} ${tr('clicks')}')),
                   const SizedBox(width: 10),
-                  Expanded(child: _tile(context, tr('Yesterday'), d.yesterdaySpend, scheme.secondary)),
+                  Expanded(child: _tile(context, tr('Yesterday'), d.yesterdaySpendWith(symbol), scheme.secondary)),
                 ]),
                 const SizedBox(height: 10),
                 _bestTile(context, d, symbol),

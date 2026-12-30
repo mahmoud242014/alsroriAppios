@@ -259,6 +259,9 @@ class AdsDashboard {
   /// `today` and `yesterday` are objects, not numbers:
   /// `{spend, impressions, clicks, ctr, spend_formatted}`.
   String get todaySpend => adsValue(_obj('today'), 'spend');
+  /// The same figures with the currency printed, for the tiles.
+  String todaySpendWith(String symbol) => adsMoney(_obj('today'), 'spend', symbol: symbol);
+  String yesterdaySpendWith(String symbol) => adsMoney(_obj('yesterday'), 'spend', symbol: symbol);
   String get yesterdaySpend => adsValue(_obj('yesterday'), 'spend');
   String get todayImpressions => '${_obj('today')['impressions'] ?? 0}';
   String get todayClicks => '${_obj('today')['clicks'] ?? 0}';
