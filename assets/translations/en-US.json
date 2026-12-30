@@ -1782,5 +1782,12 @@
   "Recharge to call this user": "Recharge to call this user",
   "This call is no longer ringing": "This call is no longer ringing",
   "Spent today": "Spent today",
-  "Story": "Story"
+  "Story": "Story",
+  "The broadcast needs the camera and the microphone": "The broadcast needs the camera and the microphone",
+  "The broadcast needs the camera": "The broadcast needs the camera",
+  "The broadcast needs the microphone": "The broadcast needs the microphone",
+  "It is switched off for the app. Open the app's settings, allow it, then come back and start again.": "It is switched off for the app. Open the app's settings, allow it, then come back and start again.",
+  "Allow it when the phone asks, then start again. If nothing is asked, open the app's settings and allow it there.": "Allow it when the phone asks, then start again. If nothing is asked, open the app's settings and allow it there.",
+  "Waiting for the broadcast": "Waiting for the broadcast",
+  "The host has not started yet.": "The host has not started yet."
 }

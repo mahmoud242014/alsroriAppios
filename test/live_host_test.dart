@@ -50,6 +50,22 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
   }
 
+  testWidgets('a refused camera says what to open and where, not a black studio', (t) async {
+    addTearDown(() => livePermissionProbe = null);
+    livePermissionProbe = () async => const LivePermissionGap(camera: true, microphone: true, permanent: true);
+    await pumpHost(t);
+    await t.enterText(find.byKey(const ValueKey('live_title')), 'ليلة');
+    await t.tap(find.byKey(const ValueKey('live_go')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+
+    expect(find.byKey(const ValueKey('live_permission_block')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_open_settings')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_permission_retry')), findsOneWidget);
+    /* the harness has no EasyLocalization, so the key is the English sentence */
+    expect(find.text('The broadcast needs the camera and the microphone'), findsOneWidget);
+  });
+
   testWidgets('the preview is shaped to the camera, not to a fixed box', (t) async {
     await pumpHost(t);
     final fallback = t.widget<AspectRatio>(find.byKey(const ValueKey('live_host_frame')));

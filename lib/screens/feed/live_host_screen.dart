@@ -1,12 +1,45 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../utilities/live_api.dart';
 import '../../widgets/live_room_ui.dart';
 import 'live_room_screen.dart';
 import '../../utilities/functions.dart';
+
+/// What the phone says about the two things a broadcast needs. Injectable so a test can hand the
+/// studio a refused permission without a real device.
+class LivePermissionGap {
+  final bool camera;
+  final bool microphone;
+  final bool permanent;
+  const LivePermissionGap({this.camera = false, this.microphone = false, this.permanent = false});
+  bool get any => camera || microphone;
+}
+
+/// The phone's answer. Null means the default, which asks the platform.
+Future<LivePermissionGap> Function()? livePermissionProbe;
+
+Future<LivePermissionGap> askLivePermissions() async {
+  /* flutter_test has no platform behind the plugin: every answer is "denied", which would block
+     every studio test at the first tap. The probe is a real-phone question. */
+  if (Platform.environment['FLUTTER_TEST'] == 'true') return const LivePermissionGap();
+  try {
+    final cam = await Permission.camera.request();
+    final mic = await Permission.microphone.request();
+    return LivePermissionGap(
+      camera: !cam.isGranted,
+      microphone: !mic.isGranted,
+      permanent: cam.isPermanentlyDenied || mic.isPermanentlyDenied,
+    );
+  } catch (_) {
+    /* no platform under a test: let the camera itself be the judge */
+    return const LivePermissionGap();
+  }
+}
 
 /// The host side of a live: the form that starts it, then the controls that run it.
 ///
@@ -112,6 +145,8 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
   bool _closed = false;
   bool _starting = false;
   String? _error;
+  /* a refused camera or microphone: nothing can start until the phone allows it */
+  LivePermissionGap? _gap;
 
   bool _live = false;
   String _postId = '';
@@ -158,6 +193,19 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
       setState(() => _error = tr('Give the live a title first.'));
       return;
     }
+    /* Ask the phone before the site: a room opened for a camera the app may not use is a black
+       screen with the host's name on it. */
+    final gap = await (livePermissionProbe ?? askLivePermissions)();
+    if (!mounted) return;
+    if (gap.any) {
+      setState(() {
+        _gap = gap;
+        _error = null;
+        _starting = false;
+      });
+      return;
+    }
+    if (_gap != null) setState(() => _gap = null);
     setState(() {
       _starting = true;
       _error = null;
@@ -411,6 +459,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
           child: Column(children: [
             _studioTopBar(),
             const Spacer(),
+            if (_gap != null) _permissionBlock(),
             if (_error != null) _studioError(),
             _studioTitleRow(),
             const SizedBox(height: 12),
@@ -421,6 +470,65 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         ),
       ),
     ]);
+  }
+
+  /// A refused camera or microphone is not a line under a form: nothing happens until the phone
+  /// allows it, so the studio says what is off, where to switch it on, and gives the one button that
+  /// opens the app's own settings page.
+  Widget _permissionBlock() {
+    final gap = _gap!;
+    final what = gap.camera && gap.microphone
+        ? tr('The broadcast needs the camera and the microphone')
+        : (gap.camera ? tr('The broadcast needs the camera') : tr('The broadcast needs the microphone'));
+    return Container(
+      key: const ValueKey('live_permission_block'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141922),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kLivePink.withValues(alpha: 0.45)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.videocam_off_rounded, color: kLivePink, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(what,
+                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(
+          gap.permanent
+              ? tr("It is switched off for the app. Open the app's settings, allow it, then come back and start again.")
+              : tr("Allow it when the phone asks, then start again. If nothing is asked, open the app's settings and allow it there."),
+          style: const TextStyle(color: Colors.white60, fontSize: 12.5, height: 1.45),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          FilledButton.tonalIcon(
+            key: const ValueKey('live_open_settings'),
+            onPressed: () async {
+              try {
+                await openAppSettings();
+              } catch (_) {/* a phone with no settings page is a phone with nothing to open */}
+            },
+            icon: const Icon(Icons.settings, size: 17),
+            label: Text(tr('Open settings')),
+          ),
+          const SizedBox(width: 6),
+          TextButton(
+            key: const ValueKey('live_permission_retry'),
+            onPressed: () {
+              setState(() => _gap = null);
+              _goLive();
+            },
+            child: Text(tr('Try again')),
+          ),
+        ]),
+      ]),
+    );
   }
 
   /// The top of the studio: the way out on the left, the room's state in the middle.

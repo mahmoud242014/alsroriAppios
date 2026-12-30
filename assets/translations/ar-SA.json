@@ -1890,5 +1890,12 @@
   "Good Morning": "صباح الخير",
   "Good Afternoon": "مساء الخير",
   "Good Evening": "مساء الخير",
-  "Story": "ستوري"
+  "Story": "ستوري",
+  "The broadcast needs the camera and the microphone": "البث محتاج الكاميرا والميكروفون",
+  "The broadcast needs the camera": "البث محتاج الكاميرا",
+  "The broadcast needs the microphone": "البث محتاج الميكروفون",
+  "It is switched off for the app. Open the app's settings, allow it, then come back and start again.": "مقفولة للتطبيق. افتح إعدادات التطبيق واسمح بها، وبعدها ارجع وابدأ تاني.",
+  "Allow it when the phone asks, then start again. If nothing is asked, open the app's settings and allow it there.": "اسمح بها لما التليفون يسأل، وبعدها ابدأ تاني. لو مجالكش سؤال، افتح إعدادات التطبيق واسمح بها من هناك.",
+  "Waiting for the broadcast": "في انتظار البث",
+  "The host has not started yet.": "المذيع لسه مابدأش."
 }

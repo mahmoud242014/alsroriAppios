@@ -142,6 +142,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   int _fails = 0;
   bool _lost = false;
   Timer? _timer;
+  /* the host's clock: a duration that does not tick is not a duration */
+  Timer? _clockTick;
   final _text = TextEditingController();
 
   /// Who the room says the host is, kept from the previous poll so a change of hands is seen once.
@@ -159,11 +161,15 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     _timer = Timer.periodic(widget.poll, (_) {
       if (mounted && !_ended) _load(silent: true);
     });
+    _clockTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _isHost && !_ended) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _clockTick?.cancel();
     _battleTick?.cancel();
     _hostNoteTimer?.cancel();
     _socketChatSub?.cancel();
@@ -680,6 +686,27 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           : image;
     }
 
+    /* A viewer can walk in before the host's camera is up: an empty television icon reads as a
+       broken room, so the stage says what is happening and keeps a spinner on it. */
+    Widget waiting() => ColoredBox(
+          key: const ValueKey('live_waiting_for_stream'),
+          color: Colors.black,
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              /* a spinner caught in one frame is a dot; the live mark reads as a room that is
+                 about to start, in a still and in motion */
+              const Icon(Icons.sensors_rounded, color: Colors.white24, size: 34),
+              const SizedBox(height: 12),
+              Text(tr('Waiting for the broadcast'),
+                  style: const TextStyle(
+                      color: Colors.white70, fontSize: 14.5, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(tr('The host has not started yet.'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white38, fontSize: 12.5)),
+            ]),
+          ),
+        );
     Widget cover() => room.cover.isEmpty
         ? const ColoredBox(
             color: Colors.black,
@@ -710,7 +737,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
        behind it, blurred: two black bars either side of a portrait camera is what the site had
        before it did the same. The stream itself cannot be drawn twice - it is one texture - so the
        fill is the room's own still. */
-    final media = rtc ?? widget.hostVideo?.call() ?? widget.videoBuilder?.call(room, _ended) ?? cover();
+    final media = rtc ??
+        widget.hostVideo?.call() ??
+        widget.videoBuilder?.call(room, _ended) ??
+        (room.cover.isEmpty ? waiting() : cover());
     /* The stream covers the room. A letterboxed AspectRatio made a portrait camera a thin strip in
        the middle of a phone screen with black either side, which is not what a live room looks like
        anywhere else. The room's own still stays behind, so a frame that has not arrived yet is the
@@ -979,7 +1009,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                     hostName: room.hostName,
                     hostPicture: room.hostPicture,
                     verified: room.hostVerified,
-                    elapsed: '',
+                    /* the host sees how long they have been on; a viewer's stage does not carry it */
+                    elapsed: _isHost ? _elapsed : '',
                     viewers: s.viewers,
                     onClose: () => Navigator.of(context).maybePop(),
                     flat: true,
