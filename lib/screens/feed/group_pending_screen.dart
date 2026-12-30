@@ -135,7 +135,9 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
           : _error.isNotEmpty
               ? Center(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(_error, style: const TextStyle(color: Colors.white70)),
+                    Text(_error,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75))),
                     const SizedBox(height: 10),
                     FilledButton.tonal(
                         key: const ValueKey('group_pending_retry'), onPressed: _load, child: Text(tr('Retry'))),
@@ -145,7 +147,9 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
                   ? Center(
                       key: const ValueKey('group_pending_empty'),
                       child: Text(tr('Nothing is waiting.'),
-                          style: const TextStyle(color: Colors.white54, fontSize: 13)),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                              fontSize: 13)),
                     )
                   : RefreshIndicator(
                       onRefresh: _load,
@@ -162,19 +166,24 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF16181D),
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFF232A36)),
+                              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                             ),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(name,
-                                  style: const TextStyle(
-                                      color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                                  style: TextStyle(
+                                      color: Theme.of(context).colorScheme.onSurface,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700)),
                               const SizedBox(height: 4),
                               Text(text,
                                   maxLines: 4,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
+                                  style: TextStyle(
+                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
+                                      fontSize: 12.5,
+                                      height: 1.5)),
                               const SizedBox(height: 8),
                               /* the site's own two controls on this queue: «موافقة» keeps the post,
                                  «رفض» is the site's ordinary delete */
@@ -202,11 +211,17 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
                                     decoration: BoxDecoration(
                                       color: Colors.transparent,
                                       borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: Colors.white38),
+                                      border: Border.all(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface
+                                              .withValues(alpha: 0.45)),
                                     ),
                                     child: Text(tr('Decline'),
-                                        style: const TextStyle(
-                                            color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                        style: TextStyle(
+                                            color: Theme.of(context).colorScheme.onSurface,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800)),
                                   ),
                                 ),
                               ]),
