@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:pinput/pinput.dart';
 
+import 'app_tokens.dart';
+
 // commons properties
 const xPrimaryColor = Color(0xFF5e72e4);
 const xBackgroundColor = Color(0xFFFFFFFF);
@@ -46,6 +48,10 @@ ThemeData appTheme({bool isDark = false, BuildContext? context}) {
     dialogTheme: dialogTheme(isDark: isDark, context: context),
     progressIndicatorTheme: progressIndicatorTheme(isDark: isDark, context: context),
     dividerTheme: dividerTheme(isDark: isDark, context: context),
+    /* every screen reads its colours from these roles; see app_tokens.dart */
+    extensions: <ThemeExtension<dynamic>>[
+      isDark ? AppTokens.dark : AppTokens.light,
+    ],
   );
 }
 
