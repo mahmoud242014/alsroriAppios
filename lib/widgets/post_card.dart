@@ -60,6 +60,17 @@ String postStatsLine(Map post, String Function(String) tr) {
   ].join('  ');
 }
 
+/// Whether a shared post's original has anything of its own to show: text, a picture, or a
+/// video. A box with only an author line is the sharer's own header again.
+bool _originHasContent(Map origin) {
+  if (decodeHtml('${origin['text_plain'] ?? ''}').trim().isNotEmpty) return true;
+  final photos = origin['photos'];
+  if (photos is List && photos.isNotEmpty) return true;
+  if (origin['media'] is Map) return true;
+  if ('${origin['video'] ?? ''}'.trim().isNotEmpty) return true;
+  return false;
+}
+
 class PostCard extends ConsumerStatefulWidget {
   final dynamic post;
   final PhotoBuilder? photoBuilder; // tests render with offline images
@@ -560,6 +571,10 @@ class _PostCardState extends ConsumerState<PostCard> {
                without it the card showed only the sharer's line. The site
                drops the share when the original is gone or invisible, so a
                missing origin here is unexpected: show a quiet notice. */
+            /* A share whose original carries nothing but the author line drew a bordered box with
+               an avatar, a name and a time and no post inside it - it read as a second author card
+               under the sharer's own. A preview needs something to preview. */
+            if (post['origin'] is Map && _originHasContent(post['origin'] as Map))
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: post['origin'] is Map
@@ -667,10 +682,14 @@ class _PostCardState extends ConsumerState<PostCard> {
                           ),
                         ),
                       ),
-                    const SizedBox(width: 4),
-                    Text('$_count',
-                        style:
-                            const TextStyle(fontSize: 12, color: Colors.grey)),
+                    /* no count when nobody reacted: a lone "0" beside the row read as a fourth
+                       figure with no label of its own */
+                    if (_count > 0) ...[
+                      const SizedBox(width: 4),
+                      Text('$_count',
+                          style:
+                              const TextStyle(fontSize: 12, color: Colors.grey)),
+                    ],
                   ]),
                 ),
                 const SizedBox(width: 8),
@@ -710,18 +729,25 @@ class _PostCardState extends ConsumerState<PostCard> {
                   onLongPressEnd: (d) => _strip.release(d.globalPosition),
                   child: TextButton.icon(
                     onPressed: () => _reactFromButton(context, reaction ?? 'like'),
-                    /* the site's own button: the purple heart and «أحبته» before the member reacts,
-                       then their own reaction's picture and word */
-                    icon: reactionFace(reaction ?? 'love', 22,
-                        verified: _iAmVerified,
-                        fallback: Icon(visuals.$1, size: 20),
-                        play: reaction == 'like'),
+                    /* Before the member reacts the button shows the neutral outline, never the
+                       love picture: a filled heart beside a zero count read as "I already reacted"
+                       on every post in the feed. */
+                    icon: reaction == null
+                        ? Icon(visuals.$1, size: 20, color: visuals.$3)
+                        : reactionFace(reaction, 22,
+                            verified: _iAmVerified,
+                            fallback: Icon(visuals.$1, size: 20),
+                            play: reaction == 'like'),
                     /* one line: at 360dp the old word broke after "تفاع" and left a bare "ل" */
                     /* a narrow phone gives four actions one row: the word shrinks to fit instead of being
                        cut to «مشارك…» */
+                    /* «أحبته» is the word for a reaction already given; on a post nobody reacted
+                       to it read as "I already did this". The button says the action until the
+                       member takes it, then their own reaction's word. */
                     label: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(reactionActionLabel(reaction), maxLines: 1, softWrap: false)),
+                        child: Text(reaction == null ? tr('Like') : reactionActionLabel(reaction),
+                            maxLines: 1, softWrap: false)),
                     style: TextButton.styleFrom(
                       foregroundColor:
                           reacted ? visuals.$3 : Colors.grey.shade600,
@@ -1124,10 +1150,12 @@ class _PostCardState extends ConsumerState<PostCard> {
                     color: _reacted ? visuals.$3 : Colors.white,
                     /* the button carries the site's own word and the site's own picture, before and
                        after: «أحبته» with the purple heart, then the member's own reaction */
-                    lead: reactionFace(_reaction ?? 'love', 24,
-                        verified: _iAmVerified,
-                        play: _reaction == 'like',
-                        fallback: Icon(visuals.$1, size: 22))),
+                    lead: _reaction == null
+                        ? Icon(visuals.$1, size: 22, color: Colors.white)
+                        : reactionFace(_reaction!, 24,
+                            verified: _iAmVerified,
+                            play: _reaction == 'like',
+                            fallback: Icon(visuals.$1, size: 22))),
               );
                 })),
             /* The site's own rule: the review control is not drawn on your own post at all, and a
