@@ -104,7 +104,6 @@ class _InfoFormState extends State<_InfoForm> {
   String? _msg, _eventId;
   bool _ok = false;
   List<Map> _categories = const [], _countries = const [], _languages = const [];
-  bool _loadedOnce = false;
 
   @override
   void initState() {
@@ -143,10 +142,9 @@ class _InfoFormState extends State<_InfoForm> {
           _country = int.tryParse('${id['country_id'] ?? ''}');
           _language = int.tryParse('${id['language_id'] ?? ''}');
         }
-        _loadedOnce = true;
       });
     } catch (_) {
-      if (mounted) setState(() => _loadedOnce = true);
+      if (mounted) setState(() {});
     }
   }
 
