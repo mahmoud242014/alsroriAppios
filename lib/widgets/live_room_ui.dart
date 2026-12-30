@@ -92,9 +92,13 @@ class LiveStageGrid extends StatelessWidget {
          the left one was cut at the edge. */
       return LayoutBuilder(builder: (context, box) {
         const gap = 6.0;
-        /* the two squares keep an 8pt margin from each edge: at exactly half the width they ran
-           past the phone and both rounded corners were cut off */
-        final side = math.min((box.maxWidth - gap - 16) / 2, box.maxHeight);
+        /* The seats are the room, so they take the room: two tiles split the width and fill the
+           height the stage gives them. Sizing them by the smaller side made two squares at the top
+           with a black hole underneath, on a screen that is supposed to be all picture.
+           The width keeps an 8pt margin from each edge: at exactly half the width the pair ran past
+           the phone and both rounded corners were cut off. */
+        final width = (box.maxWidth - gap - 16) / 2;
+        final height = math.max(box.maxHeight - 104, width);
         return Align(
           alignment: Alignment.topCenter,
           child: Padding(
@@ -108,8 +112,8 @@ class LiveStageGrid extends StatelessWidget {
               for (final (i, tile) in tiles.indexed) ...[
                 if (i > 0) const SizedBox(width: gap),
                 SizedBox(
-                    width: side,
-                    height: side,
+                    width: width,
+                    height: height,
                     child: _cell(context, tile, radius: 12)),
               ],
             ],

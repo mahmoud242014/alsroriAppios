@@ -7,10 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/widgets/live_room_ui.dart';
 
-/// The two things the site settled and the app had not: equal square tiles that do not cut the
-/// picture, and a guest camera that publishes on approval rather than on a second tap.
+/// Two people in a room share the stage: equal tiles, each half the width and the full height the
+/// stage gives them. Square tiles left a black hole under them on a screen that is all picture.
 void main() {
-  testWidgets('two people get two equal squares side by side', (t) async {
+  testWidgets('two people get two equal tiles side by side, filling the stage', (t) async {
     t.view.physicalSize = const Size(390 * 3, 844 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -36,9 +36,11 @@ void main() {
     final host = t.getRect(find.byKey(const ValueKey('live_tile_host')));
     final guest = t.getRect(find.byKey(const ValueKey('live_tile_2')));
 
-    expect(host.width, closeTo(host.height, 0.5), reason: 'the host tile is a square');
-    expect(guest.width, closeTo(guest.height, 0.5), reason: 'the guest tile is a square');
     expect(host.size, guest.size, reason: 'the two tiles are the same size');
+    expect(host.width, closeTo((390 - 6 - 16) / 2, 1.0), reason: 'each tile is half the width');
+    expect(host.height, closeTo(380 - 104, 1.0),
+        reason: 'the tile takes the stage height, not its width: no black hole underneath');
+    expect(host.height, greaterThan(host.width), reason: 'tall, the way two seats in a room read');
     expect(host.center.dy, closeTo(guest.center.dy, 0.5), reason: 'side by side, not stacked');
     expect(host.right, lessThanOrEqualTo(guest.left), reason: 'the guest is beside the host');
 

@@ -894,7 +894,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             Positioned.fill(
                 child: Padding(
               padding: EdgeInsets.only(
-                  bottom: tiles.length > 1 ? constraints.maxHeight * 0.42 : 0),
+                  bottom: tiles.length > 1 ? constraints.maxHeight * 0.20 : 0),
               child: LiveStageGrid(tiles: tiles, chipTop: 12, chipBottom: 6),
             )),
             Positioned.fill(child: LiveHearts(controller: _hearts)),
@@ -1237,9 +1237,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       );
     }
     _toEnd();
+    /* shrinkWrap: a room with two lines put them at the top of a fixed box and left a black band
+       between the talk and the input bar. The list is as tall as its lines, and it sits on the bar. */
     return ListView.builder(
       key: const ValueKey('live_chat_list'),
       controller: _scroll,
+      shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
       itemCount: _lines.length,
       itemBuilder: (context, i) {
