@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 // Import Third Party Packages
 import 'package:easy_localization/easy_localization.dart';
 import 'package:multi_select_flutter/multi_select_flutter.dart';
+import '../utilities/functions.dart';
 
 class CustomField extends StatefulWidget {
   final Map<String, dynamic> field;
@@ -83,8 +84,8 @@ class _CustomFieldState extends State<CustomField> {
               return MultiSelectItem<String>(option.key.toString(), option.value.toString());
             }).toList(),
             initialValue: widget.field['value'],
-            title: Text(widget.field['label']),
-            buttonText: Text(widget.field['label']),
+            title: Text(cleanServerText(widget.field['label'])),
+            buttonText: Text(cleanServerText(widget.field['label'])),
             onConfirm: (values) {
               setState(() {
                 widget.field['value'] = values;

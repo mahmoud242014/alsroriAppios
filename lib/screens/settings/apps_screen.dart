@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/settings_apps_api.dart';
+import '../../utilities/functions.dart';
 
 /// The apps a member used to sign in, and taking one back — `feed/settings/apps` and its revoke.
 class ConnectedAppsScreen extends StatefulWidget {
@@ -79,8 +80,8 @@ class _ConnectedAppsScreenState extends State<ConnectedAppsScreen> {
                     final id = '${a['app_auth_id'] ?? ''}';
                     return ListTile(
                       key: ValueKey('app_$id'),
-                      title: Text('${a['app_name'] ?? ''}'),
-                      subtitle: Text('${a['app_description'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      title: Text(cleanServerText(a['app_name'])),
+                      subtitle: Text(cleanServerText(a['app_description']), maxLines: 2, overflow: TextOverflow.ellipsis),
                       trailing: TextButton(
                         key: ValueKey('app_revoke_$id'),
                         onPressed: () => _revoke(id),

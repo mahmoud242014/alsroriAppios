@@ -26,7 +26,7 @@ void main() {
     }
     // ignore: avoid_print
     print('server text sites: $sites, cleaned: $guarded, open: ${sites - guarded} in ${open.length} files');
-    expect(sites - guarded, lessThanOrEqualTo(28),
+    expect(sites - guarded, lessThanOrEqualTo(17),
         reason: 'a new screen draws raw server text: ${open.join(', ')}');
   });
 }

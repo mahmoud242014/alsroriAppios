@@ -276,7 +276,7 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
         key: key,
         initialValue: value,
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-        items: [for (final it in items) DropdownMenuItem(value: it['id'] as int?, child: Text('${it['name']}'))],
+        items: [for (final it in items) DropdownMenuItem(value: it['id'] as int?, child: Text(cleanServerText(it['name'])))],
         onChanged: _busy ? null : onPick,
       ),
     );

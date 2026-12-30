@@ -428,7 +428,7 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                             items: genders.map<DropdownMenuItem<String>>((gender) {
                               return DropdownMenuItem<String>(
                                 value: gender['gender_id'],
-                                child: Text(genderLabel(gender['gender_name'])),
+                                child: Text(genderLabel(cleanServerText(gender['gender_name']))),
                               );
                             }).toList(),
                             onChanged: (value) {
@@ -491,7 +491,7 @@ class _SignUpFormState extends ConsumerState<SignUpForm> {
                             items: userGroups.map<DropdownMenuItem<String>>((group) {
                               return DropdownMenuItem<String>(
                                 value: group['user_group_id'],
-                                child: Text(group['user_group_title']),
+                                child: Text(cleanServerText(group['user_group_title'])),
                               );
                             }).toList(),
                             onChanged: (value) {

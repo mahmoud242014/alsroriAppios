@@ -247,7 +247,7 @@ void main() {
       final first = buttons.at(0);
       expect(find.descendant(of: first, matching: find.byType(SiteReactionImage)), findsNothing,
           reason: 'a post with no reaction must not draw a reaction picture');
-      expect(find.descendant(of: first, matching: find.byIcon(Icons.sentiment_satisfied_alt_outlined)),
+      expect(find.descendant(of: first, matching: find.byIcon(Icons.thumb_up_outlined)),
           findsOneWidget);
       /* the second post: the member's own reaction picture */
       final second = buttons.at(1);

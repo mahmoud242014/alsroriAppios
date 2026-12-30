@@ -713,7 +713,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                 final visuals = reacted
                     ? _reactionVisuals(reaction)
                     : (
-                        Icons.sentiment_satisfied_alt_outlined,
+                        /* the same family as the reaction that replaces it: a thumbs-up, empty and
+                           grey until the member reacts */
+                        Icons.thumb_up_outlined,
                         tr('React'),
                         Colors.grey.shade600
                       );
