@@ -54,18 +54,52 @@ void main() {
       }),
     ));
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
+    /* the wordmark is an asset and decodes on real time: without this the shot shows an empty box */
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
     final logo = t.getRect(find.byType(BrandLogo));
     final menu = t.getRect(find.byKey(const Key('header_menu')));
     // ignore: avoid_print
     print('LOGO ${logo.left.toStringAsFixed(1)}..${logo.right.toStringAsFixed(1)} of 360, menu ${menu.left.toStringAsFixed(1)}..${menu.right.toStringAsFixed(1)}');
+    /* the mark is in the middle of the bar, not pushed to either side */
+    final add = t.getRect(find.byKey(const Key('header_add')));
+    /* centered between the last action and the menu, clear of both */
+    expect((logo.center.dx - (add.right + menu.left) / 2).abs(), lessThan(10),
+        reason: 'the wordmark must sit in the middle of the space left by the menu and the actions');
+    expect(logo.right, lessThan(menu.left - 8));
+    expect(logo.left, greaterThan(add.right + 4));
+    expect(logo.width, lessThanOrEqualTo(96));
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
-    await t.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: 2.0);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('/downloads/feed_header_360.png').writeAsBytes(bytes!.buffer.asUint8List());
-    });
+    Future<void> shot(String path) async {
+      final b = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
+      await t.runAsync(() async {
+        final image = await b.toImage(pixelRatio: 2.0);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        await File(path).writeAsBytes(bytes!.buffer.asUint8List());
+      });
+    }
+
+    await shot('/downloads/feed_header_360.png');
+
+    /* the same header on the narrowest phone the app supports */
+    t.view.physicalSize = const Size(320 * 3, 120 * 3);
+    await t.pump();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pump();
+    final narrow = t.getRect(find.byType(BrandLogo));
+    final narrowMenu = t.getRect(find.byKey(const Key('header_menu')));
+    // ignore: avoid_print
+    print('LOGO 320: ${narrow.left.toStringAsFixed(1)}..${narrow.right.toStringAsFixed(1)}, menu ${narrowMenu.left.toStringAsFixed(1)}');
+    final narrowAdd = t.getRect(find.byKey(const Key('header_add')));
+    expect(narrow.left, greaterThan(narrowAdd.right + 2),
+        reason: 'the mark must not slide under the first action at 320');
+    expect(narrow.right, lessThan(narrowMenu.left - 4), reason: 'the mark must not reach the menu at 320');
+    expect(narrow.width, lessThanOrEqualTo(96));
+    await shot('/downloads/feed_header_320.png');
   });
 }

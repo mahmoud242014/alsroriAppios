@@ -210,15 +210,25 @@ PreferredSizeWidget buildFeedAppBar(
          same hamburger */
       onPressed: () => showAppMenu(context),
     ),
-    title: const Padding(
-      padding: EdgeInsetsDirectional.only(start: 2, end: 6),
-      child: BrandLogo(width: 118, height: 34),
-    ),
-    /* The wordmark stays at the start. Centering it was tried and does not fit: the menu takes 56
-       and the four actions take about 192, which leaves 112 for a 118 px wordmark, so a centered
-       logo clips or forces a smaller mark. Whether to shrink the logo or drop an action is a
-       design decision, not a defect fix. */
+    /* The wordmark is centered in the bar and drawn smaller. Centering a 118 px mark between a 56 px
+       menu and ~192 px of actions does not fit, and the owner asked for it in the middle: the mark
+       is 96 wide at its own ratio (96 x 27.6, never stretched) and sits in the bar's own space, so
+       the leading and the actions cannot push it off center. */
+    title: const SizedBox.shrink(),
     centerTitle: false,
+    /* Centered in the space the menu and the actions actually leave, not in the whole bar: centered
+       in the bar the mark slid under the first action at 320. Its own ratio is kept, so a narrow
+       phone gets a smaller mark, never a stretched one. */
+    flexibleSpace: LayoutBuilder(builder: (context, box) {
+      const leading = 56.0;
+      final actions = 46.0 * (3 + (liveDoorShipped ? 1 : 0));
+      final room = box.maxWidth - leading - actions;
+      final width = room.clamp(0.0, 96.0);
+      return Padding(
+        padding: EdgeInsetsDirectional.only(start: leading, end: actions),
+        child: Center(child: BrandLogo(width: width, height: width * 34 / 118)),
+      );
+    }),
     actions: [
       /* the live door: the room list was only reachable from a tab inside Explore, which is where
          he went looking and found nothing. It stays behind its flag until a build has proven a
