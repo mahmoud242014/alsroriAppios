@@ -6,6 +6,7 @@ import '../../utilities/call_api.dart';
 import '../../utilities/chat_socket.dart' show chatPush;
 import '../../utilities/push/call_push.dart' show callRingOpen;
 import 'call_flow_screen.dart';
+import '../../widgets/tab_navigator.dart' show MediaPageRoute;
 
 /// Listens for calls while the app is open, so the other phone actually rings.
 ///
@@ -138,8 +139,7 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
       toUserId: widget.selfUid,
       createdTime: '',
     );
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => CallFlowScreen(
+    await Navigator.of(context).push(MediaPageRoute(builder: (_) => CallFlowScreen(
         peerName: ticket!.callerName,
         peerAvatar: ticket.callerPicture,
         video: ticket.isVideo,
@@ -165,8 +165,7 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
     if (_seen.contains(next.callId)) return;
     _seen.add(next.callId);
     _showing = true;
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => CallFlowScreen(
+    await Navigator.of(context).push(MediaPageRoute(builder: (_) => CallFlowScreen(
         peerName: next.callerName,
         peerAvatar: next.callerPicture,
         video: next.isVideo,

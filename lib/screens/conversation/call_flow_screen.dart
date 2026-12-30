@@ -17,6 +17,7 @@ import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController
 import '../../utilities/live_gifts.dart' show LiveGiftEvent;
 import 'call_gift_sheet.dart';
 import 'call_screen.dart';
+import '../../widgets/tab_navigator.dart' show MediaPageRoute;
 
 /// A call that is actually happening: it asks the site to create the call, joins the room the site
 /// answers with, and turns the site's own state into the stages [CallScreen] draws.
@@ -631,8 +632,7 @@ Future<void> startChatCall(
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not start the call'))));
       return;
     }
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => CallFlowScreen(
+    await Navigator.of(context).push(MediaPageRoute(builder: (_) => CallFlowScreen(
         peerName: peerName,
         peerAvatar: peerAvatar,
         peerVerified: peerVerified,

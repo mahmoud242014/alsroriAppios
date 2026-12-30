@@ -7,6 +7,7 @@ import '../../providers/user_provider.dart';
 import '../../screens/conversation/call_flow_screen.dart';
 import '../../routes/router.dart';
 import '../call_api.dart';
+import '../../widgets/tab_navigator.dart' show MediaPageRoute;
 
 /// True while an incoming call screen is open.
 ///
@@ -91,8 +92,7 @@ Future<bool> ringCall(GlobalKey<NavigatorState>? navigatorKey, Map<String, dynam
   /* not awaited: the push has been handled the moment the screen is up, and the caller must not be
      held until the call ends */
   unawaited(Navigator.of(context)
-      .push(MaterialPageRoute(
-        builder: (_) => CallFlowScreen(
+      .push(MediaPageRoute(builder: (_) => CallFlowScreen(
           peerName: ticket!.callerName,
           peerAvatar: ticket.callerPicture,
           video: ticket.isVideo,

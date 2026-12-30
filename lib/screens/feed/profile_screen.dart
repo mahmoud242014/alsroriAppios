@@ -32,6 +32,7 @@ import '../../utilities/profile_about.dart';
 import '../../modals/report_modal.dart';
 import '../../widgets/family_badge.dart';
 import '../../utilities/pay_route.dart';
+import '../../widgets/tab_navigator.dart' show MediaPageRoute;
 
 /// The original address behind a possibly resized profile image. The site's own `<key>_full`
 /// wins when it sent one; otherwise the thumb -> original map filled by [useThumbs] is asked, so
@@ -845,8 +846,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         }
     ];
     if (!mounted || items.isEmpty) return;
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => StoryViewerScreen(initialGroup: 0, groups: [
+    await Navigator.of(context).push(MediaPageRoute(builder: (_) => StoryViewerScreen(initialGroup: 0, groups: [
         {
           'name': full.title.isNotEmpty ? full.title : h.title,
           'photo': (p['user_picture'] ?? '').toString(),
