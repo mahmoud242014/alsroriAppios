@@ -193,12 +193,17 @@ class _StoryEditorScreenState extends State<StoryEditorScreen> {
        through the direct route, so the share never left the phone and the sheet spun for ever. */
     final notes = <String>[];
     try {
+      /* a request that never answers is the spinner he saw: it is given two minutes and then the
+         share says it failed instead of waiting for ever */
       final source = await uploadPhotoSource(
         file: file,
         handle: 'story',
         name: name,
         onNote: notes.add,
-      );
+      ).timeout(const Duration(minutes: 2), onTimeout: () {
+        notes.add('data/upload timed out');
+        return null;
+      });
       if (source != null && source.isNotEmpty) return source;
     } catch (e) {
       notes.add('data/upload threw: $e');

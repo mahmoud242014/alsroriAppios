@@ -60,6 +60,9 @@ class SiteReactionImage extends StatelessWidget {
         height: size,
         fit: BoxFit.contain,
         placeholderBuilder: (_) => _embedded(embedded),
+        /* a picture the parser refuses (or a phone that cannot reach the site) draws the embedded
+           copy instead of an empty box: the member always sees the reaction */
+        errorBuilder: (_, __, ___) => _embedded(embedded),
       );
     }
     return CachedNetworkImage(
