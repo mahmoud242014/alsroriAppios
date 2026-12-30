@@ -98,7 +98,9 @@ class LiveStageGrid extends StatelessWidget {
            The width keeps an 8pt margin from each edge: at exactly half the width the pair ran past
            the phone and both rounded corners were cut off. */
         final width = (box.maxWidth - gap - 16) / 2;
-        final height = math.max(box.maxHeight - 104, width);
+        /* a portrait frame, cropped to the tile: the stage hands the tiles the height they need and
+           the talk takes the rest, so a tile never turns into a 1:3 strip */
+        final height = math.min(box.maxHeight - 104, width * 16 / 9);
         return Align(
           alignment: Alignment.topCenter,
           child: Padding(

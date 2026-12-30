@@ -138,6 +138,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   bool _ended = false;
   bool _loading = true;
   String? _error;
+  /* how many polls in a row failed, and whether the room on screen has lost the site */
+  int _fails = 0;
+  bool _lost = false;
   Timer? _timer;
   final _text = TextEditingController();
 
@@ -231,14 +234,31 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         _syncBattle(s);
         _firstPoll = false;
         _error = null;
+        _fails = 0;
+        _lost = false;
         _loading = false;
       });
       _watchHostRole(s);
       if (_ended) _timer?.cancel();
+    } on LiveRefused catch (e) {
+      /* the site's own sentence: a room that was refused is not a network problem */
+      if (!mounted) return;
+      setState(() {
+        _error = e.message.isNotEmpty ? e.message : tr('Could not load. Try again later.');
+        _loading = false;
+        if (_state != null) _lost = true;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        if (_state == null) _error = tr('Could not load. Try again later.');
+        _fails += 1;
+        if (_state == null) {
+          _error = tr('Could not load. Try again later.');
+        } else if (_fails >= 2) {
+          /* the room is on screen but the site stopped answering. A frozen room that still looks
+             live is the one thing a viewer must never get: say it instead. */
+          _lost = true;
+        }
         _loading = false;
       });
     }
@@ -882,6 +902,13 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           /* two people are two squares side by side, so the band is exactly as tall as one of
              them: a fixed 44% band left a third of the screen black between the picture and the
              header that now sits under it */
+          /* The seats and the talk each get their own band: a portrait frame (9:16, cropped) per
+             person, then the talk under them. Sizing the tiles by the whole stage made a 1:3 strip
+             that no camera has, and the talk rode over the guest's face. */
+          final seatW = (constraints.maxWidth - 22) / 2;
+          final seatH = math.min(seatW * 16 / 9, constraints.maxHeight * 0.60);
+          final stageBottom = 96 + seatH + 10;
+          final talkH = math.max(120.0, constraints.maxHeight - stageBottom - 128);
           final band = tiles.length == 2
               ? math.min(constraints.maxWidth / 2, constraints.maxHeight * 0.44)
               : constraints.maxHeight * 0.44;
@@ -891,12 +918,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           final body = Stack(fit: StackFit.expand, children: [
             /* With one picture it fills the phone and the talk reads over it. With seats, the
                squares sit above the talk: the chat used to be drawn across the guests' faces. */
-            Positioned.fill(
-                child: Padding(
-              padding: EdgeInsets.only(
-                  bottom: tiles.length > 1 ? constraints.maxHeight * 0.20 : 0),
-              child: LiveStageGrid(tiles: tiles, chipTop: 12, chipBottom: 6),
-            )),
+            Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: tiles.length > 1 ? stageBottom : constraints.maxHeight,
+                child: LiveStageGrid(tiles: tiles, chipTop: 12, chipBottom: 6)),
             Positioned.fill(child: LiveHearts(controller: _hearts)),
             Positioned.fill(
               child: GiftOverlay(
@@ -977,10 +1004,19 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                           key: const ValueKey('live_battle_end'),
                           onPressed: _endBattle,
                           child: Text(tr('End battle'))),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.34),
-                      child: _chatList(),
-                    ),
+                    if (tiles.length > 1)
+                      /* the talk owns the band under the seats: it starts where the picture ends
+                         and runs down to the input bar, never over a guest's face */
+                      SizedBox(
+                        width: double.infinity,
+                        height: talkH,
+                        child: Align(alignment: Alignment.topCenter, child: _chatList()),
+                      )
+                    else
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.34),
+                        child: _chatList(),
+                      ),
                     if (!_ended)
                       Padding(
                           padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -989,6 +1025,38 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 ),
               ),
             ]),
+            /* the site stopped answering while the room is on screen: say so, and give the one
+               button that tries again. Silence here is a room that looks live and is not. */
+            if (_lost && !_ended)
+              Positioned(
+                key: const ValueKey('live_offline_banner'),
+                top: 96,
+                left: 16,
+                right: 16,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF101016).withValues(alpha: 0.94),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0xFFFF2D6E).withValues(alpha: 0.5)),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.wifi_off_rounded, color: Colors.white70, size: 15),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(tr('The connection dropped. Still trying.'),
+                            style: const TextStyle(color: Colors.white, fontSize: 12)),
+                      ),
+                      TextButton(
+                        key: const ValueKey('live_offline_retry'),
+                        onPressed: () => _load(silent: true),
+                        child: Text(tr('Retry'), style: const TextStyle(fontSize: 12)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
           ]);
           if (!_ended) return body;
           return Stack(children: [
@@ -1078,7 +1146,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             padding: const EdgeInsets.only(bottom: 2),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
-              children: [for (final t in tools) Flexible(child: t)],
+              /* seven tools do not fit a phone's width at full size, and the row used to overflow
+                 off the left edge: each one shrinks to the share it is given instead */
+              children: [for (final t in tools) Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: t))],
             ),
           ),
         Row(children: [

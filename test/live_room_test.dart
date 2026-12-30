@@ -51,6 +51,29 @@ void main() {
     expect(find.textContaining('أهلاً'), findsOneWidget);
   });
 
+  testWidgets('a room that loses the site says so instead of freezing', (t) async {
+    var calls = 0;
+    liveGet = (p, q) async {
+      calls += 1;
+      if (calls > 1) throw StateError('offline');
+      return wrap(roomData());
+    };
+    await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('live_offline_banner')), findsNothing,
+        reason: 'the room is answering, so nothing is wrong yet');
+
+    /* one failed poll is a hiccup; two in a row means the room on screen is no longer live */
+    await t.pump(const Duration(seconds: 4));
+    await t.pump();
+    expect(find.byKey(const ValueKey('live_offline_banner')), findsNothing);
+    await t.pump(const Duration(seconds: 4));
+    await t.pump();
+    expect(find.byKey(const ValueKey('live_offline_banner')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_offline_retry')), findsOneWidget);
+  });
+
   testWidgets('a comment is sent and shows in the chat at once', (t) async {
     liveGet = (p, q) async => wrap(roomData());
     livePost = (p, b) async {
