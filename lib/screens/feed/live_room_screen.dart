@@ -1006,11 +1006,13 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                           child: Text(tr('End battle'))),
                     if (tiles.length > 1)
                       /* the talk owns the band under the seats: it starts where the picture ends
-                         and runs down to the input bar, never over a guest's face */
+                         and runs down to the input bar, never over a guest's face. It sits on the
+                         bar and grows upward, the way a live room's chat moves, so the empty space
+                         is above the oldest line instead of a hole between the talk and the field */
                       SizedBox(
                         width: double.infinity,
                         height: talkH,
-                        child: Align(alignment: Alignment.topCenter, child: _chatList()),
+                        child: Align(alignment: Alignment.bottomCenter, child: _chatList()),
                       )
                     else
                       ConstrainedBox(
