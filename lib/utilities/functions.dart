@@ -1170,3 +1170,12 @@ String genderLabel(dynamic raw) {
   }
   return name;
 }
+
+/// The backdrop a picture gets when the site's file will not load: a flat panel of the room's own
+/// dark, never an empty box and never a black rectangle with a play button on it.
+Widget siteImageFallback({IconData icon = Icons.image_not_supported_outlined, double? size}) =>
+    ColoredBox(
+      color: const Color(0xFF20242C),
+      child: Center(
+          child: Icon(icon, color: Colors.white24, size: size ?? 22)),
+    );

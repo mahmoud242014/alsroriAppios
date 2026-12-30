@@ -364,7 +364,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             child: Stack(fit: StackFit.expand, children: [
               (media ? _s(r['thumbnail']) : _s(albums ? r['cover'] : r['source'])).isEmpty
                   ? const ColoredBox(color: Color(0x22888888))
-                  : CachedNetworkImage(imageUrl: media ? _s(r['thumbnail']) : _s(albums ? r['cover'] : r['source']), fit: BoxFit.cover),
+                  : CachedNetworkImage(errorWidget: (_, __, ___) => siteImageFallback(), imageUrl: media ? _s(r['thumbnail']) : _s(albums ? r['cover'] : r['source']), fit: BoxFit.cover),
               if (media) const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 36)),
               if (albums)
                 PositionedDirectional(

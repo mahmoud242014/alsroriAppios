@@ -12,6 +12,7 @@ import '../../utilities/live_sfu_engine.dart';
 import '../../utilities/live_rtc_viewer.dart';
 import '../../widgets/live_rtc_video.dart';
 import 'live_room_screen.dart';
+import '../../utilities/functions.dart';
 
 /// The ask: in as a viewer, or up on the stage as a guest, with a note the host reads.
 class _AskToEnterSheet extends StatefulWidget {
@@ -639,7 +640,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         if (view != null) return view;
         /* nobody publishing yet: the room's cover, never a black hole */
         if (room.cover.isNotEmpty) {
-          return Image.network(room.cover, fit: BoxFit.cover);
+          return Image.network(room.cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => siteImageFallback(icon: Icons.live_tv_outlined, size: 40));
         }
         return Container(
           color: Colors.black,

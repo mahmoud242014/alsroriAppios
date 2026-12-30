@@ -167,7 +167,7 @@ class _VideoCard extends StatelessWidget {
             aspectRatio: 16 / 9,
             child: Stack(fit: StackFit.expand, children: [
               Container(color: Colors.black),
-              if (thumb.isNotEmpty) CachedNetworkImage(imageUrl: thumb, memCacheWidth: 1080, fit: BoxFit.cover),
+              if (thumb.isNotEmpty) CachedNetworkImage(imageUrl: thumb, memCacheWidth: 1080, errorWidget: (_, __, ___) => siteImageFallback(icon: Icons.play_circle_outline, size: 32), fit: BoxFit.cover),
               const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
             ]),
           ),

@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../utilities/story_highlights.dart';
+import '../utilities/functions.dart';
 
 /// The highlights row on a profile: the site's highlights as round covers, plus a "New highlight"
 /// card on your own profile. The create action is only offered when a caller supplies one; until the
@@ -144,7 +145,7 @@ class _HighlightTile extends StatelessWidget {
                     : (cover.isEmpty
                         ? Icon(Icons.collections_outlined,
                             color: Theme.of(context).colorScheme.outline)
-                        : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover)),
+                        : CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => siteImageFallback())),
               ),
               const SizedBox(height: 4),
               Text(

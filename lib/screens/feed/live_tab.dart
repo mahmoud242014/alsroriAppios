@@ -8,6 +8,7 @@ import '../../utilities/live_api.dart';
 import '../../widgets/family_badge.dart' show VerifiedMarks;
 import 'live_studio_screen.dart';
 import 'live_watch_screen.dart';
+import '../../utilities/functions.dart';
 
 /// The Live tab, divided the way the site divides it: a hero with the word مباشر and the way to
 /// start a broadcast, three tabs (live now, most watched, the people you follow) each with its
@@ -297,7 +298,7 @@ class LiveCard extends StatelessWidget {
                 height: width * 176 / 150,
                 child: room.cover.isEmpty
                     ? Container(color: theme.colorScheme.surfaceContainerHighest)
-                    : CachedNetworkImage(imageUrl: room.cover, fit: BoxFit.cover),
+                    : CachedNetworkImage(imageUrl: room.cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => siteImageFallback(icon: Icons.live_tv_outlined, size: 40)),
               ),
               Positioned(
                 top: 8,
