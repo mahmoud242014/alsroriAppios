@@ -104,3 +104,17 @@ String moneyIsolated(String formatted) {
   MoneyFormat.learn(s);
   return s;
 }
+
+/// A money string that may have arrived without its symbol.
+///
+/// The wallet's history rows send `-125,000.00` with no currency while the balance above them
+/// carries «ج.م». A number with no currency is not money to a reader, so the symbol the site has
+/// already shown is attached here, once, for every screen that prints an amount.
+String moneyWithSymbol(String formatted) {
+  final s = formatted.trim();
+  if (s.isEmpty) return s;
+  /* a lone minus or plus is not a currency: only an Arabic-letter run counts as the symbol */
+  final own = symbolOf(s).replaceAll(RegExp(r'[^\u0600-\u06FF]'), '');
+  if (own.isNotEmpty) return moneyIsolated(s);
+  return '$s\u00A0${MoneyFormat.symbol}';
+}

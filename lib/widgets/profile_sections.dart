@@ -338,11 +338,9 @@ List<Widget> profileDetailSections({
   /// النشاط: the three totals the site's own activity card prints. Photos and videos draw only
   /// when the payload carried a number for them, so a missing count is an absent row rather than
   /// a zero this client invented.
+  /* The header's stat chips already print the post count. Printing it again on this card is the
+     same number twice on one screen, so the card carries only the totals the header does not. */
   final activity = <Widget>[
-    ProfileInfoRow(
-        icon: Icons.article_outlined,
-        label: t('Posts'),
-        value: formatCount(about.counts.posts)),
     if (about.counts.photos != null)
       ProfileInfoRow(
           icon: Icons.photo_library_outlined,
@@ -423,8 +421,9 @@ List<Widget> profileDetailSections({
   ];
 
   return [
-    ProfileSection(
-        translate: translate, id: 'activity', title: t('Activity'), children: activity),
+    if (activity.isNotEmpty)
+      ProfileSection(
+          translate: translate, id: 'activity', title: t('Activity'), children: activity),
     ProfileSection(
       translate: translate,
       id: 'personal',

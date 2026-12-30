@@ -629,7 +629,11 @@ class WalletTab extends ConsumerWidget {
                     if (_s(t['user_fullname']).isNotEmpty) Text('${_s(t['type']) == 'out' ? tr('To') : tr('From')}: ${_s(t['user_fullname'])}', style: const TextStyle(fontSize: 14)),
                     Align(alignment: AlignmentDirectional.centerStart, child: Text(walletLocalTime(_s(t['date'])), style: const TextStyle(fontSize: 13), textDirection: ui.TextDirection.ltr)),
                   ]),
-                  trailing: Text('${_s(t['type']) == 'out' ? '-' : '+'}${_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted'])}', textDirection: ui.TextDirection.ltr),
+                  /* the history rows arrive without a currency: the amount carries the site's
+                     own symbol, the same one the balance above prints */
+                  trailing: Text(
+                      '${_s(t['type']) == 'out' ? '-' : '+'}'
+                      '${moneyWithSymbol(_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted']))}'),
                 ),
             ],
             if (!isTrue(d['wallet_enabled'])) Center(child: Text(tr('Nothing here yet'))),
