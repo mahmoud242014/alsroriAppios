@@ -550,6 +550,11 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
       final src = await uploadChunked(
         file: file,
         type: uploadType,
+        /* The host reassembles pieces for `video` (measured 2026-12-30: 15,847,912 B in two parts,
+           200/200, no .part files left behind). A 34.8 MB file on one request is a single thing
+           that either lands or does not; in 8 MB pieces a dropped connection costs one piece
+           instead of the whole clip. */
+        chunkSize: length > 16 * 1024 * 1024 ? 8 * 1024 * 1024 : length,
         isCancelled: isCancelled,
         send: (body, path) => sendAPIRequest('data/upload', method: 'UPLOAD', rawBody: true, body: body, files: [path]),
         onProgress: (done, total) => onProgress(((done * length) / total).round(), length),
