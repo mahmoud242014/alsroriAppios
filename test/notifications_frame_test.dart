@@ -105,6 +105,12 @@ class _FakeResponse implements HttpClientResponse {
   @override
   int get statusCode => 200;
   @override
+  bool get isRedirect => false;
+  @override
+  List<RedirectInfo> get redirects => const <RedirectInfo>[];
+  @override
+  bool get persistentConnection => false;
+  @override
   int get contentLength => body.length;
   @override
   HttpClientResponseCompressionState get compressionState =>
@@ -122,49 +128,15 @@ class _FakeResponse implements HttpClientResponse {
   noSuchMethod(Invocation i) => null;
 }
 
+/// The site's own rows, read live on 30 Dec after a like, a comment and a follow from
+/// calltest_b. The avatar addresses are blanked: a render has no image-cache plugin, and the
+/// row draws its fallback circle. Every other field is exactly what the site sent.
+const String _liveRows = r'''
+{"status": "success", "data": [{"notification_id": "1649", "to_user_id": "227", "from_user_id": "228", "from_user_type": "user", "page_id": null, "action": "follow", "node_type": "", "node_url": "", "notify_id": "", "message": "قام بمتابعتك", "time": "2026-12-30 13:26:48", "seen": "0", "group_count": 1, "user_id": "228", "user_name": "calltest_b", "user_firstname": "Call", "user_lastname": "Test", "user_gender": "1", "user_picture": "", "user_subscribed": "0", "user_verified": "0", "page_title": null, "page_picture": null, "system_notification": false, "reaction": null, "story_id": null, "group_ids": [1649], "name": "Call Test", "icon": "fa fa-rss", "url": "https://alsrori.com/calltest_b", "full_message": "Call Test قام بمتابعتك", "user_family_verified": 0}, {"notification_id": "1648", "to_user_id": "227", "from_user_id": "228", "from_user_type": "user", "page_id": null, "action": "comment", "node_type": "post", "node_url": "666", "notify_id": "?notify_id=comment_181", "message": "علق على مشاركتك", "time": "2026-12-30 13:26:48", "seen": "0", "group_count": 1, "user_id": "228", "user_name": "calltest_b", "user_firstname": "Call", "user_lastname": "Test", "user_gender": "1", "user_picture": "", "user_subscribed": "0", "user_verified": "0", "page_title": null, "page_picture": null, "system_notification": false, "reaction": null, "story_id": null, "group_ids": [1648], "name": "Call Test", "icon": "fa fa-comment", "url": "https://alsrori.com/posts/666?notify_id=comment_181", "full_message": "Call Test علق على مشاركتك", "user_family_verified": 0}, {"notification_id": "1647", "to_user_id": "227", "from_user_id": "228", "from_user_type": "user", "page_id": null, "action": "react_like", "node_type": "post", "node_url": "666", "notify_id": "", "message": "تفاعل مع مشاركتك", "time": "2026-12-30 13:26:47", "seen": "0", "group_count": 1, "user_id": "228", "user_name": "calltest_b", "user_firstname": "Call", "user_lastname": "Test", "user_gender": "1", "user_picture": "", "user_subscribed": "0", "user_verified": "0", "page_title": null, "page_picture": null, "system_notification": false, "reaction": "like", "story_id": null, "group_ids": [1647], "name": "Call Test", "url": "https://alsrori.com/posts/666", "full_message": "Call Test تفاعل مع مشاركتك", "user_family_verified": 0}], "has_more": false, "page_unread": [], "page_unread_total": 0}
+''';
+
 String _bodyFor(Uri url) {
-  final p = url.path;
-  if (p.contains('feed/notifications')) {
-    return jsonEncode({
-      'status': 'success',
-      'data': [
-        {
-          'name': 'Sara Ahmed',
-          'message': 'Sara Ahmed reacted to your post',
-          'time': '2026-12-30 10:02:00',
-          'user_picture': '',
-          'type': 'like',
-          'url': 'https://alsrori.com/posts/658',
-        },
-        {
-          'name': 'Kemo Kemo',
-          'message': 'Kemo Kemo commented on your photo',
-          'time': '2026-12-30 09:40:00',
-          'user_picture': '',
-          'type': 'comment',
-          'url': 'https://alsrori.com/photos/9',
-        },
-        {
-          'name': 'Mahmoud Ali',
-          'message': 'Mahmoud Ali started following you',
-          'time': '2026-12-29 21:15:00',
-          'user_picture': '',
-          'type': 'follow',
-          'url': 'https://alsrori.com/mahmoudali',
-        },
-        {
-          'name': 'Alsrori',
-          'message': 'Your page post is now published',
-          'time': '2026-12-29 18:00:00',
-          'type': 'system',
-          'url': '',
-        },
-      ],
-      'has_more': false,
-      'page_unread': [],
-      'page_unread_total': 0,
-    });
-  }
+  if (url.path.contains('feed/notifications')) return _liveRows;
   return jsonEncode({'status': 'success', 'data': []});
 }
 
