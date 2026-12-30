@@ -253,9 +253,16 @@ Future<List<CallTicket>> ringingCalls({String uidFallback = ''}) async {
 class CallStatus {
   final String state; // ringing | answered | declined | ended | missed
   final CallTicket? call;
-  const CallStatus(this.state, this.call);
 
-  bool get isAnswered => state == 'answered';
+  /// The site's own `answered` flag, when the answer carries one.
+  ///
+  /// The row in `conversations_calls` said `answered=1, duration=31` while the caller's screen sat
+  /// on «connecting»: the screen only read the `state` word, and an answer that says `answered: 1`
+  /// without that word left the caller waiting through a call that had already happened.
+  final bool answeredFlag;
+  const CallStatus(this.state, this.call, {this.answeredFlag = false});
+
+  bool get isAnswered => state == 'answered' || answeredFlag;
   bool get isOver => const ['declined', 'ended', 'missed', 'canceled'].contains(state);
 }
 
@@ -276,5 +283,12 @@ Future<CallStatus> callStatus(String callId, {String uidFallback = ''}) async {
     final built = CallTicket.from(Map<String, dynamic>.from(raw), uidFallback: uidFallback);
     if (built.callId.isNotEmpty) t = built;
   }
-  return CallStatus(state, t);
+  /* the flag can arrive beside the state, inside the ticket, or as the ticket's own number */
+  final body = r['body'];
+  bool flag = false;
+  Object? rawFlag = d['answered'];
+  if (rawFlag == null && body is Map) rawFlag = body['answered'];
+  if (rawFlag == null && raw is Map) rawFlag = raw['answered'];
+  flag = rawFlag == true || rawFlag == 1 || '$rawFlag'.trim() == '1';
+  return CallStatus(state, t, answeredFlag: flag);
 }
