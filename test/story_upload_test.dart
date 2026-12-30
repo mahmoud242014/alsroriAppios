@@ -51,6 +51,20 @@ void main() {
     expect(source, 'photos/2026/12/alsrori_abc123.png');
   });
 
+  test('the real answer, a string under data, is the source', () async {
+    /* measured live on 30/12: data/upload answers
+       {"status":"success","data":"photos/2026/12/alsrori_a09b….png"} — a string, not an object.
+       Reading only an object under data threw a successful upload away. */
+    final source = await uploadPhotoSource(
+      file: file,
+      send: (_, __, ___, ____, _____) async => {
+        'statusCode': 200,
+        'body': '{"status":"success","data":"photos/2026/12/alsrori_a09b06d99a784aeb7b277ae3b39c3f27.png"}',
+      },
+    );
+    expect(source, 'photos/2026/12/alsrori_a09b06d99a784aeb7b277ae3b39c3f27.png');
+  });
+
   test('a JSON answer is read too, so a change of shape does not break it', () async {
     final source = await uploadPhotoSource(
       file: file,

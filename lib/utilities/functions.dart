@@ -958,9 +958,17 @@ Future<String?> uploadPhotoSource({
     if (body.startsWith('{')) {
       final map = jsonDecode(body);
       final data = map is Map ? map['data'] : null;
+      /* the site answers the stored path as a plain string under `data`
+         ("photos/2026/12/alsrori_….png"), which this read only accepted as a map: a successful
+         upload was thrown away, the story then tried a route that refuses pictures, and the share
+         sat on its spinner. A string is the normal answer and is taken as the source. */
       final src = data is Map
-          ? '${data['src'] ?? data['source'] ?? ''}'.trim()
-          : (map is Map ? '${map['message'] ?? ''}'.trim() : '');
+          ? '${data['src'] ?? data['source'] ?? data['file'] ?? ''}'.trim()
+          : (data is String
+              ? data.trim()
+              : (map is Map
+                  ? '${map['src'] ?? map['source'] ?? map['message'] ?? ''}'.trim()
+                  : ''));
       return src.isEmpty ? null : src;
     }
     return body;
