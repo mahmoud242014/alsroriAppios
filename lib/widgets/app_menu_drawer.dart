@@ -37,6 +37,10 @@ import 'developer_card.dart';
 import '../screens/feed/my_pages_screen.dart';
 import '../../screens/feed/forums_screen.dart';
 import '../screens/ads/ads_campaigns_screen.dart';
+import '../screens/feed/space_screen.dart';
+import '../utilities/managed_pages.dart';
+import '../utilities/page_unread.dart';
+import 'identity_picker.dart';
 
 /// The app's menu, drawn the way the site's drawer draws it.
 ///
@@ -83,6 +87,84 @@ class _MenuPanel extends ConsumerStatefulWidget {
 
 class _MenuPanelState extends ConsumerState<_MenuPanel> {
   bool _more = false;
+
+  /// The unread notifications of every page this account administers, and their total. Read when
+  /// the menu opens; empty means the site sent none and no badge is drawn.
+  List<PageUnread> _pageUnread = const <PageUnread>[];
+  int _pageUnreadTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    loadPageUnread().then((r) {
+      if (!mounted) return;
+      setState(() {
+        _pageUnread = r.pages;
+        _pageUnreadTotal = r.total;
+      });
+    });
+  }
+
+  /// The pages this account administers, as a switcher: the same list the composers offer, so a
+  /// page can be opened from the menu instead of walked to through My pages.
+  Future<void> _showPageSwitcher() async {
+    final pages = await loadManagedPages();
+    if (!mounted) return;
+    if (pages.isEmpty) {
+      _go(const MyPagesScreen());
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(tr('Your pages'), style: Theme.of(ctx).textTheme.titleMedium),
+          ),
+          for (final page in pages)
+            ListTile(
+              key: ValueKey('menu_page_${page.id}'),
+              leading: IdentityAvatar(picture: page.picture, name: page.name),
+              title: Text(page.name),
+              trailing: () {
+                final unread = _pageUnread
+                    .where((u) => u.pageId == page.id)
+                    .fold<int>(0, (a, b) => a + b.unread);
+                /* the count takes the place of the chevron rather than sitting on top of it */
+                return unread > 0
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFD93025),
+                            borderRadius: BorderRadius.circular(10)),
+                        child: Text('$unread',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700)),
+                      )
+                    : const Icon(Icons.chevron_right);
+              }(),
+              onTap: () {
+                Navigator.pop(ctx);
+                _go(SpaceScreen(type: 'page', id: page.id));
+              },
+            ),
+          ListTile(
+            key: const ValueKey('menu_pages_all'),
+            leading: const Icon(Icons.list_alt),
+            title: Text(tr('All pages')),
+            onTap: () {
+              Navigator.pop(ctx);
+              _go(const MyPagesScreen());
+            },
+          ),
+        ]),
+      ),
+    );
+  }
   final Set<String> _open = <String>{};
 
   /// The site's own way out, the same one Settings uses: the server ends this token, the phone
@@ -155,7 +237,17 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 _row(key: 'ads', icon: Icons.insights, label: tr('Control panel'), onTap: () => _go(const AdsCampaignsScreen())),
                 _row(key: 'saved_row', icon: Icons.bookmark_border, label: tr('Saved row'),
                     onTap: () => _go(const FeedSectionScreen(section: 'saved'))),
-                _row(key: 'my_pages_row', icon: Icons.flag_outlined, label: tr('My pages'), onTap: () => _go(const MyPagesScreen())),
+                _row(
+                    key: 'my_pages_row',
+                    icon: Icons.flag_outlined,
+                    label: tr('My pages'),
+                    badge: _pageUnreadTotal,
+                    onTap: () => _go(const MyPagesScreen())),
+                _row(
+                    key: 'page_switcher_row',
+                    icon: Icons.swap_horiz,
+                    label: tr('Your pages'),
+                    onTap: _showPageSwitcher),
                 _row(key: 'pages_row', icon: Icons.travel_explore_outlined, label: tr('Discover pages'), onTap: () => _go(const DirectoryScreen())),
                 _row(key: 'reels_row', icon: Icons.movie_outlined, label: tr('Reels'), onTap: () => _go(const ReelsScreen())),
                 _row(key: 'groups_row', icon: Icons.groups_outlined, label: tr('Groups'),
@@ -346,7 +438,12 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
         ),
       );
 
-  Widget _row({required String key, required IconData icon, required String label, required VoidCallback onTap}) =>
+  Widget _row(
+          {required String key,
+          required IconData icon,
+          required String label,
+          required VoidCallback onTap,
+          int badge = 0}) =>
       InkWell(
         key: ValueKey('app_menu_row_$key'),
         onTap: onTap,
@@ -362,6 +459,17 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
             ),
+            if (badge > 0)
+              Container(
+                key: ValueKey('app_menu_badge_$key'),
+                margin: const EdgeInsetsDirectional.only(start: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFD93025), borderRadius: BorderRadius.circular(10)),
+                child: Text('$badge',
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              ),
           ]),
         ),
       );
