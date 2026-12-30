@@ -79,7 +79,8 @@ void main() {
     expect(find.byKey(const ValueKey('app_menu_row_sign_out_row'), skipOffstage: false), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_row_developer'), skipOffstage: false), findsOneWidget);
     /* groups and games both have destinations now, and the row I misread is still absent */
-    expect(find.byKey(const ValueKey('app_menu_row_groups_row')), findsOneWidget);
+    /* Groups is a shortcut now, not a row: the row was the same destination twice */
+    expect(find.byKey(const ValueKey('app_menu_shortcut_groups')), findsOneWidget);
     expect(find.byKey(const ValueKey('app_menu_shortcut_groups')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('app_menu_more')));
     await t.pump(const Duration(milliseconds: 200));

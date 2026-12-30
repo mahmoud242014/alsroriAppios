@@ -49,7 +49,7 @@ void main() {
   });
 
   testWidgets('the sheet lists every account and marks the one in use', (t) async {
-    await pumpSheet(t, const AccountSwitcherSheet());
+    await pumpSheet(t, AccountSwitcherSheet(onAddAccount: () {}));
 
     expect(find.byKey(const Key('account_7')), findsOneWidget);
     expect(find.byKey(const Key('account_9')), findsOneWidget);
@@ -117,9 +117,16 @@ void main() {
 
   testWidgets('with nothing stored the sheet says so', (t) async {
     SharedPreferences.setMockInitialValues({});
-    await pumpSheet(t, const AccountSwitcherSheet());
+    await pumpSheet(t, AccountSwitcherSheet(onAddAccount: () {}));
 
     expect(find.byKey(const Key('accounts_empty')), findsOneWidget);
     expect(find.byKey(const Key('add_account')), findsOneWidget);
+  });
+
+  testWidgets('an add-account row is not drawn when it has nothing to open', (t) async {
+    await pumpSheet(t, const AccountSwitcherSheet());
+
+    expect(find.byKey(const Key('account_7')), findsOneWidget);
+    expect(find.byKey(const Key('add_account')), findsNothing);
   });
 }

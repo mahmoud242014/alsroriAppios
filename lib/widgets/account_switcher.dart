@@ -127,7 +127,17 @@ class _AccountSwitcherSheetState extends ConsumerState<AccountSwitcherSheet> {
                 ListTile(
                   key: Key('account_${account.userId}'),
                   leading: _Avatar(account: account),
-                  title: Text(account.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: Text(account.label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      if (account.userId == _activeId) ...[
+                        const SizedBox(width: 6),
+                        Icon(Icons.check_circle, size: 16, color: theme.colorScheme.primary,
+                            key: const Key('account_active_check')),
+                      ],
+                    ],
+                  ),
                   subtitle: account.userId == _activeId ? Text(tr('Signed in')) : null,
                   trailing: _busyId == account.userId
                       ? const SizedBox(
@@ -135,28 +145,23 @@ class _AccountSwitcherSheetState extends ConsumerState<AccountSwitcherSheet> {
                           width: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (account.userId == _activeId)
-                              Icon(Icons.check_circle, color: theme.colorScheme.primary, key: const Key('account_active_check')),
-                            IconButton(
-                              key: Key('account_signout_${account.userId}'),
-                              tooltip: tr('Sign out'),
-                              icon: const Icon(Icons.logout),
-                              onPressed: _busyId == null ? () => _signOut(account) : null,
-                            ),
-                          ],
+                      : IconButton(
+                          key: Key('account_signout_${account.userId}'),
+                          tooltip: tr('Sign out'),
+                          icon: const Icon(Icons.logout),
+                          onPressed: _busyId == null ? () => _signOut(account) : null,
                         ),
                   onTap: _busyId == null ? () => _switch(account) : null,
                 ),
-            const Divider(height: 20),
-            ListTile(
-              key: const Key('add_account'),
-              leading: const Icon(Icons.person_add_alt_1),
-              title: Text(tr('Add account')),
-              onTap: widget.onAddAccount,
-            ),
+            if (widget.onAddAccount != null) ...[
+              const Divider(height: 20),
+              ListTile(
+                key: const Key('add_account'),
+                leading: const Icon(Icons.person_add_alt_1),
+                title: Text(tr('Add account')),
+                onTap: widget.onAddAccount,
+              ),
+            ],
           ],
         ),
       ),

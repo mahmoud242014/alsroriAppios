@@ -9,8 +9,6 @@ import '../utilities/accounts.dart';
 import '../utilities/sign_out.dart';
 import '../utilities/functions.dart';
 import '../utilities/push/push_service.dart';
-import '../screens/feed/affiliates_screen.dart';
-import '../screens/feed/account_overview_screens.dart';
 import '../screens/feed/directory_screen.dart';
 import '../screens/feed/explore_screen.dart';
 import '../screens/feed/offers_screen.dart';
@@ -32,6 +30,7 @@ import '../screens/feed/developer_portal_screen.dart';
 import '../screens/feed/watch_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/verification_screen.dart';
+import '../screens/sign_in/sign_in_screen.dart';
 import 'account_switcher.dart';
 import 'developer_card.dart';
 import '../screens/feed/my_pages_screen.dart';
@@ -191,6 +190,21 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
     await signOutCurrentAccount(context, ref);
   }
 
+  /* The accounts sheet used to open over the menu, which stayed behind it: the panel was cut at
+     the sheet's edge and the rest of its rows sat under a sheet about something else. The menu
+     closes first, and the sheet opens from the navigator's own context, which outlives it. */
+  void _openAccounts() {
+    final nav = Navigator.of(context, rootNavigator: true);
+    Navigator.of(context).pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) => showAccountSwitcher(
+          nav.context,
+          onAddAccount: () {
+            Navigator.of(nav.context).pop();
+            nav.push(MaterialPageRoute(builder: (_) => const SignInScreen()));
+          },
+        ));
+  }
+
   void _go(Widget screen) {
     Navigator.of(context).pop();
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
@@ -217,16 +231,9 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
               children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: _roundButton(
-                    key: const ValueKey('app_menu_switch_account'),
-                    icon: Icons.sync,
-                    tooltip: tr('Switch account'),
-                    onTap: () => showAccountSwitcher(context),
-                  ),
-                ),
-                const SizedBox(height: 10),
+                /* The account switch used to float above the avatar as a bare reload arrow, which
+                   read as a stray refresh button over the picture. It sits at the end of the
+                   profile row now, where the account it switches is. */
                 _profileCard(name: name, username: username, picture: picture, verified: verified),
                 const SizedBox(height: 16),
                 Text(tr('Your shortcuts'),
@@ -239,7 +246,6 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   _shortcut(key: 'reels', icon: Icons.movie, label: tr('Reels'), color: const Color(0xFFB23A8A),
                       onTap: () => _go(const ReelsScreen())),
                   const SizedBox(width: 8),
-                  const SizedBox(width: 8),
                   _shortcut(key: 'groups', icon: Icons.groups, label: tr('Groups'), color: const Color(0xFFB26A00),
                       onTap: () => _go(const GroupsScreen())),
                   const SizedBox(width: 8),
@@ -249,8 +255,6 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 const SizedBox(height: 14),
                 _row(key: 'friends', icon: Icons.people_outline, label: tr('Friends'), onTap: () => _go(const FriendsScreen())),
                 _row(key: 'ads', icon: Icons.insights, label: tr('Control panel'), onTap: () => _go(const AdsCampaignsScreen())),
-                _row(key: 'saved_row', icon: Icons.bookmark_border, label: tr('Saved row'),
-                    onTap: () => _go(const FeedSectionScreen(section: 'saved'))),
                 _row(
                     key: 'my_pages_row',
                     icon: Icons.flag_outlined,
@@ -262,10 +266,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                     icon: Icons.swap_horiz,
                     label: tr('Your pages'),
                     onTap: _showPageSwitcher),
-                _row(key: 'pages_row', icon: Icons.travel_explore_outlined, label: tr('Discover pages'), onTap: () => _go(const DirectoryScreen())),
-                _row(key: 'reels_row', icon: Icons.movie_outlined, label: tr('Reels'), onTap: () => _go(const ReelsScreen())),
-                _row(key: 'groups_row', icon: Icons.groups_outlined, label: tr('Groups'),
-                    onTap: () => _go(const GroupsScreen())),
+                /* Saved, Reels, Groups and Pages are the shortcuts above: the same destination
+                   twice in one screen made the menu look like a list of duplicates. */
                 _moreToggle(),
                 if (_more) ...[
                   _row(key: 'events', icon: Icons.event_outlined, label: tr('Events'),
@@ -417,6 +419,12 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: _muted, fontSize: 12.5)),
             ]),
+          ),
+          _roundButton(
+            key: const ValueKey('app_menu_switch_account'),
+            icon: Icons.swap_horiz,
+            tooltip: tr('Switch account'),
+            onTap: _openAccounts,
           ),
         ]),
       );
