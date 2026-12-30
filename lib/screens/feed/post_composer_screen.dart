@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+
+import 'ai_compose_sheet.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -837,6 +839,23 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
     }
   }
 
+  /// The site's AI sheet, and its answer goes where the cursor is: the text the person already
+  /// wrote is kept, and what the site wrote is added under it.
+  Future<void> _openAi() async {
+    final written = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const AiComposeSheet(),
+    );
+    if (!mounted || written == null) return;
+    final text = written.trim();
+    if (text.isEmpty) return;
+    final current = _controller.text.trimRight();
+    _controller.text = current.isEmpty ? text : '$current\n\n$text';
+    _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+    setState(() {});
+  }
+
   Widget _opt(Key key, IconData icon, Color color, String label, VoidCallback? onTap, {bool selected = false, String? badge}) {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
@@ -1203,6 +1222,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                   if (_canReel)
                     _opt(const ValueKey('pick-reel'), Icons.movie_creation_outlined, const Color(0xFFF7B928), tr('Reel'), (_busy || _pollMode || _photos.isNotEmpty) ? null : () => _pickVideo('reel')),
                   _opt(const ValueKey('pick-mention'), Icons.alternate_email, const Color(0xFF1877F2), tr('Tag friends'), _busy ? null : _pickMention),
+                  /* the site writes posts with its AI routes; this is the app's door to them */
+                  _opt(const ValueKey('pick-ai'), Icons.auto_awesome, const Color(0xFF7C4DFF), tr('Write with AI'), _busy ? null : _openAi),
                 ],
               ),
               ),

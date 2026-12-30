@@ -1897,5 +1897,14 @@
   "It is switched off for the app. Open the app's settings, allow it, then come back and start again.": "مقفولة للتطبيق. افتح إعدادات التطبيق واسمح بها، وبعدها ارجع وابدأ تاني.",
   "Allow it when the phone asks, then start again. If nothing is asked, open the app's settings and allow it there.": "اسمح بها لما التليفون يسأل، وبعدها ابدأ تاني. لو مجالكش سؤال، افتح إعدادات التطبيق واسمح بها من هناك.",
   "Waiting for the broadcast": "في انتظار البث",
-  "The host has not started yet.": "المذيع لسه مابدأش."
+  "The host has not started yet.": "المذيع لسه مابدأش.",
+  "Write with AI": "اكتب بالذكاء الاصطناعي",
+  "%1 words left": "باقي %1 كلمة",
+  "What should the text be about?": "النص يكون عن إيه؟",
+  "Write it": "اكتب",
+  "Write another": "اكتب تاني",
+  "Add to the post": "أضف للبوست",
+  "The site did not write it. Try again.": "الموقع مكتبش. جرّب تاني.",
+  "The site answered with no text. Try again.": "الموقع رد من غير نص. جرّب تاني.",
+  "Write what the text should be about first.": "اكتب الأول النص يكون عن إيه."
 }

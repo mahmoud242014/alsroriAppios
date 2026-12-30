@@ -1789,5 +1789,14 @@
   "It is switched off for the app. Open the app's settings, allow it, then come back and start again.": "It is switched off for the app. Open the app's settings, allow it, then come back and start again.",
   "Allow it when the phone asks, then start again. If nothing is asked, open the app's settings and allow it there.": "Allow it when the phone asks, then start again. If nothing is asked, open the app's settings and allow it there.",
   "Waiting for the broadcast": "Waiting for the broadcast",
-  "The host has not started yet.": "The host has not started yet."
+  "The host has not started yet.": "The host has not started yet.",
+  "Write with AI": "Write with AI",
+  "%1 words left": "%1 words left",
+  "What should the text be about?": "What should the text be about?",
+  "Write it": "Write it",
+  "Write another": "Write another",
+  "Add to the post": "Add to the post",
+  "The site did not write it. Try again.": "The site did not write it. Try again.",
+  "The site answered with no text. Try again.": "The site answered with no text. Try again.",
+  "Write what the text should be about first.": "Write what the text should be about first."
 }
