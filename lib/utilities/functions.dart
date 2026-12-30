@@ -124,6 +124,9 @@ String cleanServerText(dynamic value) {
   out = out.replaceAll(_cutTagFragment, '');
   out = out.replaceAll(RegExp(r'</?[^<>]{0,60}>'), '');
   out = out.replaceAll(RegExp(r'^[>\s]+'), '');
+  /* U+FFFD is what a byte the site broke turns into; it carries no text, and printing it shows a
+     replacement box in the middle of a name */
+  out = out.replaceAll('\uFFFD', '');
   return out.trim();
 }
 

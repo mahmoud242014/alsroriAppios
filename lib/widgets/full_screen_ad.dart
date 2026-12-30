@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../utilities/ad_billing.dart';
 import 'ad_card.dart' show openAdTarget, adCta, adBody;
 import 'ad_video.dart';
+import '../utilities/functions.dart';
 
 /// Full-screen sponsored page used inside the Reels pager and the Stories viewer.
 /// With a [placement] ('stories' or 'reels') and a real campaign_id the page bills through
@@ -113,7 +114,7 @@ class _FullScreenAdState extends State<FullScreenAd> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.play_circle_outline, color: Colors.white54, size: 56),
                 const SizedBox(height: 16),
-                Text((ad['title'] ?? '').toString(),
+                Text(cleanServerText(ad['title']),
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                 if (adBody(ad).isNotEmpty) ...[
@@ -160,10 +161,10 @@ class _FullScreenAdState extends State<FullScreenAd> {
                   ),
               ]),
               const Spacer(),
-              Text((ad['advertiser_name'] ?? '').toString(),
+              Text(cleanServerText(ad['advertiser_name']),
                   style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              Text((ad['title'] ?? '').toString(),
+              Text(cleanServerText(ad['title']),
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15)),
               if (cta.isNotEmpty && tap != null) ...[
                 const SizedBox(height: 12),

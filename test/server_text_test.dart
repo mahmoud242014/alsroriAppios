@@ -28,7 +28,9 @@ void main() {
     expect(cleanServerText('حملة المطعم \u2665'), 'حملة المطعم \u2665');
     expect(cleanServerText('&amp;hearts;'), '\u2665');
     expect(cleanServerText('\u{1F600} رائع'), '\u{1F600} رائع');
-    expect(cleanServerText('حملة \uFFFD'), 'حملة \uFFFD');
+    /* a broken byte is dropped: the site sent a replacement character, not a letter */
+    expect(cleanServerText('حملة \uFFFD'), 'حملة');
+    expect(cleanServerText('\uFFFDحملة\uFFFD'), 'حملة');
   });
 
   test('the local currency has one spelling', () {

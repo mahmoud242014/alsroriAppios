@@ -174,8 +174,8 @@ class _VideoCard extends StatelessWidget {
           ListTile(
             leading: CircleAvatar(backgroundImage: CachedNetworkImageProvider(post['post_author_picture']?.toString() ?? '',
               maxWidth: 192)),
-            title: Text(text.isEmpty ? (post['post_author_name'] ?? '').toString() : text, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${post['post_author_name'] ?? ''} · ${post['views'] ?? 0} ${tr('views')}'),
+            title: Text(text.isEmpty ? cleanServerText(post['post_author_name']) : text, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${cleanServerText(post['post_author_name'])} · ${post['views'] ?? 0} ${tr('views')}'),
           ),
         ]),
       ),
@@ -370,7 +370,7 @@ class _WatchScreenState extends State<WatchScreen> with WidgetsBindingObserver {
           subtitle: Text('${post['views'] ?? 0} ${tr('views')}'),
         ),
         if ((post['text_plain'] ?? '').toString().isNotEmpty)
-          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(post['text_plain'].toString())),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(cleanServerText(post['text_plain']))),
         const Divider(height: 1),
         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
           /* the burst leaves the button the finger pressed, not the middle of the screen */

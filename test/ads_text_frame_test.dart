@@ -12,6 +12,7 @@ import 'package:alsrori_app/screens/ads/ads_campaigns_screen.dart';
 import 'package:alsrori_app/screens/ads/ads_dashboard_screen.dart';
 import 'package:alsrori_app/screens/ads/ads_wallet_screen.dart';
 import 'package:alsrori_app/utilities/ads_api.dart';
+import 'package:alsrori_app/utilities/functions.dart';
 
 import 'support/app_fonts.dart';
 
@@ -91,6 +92,10 @@ void main() {
     t.view.devicePixelRatio = 3.0;
     addTearDown(t.view.reset);
     final pricing = AdsPricing.from(pricingData);
+    /* the runes behind the box in the campaign title, so the box is explained, not assumed */
+    final title = cleanServerText('حملة المطعم &hearts;');
+    // ignore: avoid_print
+    print('TITLE RUNES: ${title.runes.map((r) => r.toRadixString(16)).join(' ')}');
 
     await t.pumpWidget(EasyLocalization(
       supportedLocales: const [Locale('ar', 'SA')],

@@ -11,6 +11,7 @@ import '../screens/feed/profile_screen.dart';
 import '../screens/feed/post_detail_screen.dart';
 import 'post_card.dart' show PostCard;
 import 'post_engagement.dart' show postStateReader;
+import '../utilities/functions.dart';
 
 /// Opens the campaign target (the server only sends plain http(s) urls) in the
 /// app's own link viewer (never the system browser). Opening a link reports nothing: no view or click is sent to the site.
@@ -216,7 +217,7 @@ class _AdCardState extends State<AdCard> {
             ),
             title: Row(children: [
               Flexible(
-                child: Text((ad['advertiser_name'] ?? ad['title'] ?? '').toString(),
+                child: Text(cleanServerText(ad['advertiser_name'] ?? ad['title']),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
               if (_verified || familyFlagOf(widget.ad))
@@ -314,7 +315,7 @@ class _AdCardState extends State<AdCard> {
               children: [
                 /* One line, never broken inside a word: a narrow column split the advertiser's name
                    into "Mahmo"/"ud Ali" next to the buttons (device report, M71-O). */
-                Text((ad['title'] ?? '').toString(),
+                Text(cleanServerText(ad['title']),
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
