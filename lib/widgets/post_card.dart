@@ -17,6 +17,7 @@ import '../screens/feed/product_write_screen.dart';
 import '../screens/feed/videos_screen.dart' show WatchScreen;
 import '../utilities/functions.dart';
 import '../screens/feed/blog_write_screen.dart' show BlogWriteScreen;
+import 'purchases_soon.dart';
 import '../utilities/purchases_api.dart'
     show postPurchaseBody, postPurchaseRequest, purchasesLive;
 import 'purchase_sheet.dart'
@@ -550,13 +551,14 @@ class _PostCardState extends ConsumerState<PostCard> {
                   const Icon(Icons.lock_outline, size: 26),
                   const SizedBox(height: 6),
                   Text(tr('This content is paid.'), textAlign: TextAlign.center),
-                  if (purchasesLive) ...[
-                    const SizedBox(height: 10),
+                  const SizedBox(height: 10),
+                  if (purchasesLive)
                     FilledButton(
                         key: const Key('post_unlock'),
                         onPressed: _unlockPost,
-                        child: Text(tr('Unlock with the wallet'))),
-                  ],
+                        child: Text(tr('Unlock with the wallet')))
+                  else
+                    PurchasesSoon(label: tr('Unlock with the wallet'), name: 'post_unlock'),
                 ]),
               ),
             ),

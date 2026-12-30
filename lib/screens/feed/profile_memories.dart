@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart' show sendAPIRequest;
+import '../../widgets/purchases_soon.dart';
 import '../../utilities/purchases_api.dart' show purchasesLive;
 import '../../widgets/profile_plans_sheet.dart' show ProfilePlans, loadProfilePlans, showProfilePlansSheet;
 import 'post_detail_screen.dart';
@@ -182,6 +183,9 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
                   key: const Key('memories_subscribe'),
                   onPressed: _subscribe,
                   child: Text(tr('Subscribe'))),
+            ] else if (!purchasesLive) ...[
+              const SizedBox(height: 12),
+              PurchasesSoon(label: tr('Subscribe'), name: 'memories_subscribe'),
             ],
           ]),
         ),

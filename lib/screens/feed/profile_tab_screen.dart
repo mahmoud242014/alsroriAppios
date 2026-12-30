@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/user_provider.dart';
 import '../../utilities/functions.dart';
+import '../../widgets/purchases_soon.dart';
 import '../../utilities/purchases_api.dart' show purchasesLive;
 import '../../widgets/profile_plans_sheet.dart' show ProfilePlans, loadProfilePlans, showProfilePlansSheet;
 import '../../widgets/family_badge.dart';
@@ -416,6 +417,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       key: const Key('ptab_subscribe'),
                       onPressed: _subscribe,
                       child: Text(tr('Subscribe'))),
+                ] else if (!purchasesLive) ...[
+                  const SizedBox(height: 12),
+                  PurchasesSoon(label: tr('Subscribe'), name: 'ptab_subscribe'),
                 ],
               ])));
     } else if (_rows.isEmpty) {

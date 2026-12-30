@@ -51,6 +51,28 @@ void main() {
     });
   }
 
+  testWidgets('with buying switched off the unlock button is there, disabled, and says why', (t) async {
+    purchasesLive = false;
+    var asked = false;
+    postPurchaseRequest = (body) async {
+      asked = true;
+      return {'statusCode': 200, 'body': {}};
+    };
+    await pump(t);
+
+    expect(find.byKey(const Key('post_paid_locked')), findsOneWidget);
+    final soon = find.byKey(const Key('post_unlock_soon'));
+    expect(soon, findsOneWidget, reason: 'the button stays on screen so the post does not read as empty');
+    expect(t.widget<FilledButton>(soon).onPressed, isNull, reason: 'a live button that does nothing is worse');
+    expect(find.byKey(const ValueKey('purchase_soon_note')), findsOneWidget);
+    expect(find.text('Buying from the app is coming soon.'), findsOneWidget);
+    expect(find.byKey(const Key('post_unlock')), findsNothing);
+
+    await t.tap(soon, warnIfMissed: false);
+    await t.pump(const Duration(milliseconds: 50));
+    expect(asked, isFalse, reason: 'a disabled button never reaches the money route');
+  });
+
   testWidgets('a locked post takes the PIN and shows the content the site hands back', (t) async {
     final bodies = <Map<String, dynamic>>[];
     postPurchaseRequest = (body) async {

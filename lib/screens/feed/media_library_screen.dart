@@ -8,6 +8,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../utilities/functions.dart';
+import '../../widgets/purchases_soon.dart';
 import '../../utilities/purchases_api.dart'
     show moviePurchaseBody, moviePurchaseRequest, purchasesLive;
 import '../../widgets/purchase_sheet.dart'
@@ -224,8 +225,10 @@ class MovieScreen extends StatelessWidget {
               const SizedBox(height: 8),
               /* the buy button exists only when the site's purchase route is live: a locked movie
                  never offers a payment the app cannot take */
+              Text(tr('This movie is paid.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+              const SizedBox(height: 10),
               if (!purchasesLive)
-                Text(tr('This movie is paid. Buying it is not available in the app yet.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))
+                const PurchasesSoon(label: 'Buy with the wallet', name: 'movie_buy')
               else ...[
                 Text(tr('This movie is paid.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 10),
