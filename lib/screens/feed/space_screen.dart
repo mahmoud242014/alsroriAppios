@@ -312,8 +312,11 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
               if ((info['start'] ?? '').toString().isNotEmpty) iso('${info['start']}'),
               if ((info['location'] ?? '').toString().isNotEmpty) '${info['location']}',
             ] else
+              /* the site names the page's follower count `likes` on feed/space/info and `count` on
+                 a group: the header read only `count`, so every page showed 0 beside the real
+                 number the At a glance card was already drawing */
               arCount(
-                int.tryParse('${info['count'] ?? 0}') ?? 0,
+                int.tryParse('${info['count'] ?? info['likes'] ?? 0}') ?? 0,
                 arabic: Localizations.localeOf(context).languageCode == 'ar',
                 one: widget.type == 'page' ? tr('like one') : tr('member one'),
                 two: widget.type == 'page' ? tr('like two') : tr('member two'),
