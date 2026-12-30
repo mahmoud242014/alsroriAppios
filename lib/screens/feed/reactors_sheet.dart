@@ -126,13 +126,16 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
           decoration: BoxDecoration(
             color: on ? primary.withValues(alpha: 0.16) : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: on ? primary : Colors.white24, width: 1),
+            border: Border.all(
+                color: on ? primary : Theme.of(context).colorScheme.outlineVariant, width: 1),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (t == 'all')
               Text(tr('All'),
                   style: TextStyle(
-                      color: on ? primary : Colors.white70, fontWeight: FontWeight.w600, fontSize: 14))
+                      color: on ? primary : Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14))
             else ...[
               reactionFace(t, 22, fallback: Icon(reactionVisuals(t).$1, size: 20, color: reactionVisuals(t).$3)),
               if (n > 0) ...[
@@ -141,7 +144,9 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                     textDirection: ui.TextDirection.ltr,
                     child: Text('$n',
                         style: TextStyle(
-                            color: on ? primary : Colors.white70, fontSize: 13, fontWeight: FontWeight.w600))),
+                            color: on ? primary : Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600))),
               ],
             ],
           ]),
@@ -160,11 +165,19 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
     return Container(
         key: const Key('reactors_sheet'),
         constraints: BoxConstraints(maxHeight: maxH),
-        decoration: const BoxDecoration(
-            color: Color(0xFF242526), borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+        /* the sheet sits on the app's own surface: it follows the theme like every other sheet,
+           instead of keeping the dark card it was drawn with on a light screen */
+        decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18))),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+          Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2))),
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -177,21 +190,24 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
             ),
           ),
           const SizedBox(height: 10),
-          const Divider(height: 1, color: Colors.white12),
+          Divider(height: 1, color: Theme.of(context).dividerColor),
           Flexible(
             child: Builder(builder: (_) {
               if (rows.isEmpty && (tab == null || tab.loading)) {
-                return const Center(child: CircularProgressIndicator(color: Colors.white54));
+                return const Center(child: CircularProgressIndicator());
               }
               if (rows.isEmpty && tab!.error) {
                 return Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(tr('Could not load'), style: const TextStyle(color: Colors.white70)),
+                  Text(tr('Could not load'),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   TextButton(key: const Key('reactors_retry'), onPressed: () => _load(_sel, retry: true), child: Text(tr('Retry'))),
                 ]));
               }
               if (rows.isEmpty) {
-                return Center(child: Text(tr('No reactions yet'), style: const TextStyle(color: Colors.white54)));
+                return Center(
+                    child: Text(tr('No reactions yet'),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)));
               }
               return NotificationListener<ScrollNotification>(
                 onNotification: (n) {
@@ -225,7 +241,7 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                         child: Stack(clipBehavior: Clip.none, children: [
                           CircleAvatar(
                               radius: 22,
-                              backgroundColor: Colors.white12,
+                              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                               backgroundImage: (u['user_picture'] ?? '').toString().isEmpty
                                   ? null
                                   : (debugReactorAvatar?.call(u['user_picture'].toString()) ?? CachedNetworkImageProvider(u['user_picture'].toString(),
@@ -239,9 +255,10 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                                   height: 22,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF242526),
+                                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 2),
+                                    border: Border.all(
+                                        color: Theme.of(context).colorScheme.surface, width: 2),
                                   ),
                                   /* the skin belongs to the member who reacted, so this list is
                                      where the rule is most literally true: a verified member's
@@ -253,7 +270,10 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                         ]),
                       ),
                       title: Text(name.isEmpty ? '${u['user_name'] ?? ''}' : name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface, fontSize: 14)),
                     );
                   },
                 ),
