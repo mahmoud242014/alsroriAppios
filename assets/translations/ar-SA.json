@@ -1886,5 +1886,8 @@
   "Arabic city names, for example: Cairo, Giza": "أسماء المدن بالعربي، مثال: القاهرة، الجيزة",
   "Interests (category numbers), separated by commas": "الاهتمامات (أرقام الأقسام)، مفصولة بفاصلة",
   "For example: 3,7 — empty means everyone": "مثال: 3,7 — لو سبتها فاضية تظهر للجميع",
-  "Spent today": "المصروف النهارده"
+  "Spent today": "المصروف النهارده",
+  "Good Morning": "صباح الخير",
+  "Good Afternoon": "مساء الخير",
+  "Good Evening": "مساء الخير"
 }
