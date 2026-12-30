@@ -474,11 +474,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ));
         break;
       default:
-        buttons.add(FilledButton.icon(
-          onPressed: _busy ? null : () => _connect('friend-add', profile),
-          icon: const Icon(Icons.person_add_alt_1, size: 18),
-          label: Text(tr('Add friend')),
-        ));
+        /* no Add friend button here: it lives in the profile menu, see the app bar */
+        break;
     }
     /* One row that scrolls sideways. They used to wrap, and with six or seven of them that was
        two or three rows of buttons pushing the name, the details and the tabs down the screen. */
@@ -543,8 +540,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onSelected: (v) {
               if (v == 'block') _confirmBlock(_otherUserProfile!);
               if (v == 'report') _openReport(_otherUserProfile!);
+              if (v == 'friend-add') _connect('friend-add', _otherUserProfile!);
             },
             itemBuilder: (_) => [
+              /* Adding a friend used to sit in a row of its own below the details, under a
+                 divider, in the middle of the page - while the header already carried Follow and
+                 Message. It is a menu entry now, next to Report and Block, and the page has no
+                 stray button. */
+              if (_friendship == null || _friendship == 'none')
+                PopupMenuItem(
+                    key: const ValueKey('profile-add-friend'),
+                    value: 'friend-add',
+                    child: Text(tr('Add friend'))),
               /* token route data/report (real reports_categories ids from app/categories) */
               PopupMenuItem(
                   key: const ValueKey('profile-report'),
