@@ -53,6 +53,14 @@ class SiteReactionImage extends StatelessWidget {
        embedded copy is frozen at the day it was taken. */
     final url = siteReactionUrl(type, enabled);
     final embedded = reactionPngBytes(type);
+    /* The build carries the site's own seven pictures, so a standard type is drawn from the bundle
+       at once: no request, no wait, and the same picture offline. The site's picture is fetched only
+       for a type it replaced in its dashboard with an uploaded file, which no build can carry. */
+    final custom = enabled?[type];
+    final replaced = custom is Map && '${custom['image_url'] ?? ''}'.trim().isNotEmpty;
+    if (!replaced && embedded != null) {
+      return _embedded(embedded);
+    }
     if (url.toLowerCase().endsWith('.svg')) {
       return SvgPicture.network(
         url,

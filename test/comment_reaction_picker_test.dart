@@ -59,11 +59,15 @@ void main() {
     expect(writes.single['reaction'], 'love');
     expect(writes.single.containsKey('remove'), isFalse);
     expect(find.textContaining('Love'), findsWidgets);
+    /* let the picker's own hide delay finish so no timer outlives the tree */
+    await t.pump(const Duration(seconds: 6));
   });
 
   testWidgets('picking the reaction already on the comment takes it off', (t) async {
     await t.pumpWidget(host(comment(reacted: true, reaction: 'love', total: 3)));
-    expect(find.textContaining('Love · 3'), findsOneWidget);
+    /* the summary row draws the site's own picture plus the count, not a word */
+    expect(find.byKey(const ValueKey('crs-icon-love')), findsOneWidget);
+    expect(find.byKey(const ValueKey('crs-total')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('cl-31')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
@@ -72,7 +76,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     expect(writes.single['remove'], '1');
     expect(writes.single.containsKey('reaction'), isFalse);
-    expect(find.textContaining('Love'), findsNothing);
+    expect(find.byKey(const ValueKey('crs-icon-love')), findsNothing);
   });
 
   testWidgets('a refused write puts the old reaction back', (t) async {
@@ -84,6 +88,7 @@ void main() {
     await t.tap(find.byKey(const Key('reaction_item_angry')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    expect(find.textContaining('Haha · 2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('crs-icon-haha')), findsOneWidget);
+    expect(find.byKey(const ValueKey('crs-total')), findsOneWidget);
   });
 }
