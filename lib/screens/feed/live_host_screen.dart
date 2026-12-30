@@ -216,8 +216,17 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
       if (capture != null) {
         cover = await capture() ?? '';
       }
-      final c = await LiveApi.start(
+      var c = await LiveApi.start(
           title: title, categoryId: _categoryId, tips: _tips, closed: _closed, coverBase64: cover);
+      if (c.reused) {
+        /* the site handed back the room this host left open: its old title, its old cover. Close it
+           and open the one the form asked for, once - a second reuse is the site's answer. */
+        try {
+          await LiveApi.end(c.postId);
+          c = await LiveApi.start(
+              title: title, categoryId: _categoryId, tips: _tips, closed: _closed, coverBase64: cover);
+        } catch (_) {/* keep the room it gave us rather than refuse to start */}
+      }
       if (!mounted) return;
       _credentials = c;
       _postId = c.postId;
@@ -651,7 +660,9 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         height: 54,
         child: FilledButton(
           key: const ValueKey('live_go'),
-          onPressed: _starting ? null : _goLive,
+          /* a refused permission is not a button that looks alive and does nothing: the block
+             above carries the way to switch it on */
+          onPressed: (_starting || _gap != null) ? null : _goLive,
           style: FilledButton.styleFrom(
             backgroundColor: kLivePink,
             disabledBackgroundColor: kLivePink.withValues(alpha: 0.5),

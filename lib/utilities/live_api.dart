@@ -432,6 +432,10 @@ class LiveCredentials {
   final String token;
   final String appId;
   final String title;
+
+  /// The site keeps one open room per host: a start for a host who already has one hands that
+  /// room back instead of opening a second. The host's new title and cover would never appear.
+  final bool reused;
   const LiveCredentials({
     required this.postId,
     required this.channel,
@@ -439,6 +443,7 @@ class LiveCredentials {
     required this.token,
     required this.appId,
     required this.title,
+    this.reused = false,
   });
 
   factory LiveCredentials.from(Map<String, dynamic> data) => LiveCredentials(
@@ -448,6 +453,7 @@ class LiveCredentials {
         token: _s(data['token']),
         appId: _s(data['app_id']),
         title: _s(data['title']),
+        reused: _b(data['reused']),
       );
 
   bool get isUsable => channel.isNotEmpty && appId.isNotEmpty && uid.isNotEmpty;
