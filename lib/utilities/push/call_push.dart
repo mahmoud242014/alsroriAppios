@@ -58,16 +58,21 @@ Future<bool> ringCall(GlobalKey<NavigatorState>? navigatorKey, Map<String, dynam
   } catch (_) {/* the offer still carries enough to ring */}
 
   CallTicket? ticket;
-  if (callId.isNotEmpty) {
-    try {
-      for (final call in await ringingCalls(uidFallback: selfUid)) {
+  try {
+    final ringing = await ringingCalls(uidFallback: selfUid);
+    if (callId.isEmpty) {
+      /* the push named the call but not its id: the site's ringing row is the row being answered,
+         so it is taken whole instead of ringing a call that cannot be answered */
+      if (ringing.isNotEmpty) ticket = ringing.first;
+    } else {
+      for (final call in ringing) {
         if (call.callId == callId) {
           ticket = call;
           break;
         }
       }
-    } catch (_) {/* the ring matters more than the name on it */}
-  }
+    }
+  } catch (_) {/* the ring matters more than the name on it */}
   ticket ??= CallTicket(
     callId: callId,
     isVideo: _video(data),

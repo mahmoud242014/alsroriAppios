@@ -87,7 +87,9 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
   void _onCallEvent(Map<String, dynamic> event) {
     if ('${event['action'] ?? ''}' != 'offer') return;
     final callId = '${event['callId'] ?? event['call_id'] ?? ''}';
-    if (callId.isEmpty || _seen.contains(callId)) return;
+    /* an offer that names no id still rings: the site's ringing row carries the id, and a ring
+       that cannot be answered is what the person saw when answering failed */
+    if (callId.isNotEmpty && _seen.contains(callId)) return;
     final from = '${event['from'] ?? event['from_uid'] ?? ''}';
     /* the offer does not say whether it is a video call; the site's row does, and that is read
        before the screen opens, so this is only the fallback */
@@ -100,15 +102,20 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
   Future<void> _ring({required String callId, required String from, required bool video}) async {
     /* a push may have rung for the same call first: one screen, not two */
     if (_showing || callRingOpen || !mounted) return;
-    _seen.add(callId);
     _showing = true;
     callRingOpen = true;
     CallTicket? ticket;
     try {
-      for (final call in await ringingCalls(uidFallback: widget.selfUid)) {
-        if (call.callId == callId) {
-          ticket = call;
-          break;
+      final ringing = await ringingCalls(uidFallback: widget.selfUid);
+      if (callId.isEmpty) {
+        /* the offer named no call id: the site's own ringing row is the row being answered */
+        if (ringing.isNotEmpty) ticket = ringing.first;
+      } else {
+        for (final call in ringing) {
+          if (call.callId == callId) {
+            ticket = call;
+            break;
+          }
         }
       }
     } catch (_) {/* the ring matters more than the name on it */}
@@ -116,8 +123,10 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
       _showing = false;
       return;
     }
+    final id = ticket?.callId ?? callId;
+    if (id.isNotEmpty) _seen.add(id);
     ticket ??= CallTicket(
-      callId: callId,
+      callId: id,
       isVideo: video,
       room: '',
       token: '',

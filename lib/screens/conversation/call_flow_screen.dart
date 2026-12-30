@@ -10,7 +10,7 @@ import '../../utilities/call_ring.dart';
 import '../../utilities/call_gift_route.dart';
 import '../../utilities/frame_probe.dart';
 import '../../utilities/call_diagnostics.dart';
-import '../../utilities/call_socket_engine.dart' show SocketCallEngine;
+import '../../utilities/call_socket_engine.dart' show SocketCallEngine, noteCallDiagnostic;
 import '../../utilities/call_engine.dart';
 import '../feed/money_gifts.dart' show SendGiftSheet;
 import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController;
@@ -310,7 +310,12 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
           return;
         }
       }
-      final answered = await answerCall(t.callId, uidFallback: widget.selfUid);
+      /* the id goes on the in-app log: the site wrote `call_id=0` for an answer that never had
+         one, so the next real call says on the phone what it sent */
+      final id = await resolveCallId(t.callId, uidFallback: widget.selfUid);
+      noteCallDiagnostic('answer: call_id=$id');
+      final answered = await answerCall(id, uidFallback: widget.selfUid);
+      noteCallDiagnostic('answer: ${answered == null ? 'no ticket' : 'ok'}');
       if (!mounted) return;
       var ticket = answered ?? t;
       /* the ringing ticket is the one that knows whether this is a video call; the answer can come
@@ -322,8 +327,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       await _join();
       if (mounted) setState(() => _stage = CallStage.connected);
     } on CallRefused catch (e) {
+      noteCallDiagnostic('answer: refused ${e.code}');
       if (mounted) setState(() => _error = e.message.isEmpty ? tr('Could not answer the call') : e.message);
     } catch (_) {
+      noteCallDiagnostic('answer: failed');
       if (mounted) setState(() => _error = tr('Could not answer the call'));
     }
   }

@@ -18,6 +18,22 @@ Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) ca
 String _s(dynamic v) => v == null ? '' : v.toString();
 bool _b(dynamic v) => v == true || v == 1 || v == '1';
 
+/// The site reads `call_id` with `(int)` and refuses anything below 1, so the id goes out as a
+/// number whenever it is one. The site's own log is the reason: an answer whose id never arrived
+/// was written down as `call_id=0`, which reads like a missing field. A number makes the next bad
+/// id look like what it is, and the site accepts either shape.
+dynamic _idBody(String callId) {
+  final t = callId.trim();
+  return int.tryParse(t) ?? t;
+}
+
+/// Whether this is an id the site will accept. An empty string, '0' and a non-number are all
+/// refused by the site with `Call id is required`, so they are stopped before the request.
+bool hasCallId(String callId) {
+  final n = int.tryParse(callId.trim());
+  return n != null && n > 0;
+}
+
 /// The site wraps every answer as {status, data, timestamp}; the app's helper hands back the body.
 Map<String, dynamic> callData(Map<String, dynamic> response) {
   final body = response['body'];
@@ -143,13 +159,36 @@ Future<CallTicket?> createCall({
   return _ticket(r, uidFallback: uidFallback);
 }
 
+/// The id this side must answer with.
+///
+/// A ring can reach the phone without one: the push and the socket offer both carry the call, but
+/// the site's ringing row is where the id really lives, and the lookup that was meant to fill it
+/// in read a shape the site does not send (it answers one `call` object, not a `calls` list), so
+/// the answer went out with an empty id and the site refused it, writing `call_id=0` in its log.
+/// So: keep a real id, ask the site when the ring did not bring one, and refuse here rather than
+/// posting a zero.
+Future<String> resolveCallId(String callId, {String uidFallback = ''}) async {
+  if (hasCallId(callId)) return callId.trim();
+  try {
+    final ringing = await ringingCalls(uidFallback: uidFallback);
+    if (ringing.isNotEmpty) return ringing.first.callId;
+  } catch (_) {/* the refusal below is the honest answer when the site cannot be read */}
+  throw const CallRefused('call_id_missing', '');
+}
+
 /// POST chat/calls/answer {call_id}: the callee picks up, and gets their own room and token back.
 Future<CallTicket?> answerCall(String callId, {String uidFallback = ''}) async {
-  final r = await callPost('chat/calls/answer', {'call_id': callId});
+  final id = await resolveCallId(callId, uidFallback: uidFallback);
+  final r = await callPost('chat/calls/answer', {'call_id': _idBody(id)});
   return _ticket(r, uidFallback: uidFallback);
 }
 
-Future<bool> declineCall(String callId) => _plain('chat/calls/decline', callId);
+/// Declining happens while the row still rings, so the id can come from the ringing row when the
+/// ring itself did not carry one.
+Future<bool> declineCall(String callId) async {
+  final id = await resolveCallId(callId);
+  return _plain('chat/calls/decline', id);
+}
 
 Future<bool> endCall(String callId) => _plain('chat/calls/end', callId);
 
@@ -157,7 +196,8 @@ Future<bool> endCall(String callId) => _plain('chat/calls/end', callId);
 Future<bool> callHeartbeat(String callId) => _plain('chat/calls/update', callId);
 
 Future<bool> _plain(String path, String callId) async {
-  final r = await callPost(path, {'call_id': callId});
+  if (!hasCallId(callId)) throw const CallRefused('call_id_missing', '');
+  final r = await callPost(path, {'call_id': _idBody(callId)});
   final body = r['body'];
   final st = body is Map ? _s(body['status']) : '';
   if (r['statusCode'] == 200 && st == 'success') return true;
@@ -177,8 +217,12 @@ Future<List<CallTicket>> ringingCalls({String uidFallback = ''}) async {
   }
   final d = callData(r);
   final raw = d['calls'] ?? d['call'] ?? (r['body'] is Map ? (r['body'] as Map)['calls'] : null);
+  /* the site answers ONE call object with a `ringing` flag, `{"ringing":true,"call":{...}}`, not a
+     list. Reading only a list is what left the callee with no row to answer, and the empty answer
+     is what the site wrote down as call_id=0. Both shapes are read here. */
+  final entries = raw is List ? raw : (raw is Map ? <dynamic>[raw] : const <dynamic>[]);
   final out = <CallTicket>[];
-  for (final e in (raw is List ? raw : const [])) {
+  for (final e in entries) {
     if (e is Map) {
       final t = CallTicket.from(Map<String, dynamic>.from(e), uidFallback: uidFallback);
       if (t.callId.isNotEmpty) out.add(t);
@@ -199,7 +243,8 @@ class CallStatus {
 
 /// GET chat/calls/status?call_id=: the caller polls this to learn whether the other side answered.
 Future<CallStatus> callStatus(String callId, {String uidFallback = ''}) async {
-  final r = await callGet('chat/calls/status', {'call_id': callId});
+  if (!hasCallId(callId)) throw const CallRefused('call_id_missing', '');
+  final r = await callGet('chat/calls/status', {'call_id': _idBody(callId).toString()});
   if (r['statusCode'] != 200) {
     final body = r['body'];
     final msg = body is Map ? _s(body['message']) : '';

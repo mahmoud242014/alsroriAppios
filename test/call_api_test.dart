@@ -87,7 +87,7 @@ void main() {
   test('answering returns the callee\'s own room and token', () async {
     callPost = (path, body) async {
       expect(path, 'chat/calls/answer');
-      expect(body['call_id'], '9');
+      expect(body['call_id'], 9);
       return ok({
         'call': {'call_id': '9', 'room': 'call_9', 'token': 'callee-tok', 'app_id': 'app1'},
       });
@@ -126,11 +126,77 @@ void main() {
 
   test('end and heartbeat report the site\'s own success', () async {
     callPost = (path, body) async {
-      expect(body['call_id'], '9');
+      expect(body['call_id'], 9);
       return {'statusCode': 200, 'body': {'status': 'success'}};
     };
     expect(await endCall('9'), isTrue);
     expect(await callHeartbeat('9'), isTrue);
     expect(await declineCall('9'), isTrue);
+  });
+
+  test('ringing reads the one-call answer the site actually sends', () async {
+    /* the live body, read from chat/calls/ringing on 30 Dec: one object and a flag, not a list */
+    callGet = (path, query) async => ok({
+          'ringing': true,
+          'call': {
+            'call_id': '44',
+            'type': 'audio',
+            'is_video': false,
+            'caller_id': '7',
+            'caller_name': 'Sam',
+            'to_user_id': '225',
+          },
+        });
+    final list = await ringingCalls(uidFallback: '225');
+    expect(list.length, 1);
+    expect(list.single.callId, '44');
+    expect(list.single.callerName, 'Sam');
+  });
+
+  test('nothing ringing is an empty list, not a call', () async {
+    callGet = (path, query) async => ok({'ringing': false, 'call': null});
+    expect(await ringingCalls(), isEmpty);
+  });
+
+  test('an answer whose ring brought no id asks the site for it and sends a number', () async {
+    final sent = <Map<String, dynamic>>[];
+    callGet = (path, query) async {
+      expect(path, 'chat/calls/ringing');
+      return ok({'ringing': true, 'call': {'call_id': '44', 'caller_id': '7', 'to_user_id': '225'}});
+    };
+    callPost = (path, body) async {
+      sent.add({'path': path, ...body});
+      return ok({'call': {'call_id': '44', 'room': 'call_44', 'token': 't', 'app_id': 'a'}});
+    };
+    final t = await answerCall('', uidFallback: '225');
+    expect(t!.callId, '44');
+    expect(sent.single['path'], 'chat/calls/answer');
+    expect(sent.single['call_id'], 44);
+  });
+
+  test('an answer with no id and nothing ringing never posts a zero', () async {
+    var posted = 0;
+    callGet = (path, query) async => ok({'ringing': false, 'call': null});
+    callPost = (path, body) async {
+      posted++;
+      return ok({'call': {'call_id': '44'}});
+    };
+    await expectLater(
+      answerCall('0'),
+      throwsA(isA<CallRefused>().having((e) => e.code, 'code', 'call_id_missing')),
+    );
+    expect(posted, 0);
+  });
+
+  test('end, heartbeat and status refuse a zero id instead of asking the site', () async {
+    var posted = 0;
+    callPost = (path, body) async {
+      posted++;
+      return {'statusCode': 200, 'body': {'status': 'success'}};
+    };
+    await expectLater(endCall(''), throwsA(isA<CallRefused>()));
+    await expectLater(callHeartbeat('0'), throwsA(isA<CallRefused>()));
+    await expectLater(callStatus(''), throwsA(isA<CallRefused>()));
+    expect(posted, 0);
   });
 }
