@@ -56,6 +56,17 @@ void main() {
       await t.pump(const Duration(milliseconds: 40));
     }
     await t.pump(const Duration(milliseconds: 200));
+    /* the reaction pictures are Image.memory copies of the site's own files: they decode off the
+       frame, so a capture taken too early shows the empty circle instead of the picture. Precache
+       them the way the running app's image cache does. */
+    await t.runAsync(() async {
+      for (final element in find.byType(Image).evaluate().toList()) {
+        final image = (element.widget as Image).image;
+        await precacheImage(image, element);
+      }
+    });
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 2.0);

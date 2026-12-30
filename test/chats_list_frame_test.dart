@@ -134,7 +134,8 @@ class _Disk extends AssetLoader {
               .readAsString()) as Map);
 }
 
-Future<void> _frame(WidgetTester t, String fixture, String out, String ready) async {
+Future<void> _frame(WidgetTester t, String fixture, String out, String ready,
+    {bool dark = true}) async {
   _json = File(fixture).readAsStringSync();
   t.view.physicalSize = const Size(393 * 3, 853 * 3);
   t.view.devicePixelRatio = 3;
@@ -160,7 +161,7 @@ Future<void> _frame(WidgetTester t, String fixture, String out, String ready) as
           key: const ValueKey('frame'),
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: appTheme(context: context, isDark: true),
+            theme: appTheme(context: context, isDark: dark),
             locale: context.locale,
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
@@ -206,5 +207,10 @@ void main() {
 
   testWidgets('a nearly empty chat list still fills the page', (t) async {
     await _frame(t, '/downloads/chats_one.json', '/downloads/chats_list_nearly_empty.png', 'Mahmoud');
+  });
+
+  testWidgets('the chats list in the light theme', (t) async {
+    await _frame(t, '/downloads/chats_five.json', '/downloads/chats_list_light.png', 'Nada Hany',
+        dark: false);
   });
 }
