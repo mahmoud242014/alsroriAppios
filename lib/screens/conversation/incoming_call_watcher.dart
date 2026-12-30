@@ -3,13 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../utilities/call_api.dart';
+import '../../utilities/chat_socket.dart' show chatPush;
+import '../../utilities/push/call_push.dart' show callRingOpen;
 import 'call_flow_screen.dart';
 
 /// Listens for calls while the app is open, so the other phone actually rings.
 ///
-/// The site keeps the ringing rows; this asks it every few seconds and shows the incoming screen for
-/// a call it has not already shown. Nothing here answers for the person: the screen waits for his
-/// tap, and a decline is sent to the site so the caller learns the call is over.
+/// The ring itself arrives on the realtime socket: the server sends `call` with `action: offer` to
+/// every socket of the person being called, carrying the caller's uid, the call id and the offer.
+/// That is the path the site's own page uses, and it is the one that rings the moment the caller
+/// taps call.
+///
+/// The poll of the ringing rows stays, but only as the fallback it is: a socket that dropped while
+/// the phone was asleep comes back with a call already ringing, and the rows are the only record of
+/// it. Nothing here answers for the person: the screen waits for his tap, and a decline is sent to
+/// the site so the caller learns the call is over.
 class IncomingCallWatcher extends StatefulWidget {
   final String selfUid;
   final Widget child;
@@ -31,11 +39,20 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
   final Set<String> _seen = {};
   bool _showing = false;
 
+  /// Detaches the socket listener. Held so a watcher that goes away stops ringing for calls.
+  void Function()? _detachSocket;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(widget.interval, (_) => _check());
+    _attachSocket();
+    _timer = Timer.periodic(widget.interval, (_) {
+      /* the socket is opened by the shell a moment after this watcher is built, so a first attempt
+         that finds nothing is retried on the tick rather than left as a phone that never rings */
+      _attachSocket();
+      _check();
+    });
     _check();
   }
 
@@ -50,8 +67,80 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _detachSocket?.call();
+    _detachSocket = null;
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// Take the ring off the socket the app already holds. One listener for the life of this watcher,
+  /// so a reconnect does not stack a second one.
+  void _attachSocket() {
+    if (_detachSocket != null) return;
+    final socket = chatPush?.socket;
+    if (socket == null) return;
+    _detachSocket = socket.on('call', _onCallEvent);
+  }
+
+  /// A `call` event. Only `offer` starts a ring: `answer` and `ice` belong to a call that is already
+  /// on screen, and the screen's own engine reads those.
+  void _onCallEvent(Map<String, dynamic> event) {
+    if ('${event['action'] ?? ''}' != 'offer') return;
+    final callId = '${event['callId'] ?? event['call_id'] ?? ''}';
+    if (callId.isEmpty || _seen.contains(callId)) return;
+    final from = '${event['from'] ?? event['from_uid'] ?? ''}';
+    /* the offer does not say whether it is a video call; the site's row does, and that is read
+       before the screen opens, so this is only the fallback */
+    _ring(callId: callId, from: from, video: event['video'] == true);
+  }
+
+  /// Show the incoming screen for a call the socket just announced, with the site's row for the
+  /// caller's name, picture and whether the camera is on. A row that cannot be read is not a reason
+  /// to stay silent: the ring still rings, with what the offer itself carried.
+  Future<void> _ring({required String callId, required String from, required bool video}) async {
+    /* a push may have rung for the same call first: one screen, not two */
+    if (_showing || callRingOpen || !mounted) return;
+    _seen.add(callId);
+    _showing = true;
+    callRingOpen = true;
+    CallTicket? ticket;
+    try {
+      for (final call in await ringingCalls(uidFallback: widget.selfUid)) {
+        if (call.callId == callId) {
+          ticket = call;
+          break;
+        }
+      }
+    } catch (_) {/* the ring matters more than the name on it */}
+    if (!mounted) {
+      _showing = false;
+      return;
+    }
+    ticket ??= CallTicket(
+      callId: callId,
+      isVideo: video,
+      room: '',
+      token: '',
+      appId: '',
+      uid: widget.selfUid,
+      callerId: from,
+      callerName: '',
+      callerPicture: '',
+      toUserId: widget.selfUid,
+      createdTime: '',
+    );
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => CallFlowScreen(
+        peerName: ticket!.callerName,
+        peerAvatar: ticket.callerPicture,
+        video: ticket.isVideo,
+        selfUid: widget.selfUid,
+        ticket: ticket,
+        incoming: true,
+      ),
+    ));
+    callRingOpen = false;
+    _showing = false;
   }
 
   Future<void> _check() async {

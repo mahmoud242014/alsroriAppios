@@ -15,6 +15,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'push/call_push.dart';
 import 'push/push_registration.dart';
 import 'chunk_upload.dart' show uploadChunked, describeUploadError;
 import 'image_compress.dart'
@@ -141,12 +142,19 @@ Future<void> initOneSignal(AppRouter appRouter) async {
   pushService.onTap((message) async {
     if (_lastNotificationId != null && _lastNotificationId == message.id) return;
     _lastNotificationId = message.id;
+    /* a call that arrived while the phone was away rings the same screen the socket rings: tapping
+       it must not also open the conversation the call was started from */
+    if (await ringFromPush(appRouter, message.data)) return;
     await applyPushTarget(
       appRouter,
       routeForPush(launchUrl: message.launchUrl, data: message.data),
     );
   });
-  pushService.onForeground(PushBanners.show);
+  pushService.onForeground((message) async {
+    /* the call push rings instead of drawing a banner over it */
+    if (await ringFromPush(appRouter, message.data)) return;
+    PushBanners.show(message);
+  });
 }
 
 // getOneSignalId
