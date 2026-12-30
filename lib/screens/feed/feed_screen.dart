@@ -131,7 +131,7 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
                       '',
                 ),
                 const PostComposerBar(),
-                const StoryTray(),
+                const _StoryTrayOrNothing(),
                 for (final pending in ref.watch(pendingPostsProvider))
                   PendingPostCard(
                       key: ValueKey(pending.id), post: pending.post),
@@ -354,7 +354,12 @@ class PostComposerBar extends ConsumerWidget {
         Expanded(
           child: InkWell(
             key: Key('composer_quick_$key'),
-            onTap: () => open(key),
+            /* the story chip opens the story composer, not the post composer */
+            onTap: () => key == 'story'
+                ? Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const StoryComposerScreen(),
+                    fullscreenDialog: true))
+                : open(key),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child:
@@ -414,10 +419,33 @@ class PostComposerBar extends ConsumerWidget {
             quick(
                 'video', Icons.videocam, const Color(0xFFF3425F), tr('Video')),
             quick('poll', Icons.poll, const Color(0xFF1877F2), tr('Poll')),
+            /* the story belongs with the other three: with no stories from anyone else the strip
+               above used to hold a single empty block, which was the first thing on the screen */
+            quick('story', Icons.add_circle_outline, const Color(0xFFB23A8A),
+                tr('Story')),
           ]),
         ],
       ),
     );
+  }
+}
+
+/// The story strip, or nothing at all.
+///
+/// A strip whose only card is «create» is an empty band across the top of the feed: it was the
+/// first thing the eye landed on and it held nothing. With no stories from anyone else the strip is
+/// gone, and the way to make one is the story chip in the creation row.
+class _StoryTrayOrNothing extends ConsumerWidget {
+  const _StoryTrayOrNothing();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stories = ref.watch(storiesProvider);
+    final groups = stories.value ?? const <dynamic>[];
+    final adsFree = ref.watch(userProvider.select(isAdsFreeUser));
+    final ads = adsFree ? const <Map>[] : ref.watch(storiesAdsProvider);
+    if (storyTrayEntries(groups, ads).isEmpty) return const SizedBox.shrink();
+    return const StoryTray();
   }
 }
 
