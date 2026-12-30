@@ -62,7 +62,18 @@ void main() {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      /* every reaction the strip offers, side by side, at the strip's size */
+                      /* the comment's own action row plus its summary, the way a post draws them */
+                      CommentActions(comment: comment, onReply: () {}),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child:
+                            CommentReactionSummary(comment: comment, total: 3),
+                      ),
+                      const SizedBox(height: 24),
+                      /* every reaction the strip offers, side by side. Below the row on purpose:
+                         the strip opens over the top of the screen, and anything up there shows
+                         through the pill's shadow and reads as a second face. */
                       Wrap(spacing: 10, runSpacing: 10, children: [
                         for (final type in const [
                           'like',
@@ -78,15 +89,6 @@ void main() {
                               type: type,
                               size: 30),
                       ]),
-                      const SizedBox(height: 16),
-                      /* the comment's own action row plus its summary, the way a post draws them */
-                      CommentActions(comment: comment, onReply: () {}),
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child:
-                            CommentReactionSummary(comment: comment, total: 3),
-                      ),
                     ],
                   ),
                 ),
