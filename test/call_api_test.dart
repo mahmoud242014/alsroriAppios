@@ -199,4 +199,21 @@ void main() {
     await expectLater(callStatus(''), throwsA(isA<CallRefused>()));
     expect(posted, 0);
   });
+
+  test('a 200 that names user_not_found is a refusal with that code, not a silent null', () async {
+    /* the live body: {"status":"success","data":{"state":"user_not_found","call":null}} */
+    callPost = (path, body) async => ok({'state': 'user_not_found', 'call': null});
+    await expectLater(
+      createCall(userId: '999999999', video: false),
+      throwsA(isA<CallRefused>().having((e) => e.code, 'code', 'user_not_found')),
+    );
+  });
+
+  test('a busy state is a refusal too', () async {
+    callPost = (path, body) async => ok({'state': 'caller_busy', 'call': null});
+    await expectLater(
+      createCall(userId: '42', video: true),
+      throwsA(isA<CallRefused>().having((e) => e.code, 'code', 'caller_busy')),
+    );
+  });
 }

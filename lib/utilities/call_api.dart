@@ -140,6 +140,12 @@ CallTicket? _ticket(Map<String, dynamic> response, {String uidFallback = ''}) {
       final t = CallTicket.from(Map<String, dynamic>.from(raw), uidFallback: uidFallback);
       if (t.callId.isNotEmpty) return t;
     }
+    /* a 200 with no call row is the site saying why: `data.state` is `user_not_found` or
+       `caller_busy`, and dropping it is what made every one of those read as a plain failure */
+    final state = _s(d['state']).trim();
+    if (state.isNotEmpty && state != 'ringing' && state != 'answered') {
+      throw CallRefused(state, _s(d['message']));
+    }
     return null;
   }
   final msg = body is Map ? _s(body['message']).isEmpty ? _s(body['error']) : _s(body['message']) : '';

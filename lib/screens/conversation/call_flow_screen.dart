@@ -151,6 +151,24 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
     if (mounted) setState(() {});
   }
 
+  /// The site's own reason for refusing a call, in the app's words when it names a state it
+  /// knows. Its message wins when it sends one.
+  String _refusalText(CallRefused e) {
+    if (e.message.isNotEmpty) return e.message;
+    switch (e.code) {
+      case 'user_not_found':
+        return tr('This user cannot be called');
+      case 'caller_busy':
+      case 'busy':
+        return tr('They are on another call');
+      case 'insufficient_balance':
+        return tr('Recharge to call this user');
+      case 'call_id_missing':
+        return tr('This call is no longer ringing');
+    }
+    return '';
+  }
+
   Future<void> _create() async {
     try {
       final t = await createCall(
@@ -169,7 +187,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       _watchForAnswer();
     } on CallRefused catch (e) {
       /* the site's own words: caller_busy and the balance refusal both arrive this way */
-      if (mounted) setState(() => _error = e.message.isEmpty ? tr('Could not start the call') : e.message);
+      final said = _refusalText(e);
+      if (mounted) setState(() => _error = said.isEmpty ? tr('Could not start the call') : said);
     } catch (_) {
       if (mounted) setState(() => _error = tr('Could not start the call'));
     }
@@ -328,7 +347,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       if (mounted) setState(() => _stage = CallStage.connected);
     } on CallRefused catch (e) {
       noteCallDiagnostic('answer: refused ${e.code}');
-      if (mounted) setState(() => _error = e.message.isEmpty ? tr('Could not answer the call') : e.message);
+      final said = _refusalText(e);
+      if (mounted) setState(() => _error = said.isEmpty ? tr('Could not answer the call') : said);
     } catch (_) {
       noteCallDiagnostic('answer: failed');
       if (mounted) setState(() => _error = tr('Could not answer the call'));
