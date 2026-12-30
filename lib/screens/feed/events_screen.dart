@@ -1,4 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -229,17 +231,35 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
             },
           ),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          onTap: (i) {
-            setState(() => _view = _views[i].$1);
-            _load();
-          },
-          tabs: [
-            for (final v in _views)
-              Tab(key: Key('events_tab_${v.$1}'), text: tr(v.$2)),
-          ],
+        /* The tab strip is wider than the phone, so the last tab is cut mid-word at the edge and
+           reads as a drawing mistake. It fades out instead, the same way the notification filters
+           do, so the cut is a sign that the strip scrolls. */
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight),
+          child: Builder(builder: (context) {
+          final rtl = Directionality.of(context) == ui.TextDirection.rtl;
+          return ShaderMask(
+            shaderCallback: (rect) => LinearGradient(
+              begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+              end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+              colors: const [Colors.white, Colors.white, Colors.transparent],
+              stops: const [0, 0.82, 0.97],
+            ).createShader(rect),
+            blendMode: BlendMode.dstIn,
+            child: TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              onTap: (i) {
+                setState(() => _view = _views[i].$1);
+                _load();
+              },
+              tabs: [
+                for (final v in _views)
+                  Tab(key: Key('events_tab_${v.$1}'), text: tr(v.$2)),
+              ],
+            ),
+          );
+        }),
         ),
       ),
       body: Column(children: [
