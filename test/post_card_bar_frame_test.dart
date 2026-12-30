@@ -60,6 +60,59 @@ void main() {
     );
   });
 
+  testWidgets('the post card at 320 px', (tester) async {
+    final onePixel = MemoryImage(base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
+    for (var i = 0; i < 7; i++) {
+      _imgs['p/$i'] = onePixel;
+    }
+    tester.view.physicalSize = const Size(320 * 3, 1900);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final p1 = post('1', 'أهلاً بالجميع في السروري، ده نص طويل شوية عشان نشوف السطر على 320', 0)
+      ..['comments'] = '12'
+      ..['shares'] = '3';
+    await mockNetworkImagesFor(() async {
+      await tester.pumpWidget(EasyLocalization(
+        supportedLocales: const [Locale('ar', 'SA')],
+        path: 'assets/translations',
+        fallbackLocale: const Locale('ar', 'SA'),
+        startLocale: const Locale('ar', 'SA'),
+        child: Builder(builder: (context) => ProviderScope(
+          child: MaterialApp(
+            locale: context.locale,
+            supportedLocales: context.supportedLocales,
+            localizationsDelegates: context.localizationDelegates,
+            theme: ThemeData(fontFamily: 'Tajawal', useMaterial3: true, scaffoldBackgroundColor: const Color(0xFFF0F2F5)),
+            home: RepaintBoundary(
+              key: const ValueKey('bar_frame'),
+              child: Scaffold(
+                body: ListView(children: [
+                  const PostComposerBar(),
+                  PostCard(post: p1, photoBuilder: _photo),
+                ]),
+              ),
+            ),
+          ),
+        )),
+      ));
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
+      await tester.runAsync(() async {
+        for (final i in _imgs.values) {
+          await precacheImage(i, tester.element(find.byType(Scaffold)));
+        }
+      });
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('bar_frame')));
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2.0);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        await File('/downloads/post_card_320.png').writeAsBytes(bytes!.buffer.asUint8List());
+      });
+      drainExceptions(tester);
+    });
+  });
+
   testWidgets('the post card action bar, as the feed draws it', (tester) async {
     /* a flat stand-in picture: this frame is about the action bar, and the repo carries no photo
        fixtures in this worktree */

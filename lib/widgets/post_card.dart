@@ -717,8 +717,11 @@ class _PostCardState extends ConsumerState<PostCard> {
                         fallback: Icon(visuals.$1, size: 20),
                         play: reaction == 'like'),
                     /* one line: at 360dp the old word broke after "تفاع" and left a bare "ل" */
-                    label: Text(reactionActionLabel(reaction),
-                        maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+                    /* a narrow phone gives four actions one row: the word shrinks to fit instead of being
+                       cut to «مشارك…» */
+                    label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(reactionActionLabel(reaction), maxLines: 1, softWrap: false)),
                     style: TextButton.styleFrom(
                       foregroundColor:
                           reacted ? visuals.$3 : Colors.grey.shade600,
@@ -747,7 +750,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: const Icon(Icons.rate_review_outlined, size: 20),
                   /* the site's own word for this action, not the wallet/tips "Review" */
-                  label: Text(tr('Rate'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Rate'), maxLines: 1, softWrap: false)),
                 ),
               ),
               Expanded(
@@ -761,7 +764,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       minimumSize: const Size(0, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: const Icon(Icons.mode_comment_outlined, size: 20),
-                  label: Text(tr('Comment'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Comment'), maxLines: 1, softWrap: false)),
                 ),
               ),
               Expanded(
@@ -775,7 +778,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       minimumSize: const Size(0, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: const Icon(Icons.share_outlined, size: 20),
-                  label: Text(tr('Share'), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Share'), maxLines: 1, softWrap: false)),
                 ),
               ),
             ],
