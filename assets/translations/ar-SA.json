@@ -1866,5 +1866,12 @@
   "Manage this page": "إدارة الصفحة دي",
   "Page details": "بيانات الصفحة",
   "Company": "الشركة",
-  "Social": "السوشيال"
+  "Social": "السوشيال",
+  "Images": "الصور",
+  "Page picture": "صورة الصفحة",
+  "Cover": "الغلاف",
+  "Picture ready": "الصورة جاهزة",
+  "Cover ready": "الغلاف جاهز",
+  "Cover position": "موضع الغلاف",
+  "Could not upload the picture. Try again.": "مش قادر أرفع الصورة. جرّب تاني."
 }

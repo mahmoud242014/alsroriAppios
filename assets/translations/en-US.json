@@ -1765,5 +1765,12 @@
   "Manage this page": "Manage this page",
   "Page details": "Page details",
   "Company": "Company",
-  "Social": "Social"
+  "Social": "Social",
+  "Images": "Images",
+  "Page picture": "Page picture",
+  "Cover": "Cover",
+  "Picture ready": "Picture ready",
+  "Cover ready": "Cover ready",
+  "Cover position": "Cover position",
+  "Could not upload the picture. Try again.": "Could not upload the picture. Try again."
 }

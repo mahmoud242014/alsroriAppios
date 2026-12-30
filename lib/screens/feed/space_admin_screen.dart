@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'dart:math';
 
@@ -102,6 +103,9 @@ class _InfoFormState extends State<_InfoForm> {
   int? _category, _country, _language;
   bool _busy = false;
   String? _msg, _eventId;
+  /* the stored paths an upload answered with, and where the cover sits vertically */
+  String? _picturePath, _coverPath;
+  double _coverPos = 50;
   bool _ok = false;
   List<Map> _categories = const [], _countries = const [], _languages = const [];
 
@@ -148,6 +152,41 @@ class _InfoFormState extends State<_InfoForm> {
     }
   }
 
+  /// Picks one image and puts it through the app's own upload path, so the form only ever saves a
+  /// path the server answered with. A refusal keeps the form as it was and says so.
+  Future<void> _pickImage({required bool cover}) async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88);
+    if (picked == null || !mounted) return;
+    setState(() => _busy = true);
+    String? stored;
+    try {
+      stored = await uploadImage(
+        context: context,
+        file: picked,
+        handle: 'x-image',
+        setUploadingState: (v) {},
+      );
+    } catch (_) {
+      stored = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (stored == null || stored.isEmpty) {
+        _msg = tr('Could not upload the picture. Try again.');
+        _ok = false;
+      } else {
+        if (cover) {
+          _coverPath = stored;
+        } else {
+          _picturePath = stored;
+        }
+        _msg = tr('Picture ready');
+        _ok = true;
+      }
+    });
+  }
+
   @override
   void dispose() {
     _t.dispose();
@@ -192,6 +231,11 @@ class _InfoFormState extends State<_InfoForm> {
           'social_twitter': _tw.text.trim(),
           'social_instagram': _ig.text.trim(),
           'social_youtube': _yt.text.trim(),
+          if (_picturePath != null) 'picture': _picturePath,
+          if (_coverPath != null) ...{
+            'cover': _coverPath,
+            'cover_position': '${_coverPos.round()}',
+          },
         },
       };
       final r = _readAdmin(await spaceAdminApi('feed/space/edit', method: 'POST', body: body));
@@ -245,6 +289,47 @@ class _InfoFormState extends State<_InfoForm> {
           TextField(key: const ValueKey('sa-instagram'), controller: _ig, decoration: const InputDecoration(labelText: 'Instagram', border: OutlineInputBorder())),
           const SizedBox(height: 12),
           TextField(key: const ValueKey('sa-youtube'), controller: _yt, decoration: const InputDecoration(labelText: 'YouTube', border: OutlineInputBorder())),
+        ],
+        if (widget.type == 'page') ...[
+          const SizedBox(height: 20),
+          Text(tr('Images'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('sa-picture'),
+                onPressed: _busy ? null : () => _pickImage(cover: false),
+                icon: const Icon(Icons.image_outlined, size: 18),
+                label: Text(_picturePath == null ? tr('Page picture') : tr('Picture ready')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('sa-cover'),
+                onPressed: _busy ? null : () => _pickImage(cover: true),
+                icon: const Icon(Icons.photo_size_select_actual_outlined, size: 18),
+                label: Text(_coverPath == null ? tr('Cover') : tr('Cover ready')),
+              ),
+            ),
+          ]),
+          if (_coverPath != null) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Text(tr('Cover position'), style: Theme.of(context).textTheme.bodySmall),
+              Expanded(
+                child: Slider(
+                  key: const ValueKey('sa-cover-pos'),
+                  value: _coverPos,
+                  min: 0,
+                  max: 100,
+                  divisions: 20,
+                  label: '${_coverPos.round()}',
+                  onChanged: (v) => setState(() => _coverPos = v),
+                ),
+              ),
+            ]),
+          ],
         ],
         if (_msg != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg!, key: const ValueKey('sa-msg'), style: TextStyle(color: _ok ? null : Theme.of(context).colorScheme.error))),
         const SizedBox(height: 12),
