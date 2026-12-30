@@ -378,6 +378,12 @@ Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body)
     commentSender =
     (path, body) => sendAPIRequest(path, method: 'POST', body: body);
 
+/// GET feed/comments for one post, used only to learn whether the post is still converting.
+/// Replaceable in tests.
+@visibleForTesting
+Future<Map<String, dynamic>> Function(String postId) commentProcessingProbe =
+    (id) => sendAPIRequest('feed/comments', queryParameters: {'id': id});
+
 /// How long one comment write may take before its outcome is treated as unknown.
 @visibleForTesting
 Duration commentSendTimeout = const Duration(seconds: 20);
@@ -465,6 +471,11 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   final Map<String, bool> _repliesHasMore = {};
   final Map<String, int> _repliesPage = {};
   bool _photosOk = false, _voiceOk = false;
+
+  /// True when the site says this post is still being converted. Its comments come back empty while
+  /// that is so, and an empty list would read as "nobody commented" - which is a different thing.
+  bool _processing = false;
+  bool _processingChecked = false;
 
   /// The pages this account administers. Empty means the person writes as themselves only, and the
   /// selector is not drawn at all.
@@ -1036,9 +1047,38 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     }
   }
 
+  /// Ask once, and only when the list came back empty, whether the post is still converting.
+  void _checkProcessing() {
+    if (_processingChecked) return;
+    _processingChecked = true;
+    commentProcessingProbe(widget.postId).then((r) {
+      final body = r['body'];
+      final on = body is Map && (body['processing'] == true || body['processing'] == 1 || body['processing'] == '1');
+      if (on && mounted) setState(() => _processing = true);
+    }).catchError((_) {});
+  }
+
   Widget _commentsList(List<dynamic> items, ScrollController scroll) {
-    if (items.isEmpty && _sentLocal.isEmpty)
+    if (items.isEmpty && _sentLocal.isEmpty) {
+      _checkProcessing();
+      if (_processing) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(
+                  width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(height: 12),
+              Text(tr('Your post is still being converted. Its comments will show here when it is ready.'),
+                  key: const ValueKey('comments_processing'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium),
+            ]),
+          ),
+        );
+      }
       return Center(child: Text(tr('No comments yet')));
+    }
     final seen = items.map((e) => (e as Map)['comment_id'].toString()).toSet();
     var all = [
       ..._sentLocal,

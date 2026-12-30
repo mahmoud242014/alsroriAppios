@@ -12,6 +12,7 @@ import 'post_composer_screen.dart';
 import 'group_pending_screen.dart';
 import 'space_admin_screen.dart';
 import '../../utilities/ar_count.dart';
+import '../notifications/notifications_screen.dart';
 
 /// key = "type|id" where type is page | group | event
 /// Test seam: replaces the GET feed/space call (type, id) -> response map like sendAPIRequest returns.
@@ -253,6 +254,21 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 /* an approved post leaves the queue and belongs on the wall: re-read it */
                 if (approved == true) ref.invalidate(_spaceProvider(_key));
               },
+            ),
+          /* the page's own unread notifications, for an admin: the site counts them per page and
+             every admin of that page sees the same number */
+          if (async.hasValue &&
+              widget.type == 'page' &&
+              (int.tryParse('${(async.value!['info'] as Map)['unread_notifications'] ?? 0}') ?? 0) > 0)
+            IconButton(
+              key: const Key('space_page_unread'),
+              tooltip: tr('Notifications'),
+              icon: Badge(
+                label: Text('${(async.value!['info'] as Map)['unread_notifications']}'),
+                child: const Icon(Icons.notifications_none),
+              ),
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
             ),
           PopupMenuButton<String>(
             key: const Key('space_menu'),
