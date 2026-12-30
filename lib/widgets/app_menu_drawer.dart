@@ -86,6 +86,20 @@ class _MenuPanel extends ConsumerStatefulWidget {
 }
 
 class _MenuPanelState extends ConsumerState<_MenuPanel> {
+
+  /// The menu follows the theme: the panel, its text and its cards are the dark set on a dark
+  /// build and the theme's own surfaces on a light one. The pages sheet under it is already light
+  /// in light mode, so a dark panel above a white sheet was the thing that looked wrong.
+  bool get _dark => Theme.of(context).brightness == Brightness.dark;
+  ColorScheme get _scheme => Theme.of(context).colorScheme;
+  Color get _panel => _dark ? kMenuPanel : _scheme.surface;
+  Color get _ink => _dark ? kMenuInk : _scheme.onSurface;
+  Color get _muted =>
+      _dark ? kMenuMuted : _scheme.onSurface.withValues(alpha: 0.65);
+  Color get _tile => _dark ? kMenuTile : _scheme.surfaceContainerHighest;
+  Color get _card => _dark ? const Color(0xFF2A2B2C) : _scheme.surfaceContainerHighest;
+  Color get _cardBorder => _dark ? const Color(0xFF3A3B3C) : _scheme.outlineVariant;
+
   bool _more = false;
 
   /// The unread notifications of every page this account administers, and their total. Read when
@@ -194,7 +208,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
     return Align(
       alignment: AlignmentDirectional.centerEnd,
       child: Material(
-        color: kMenuPanel,
+        color: _panel,
         child: SizedBox(
           key: const ValueKey('app_menu_panel'),
           width: width * 0.85 > 320 ? 320 : width * 0.85,
@@ -216,7 +230,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 _profileCard(name: name, username: username, picture: picture, verified: verified),
                 const SizedBox(height: 16),
                 Text(tr('Your shortcuts'),
-                    style: const TextStyle(color: kMenuMuted, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: _muted, fontSize: 12.5, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 Row(children: [
                   _shortcut(key: 'saved', icon: Icons.bookmark, label: tr('Saved row'), color: const Color(0xFF1D6FE0),
@@ -357,8 +371,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
           child: Container(
             width: 38,
             height: 38,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: kMenuTile),
-            child: Icon(icon, color: kMenuInk, size: 20),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: _tile),
+            child: Icon(icon, color: _ink, size: 20),
           ),
         ),
       );
@@ -373,13 +387,13 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
             height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: kMenuTile,
+              color: _tile,
               image: picture.isEmpty ? null : DecorationImage(image: NetworkImage(picture), fit: BoxFit.cover),
             ),
             alignment: Alignment.center,
             child: picture.isEmpty && name.isNotEmpty
                 ? Text(name.characters.first,
-                    style: const TextStyle(color: kMenuInk, fontSize: 18, fontWeight: FontWeight.w700))
+                    style: TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w700))
                 : null,
           ),
           const SizedBox(width: 10),
@@ -390,7 +404,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   child: Text(name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kMenuInk, fontSize: 15, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w800)),
                 ),
                 if (verified) ...[
                   const SizedBox(width: 4),
@@ -401,7 +415,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 Text('\u200E@$username',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: kMenuMuted, fontSize: 12.5)),
+                    style: TextStyle(color: _muted, fontSize: 12.5)),
             ]),
           ),
         ]),
@@ -420,7 +434,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(color: kMenuTile, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(12)),
             child: Column(children: [
               Container(
                 width: 30,
@@ -432,7 +446,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kMenuInk, fontSize: 11, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w600)),
             ]),
           ),
         ),
@@ -451,13 +465,13 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Row(children: [
-            Icon(icon, color: kMenuInk, size: 21),
+            Icon(icon, color: _ink, size: 21),
             const SizedBox(width: 14),
             Expanded(
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w600)),
             ),
             if (badge > 0)
               Container(
@@ -499,7 +513,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
               child: Text(developerName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w600)),
             ),
           ]),
         ),
@@ -512,10 +526,10 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Row(children: [
-            const Icon(Icons.expand_more, color: kMenuInk, size: 21),
+            Icon(Icons.expand_more, color: _ink, size: 21),
             const SizedBox(width: 14),
             Text(_more ? tr('Show less') : tr('Show more'),
-                style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+                style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w600)),
           ]),
         ),
       );
@@ -535,15 +549,15 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
           child: Row(children: [
-            Icon(icon, color: kMenuInk, size: 21),
+            Icon(icon, color: _ink, size: 21),
             const SizedBox(width: 14),
             Expanded(
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kMenuInk, fontSize: 14, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w600)),
             ),
-            Icon(open ? Icons.expand_less : Icons.expand_more, color: kMenuMuted, size: 20),
+            Icon(open ? Icons.expand_less : Icons.expand_more, color: _muted, size: 20),
           ]),
         ),
       ),
@@ -558,7 +572,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: Text(label, style: const TextStyle(color: kMenuMuted, fontSize: 13.5)),
+            child: Text(label, style: TextStyle(color: _muted, fontSize: 13.5)),
           ),
         ),
       );
@@ -567,25 +581,25 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
         key: const ValueKey('app_menu_promo'),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF2A2B2C),
+          color: _card,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFF3A3B3C)),
+          border: Border.all(color: _cardBorder),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(tr('Get the verified badge on Alsrori'),
-              style: const TextStyle(color: kMenuInk, fontSize: 13.5, fontWeight: FontWeight.w800)),
+              style: TextStyle(color: _ink, fontSize: 13.5, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(tr('Verify your account and let people know it is really you.'),
-              style: const TextStyle(color: kMenuMuted, fontSize: 11.5, height: 1.4)),
+              style: TextStyle(color: _muted, fontSize: 11.5, height: 1.4)),
           const SizedBox(height: 10),
           GestureDetector(
             key: const ValueKey('app_menu_promo_more'),
             onTap: () => _go(const VerificationScreen()),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(color: const Color(0xFF3A3B3C), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(8)),
               child: Text(tr('Learn more'),
-                  style: const TextStyle(color: kMenuInk, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  style: TextStyle(color: _ink, fontSize: 12.5, fontWeight: FontWeight.w700)),
             ),
           ),
         ]),
