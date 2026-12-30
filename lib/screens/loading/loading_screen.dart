@@ -52,7 +52,7 @@ class _LoadingScreenState extends State<LoadingScreen> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final logoWidth = (size.width * 0.7).clamp(180.0, 420.0);
+    final logoWidth = (size.width * 0.74).clamp(190.0, 430.0);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
@@ -64,14 +64,20 @@ class _LoadingScreenState extends State<LoadingScreen> with SingleTickerProvider
                 scale: Tween<double>(begin: 0.97, end: 1.03).animate(
                   CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
                 ),
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: BrandLogo(width: logoWidth),
-                ),
+                /* No plate behind the logo: the mark keeps its own colours and sits straight on the
+                   background. On the dark splash a soft glow in the logo's own colours keeps its
+                   darker edges from sinking into the black, without drawing a card around it. */
+                child: Stack(alignment: Alignment.center, children: [
+                  if (_dark)
+                    Container(
+                      width: logoWidth * 1.12,
+                      height: logoWidth * 0.62,
+                      decoration: const BoxDecoration(
+                        gradient: RadialGradient(colors: [Color(0x335B5BE6), Color(0x00000000)]),
+                      ),
+                    ),
+                  BrandLogo(width: logoWidth),
+                ]),
               ),
             ),
             Positioned(
