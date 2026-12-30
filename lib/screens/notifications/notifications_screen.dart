@@ -920,7 +920,9 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
       ),
       body: notifications.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('$e')),
+        /* the member reads a sentence, not a Dart exception: whatever goes wrong inside the
+           list, the phone showed `'type 'Null' is not a subtype of type 'bool'` */
+        error: (e, _) => Center(child: Text(tr('Could not load'))),
         data: (items) {
           if (items.isEmpty) return Center(child: Text(tr('No notifications')));
           final first = notificationsFirstHasMore.value;
