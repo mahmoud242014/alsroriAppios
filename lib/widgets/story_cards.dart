@@ -79,6 +79,9 @@ class StoryCardsRow extends StatelessWidget {
           if (index == 0) {
             return _CardShell(
               key: const ValueKey('story-create'),
+              width: groups.isEmpty
+                  ? MediaQuery.sizeOf(context).width - 24
+                  : null,
               onTap: onCreate,
               child: Column(children: [
                 Expanded(
@@ -193,7 +196,11 @@ class _CardShell extends StatelessWidget {
   final Widget child;
   final Widget? overlay;
   final VoidCallback onTap;
-  const _CardShell({super.key, required this.child, required this.onTap, this.overlay, this.frame});
+  const _CardShell({super.key, required this.child, required this.onTap, this.overlay, this.frame, this.width});
+
+  /// A card that fills the row: with no stories from anyone else, the create card was a 112 wide
+  /// block at one edge with the rest of the strip empty, which reads as a broken row.
+  final double? width;
 
   /// A ring drawn around the whole card, which is how a sponsored story reads as an ad before it is
   /// opened: the site's amber, the same colour its ring uses.
@@ -205,7 +212,7 @@ class _CardShell extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: SizedBox(
-          width: StoryCardsRow.cardWidth,
+          width: width ?? StoryCardsRow.cardWidth,
           height: StoryCardsRow.cardHeight,
           child: Stack(children: [
             Positioned.fill(
