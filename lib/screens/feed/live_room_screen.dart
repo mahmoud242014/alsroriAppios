@@ -671,9 +671,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       /* side by side, each person fills their square */
       if (rtc != null) return SizedBox.expand(key: const ValueKey('live_stream_frame'), child: rtc);
       final media = widget.hostVideo?.call() ?? widget.videoBuilder?.call(room, _ended) ?? cover();
+      /* cover, not contain: a portrait frame letterboxed inside a square tile was a thin strip in
+         the middle of the square with the tile's own grey either side - the tile is what the person
+         is, so the frame fills it and loses its edges to it, the way every grid does it */
       return SizedBox.expand(
         key: const ValueKey('live_stream_frame'),
-        child: FittedBox(fit: BoxFit.contain, clipBehavior: Clip.hardEdge, child: SizedBox(
+        child: FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(
           /* the frame's shape, readable on its own: the picture fills the phone now, so the ratio
              lives on this box instead of on an AspectRatio the whole screen had to fit into */
           key: const ValueKey('live_stream_ratio'),
@@ -886,8 +889,14 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
              a letterboxed band at 44% height: on a 360 phone a portrait stream came out as a thin
              strip in the middle with black either side. */
           final body = Stack(fit: StackFit.expand, children: [
+            /* With one picture it fills the phone and the talk reads over it. With seats, the
+               squares sit above the talk: the chat used to be drawn across the guests' faces. */
             Positioned.fill(
-                child: LiveStageGrid(tiles: tiles, chipTop: 12, chipBottom: 6)),
+                child: Padding(
+              padding: EdgeInsets.only(
+                  bottom: tiles.length > 1 ? constraints.maxHeight * 0.42 : 0),
+              child: LiveStageGrid(tiles: tiles, chipTop: 12, chipBottom: 6),
+            )),
             Positioned.fill(child: LiveHearts(controller: _hearts)),
             Positioned.fill(
               child: GiftOverlay(

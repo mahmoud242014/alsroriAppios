@@ -87,23 +87,36 @@ class LiveStageGrid extends StatelessWidget {
       /* two people, two equal squares side by side, centred in the band. The site settled on equal
          square tiles after cutting the top off a column; a square that fits the picture beats a
          column that fills it and loses the edges. */
-      return Row(
-        textDirection: ui.TextDirection.ltr,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final (i, tile) in tiles.indexed) ...[
-            if (i > 0) const SizedBox(width: 6),
-            Expanded(
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: _cell(context, tile, radius: 12),
-                ),
-              ),
+      /* The side is worked out from the space the grid was given: an AspectRatio inside an
+         Expanded took the full height of the stage, so two squares came out wider than the phone and
+         the left one was cut at the edge. */
+      return LayoutBuilder(builder: (context, box) {
+        const gap = 6.0;
+        /* the two squares keep an 8pt margin from each edge: at exactly half the width they ran
+           past the phone and both rounded corners were cut off */
+        final side = math.min((box.maxWidth - gap - 16) / 2, box.maxHeight);
+        return Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            /* clears the room's own top bar: the seats used to start under it and their name
+               chips were hidden behind it */
+            padding: const EdgeInsets.only(top: 96),
+            child: Row(
+            textDirection: ui.TextDirection.ltr,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, tile) in tiles.indexed) ...[
+                if (i > 0) const SizedBox(width: gap),
+                SizedBox(
+                    width: side,
+                    height: side,
+                    child: _cell(context, tile, radius: 12)),
+              ],
+            ],
             ),
-          ],
-        ],
-      );
+          ),
+        );
+      });
     }
     if (tiles.length == 4) {
       final top = tiles.take(2).toList();
