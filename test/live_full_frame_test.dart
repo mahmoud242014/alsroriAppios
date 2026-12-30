@@ -80,6 +80,12 @@ Future<void> _open(WidgetTester t, {Map<String, dynamic>? battle}) async {
         {'user_id': '503', 'name': 'نور', 'mode': 'viewer'},
       ],
       'levels': {'194': 'LV7', '502': 'LV3', '503': 'LV2'},
+      /* the site's heart rows: they float over the picture, they are not chat lines */
+      'hearts': [
+        {'id': '901', 'name': 'سارة أحمد'},
+        {'id': '902', 'name': 'سارة أحمد'},
+        {'id': '903', 'name': 'نور'},
+      ],
       'comments': [
         {'id': '11', 'text': 'بث جميل ما شاء الله', 'user_id': '502', 'name': 'سارة أحمد'},
         {'id': '12', 'text': 'متابع من أول دقيقة', 'user_id': '503', 'name': 'نور'},
@@ -150,6 +156,11 @@ void main() {
         reason: 'the tool icons must not sit inside the comment field');
     expect(field.width, greaterThan(120), reason: 'the comment field must keep a usable width');
     expect(bar.bottom, lessThanOrEqualTo(800 + 1));
+
+    /* a heart is not a message: the talk carries comments only */
+    expect(find.textContaining('أعجب بالبث'), findsNothing,
+        reason: 'a heart must not become a chat line');
+    expect(find.text('بث جميل ما شاء الله'), findsOneWidget);
 
     await _frame(t, '/downloads/live_full_360.png');
   });

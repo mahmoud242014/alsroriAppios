@@ -217,11 +217,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           _lastJoinId = id;
           _lines.add(j);
         }
+        /* Hearts are not chat. Every heart row the poll returns used to become a line reading
+           «<name> أعجب بالبث», and a room with thirteen hearts from one member showed thirteen
+           identical lines. The hearts float over the picture and the counter counts them; the
+           talk carries comments only. The cursor still advances, and a heart the poll brings in
+           still beats on the picture. */
         for (final h in s.hearts) {
           final id = '${h['id'] ?? ''}';
           if (id.isEmpty || !_seenNotice.add('h$id')) continue;
           _lastHeartId = id;
-          _lines.add(h);
+          _hearts.beat();
         }
         _syncBattle(s);
         _firstPoll = false;
