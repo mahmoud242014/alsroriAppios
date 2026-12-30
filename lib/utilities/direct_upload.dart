@@ -36,6 +36,10 @@ class UploadTooLarge implements Exception {
 /// the slow way through the host, which is what made uploads feel broken after one bad file.
 final Map<String, String> _refusedMint = {};
 
+/// The uplink this session last measured, in megabits per second. 0 means nothing has been
+/// measured yet, and the compression decision treats that as a slow link.
+double lastUploadMbps = 0;
+
 /// Test seam: forget what this session learned about refused mints.
 void resetDirectRefusals() => _refusedMint.clear();
 
@@ -216,7 +220,15 @@ Future<String?> uploadDirect({
       watch.reset();
       await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
     }
-    onNote?.call('put: ${size}B took ${watch.elapsedMilliseconds}ms');
+    /* the measured uplink, kept for the next clip's compression decision: bytes per second over
+       the PUT that just landed, in megabits */
+    final putMs = watch.elapsedMilliseconds;
+    if (putMs > 0) {
+      lastUploadMbps = (size * 8) / (putMs / 1000) / 1000000;
+      onNote?.call('put: ${size}B took ${putMs}ms (${lastUploadMbps.toStringAsFixed(1)} Mbps)');
+    } else {
+      onNote?.call('put: ${size}B took ${putMs}ms');
+    }
     final confirm = await ask('data/upload/direct/confirm', <String, String>{
       'key': key,
       'size': '$size',

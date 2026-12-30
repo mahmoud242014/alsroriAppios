@@ -476,8 +476,14 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
        uplink, not on the site, so a third of the bytes is a third of the wait */
     if (item.kind == 'video' || item.kind == 'reel') {
       if (mounted) setState(() => _uploadNote = tr('Preparing the video'));
+      /* the plan comes from the link this session last measured: on a fast uplink the original
+         goes as it is (a 34.8 MB clip reached storage in 1.27 s), on a slow one or before anything
+         has been measured it is re-encoded to 720p, and nothing over 50 MB leaves uncompressed */
+      final plan = planVideoUpload(bytes: await file.length(), mbps: lastUploadMbps);
+      logger.w('video plan: $plan at ${lastUploadMbps.toStringAsFixed(1)} Mbps');
       final prepared = await prepareVideoForUpload(
         file,
+        plan: plan,
         onProgress: (p) {
           if (!mounted) return;
           setState(() => _uploadNote =

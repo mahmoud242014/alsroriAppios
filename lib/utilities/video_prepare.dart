@@ -48,6 +48,41 @@ const int kVideoMaxLongEdge = 1920;
 /// Below this a re-encode costs more than it saves.
 const int kVideoCompressFloorBytes = 6 * 1024 * 1024;
 
+/// What to do with a clip before it leaves the phone, decided by the network it is leaving on.
+enum VideoPlan { sendAsIs, compress720, compress1080 }
+
+/// The uplink above which a re-encode costs more time than it saves.
+///
+/// Measured 2026-12-30 against the site: 36.5 MB reached storage in 1.27 s (≈28.7 MB/s), while a
+/// 1080p re-encode of the same clip took 27.5 s on a desktop CPU and more on a phone. On that link
+/// compressing 36.5 MB to 16.7 MB saves 0.7 s of upload and costs half a minute. On a 3G uplink the
+/// same 20 MB is 40 s, so the re-encode pays for itself many times over.
+const double kFastUplinkMbps = 5.0;
+
+/// The largest clip that may leave uncompressed, whatever the link says.
+const int kMaxUncompressedBytes = 50 * 1024 * 1024;
+
+/// The plan for one clip: [mbps] is the uplink measured on this session, 0 when nothing has been
+/// measured yet (the first clip of a session), which is treated as a slow link - compressing costs
+/// seconds, sending a file the phone cannot upload costs the post.
+VideoPlan planVideoUpload({
+  required int bytes,
+  required double mbps,
+  int? width,
+  int? height,
+  bool compressionAvailable = true,
+}) {
+  if (!compressionAvailable || bytes <= 0) return VideoPlan.sendAsIs;
+  if (bytes > kMaxUncompressedBytes) return VideoPlan.compress720;
+  final long = width == null || height == null ? 0 : (width > height ? width : height);
+  if (mbps > kFastUplinkMbps && long <= kVideoMaxLongEdge) return VideoPlan.sendAsIs;
+  if (mbps > kFastUplinkMbps && long > kVideoMaxLongEdge) return VideoPlan.compress1080;
+  /* a slow link, or no measurement yet */
+  return long > kVideoMaxLongEdge || bytes > kVideoCompressFloorBytes
+      ? VideoPlan.compress720
+      : VideoPlan.sendAsIs;
+}
+
 /// Whether a clip should be re-encoded, given what the phone says about it.
 ///
 /// Kept apart from the encoder so the decision is testable without a phone: [width] and [height] are
@@ -68,6 +103,8 @@ VideoQuality qualityForVideo({int? width, int? height}) => VideoQuality.Res1920x
 /// word for the second), [onProgress] is 0..1 inside the re-encode. Replaceable encoder for tests.
 Future<PreparedVideo> prepareVideoForUpload(
   File original, {
+  /// What the network says to do with this clip; null keeps the size-only rule.
+  VideoPlan? plan,
   void Function(double progress)? onProgress,
   Future<MediaInfo?> Function(String path)? probe,
   Future<MediaInfo?> Function(String path, VideoQuality quality)? encode,
@@ -79,7 +116,10 @@ Future<PreparedVideo> prepareVideoForUpload(
     final info = await (probe ?? (p) => VideoCompress.getMediaInfo(p))(original.path);
     final width = info?.width;
     final height = info?.height;
-    if (!shouldCompressVideo(bytes: originalBytes, width: width, height: height)) {
+    final decided = plan ?? (shouldCompressVideo(bytes: originalBytes, width: width, height: height)
+        ? VideoPlan.compress1080
+        : VideoPlan.sendAsIs);
+    if (decided == VideoPlan.sendAsIs) {
       return PreparedVideo(
         file: original,
         originalBytes: originalBytes,
@@ -99,7 +139,9 @@ Future<PreparedVideo> prepareVideoForUpload(
     try {
       out = await (encode ?? (p, q) => VideoCompress.compressVideo(p, quality: q))(
         original.path,
-        qualityForVideo(width: width, height: height),
+        decided == VideoPlan.compress720
+            ? VideoQuality.Res1280x720Quality
+            : qualityForVideo(width: width, height: height),
       );
     } finally {
       watch2?.unsubscribe();
