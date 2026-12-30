@@ -54,7 +54,7 @@ void main() {
         calls.add('$endpoint ${body['kind']} ${body['size']} ${body['sha256']!.substring(0, 8)}');
         return endpoint.endsWith('mint') ? ok(minted) : ok({'src': 'uploads/2026/12/reel.mp4', 'size': 2048});
       },
-      put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10), disposition}) async {
+      put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {
         putUrl = url;
         putMime = mime;
         putBytes = f.lengthSync();
@@ -80,7 +80,7 @@ void main() {
       kind: 'reel',
       onNote: notes.add,
       call: (endpoint, body) async => no(403, 'Reels are not allowed for this account'),
-      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10), disposition}) async =>
+      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10)}) async =>
           fail('nothing may be put when the mint is refused'),
     );
     expect(src, isNull);
@@ -94,7 +94,7 @@ void main() {
       kind: 'video',
       onNote: notes.add,
       call: (endpoint, body) async => endpoint.endsWith('mint') ? ok(minted) : ok({'src': 'x'}),
-      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10), disposition}) async {
+      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10)}) async {
         throw const SocketException('Connection reset by peer');
       },
     );
@@ -108,7 +108,7 @@ void main() {
       kind: 'reel',
       call: (endpoint, body) async =>
           endpoint.endsWith('mint') ? ok(minted) : no(400, 'sha256 does not match'),
-      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10), disposition}) async {},
+      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10)}) async {},
     );
     expect(refused, isNull);
 
@@ -120,7 +120,7 @@ void main() {
         file: file,
         kind: 'reel',
         call: (endpoint, body) async => ok({...minted, 'max_size': 10}),
-        put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10), disposition}) async => put = true,
+        put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10)}) async => put = true,
       ),
       throwsA(isA<UploadTooLarge>()),
     );
@@ -133,7 +133,7 @@ void main() {
       file: file,
       kind: 'reel',
       call: (endpoint, body) async => ok({'key': 'k', 'url': '', 'mime': ''}),
-      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10), disposition}) async => put = true,
+      put: (u, f, m, {onProgress, timeout = const Duration(minutes: 10)}) async => put = true,
     );
     expect(src, isNull);
     expect(put, isFalse);
@@ -154,7 +154,7 @@ void main() {
             }
             return ok({'src': 'x'});
           },
-          put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10), disposition}) async {},
+          put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {},
         );
 
     expect(await once(), isNull);
@@ -177,7 +177,7 @@ void main() {
             }
             return ok({'src': 'x'});
           },
-          put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10), disposition}) async {},
+          put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {},
         );
 
     await once();
@@ -239,7 +239,7 @@ void main() {
         }
         return {'statusCode': 200, 'body': {'data': {'src': 'videos/2026/12/a.mp4'}}};
       },
-      put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10), disposition}) async {
+      put: (url, f, mime, {onProgress, timeout = const Duration(minutes: 10)}) async {
         puts++;
         if (puts == 1) throw const SocketException('connection dropped');
       },
@@ -272,7 +272,7 @@ void main() {
     }
 
     Future<void> put(String url, File f, String mime,
-        {void Function(int, int)? onProgress, Duration timeout = const Duration(minutes: 10), String? disposition}) async {}
+        {void Function(int, int)? onProgress, Duration timeout = const Duration(minutes: 10)}) async {}
 
     expect(await uploadDirect(file: mov, kind: 'video', call: call, put: put), isNull);
     /* the .mov was refused and remembered for that extension only; a .mp4 still goes direct */

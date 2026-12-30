@@ -60,7 +60,6 @@ typedef DirectPut = Future<void> Function(
   String mime, {
   void Function(int sent, int total)? onProgress,
   Duration timeout,
-  String? disposition,
 });
 
 /// Where the site's own endpoints live, so a test can answer them without a network.
@@ -92,19 +91,16 @@ Future<void> putWholeFile(
   void Function(int sent, int total)? onProgress,
   Duration timeout = const Duration(minutes: 10),
   http.Client Function()? clientFactory,
-  /// The value the site's mint asked for, when it asks for one.
-  String? disposition,
 }) async {
   final total = await file.length();
   final client = (clientFactory ?? http.Client.new)();
   try {
     final request = http.StreamedRequest('PUT', Uri.parse(url));
     request.headers['Content-Type'] = mime;
-    /* Only what the signature covers. A presigned address refuses a header it did not sign with a
-       403 after the whole file has travelled, so a header the site wants (its own mint asks for
-       `Content-Disposition: inline`) is sent when the mint says so and never on a guess. */
-    final extra = disposition == null ? const <String, String>{} : {'Content-Disposition': disposition};
-    request.headers.addAll(extra);
+    /* Nothing else. The site's signature covers the host alone (`X-Amz-SignedHeaders=host`), so an
+       extra header is not a nicety: the storage refuses the request after the whole file has
+       travelled. The mint answers key, url, expires_in, mime and max_size - there is no header for
+       it to ask for. */
     request.contentLength = total;
     var sent = 0;
     final pumping = request.sink.addStream(file.openRead().map((chunk) {
@@ -200,9 +196,6 @@ Future<String?> uploadDirect({
     final url = (data['url'] ?? '').toString();
     final key = (data['key'] ?? '').toString();
     final mime = (data['mime'] ?? '').toString();
-    /* the site says whether its signed address wants a disposition; absent means it did not sign
-       one, and sending it anyway is a 403 after the upload has already travelled */
-    final disposition = (data['content_disposition'] ?? data['disposition'] ?? '').toString().trim();
     if (url.isEmpty || key.isEmpty || mime.isEmpty) {
       onNote?.call('mint: answered without url, key or mime');
       return null;
@@ -216,31 +209,12 @@ Future<String?> uploadDirect({
     /* one retry, and only for a connection that dropped: a phone on a moving network loses a 15 MB
        PUT far more often than a small one, and the storage's own refusal is never retried. */
     try {
-      await send(url, file, mime,
-          onProgress: onProgress,
-          timeout: putTimeout,
-          disposition: disposition.isEmpty ? null : disposition);
-    } on UploadRejected catch (e) {
-      /* A 403 from a signed address is the storage refusing a header it did not sign. The site's
-         own mint asks for `Content-Disposition: inline`; when the answer does not say so and the
-         address refuses the body anyway, one retry with inline settles it instead of dropping the
-         file to the slow route on a guess. */
-      final refused = e.message.contains('403') || e.raw.contains('403');
-      if (disposition.isNotEmpty || !refused) rethrow;
-      onNote?.call('put: 403 without a disposition, retrying once with inline');
-      watch.reset();
-      await send(url, file, mime,
-          onProgress: onProgress,
-          timeout: putTimeout,
-          disposition: 'inline');
+      await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
     } catch (e) {
       if (e is UploadRejected) rethrow;
       onNote?.call('put: failed after ${watch.elapsedMilliseconds}ms (${describeUploadError(e)}), retrying once');
       watch.reset();
-      await send(url, file, mime,
-          onProgress: onProgress,
-          timeout: putTimeout,
-          disposition: disposition.isEmpty ? null : disposition);
+      await send(url, file, mime, onProgress: onProgress, timeout: putTimeout);
     }
     onNote?.call('put: ${size}B took ${watch.elapsedMilliseconds}ms');
     final confirm = await ask('data/upload/direct/confirm', <String, String>{
