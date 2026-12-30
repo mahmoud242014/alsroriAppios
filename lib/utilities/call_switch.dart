@@ -3,8 +3,11 @@
 /// One switch, read in two places: which engine the call screens build, and whether a ticket needs
 /// Agora's fields to be usable.
 ///
-/// On: the site's call page runs `alsrori-rtc.js` (offer/answer/ICE over its own socket, ICE from
-/// `rtc_ice.php`), and it does not use Agora at all. The app has to speak that same signalling or
-/// the two ends sit in different media rooms: the call rings, both sides see "connected", and no
-/// track ever arrives in either direction. That was the defect the client hit.
-bool socketCallsEnabled = true;
+/// Off, and back to Agora: the socket path has never been proven to deliver an answer. Call 266
+/// shows the shape of it - the callee's HTTP answer wrote `answered = 1`, `duration = 31` to the
+/// site's row, while the caller's screen still read "answer received: not received" and sat on
+/// «جارِ الاتصال». A path that is not verified may not be the default over one that worked.
+///
+/// The switch stays so the socket work can be finished and proven later: the call screen only
+/// knows [CallEngine], so turning this on changes the engine and nothing else.
+bool socketCallsEnabled = false;

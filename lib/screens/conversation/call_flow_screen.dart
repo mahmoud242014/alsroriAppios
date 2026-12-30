@@ -77,6 +77,11 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   /// drawing (the details panel is the whole point) and the status line says what happened.
   String? _statusOverride;
   bool _video = false;
+
+  /// The kind the site's own row says this call is. The camera toggle changes [_video] for the
+  /// media, never this: a call created as audio and then shown with the camera on was labelled a
+  /// video call while the site's row said `is_video_call = 0`.
+  bool _serverVideo = false;
   /// Closing a call is idempotent: the button, a back gesture, the app going to the background and
   /// the route going away can all land on the same call, and the site must hear it once.
   bool _closing = false;
@@ -88,6 +93,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
        otherwise the other side keeps ringing or keeps the call up until the site times the row out */
     WidgetsBinding.instance.addObserver(this);
     _video = widget.video;
+    /* until the site answers, the kind is what the caller asked for */
+    _serverVideo = widget.video;
     _ticket = widget.ticket;
     /* The dedicated call gift route is used only when the server says it has it. Until that answer
        lands - or if it never does - the gift button keeps exactly the sheet it has today. */
@@ -183,6 +190,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       }
       _ticket = t;
       _video = t.isVideo;
+      _serverVideo = t.isVideo;
       await _join();
       _watchForAnswer();
     } on CallRefused catch (e) {
@@ -244,6 +252,11 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       try {
         final s = await callStatus(t.callId, uidFallback: widget.selfUid);
         if (!mounted) return timer.cancel();
+        /* the site's own row goes into the panel as it changes: when it says answered and the
+           engine never received an answer, that contradiction is the whole diagnosis */
+        callDiagUpdate(
+            siteState:
+                '${s.state.isEmpty ? '?' : s.state} @ ${DateTime.now().toIso8601String().substring(11, 19)}');
         if (s.isAnswered) {
           timer.cancel();
           /* the site answered the row: that is not the media. The stage only turns "connected"
@@ -353,6 +366,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       }
       _ticket = ticket;
       _video = ticket.isVideo;
+      _serverVideo = ticket.isVideo;
       await _join();
       if (mounted) setState(() => _stage = CallStage.connected);
     } on CallRefused catch (e) {
@@ -509,7 +523,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       peerName: widget.peerName,
       peerAvatar: widget.peerAvatar,
       peerVerified: widget.peerVerified,
-      kind: _video ? CallKind.video : CallKind.audio,
+      kind: _serverVideo ? CallKind.video : CallKind.audio,
       stage: _stage,
       statusOverride: _statusOverride,
       onHangUp: _hangUp,

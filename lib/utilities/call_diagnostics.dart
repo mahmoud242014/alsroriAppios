@@ -19,6 +19,7 @@ class CallDiagnostic {
     this.peer = '',
     this.offerSent = '',
     this.answerReceived = '',
+    this.siteState = '',
     this.localCandidates = 0,
     this.remoteCandidates = 0,
     this.iceState = '',
@@ -58,6 +59,11 @@ class CallDiagnostic {
   final String offerSent;
   final String answerReceived;
 
+  /// What the site's own row says (`chat/calls/status`) and when: the answer that the socket may
+  /// never deliver still shows here, so "the row was answered and the screen says not received"
+  /// is visible in one line instead of being a contradiction to argue about.
+  final String siteState;
+
   /// Candidates gathered here, and candidates that arrived from the other side. The second number
   /// is the decisive one: zero means the exchange never happened and no pair can ever be found.
   final int localCandidates;
@@ -88,6 +94,7 @@ class CallDiagnostic {
     String? peer,
     String? offerSent,
     String? answerReceived,
+  String? siteState,
     int? localCandidates,
     int? remoteCandidates,
     String? iceState,
@@ -106,6 +113,7 @@ class CallDiagnostic {
         peer: peer ?? this.peer,
         offerSent: offerSent ?? this.offerSent,
         answerReceived: answerReceived ?? this.answerReceived,
+        siteState: siteState ?? this.siteState,
         localCandidates: localCandidates ?? this.localCandidates,
         remoteCandidates: remoteCandidates ?? this.remoteCandidates,
         iceState: iceState ?? this.iceState,
@@ -127,6 +135,7 @@ class CallDiagnostic {
         ('peer uid', peer.isEmpty ? '-' : peer),
         ('offer sent', offerSent.isEmpty ? 'not sent' : offerSent),
         ('answer received', answerReceived.isEmpty ? 'not received' : answerReceived),
+        ('site row', siteState.isEmpty ? '-' : siteState),
         ('local candidates', '$localCandidates'),
         ('remote candidates', '$remoteCandidates'),
         ('iceConnectionState', iceState.isEmpty ? '-' : iceState),
@@ -143,6 +152,7 @@ class CallDiagnostic {
         'socket ${socketOpen ? 'open' : 'closed'}',
         'offer ${offerSent.isEmpty ? '-' : offerSent}',
         'answer ${answerReceived.isEmpty ? '-' : answerReceived}',
+        'site ${siteState.isEmpty ? '-' : siteState}',
         'ice ${iceState.isEmpty ? '-' : iceState}',
         'conn ${connectionState.isEmpty ? '-' : connectionState}',
         'cand $localCandidates/$remoteCandidates',
@@ -189,6 +199,7 @@ void callDiagUpdate({
   String? peer,
   String? offerSent,
   String? answerReceived,
+  String? siteState,
   int? localCandidates,
   int? remoteCandidates,
   String? iceState,
