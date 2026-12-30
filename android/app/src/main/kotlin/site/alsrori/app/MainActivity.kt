@@ -1,12 +1,53 @@
 package site.alsrori.app
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        createCallChannel()
+    }
+
+    /// The channel a ringing call is delivered on.
+    ///
+    /// The server names it in `android_channel_id`; Android refuses a notification that names a
+    /// channel the app has never created, so it is created on every start rather than on first
+    /// call. Importance is high and the sound is the alarm ringtone: a call has to be audible
+    /// over the notification the message next to it makes.
+    private fun createCallChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = NotificationChannel(
+            CALL_CHANNEL_ID,
+            "Calls",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Incoming voice and video calls"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 1000, 500, 1000)
+            enableLights(true)
+            setSound(
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+        manager.createNotificationChannel(channel)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         /* One channel, two calls: put the frame hook on the live engine, and read back what it has
@@ -56,6 +97,9 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        /** The id the server sends in `android_channel_id` for a ringing call. */
+        const val CALL_CHANNEL_ID = "alr_calls"
+
         private val ALIASES = listOf(
             "icon_base", "icon_blue", "icon_violet", "icon_red",
             "icon_gold", "icon_rosegold", "icon_silver"
