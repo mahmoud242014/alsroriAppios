@@ -308,6 +308,9 @@ class ProfileHeader extends StatelessWidget {
             maxLines: 5,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
+            /* an English bio inside an Arabic layout puts its full stop at the start of a line
+               (".solutions"), so a bio that opens in Latin letters is laid out left to right */
+            textDirection: _opensInLatin(bio) ? ui.TextDirection.ltr : null,
             style: TextStyle(
                 fontSize: 13.5,
                 height: 1.5,
@@ -442,4 +445,14 @@ class _Badge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether the first letter of [text] is Latin. Digits, spaces and punctuation are skipped, so a
+/// bio that opens with a number still follows the script of its first real letter.
+bool _opensInLatin(String text) {
+  for (final r in text.runes) {
+    if (r == 0x20 || (r >= 0x30 && r <= 0x39)) continue;
+    return (r >= 0x41 && r <= 0x5A) || (r >= 0x61 && r <= 0x7A);
+  }
+  return false;
 }

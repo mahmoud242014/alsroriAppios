@@ -578,7 +578,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           final cover = imageToOpen(p['user_cover']?.toString() ?? '');
           final pic = imageToOpen(p['user_picture']?.toString() ?? '');
           final mine = isTrue(p['is_me']) || _friendship == 'me';
-          final bio = (p['user_biography'] ?? '').toString();
+          /* the site stores the bio HTML-escaped: it read `I&#039;m Mahmoud Ali` on the phone
+             instead of an apostrophe, so it is decoded before it is drawn */
+          final bio = decodeHtmlEntities((p['user_biography'] ?? '').toString());
           /* header is one item; posts build lazily so a long history does not
              materialize every card (and its images) at once */
           return ListView.builder(

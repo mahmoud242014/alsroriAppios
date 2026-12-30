@@ -99,7 +99,17 @@ class _ProfileTabRowState extends State<ProfileTabRow> {
        was cut off past the edge could not be checked at all. Ten short labels cost nothing. */
     return SizedBox(
       height: 46,
-      child: SingleChildScrollView(
+      /* the tabs run past the screen, so both ends fade instead of a label being cut in half: the
+         fade is the sign that the row scrolls */
+      child: ShaderMask(
+        shaderCallback: (rect) => const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+          stops: [0, 0.04, 0.96, 1],
+        ).createShader(rect),
+        blendMode: BlendMode.dstIn,
+        child: SingleChildScrollView(
         key: const ValueKey('profile-tabs'),
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsetsDirectional.only(start: 8, end: 8),
@@ -125,6 +135,7 @@ class _ProfileTabRowState extends State<ProfileTabRow> {
                 ),
               ),
           ],
+        ),
         ),
       ),
     );
