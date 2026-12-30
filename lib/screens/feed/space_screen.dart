@@ -350,6 +350,41 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 ],
                 const SizedBox(height: 12),
                 _buttons(info),
+                /* Admin quick access: the same door the app bar's manage icon opens, put where the
+                   owner actually looks. Only the server's can_manage answer draws it. */
+                if (widget.type == 'page' && isTrue(info['can_manage']))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: InkWell(
+                      key: const Key('space_admin_card'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => SpaceAdminScreen(
+                            type: widget.type, id: widget.id, title: decodeHtml('${info['title']}')),
+                      )),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(children: [
+                          Icon(Icons.admin_panel_settings_outlined,
+                              color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(tr('Admin quick access'),
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                              Text(tr('Manage this page'),
+                                  style: Theme.of(context).textTheme.bodySmall),
+                            ]),
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ]),
+                      ),
+                    ),
+                  ),
                 if (isTrue(ref.watch(_spaceInfoProvider(_key)).value?['can_post']))
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
