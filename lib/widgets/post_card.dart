@@ -564,7 +564,12 @@ class _PostCardState extends ConsumerState<PostCard> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: widget.photoBuilder?.call('${_paid!['paid_image']}') ??
-                  CachedNetworkImage(imageUrl: '${_paid!['paid_image']}', fit: BoxFit.cover),
+                  CachedNetworkImage(
+                      imageUrl: '${_paid!['paid_image']}',
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => const SizedBox(
+                          height: 160, child: ColoredBox(color: Color(0xFF20242C))),
+                    ),
             ),
           if (post['post_type'] == 'shared')
             /* A share carries the original post in `origin` (absolute URLs);

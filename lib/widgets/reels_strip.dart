@@ -149,7 +149,23 @@ class _ReelCard extends StatelessWidget {
                     color: Colors.white24, size: 40))
           else
             CachedNetworkImage(
-                imageUrl: thumb, fit: BoxFit.cover, memCacheWidth: 720),
+                imageUrl: thumb,
+                fit: BoxFit.cover,
+                memCacheWidth: 720,
+                /* a reel whose picture is slow or gone keeps the room's own backdrop instead of a
+                   black rectangle with a play button on it */
+                placeholder: (_, __) => const DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF1B2A2F), Color(0xFF05080A)]))),
+                errorWidget: (_, __, ___) => const DecoratedBox(
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF1B2A2F), Color(0xFF05080A)])))),
           const DecoratedBox(
               decoration: BoxDecoration(
                   gradient: LinearGradient(

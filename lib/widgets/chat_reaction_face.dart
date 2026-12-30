@@ -12,7 +12,17 @@ Widget chatReactionFace(dynamic enabled, String type, double size) {
   final entry = enabled is Map ? enabled[type] : null;
   final url = (entry is Map ? entry['image_url'] : null)?.toString() ?? '';
   if (url.isNotEmpty) {
-    return CachedNetworkImage(imageUrl: url, width: size, height: size);
+    return CachedNetworkImage(
+      imageUrl: url,
+      width: size,
+      height: size,
+      /* the site's own picture when it loads, the app's icon when it does not: a broken file used
+         to leave an empty box where the reaction should be */
+      errorWidget: (_, __, ___) {
+        final v = reactionVisuals(type);
+        return Icon(v.$1, size: size, color: v.$3);
+      },
+    );
   }
   final visuals = reactionVisuals(type);
   return Icon(visuals.$1, size: size, color: visuals.$3);

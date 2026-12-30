@@ -18,6 +18,7 @@ import '../../widgets/google_sign_in_button.dart';
 import '../../widgets/social_login_button.dart';
 import '../../utilities/google_auth.dart' show googleSignInReady;
 import 'components/sign_in_form.dart';
+import '../../utilities/feature_switches.dart';
 
 @RoutePage()
 class SignInScreen extends StatelessWidget {
@@ -121,7 +122,11 @@ class _Body extends ConsumerWidget {
                         isTrue($system['linkedin_login_enabled']) ||
                         isTrue($system['vk_login_enabled']) ||
                         isTrue($system['wordpress_login_enabled'])))
-                ? Column(
+                /* The five social buttons drew whenever the site's flags were on, and every one of
+                   them had an empty onTap: a member tapped "Sign in with Facebook" and nothing
+                   happened. A control that does nothing is hidden until it does something. */
+                ? (kSocialLoginShipped
+                    ? Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       DividerText(tr("OR")),
@@ -197,6 +202,7 @@ class _Body extends ConsumerWidget {
                       ),
                     ],
                   )
+                    : const SizedBox(height: 0))
                 : const SizedBox(height: 0),
             (isTrue($system['registration_enabled']))
                 ? Row(

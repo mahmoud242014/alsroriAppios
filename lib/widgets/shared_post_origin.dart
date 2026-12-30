@@ -91,7 +91,14 @@ class SharedPostOrigin extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Container(color: Colors.black),
                 if (thumb.isNotEmpty)
-                  CachedNetworkImage(imageUrl: thumb, memCacheWidth: 1080, fit: BoxFit.cover),
+                  CachedNetworkImage(
+                    imageUrl: thumb,
+                    memCacheWidth: 1080,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) => const ColoredBox(
+                        color: Color(0xFF20242C),
+                        child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.white24))),
+                  ),
                 const Center(
                     child: Icon(Icons.play_circle_fill,
                         color: Colors.white70, size: 48)),
