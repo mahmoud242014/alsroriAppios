@@ -88,7 +88,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
     );
   }
 
-  Widget _tabs() => Padding(
+  Widget _tabs() {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
         child: Row(children: [
           for (final (key, label) in [
@@ -107,13 +109,18 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(
-                    color: _view == key ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                    color: _view == key ? scheme.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: Colors.white24),
+                    border: Border.all(
+                        color: _view == key
+                            ? scheme.primary
+                            : scheme.onSurface.withValues(alpha: 0.24)),
                   ),
                   child: Text(label,
                       style: TextStyle(
-                          color: _view == key ? Colors.white : Colors.white70,
+                          color: _view == key
+                              ? scheme.onPrimary
+                              : scheme.onSurface.withValues(alpha: 0.75),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700)),
                 ),
@@ -121,13 +128,16 @@ class _GroupsScreenState extends State<GroupsScreen> {
             ),
         ]),
       );
+  }
 
   Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error.isNotEmpty) {
       return Center(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(_error, style: const TextStyle(color: Colors.white70)),
+          Text(_error,
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75))),
           const SizedBox(height: 10),
           FilledButton.tonal(
               key: const ValueKey('groups_retry'), onPressed: _load, child: Text(tr('Retry'))),
@@ -140,14 +150,22 @@ class _GroupsScreenState extends State<GroupsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.groups_outlined, size: 46, color: Colors.white38),
+            Icon(Icons.groups_outlined,
+                size: 46,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45)),
             const SizedBox(height: 12),
             Text(tr('No groups here yet.'),
-                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text(tr('Groups that match your interests will show up here.'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white54, fontSize: 12.5, height: 1.5)),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                    fontSize: 12.5,
+                    height: 1.5)),
           ]),
         ),
       );
@@ -185,10 +203,18 @@ class _GroupsScreenState extends State<GroupsScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           color: joined ? Colors.transparent : Theme.of(context).colorScheme.primary,
-          border: Border.all(color: joined ? Colors.white24 : Colors.transparent),
+          border: Border.all(
+              color: joined
+                  ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)
+                  : Colors.transparent),
         ),
         child: Text(joined ? tr('Leave') : tr('Join'),
-            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+            style: TextStyle(
+                color: joined
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Theme.of(context).colorScheme.onPrimary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -203,9 +229,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
       key: ValueKey('group_row_$id'),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF16181D),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF232A36)),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -214,18 +240,26 @@ class _GroupsScreenState extends State<GroupsScreen> {
           height: 46,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            color: const Color(0xFF2A2F3A),
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
             image: picture.isEmpty ? null : DecorationImage(image: NetworkImage(picture), fit: BoxFit.cover),
           ),
-          child: picture.isEmpty ? const Icon(Icons.groups, color: Colors.white54) : null,
+          child: picture.isEmpty
+              ? Icon(Icons.groups,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))
+              : null,
         ),
         title: Text(title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontSize: 14,
+                fontWeight: FontWeight.w700)),
         subtitle: Text(
           '${closed ? tr('Closed group') : tr('Open group')} · $members ${tr('members')}',
-          style: const TextStyle(color: Colors.white54, fontSize: 11.5),
+          style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+              fontSize: 11.5),
         ),
         /* join and leave are drawn only when the site's fault is closed: until then the row is a
            way into the group, never a button that claims a membership the site does not hold */
@@ -235,7 +269,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
             IconButton(
               key: ValueKey('group_admin_${g['group_id']}'),
               tooltip: tr('Group admin'),
-              icon: const Icon(Icons.admin_panel_settings_outlined, color: Colors.white70),
+              icon: Icon(Icons.admin_panel_settings_outlined,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75)),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => GroupAdminScreen(
                       groupId: '${g['group_id']}',
@@ -244,7 +279,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
           if (GroupsApi.writesEnabled)
             _joinButton(g)
           else
-            const Icon(Icons.chevron_right, color: Colors.white38),
+            Icon(Icons.chevron_right,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45)),
         ]),
         onTap: id.isEmpty ? null : () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => SpaceScreen(type: 'group', id: id))),
