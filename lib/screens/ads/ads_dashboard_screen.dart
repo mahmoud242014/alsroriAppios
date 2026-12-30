@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/ads_api.dart';
+import '../../utilities/functions.dart';
 import 'ads_campaign_screen.dart';
 
 /// Test seams. Replaceable in tests.
@@ -157,7 +158,7 @@ class _AdsDashboardScreenState extends State<AdsDashboardScreen> {
         const SizedBox(height: 4),
         Text(title.isEmpty ? '-' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         if (units.isNotEmpty)
-          Text('$units ${tr('clicks')} · ${spend.isEmpty ? '-' : '$spend$symbol'}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          Text('$units ${tr('clicks')} · ${spend.isEmpty ? '-' : spend}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
       ]),
     );
   }
@@ -255,7 +256,7 @@ class _AttentionRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${campaign['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(cleanServerText(campaign['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
               Text(why, style: TextStyle(fontSize: 12, color: scheme.error)),
             ]),
           ),
@@ -282,7 +283,7 @@ class _CampaignRow extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${campaign['title'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(cleanServerText(campaign['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
               Text('${tr('Spent')}: ${adsValue(campaign, 'spend')} · ${tr('Available to spend')}: ${adsAvailable(campaign)}',
                   style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             ]),

@@ -45,10 +45,32 @@ String symbolOf(String formatted) =>
     formatted.replaceAll(_amountRun, ' ').replaceAll(_gaps, ' ').trim();
 
 /// A computed amount with the site's symbol: "50.00\u00A0ج.م".
+///
+/// Thousands are grouped the way the site prints them («988,655.00»), because the site sends its
+/// big figures grouped and a phone that dropped the separators looked like a different number.
 String moneyText(String sample, num value) {
   final own = symbolOf(sample);
   final sym = own.isNotEmpty ? MoneyFormat.learn(sample) : MoneyFormat.symbol;
-  return '${value.toStringAsFixed(2)}\u00A0$sym';
+  return '${_grouped(value)}\u00A0$sym';
+}
+
+/// An amount with a symbol the caller already resolved: "988,655.00\u00A0ج.م".
+///
+/// [moneyText] learns the symbol from a sample string; this one takes it as it is, for the fields
+/// whose symbol the site sends in its own field (the ads block does).
+String moneyWith(num value, String sym) => '${_grouped(value)}\u00A0$sym';
+
+/// 988655.5 -> "988,655.50"
+String _grouped(num value) {
+  final fixed = value.abs().toStringAsFixed(2);
+  final dot = fixed.indexOf('.');
+  final whole = fixed.substring(0, dot);
+  final buffer = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(whole[i]);
+  }
+  return '${value < 0 ? '-' : ''}$buffer${fixed.substring(dot)}';
 }
 
 /// An amount the site already printed as a number, with the currency after it.

@@ -149,7 +149,7 @@ class _AdsCampaignScreenState extends State<AdsCampaignScreen> {
                 if (status == 'declined' && '${c['decline_reason'] ?? ''}'.trim().isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('${tr('Reason')}: ${c['decline_reason']}',
+                    child: Text('${tr('Reason')}: ${cleanServerText(c['decline_reason'])}',
                         style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ),
                 const SizedBox(height: 12),

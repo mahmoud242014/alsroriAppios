@@ -38,6 +38,7 @@ import '../providers/system_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/snackbar.dart';
 import '../widgets/push_banner.dart';
+import 'money_text.dart';
 import 'push/push_route.dart';
 import 'push/push_service.dart';
 import 'site_link.dart';
@@ -96,6 +97,56 @@ String plainText(String? text) {
       .replaceAll(_trailingSpace, '')
       .replaceAll(_manyBreaks, '\n\n')
       .trim();
+}
+
+/// One place that turns any string the site sent into text the app can draw.
+///
+/// The site writes some of its fields as HTML for its own templates: a balance arrives as
+/// `<span dir="ltr">988,655.00</span>`, a campaign title as `hearts&amp;`, a body with `<br>`.
+/// Drawn in a Text those characters are visible, and an unclosed tag inside an Arabic sentence
+/// also breaks the line into a column of single letters. Every field that comes from the server
+/// goes through here before it is drawn, so the fix is one function instead of one screen.
+final RegExp _cutTagFragment = RegExp(
+    r'(?:span|div|p|b|i|em|strong|a|ul|ol|li|h[1-6])\b(?:\s+[a-zA-Z_-]+\s*=\s*"[^"]*")*\s*/?>',
+    caseSensitive: false);
+
+String cleanServerText(dynamic value) {
+  if (value == null) return '';
+  final text = plainText('$value');
+  if (text.isEmpty) return '';
+  /* a tag the site left half-written (`span dir="ltr">988,655.00`) loses its opening bracket on
+     the way, so the fragment survives as words; the leftover attribute words are dropped here
+     rather than shown to the member */
+  var out = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  /* A fragment whose opening bracket was cut still reads `span dir="ltr">999.00`, in the middle of
+     a sentence. Only a tag name followed by real attribute syntax is removed, so an ordinary word
+     that happens to start with "b" or "i" is never touched. */
+  out = out.replaceAll(_cutTagFragment, '');
+  out = out.replaceAll(RegExp(r'</?[^<>]{0,60}>'), '');
+  out = out.replaceAll(RegExp(r'^[>\s]+'), '');
+  return out.trim();
+}
+
+/// A number the site sent, whether it came as a number, as `"1,000.00"`, or wrapped in markup.
+num? serverNumber(dynamic value) {
+  if (value is num) return value;
+  if (value == null) return null;
+  final text = cleanServerText(value);
+  final match = RegExp(r'-?\d[\d,]*(?:\.\d+)?').firstMatch(text);
+  if (match == null) return null;
+  return num.tryParse(match.group(0)!.replaceAll(',', ''));
+}
+
+/// A money field the site sent: the number when it can be read, so the app formats it itself
+/// (grouped, with the symbol the site uses), and the site's own cleaned words when it cannot.
+String serverMoneyText(dynamic value, {String symbol = '', dynamic formatted}) {
+  final sample = cleanServerText(formatted ?? value);
+  final number = serverNumber(value) ?? serverNumber(formatted);
+  if (number == null) return sample;
+  var sym = symbolOf(sample);
+  if (sym.isEmpty) sym = cleanServerText(symbol);
+  if (sym.isEmpty) sym = MoneyFormat.symbol;
+  return moneyWith(number, sym);
 }
 
 /// The text of one chat message, from whichever field the site actually filled.

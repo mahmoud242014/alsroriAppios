@@ -79,11 +79,16 @@ Map<String, dynamic> adsData(Map<String, dynamic> response) {
 /// `budget` otherwise, and an empty string when neither does.
 String adsValue(Map<String, dynamic> m, String key, {String suffix = '_formatted'}) {
   final formatted = m['$key$suffix'];
-  if (formatted != null && '$formatted'.isNotEmpty) return '$formatted';
+  if (formatted != null && '$formatted'.isNotEmpty) return cleanServerText(formatted);
   final raw = m[key];
   if (raw == null) return '';
-  return '$raw';
+  return cleanServerText(raw);
 }
+
+/// A money figure from the site: read as a number so the app formats it (`1,000.00 ج.م`),
+/// falling back to the site's own cleaned words when there is no number to read.
+String adsMoney(Map<String, dynamic> m, String key, {String symbol = '', String suffix = '_formatted'}) =>
+    serverMoneyText(m[key], formatted: m['$key$suffix'], symbol: symbol);
 
 num? adsNum(Map<String, dynamic> m, String key) {
   final v = m[key];
@@ -155,23 +160,28 @@ class AdsPricing {
     return AdsPricing(p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{}, data);
   }
 
+  /// The balance: the site sends it inside markup (`<span dir="ltr">988,655.00</span>`) and the
+  /// symbol on its own, so the number is read out and printed here as `988,655.00 ج.م`.
   String get walletFormatted {
-    final top = adsValue(envelope, 'wallet_balance');
-    return top.isNotEmpty ? top : adsValue(raw, 'wallet_balance');
+    final top = envelope['wallet_balance'];
+    final fromTop = top == null || '$top'.isEmpty ? null : top;
+    return serverMoneyText(fromTop ?? raw['wallet_balance'],
+        formatted: fromTop == null ? raw['wallet_balance_formatted'] : envelope['wallet_balance_formatted'],
+        symbol: symbol);
   }
 
   /// The site's currency symbol as it prints it, for the figures it sends as bare numbers.
-  String get symbol => '${raw['currency_symbol'] ?? ''}';
-  num? get walletBalance => adsNum(raw, 'wallet_balance');
+  String get symbol => cleanServerText(raw['currency_symbol'] ?? envelope['currency_symbol']);
+  num? get walletBalance => serverNumber(raw['wallet_balance']) ?? serverNumber(envelope['wallet_balance']);
   bool get walletEnabled => adsBool(raw, 'wallet_enabled');
   bool get approvalRequired => adsBool(raw, 'approval_required');
   bool get holdEnabled => adsBool(raw, 'hold_enabled');
-  String get minBudgetFormatted => adsValue(raw, 'min_budget');
-  num? get minBudget => adsNum(raw, 'min_budget');
-  String get perClickFormatted => adsValue(raw, 'per_click');
-  String get perViewFormatted => adsValue(raw, 'per_view');
-  String get cpmClickFormatted => adsValue(raw, 'cpm_click');
-  String get cpmViewFormatted => adsValue(raw, 'cpm_view');
+  String get minBudgetFormatted => adsMoney(raw, 'min_budget', symbol: symbol);
+  num? get minBudget => serverNumber(raw['min_budget']);
+  String get perClickFormatted => adsMoney(raw, 'per_click', symbol: symbol);
+  String get perViewFormatted => adsMoney(raw, 'per_view', symbol: symbol);
+  String get cpmClickFormatted => adsMoney(raw, 'cpm_click', symbol: symbol);
+  String get cpmViewFormatted => adsMoney(raw, 'cpm_view', symbol: symbol);
 
   List<String> _list(String key) {
     final v = raw[key];
@@ -214,13 +224,7 @@ class AdsDay {
 
   /// A day's spend with the site's currency symbol. The series sends `spend` as a bare number with
   /// no formatted string, so the symbol comes from `pricing.currency_symbol`.
-  String spendWith(String symbol) {
-    final formatted = raw['spend_formatted'];
-    if (formatted != null && '$formatted'.isNotEmpty) return '$formatted';
-    final value = raw['spend'];
-    if (value == null) return '';
-    return symbol.isEmpty ? '$value' : '$value$symbol';
-  }
+  String spendWith(String symbol) => adsMoney(raw, 'spend', symbol: symbol);
   /// The site's own share of the tallest day, 0..100. The chart draws this, never a ratio of its own.
   num get pct => adsNum(raw, 'pct') ?? 0;
 }
@@ -263,13 +267,13 @@ class AdsDashboard {
   /// `worst` is null when there is nothing to compare against yet.
   Map<String, dynamic> get best => _obj('best');
   Map<String, dynamic> get worst => _obj('worst');
-  String get bestTitle => '${best['title'] ?? ''}';
+  String get bestTitle => cleanServerText(best['title']);
   String get bestUnits => best['units'] == null ? '' : '${best['units']}';
-  String get bestSpend => best['spend'] == null ? '' : '${best['spend']}';
+  String get bestSpend => serverMoneyText(best['spend'], formatted: best['spend_formatted']);
 
   int get dataDays => (adsNum(raw, 'data_days') ?? 0).toInt();
   int get windowDays => (adsNum(raw, 'window_days') ?? 0).toInt();
-  String get maxSpend => raw['max_spend'] == null ? '' : '${raw['max_spend']}';
+  String get maxSpend => cleanServerText(raw['max_spend']);
   int get legacyCount => (adsNum(raw, 'legacy_count') ?? 0).toInt();
 }
 

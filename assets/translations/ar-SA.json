@@ -1881,5 +1881,9 @@
   "This user cannot be called": "المستخدم مش موجود",
   "They are on another call": "الطرف التاني مشغول",
   "Recharge to call this user": "اشحن رصيدك عشان تقدر تكلمه",
-  "This call is no longer ringing": "المكالمة دي مش بترن خلاص"
+  "This call is no longer ringing": "المكالمة دي مش بترن خلاص",
+  "Cities, separated by commas": "المدن، مفصولة بفاصلة",
+  "Arabic city names, for example: Cairo, Giza": "أسماء المدن بالعربي، مثال: القاهرة، الجيزة",
+  "Interests (category numbers), separated by commas": "الاهتمامات (أرقام الأقسام)، مفصولة بفاصلة",
+  "For example: 3,7 — empty means everyone": "مثال: 3,7 — لو سبتها فاضية تظهر للجميع"
 }

@@ -30,8 +30,13 @@ class AdsWalletScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(tr('Available for ads'), style: TextStyle(fontSize: 12, color: scheme.onPrimaryContainer)),
                     const SizedBox(height: 6),
+                    /* One line, sized to the card: the figure is drawn in the screen's own
+                       right-to-left run (the site's order, amount then «ج.م»), and a long balance
+                       shrinks instead of breaking the card into a column of single letters. */
                     Text(p.walletFormatted.isEmpty ? '-' : p.walletFormatted,
-                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: scheme.onPrimaryContainer)),
+                        key: const ValueKey('ads-wallet-amount'),
+                        maxLines: 2,
+                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: scheme.onPrimaryContainer)),
                     if (!p.walletEnabled)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
@@ -81,7 +86,14 @@ class AdsWalletScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
           Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant))),
-          Text(value.isEmpty ? '-' : value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text(value.isEmpty ? '-' : value,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
         ]),
       );
 }
