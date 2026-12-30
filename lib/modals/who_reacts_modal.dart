@@ -155,6 +155,7 @@ class _WhoReactsModalState extends ConsumerState<WhoReactsModal> {
                         imageUrl: usersReactions[index]['reaction_image_url'],
                         width: 24,
                         height: 24,
+                        errorWidget: (_, __, ___) => siteImageFallback(size: 16),
                       ),
                     );
                   } else {

@@ -36,6 +36,8 @@ class ProductPreview extends StatelessWidget {
               width: 250,
               height: 250,
               fit: BoxFit.cover,
+              errorWidget: (_, __, ___) => const SizedBox(
+                  width: 250, height: 250, child: ColoredBox(color: Color(0xFF20242C))),
             ),
           ),
           Container(

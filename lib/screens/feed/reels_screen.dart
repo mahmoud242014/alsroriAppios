@@ -1142,7 +1142,11 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
                 )
               : (thumb.isNotEmpty
                   ? CachedNetworkImage(
-                      imageUrl: thumb, memCacheWidth: 1080, fit: BoxFit.cover)
+                      imageUrl: thumb,
+                      memCacheWidth: 1080,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) =>
+                          const ColoredBox(color: Colors.black))
                   : const DecoratedBox(
                       decoration: BoxDecoration(
                           gradient: LinearGradient(

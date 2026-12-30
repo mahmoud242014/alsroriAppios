@@ -12,6 +12,7 @@ import 'ad_card.dart' show openAdTarget, adCta;
 import 'ad_video.dart';
 import 'post_engagement.dart'
     show apiReactOutcome, postStateReader, ReactOutcome, readReactionTruth, sharePostFlow, showCommentsSheet;
+import '../utilities/functions.dart';
 
 /// Facebook-style in-stream ad for one reel page (M46). Driven by the reel's
 /// own controller value: a 3s "ad in N" pill leads up to the trigger, then the
@@ -274,7 +275,8 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
           CachedNetworkImage(
               key: const Key('midroll_still_image'),
               imageUrl: image,
-              fit: BoxFit.contain /* full creative, letterboxed */)
+              fit: BoxFit.contain /* full creative, letterboxed */,
+              errorWidget: (_, __, ___) => siteImageFallback())
         else
           /* a campaign with no playable video is still a campaign the site approved for reels: an
              image post-backed or text campaign runs as a timed still for the same ad_duration, with

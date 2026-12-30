@@ -260,7 +260,12 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         child: SizedBox(
           width: size,
           height: size,
-          child: url.isEmpty ? const ColoredBox(color: Color(0x22888888)) : CachedNetworkImage(imageUrl: url, fit: BoxFit.cover),
+          child: url.isEmpty
+              ? const ColoredBox(color: Color(0x22888888))
+              : CachedNetworkImage(
+                  imageUrl: url,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => siteImageFallback()),
         ),
       );
 

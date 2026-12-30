@@ -138,7 +138,14 @@ class _LibraryState extends State<_Library> with AutomaticKeepAliveClientMixin {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(
                         child: Stack(fit: StackFit.expand, children: [
-                          ClipRRect(borderRadius: BorderRadius.circular(10), child: pic.isEmpty ? Container(color: Colors.black12) : CachedNetworkImage(imageUrl: pic, fit: BoxFit.cover)),
+                          ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: pic.isEmpty
+                                  ? Container(color: Colors.black12)
+                                  : CachedNetworkImage(
+                                      imageUrl: pic,
+                                      fit: BoxFit.cover,
+                                      errorWidget: (_, __, ___) => siteImageFallback())),
                           if (m['is_paid'] == true)
                             PositionedDirectional(
                                 top: 6,

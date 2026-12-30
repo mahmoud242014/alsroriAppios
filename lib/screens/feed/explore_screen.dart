@@ -462,7 +462,12 @@ class _ExploreDetailState extends State<_ExploreDetail> {
       appBar: AppBar(title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (s.image != null)
-          ClipRRect(borderRadius: BorderRadius.circular(12), child: CachedNetworkImage(imageUrl: s.image!, fit: BoxFit.cover)),
+          ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: CachedNetworkImage(
+                  imageUrl: s.image!,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => siteImageFallback())),
         const SizedBox(height: 12),
         if (s.chip != null && s.chip!.isNotEmpty) Wrap(children: [Chip(label: Text(s.chip!))]),
         Text(s.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),

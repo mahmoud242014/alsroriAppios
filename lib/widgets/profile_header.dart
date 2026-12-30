@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../utilities/arabic_digits.dart';
 import 'family_badge.dart';
+import '../utilities/functions.dart';
 
 /// The top of a profile, built to his reference: the cover, the avatar over it, and one centred
 /// column underneath.
@@ -124,7 +125,9 @@ class ProfileHeader extends StatelessWidget {
                     : (imageProvider != null
                         ? Image(image: imageProvider!(cover), fit: BoxFit.cover)
                         : CachedNetworkImage(
-                            imageUrl: cover, fit: BoxFit.cover)),
+                            imageUrl: cover,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, __, ___) => siteImageFallback())),
               ),
             ),
             if (mine)

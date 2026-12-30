@@ -650,7 +650,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                               imageUrl:
                                   postMedia(post)!['thumbnail'].toString(),
                               memCacheWidth: 1080,
-                              fit: BoxFit.cover),
+                              fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) =>
+                                  const ColoredBox(color: Colors.black)),
                         const Center(
                             child: Icon(Icons.play_circle_fill,
                                 color: Colors.white70, size: 56)),
