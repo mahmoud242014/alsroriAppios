@@ -99,7 +99,11 @@ void main() {
       });
     }
 
+    /* the drawer on its own, before any sheet is opened: the frame that shows what the panel
+       itself looks like. The sheet's own barrier dims everything under it, so the later shot is
+       the sheet's evidence, not the panel's. */
     await shot('/downloads/menu_pages_badge.png');
+    await shot('/downloads/menu_light_drawer.png');
 
     await t.tap(find.byKey(const ValueKey('app_menu_row_page_switcher_row')));
     await t.pump();
