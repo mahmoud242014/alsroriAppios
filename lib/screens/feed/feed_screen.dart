@@ -214,6 +214,10 @@ PreferredSizeWidget buildFeedAppBar(
       padding: EdgeInsetsDirectional.only(start: 2, end: 6),
       child: BrandLogo(width: 118, height: 34),
     ),
+    /* The wordmark stays at the start. Centering it was tried and does not fit: the menu takes 56
+       and the four actions take about 192, which leaves 112 for a 118 px wordmark, so a centered
+       logo clips or forces a smaller mark. Whether to shrink the logo or drop an action is a
+       design decision, not a defect fix. */
     centerTitle: false,
     actions: [
       /* the live door: the room list was only reachable from a tab inside Explore, which is where
