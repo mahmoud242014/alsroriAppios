@@ -189,6 +189,12 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
      ad may open a chat, the countries, the ages, the cities and the interests */
   String _objective = 'traffic';
   final Set<String> _countryIds = <String>{};
+  /* The site's own lists. A free-typed city or interest is stored happily and then never matches
+     an audience, so the campaign runs to nobody: the field can only hold a value from the list. */
+  final Set<String> _cityNames = <String>{};
+  final Set<String> _interestIds = <String>{};
+  List<AdsOption>? _cityList;
+  List<AdsOption>? _interestList;
   List<AdsCountry>? _countryList;
   int _ageMin = 0, _ageMax = 0;
   DateTime? _start, _end;
@@ -234,8 +240,18 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
       final daily = c['campaign_daily_budget'];
       if (daily != null && '$daily'.isNotEmpty && '$daily' != '0') _t('daily').text = '$daily';
       _t('cta').text = (c['ads_cta'] ?? '').toString();
-      _t('cities').text = (c['audience_cities'] ?? '').toString();
-      _t('interests').text = (c['audience_interests'] ?? '').toString();
+      _cityNames
+        ..clear()
+        ..addAll('${c['audience_cities'] ?? ''}'
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty));
+      _interestIds
+        ..clear()
+        ..addAll('${c['audience_interests'] ?? ''}'
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty));
       _allowMessages = '${c['ads_allow_messages'] ?? '1'}' != '0';
       _ageMin = int.tryParse('${c['audience_age_min'] ?? 0}') ?? 0;
       _ageMax = int.tryParse('${c['audience_age_max'] ?? 0}') ?? 0;
@@ -396,8 +412,8 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
         'audience_countries': _countryIds.toList(),
         'audience_age_min': _ageMin,
         'audience_age_max': _ageMax,
-        'audience_cities': _t('cities').text.trim(),
-        'audience_interests': _t('interests').text.trim(),
+        'audience_cities': _cityNames.join(','),
+        'audience_interests': _interestIds.join(','),
       };
 
   Future<void> _reachCheck() async {
@@ -529,6 +545,150 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
               : '${tr('Countries')}: ${_countryIds.length}'),
         ),
       );
+
+  Widget _optionsButton({
+    required String key,
+    required IconData icon,
+    required String empty,
+    required String label,
+    required int count,
+    required VoidCallback onTap,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: OutlinedButton.icon(
+          key: ValueKey(key),
+          onPressed: onTap,
+          icon: Icon(icon),
+          label: Text(count == 0 ? empty : '$label: $count'),
+        ),
+      );
+
+  /// Reads one of the site's lists once, and keeps it for the rest of the form.
+  Future<List<AdsOption>> _options(List<AdsOption>? cached,
+      Future<List<AdsOption>> Function() fetch) async {
+    if (cached != null) return cached;
+    try {
+      return await fetch();
+    } catch (_) {
+      return const <AdsOption>[];
+    }
+  }
+
+  Future<void> _pickCities() async {
+    final list = await _options(_cityList, adsCitiesFetcher);
+    if (!mounted) return;
+    setState(() => _cityList = list);
+    /* a city belongs to one country: when countries are picked, only their cities are offered,
+       so the pair the form sends is one the site can actually match */
+    final inScope = _countryIds.isEmpty
+        ? list
+        : list.where((o) => _countryIds.contains(o.countryId)).toList();
+    final picked = await _pickOptions(
+      dialogKey: 'ad-cities-dialog',
+      title: tr('Cities'),
+      list: inScope,
+      selected: _cityNames,
+      emptyText: tr('Could not read the city list.'),
+      searchHint: tr('Search cities'),
+    );
+    if (picked != null && mounted) {
+      setState(() => _cityNames
+        ..clear()
+        ..addAll(picked));
+    }
+  }
+
+  Future<void> _pickInterests() async {
+    final list = await _options(_interestList, adsInterestsFetcher);
+    if (!mounted) return;
+    setState(() => _interestList = list);
+    final picked = await _pickOptions(
+      dialogKey: 'ad-interests-dialog',
+      title: tr('Interests'),
+      list: list,
+      selected: _interestIds,
+      emptyText: tr('Could not read the interest list.'),
+      searchHint: tr('Search interests'),
+    );
+    if (picked != null && mounted) {
+      setState(() => _interestIds
+        ..clear()
+        ..addAll(picked));
+    }
+  }
+
+  Future<Set<String>?> _pickOptions({
+    required String dialogKey,
+    required String title,
+    required List<AdsOption> list,
+    required Set<String> selected,
+    required String emptyText,
+    required String searchHint,
+  }) {
+    final picked = Set<String>.from(selected);
+    var query = '';
+    return showDialog<Set<String>>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSheet) {
+          final shown = query.isEmpty
+              ? list
+              : list
+                  .where((o) =>
+                      o.label.contains(query) ||
+                      o.search.contains(query) ||
+                      o.value.contains(query))
+                  .toList();
+          return AlertDialog(
+            key: ValueKey(dialogKey),
+            title: Text(title),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 420,
+              child: Column(children: [
+                if (list.isNotEmpty)
+                  TextField(
+                    key: ValueKey('$dialogKey-search'),
+                    decoration: InputDecoration(hintText: searchHint),
+                    onChanged: (v) => setSheet(() => query = v.trim()),
+                  ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: list.isEmpty
+                      ? Text(emptyText)
+                      : shown.isEmpty
+                          ? Text(tr('Nothing matches this search.'))
+                          : ListView.builder(
+                              itemCount: shown.length,
+                              itemBuilder: (_, i) {
+                                final o = shown[i];
+                                return CheckboxListTile(
+                                  key: ValueKey('$dialogKey-${o.value}'),
+                                  value: picked.contains(o.value),
+                                  title: Text(o.label),
+                                  onChanged: (v) => setSheet(() {
+                                    if (v == true) {
+                                      picked.add(o.value);
+                                    } else {
+                                      picked.remove(o.value);
+                                    }
+                                  }),
+                                );
+                              },
+                            ),
+                ),
+              ]),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(c, picked), child: Text(tr('OK'))),
+            ],
+          );
+        },
+      ),
+    );
+  }
 
   Future<void> _pickCountries() async {
     if (_countryList == null) {
@@ -735,8 +895,22 @@ class _CampaignFormScreenState extends State<CampaignFormScreen> {
           const SizedBox(width: 8),
           Expanded(child: _tf('age-max', 'Age to', type: TextInputType.number)),
         ]),
-        _tf('cities', 'Cities (optional)'),
-        _tf('interests', 'Interests (optional)'),
+        _optionsButton(
+          key: 'ad-cities',
+          icon: Icons.location_city,
+          empty: tr('All cities'),
+          label: tr('Cities'),
+          count: _cityNames.length,
+          onTap: _pickCities,
+        ),
+        _optionsButton(
+          key: 'ad-interests',
+          icon: Icons.interests_outlined,
+          empty: tr('All interests'),
+          label: tr('Interests'),
+          count: _interestIds.length,
+          onTap: _pickInterests,
+        ),
         SwitchListTile(
           key: const ValueKey('ad-allow-messages'),
           contentPadding: EdgeInsets.zero,
