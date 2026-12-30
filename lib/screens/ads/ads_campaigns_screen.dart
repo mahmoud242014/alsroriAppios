@@ -230,7 +230,9 @@ class _CampaignCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${tr('Today')}: ${adsMoney(campaign, 'today_spend', symbol: symbol)} / ${adsMoney(campaign, 'daily_limit', symbol: symbol)}',
+                /* two figures on one line with one label read as one number: each gets its own */
+                Text('${tr('Spent today')}: ${adsMoney(campaign, 'today_spend', symbol: symbol)}'
+                    '  ·  ${tr('Daily limit')}: ${adsMoney(campaign, 'daily_limit', symbol: symbol)}',
                     style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                 const SizedBox(height: 4),
                 ClipRRect(

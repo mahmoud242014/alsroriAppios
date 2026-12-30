@@ -492,7 +492,22 @@ class _NotificationRow extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (name.isNotEmpty) Text.rich(
+                      /* The unread mark sits on the name's own line. At the far edge of the row it
+                         read as a stray blue dot, the same way a detached check did on the account
+                         list. */
+                      Row(children: [
+                        if (unread)
+                          Container(
+                            key: const ValueKey('unread-dot'),
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsetsDirectional.only(end: 6),
+                            decoration: BoxDecoration(
+                                color: primary, shape: BoxShape.circle),
+                          ),
+                        if (name.isNotEmpty)
+                          Flexible(
+                              child: Text.rich(
                         key: const ValueKey('notification_name'),
                         TextSpan(children: [
                           TextSpan(
@@ -516,7 +531,8 @@ class _NotificationRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 15, height: 1.35, color: base),
-                      ),
+                      )),
+                      ]),
                       if (message.isNotEmpty) Text(message,
                         key: const ValueKey('notification_message'),
                         maxLines: 4,
@@ -537,15 +553,6 @@ class _NotificationRow extends StatelessWidget {
                         ),
                     ]),
               ),
-              if (unread)
-                Container(
-                  key: const ValueKey('unread-dot'),
-                  margin: const EdgeInsetsDirectional.only(start: 8),
-                  width: 11,
-                  height: 11,
-                  decoration:
-                      BoxDecoration(color: primary, shape: BoxShape.circle),
-                ),
             ]),
           ),
         ),
