@@ -537,6 +537,18 @@ class SfuLiveEngine implements LiveEngine {
   }
 
   @override
+  bool get micOn {
+    final tracks = _local?.getAudioTracks() ?? const <rtc.MediaStreamTrack>[];
+    return tracks.isEmpty ? false : tracks.any((t) => t.enabled);
+  }
+
+  @override
+  bool get cameraOn {
+    final tracks = _local?.getVideoTracks() ?? const <rtc.MediaStreamTrack>[];
+    return tracks.isEmpty ? false : tracks.any((t) => t.enabled);
+  }
+
+  @override
   Future<void> switchCamera() async {
     /* the phone flips its own camera: with the camera plugin that is a track switch, and the
        sender keeps sending the new track */

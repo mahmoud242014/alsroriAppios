@@ -209,6 +209,12 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
         return engine?.remoteView(key: ValueKey('live_media_$uid'));
       },
       coverCapture: () async => await _engine?.captureCover() ?? '',
+      /* the host's controls change the real tracks, and the buttons read the state back */
+      setMic: (on) async => await _engine?.setMuted(!on),
+      setCamera: (on) async => await _engine?.setCameraEnabled(on),
+      flipCamera: () async => await _engine?.switchCamera(),
+      micOnState: () => _engine?.micOn ?? true,
+      cameraOnState: () => _engine?.cameraOn ?? true,
       onStarted: _started,
       /* the room changed hands: the old host stops publishing but stays in the room as a viewer.
          Leaving or closing the screen would end the broadcast, which is exactly what the site

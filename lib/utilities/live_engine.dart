@@ -21,6 +21,15 @@ abstract class LiveEngine {
   Future<void> setCameraEnabled(bool on);
   Future<void> switchCamera();
 
+  /// Whether the microphone and the camera are actually on, read from the tracks themselves. The
+  /// screens draw their buttons from this, not from the last tap: a control that only changed a
+  /// local flag lit up red while the track kept sending.
+  ///
+  /// They answer "on" by default so an engine written before them - and every test fake - keeps
+  /// compiling and keeps its old behaviour.
+  bool get micOn => true;
+  bool get cameraOn => true;
+
   /// The room's picture: the host's stream, once they are in the channel.
   Widget? remoteView({Key? key});
 
@@ -224,14 +233,31 @@ class AgoraLiveEngine implements LiveEngine {
     _publishing = false;
   }
 
-  @override
-  Future<void> setMuted(bool muted) async => _engine?.muteLocalAudioStream(muted);
+  /* Agora's engine takes mute calls rather than answering questions, so the state this class
+     reports is the state it was last told to be in */
+  bool _mic = true;
+  bool _camera = true;
 
   @override
-  Future<void> setCameraEnabled(bool on) async => _engine?.muteLocalVideoStream(!on);
+  Future<void> setMuted(bool muted) async {
+    _mic = !muted;
+    await _engine?.muteLocalAudioStream(muted);
+  }
+
+  @override
+  Future<void> setCameraEnabled(bool on) async {
+    _camera = on;
+    await _engine?.muteLocalVideoStream(!on);
+  }
 
   @override
   Future<void> switchCamera() async => _engine?.switchCamera();
+
+  @override
+  bool get micOn => _mic;
+
+  @override
+  bool get cameraOn => _camera;
 
   @override
   Widget? remoteView({Key? key}) {
@@ -333,6 +359,12 @@ class FakeLiveEngine implements LiveEngine {
 
   @override
   Future<void> switchCamera() async => calls.add('flip');
+
+  bool mic = true, camera = true;
+  @override
+  bool get micOn => mic;
+  @override
+  bool get cameraOn => camera;
 
   @override
   Widget? remoteView({Key? key}) => _remote.value ? const SizedBox(key: Key('fake-live-remote')) : null;

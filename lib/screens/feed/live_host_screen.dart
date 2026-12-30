@@ -39,6 +39,16 @@ class LiveHostScreen extends StatefulWidget {
   /// shaped to it and letterboxed inside its box, never stretched or cropped to a fixed frame.
   final double? streamAspect;
 
+  /// The host's controls reach the media through these: the studio owns the engine, this screen
+  /// owns the buttons. Without them a button only painted itself, and the track kept sending.
+  final Future<void> Function(bool on)? setMic;
+  final Future<void> Function(bool on)? setCamera;
+  final Future<void> Function()? flipCamera;
+
+  /// The state the engine reports after a change, so the button follows the track.
+  final bool Function()? micOnState;
+  final bool Function()? cameraOnState;
+
   const LiveHostScreen({
     super.key,
     this.previewBuilder,
@@ -48,6 +58,11 @@ class LiveHostScreen extends StatefulWidget {
     this.onStarted,
     this.streamAspect,
     this.onDemoted,
+    this.setMic,
+    this.setCamera,
+    this.flipCamera,
+    this.micOnState,
+    this.cameraOnState,
   });
 
   @override
@@ -103,6 +118,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
   int _viewers = 0;
   bool _micOn = true;
   bool _cameraOn = true;
+  bool _mediaBusy = false;
   bool _front = true;
   Timer? _ticker;
   Timer? _viewersTimer;
@@ -598,13 +614,21 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
   /// why the live looked like a call, so there is no second screen any more.
   Widget _liveBody() => LiveRoomScreen(
         postId: _postId,
-        hostVideo: () =>
-            widget.previewBuilder?.call(true) ??
-            Container(
-              color: const Color(0xFF15171A),
-              alignment: Alignment.center,
-              child: const Icon(Icons.videocam, color: Colors.white24, size: 56),
-            ),
+        /* camera off is a picture, not a frozen frame: the room shows the host's own placeholder
+           while the track is disabled */
+        hostVideo: () => !_cameraOn
+            ? Container(
+                key: const ValueKey('live_camera_off'),
+                color: const Color(0xFF15171A),
+                alignment: Alignment.center,
+                child: const Icon(Icons.videocam_off, color: Colors.white24, size: 56),
+              )
+            : widget.previewBuilder?.call(true) ??
+                Container(
+                  color: const Color(0xFF15171A),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.videocam, color: Colors.white24, size: 56),
+                ),
         streamAspect: widget.streamAspect,
         participantVideo: widget.participantVideo,
         onEndLive: _end,
@@ -614,12 +638,64 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
           _viewersTimer?.cancel();
           widget.onDemoted?.call();
         },
-        onToggleMic: () => setState(() => _micOn = !_micOn),
-        onToggleCamera: () => setState(() => _cameraOn = !_cameraOn),
-        onFlipCamera: () => setState(() => _front = !_front),
+        onToggleMic: _toggleMic,
+        onToggleCamera: _toggleCamera,
+        onFlipCamera: _flipCamera,
         micOn: _micOn,
         cameraOn: _cameraOn,
       );
+
+  /* Each control changes the real track and then takes the state back from the engine. A control
+     that only flipped a flag in this screen lit up while the microphone kept sending. */
+  Future<void> _toggleMic() async {
+    if (_mediaBusy) return;
+    _mediaBusy = true;
+    final want = !_micOn;
+    try {
+      await widget.setMic?.call(want);
+      final now = widget.micOnState?.call();
+      if (mounted) setState(() => _micOn = now ?? want);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _micOn = widget.micOnState?.call() ?? _micOn);
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('The microphone did not change. Check the app\'s permission.'))));
+      }
+    } finally {
+      _mediaBusy = false;
+    }
+  }
+
+  Future<void> _toggleCamera() async {
+    if (_mediaBusy) return;
+    _mediaBusy = true;
+    final want = !_cameraOn;
+    try {
+      await widget.setCamera?.call(want);
+      final now = widget.cameraOnState?.call();
+      if (mounted) setState(() => _cameraOn = now ?? want);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _cameraOn = widget.cameraOnState?.call() ?? _cameraOn);
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('The camera did not change. Check the app\'s permission.'))));
+      }
+    } finally {
+      _mediaBusy = false;
+    }
+  }
+
+  Future<void> _flipCamera() async {
+    try {
+      await widget.flipCamera?.call();
+      if (mounted) setState(() => _front = !_front);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('The camera did not switch.'))));
+      }
+    }
+  }
 
   /// The camera's own ratio when the surface reports one, otherwise the given stand-in.
   double _ratio(double fallback) {
