@@ -80,9 +80,26 @@ String rawAnswer(Map up, {int limit = rawAnswerLimit}) {
 /// The row used to fall back to a bare "upload failed" for anything that was not a plain string,
 /// which meant a dropped connection, a host error page or a stalled piece all looked identical and
 /// told nobody anything. Everything the app knows about the failure comes out here instead.
+/// The site's refusal, said in words that name what it actually means.
+///
+/// `Invalid file name` is what the handler answers when a required field of the upload contract is
+/// missing, and the app sends all five (`name`, `guid`, `type`, `handle`, `multiple`) on both
+/// routes. A person reading the row cannot tell that from a bad file, so the refusal says where it
+/// came from and what the app had already sent.
+String clarifyUploadRefusal(String message) {
+  final said = message.trim();
+  if (said.toLowerCase() == 'invalid file name') {
+    return 'the site refused the upload contract (it answers "Invalid file name" when a field is '
+        'missing, and this upload carried name, guid, type, handle and multiple)';
+  }
+  return said;
+}
+
 String describeUploadError(Object? error) {
   if (error == null) return 'upload failed';
-  if (error is UploadRejected) return withAnswer(error.message, error.raw);
+  if (error is UploadRejected) {
+    return withAnswer(clarifyUploadRefusal(error.message), error.raw);
+  }
   if (error is String) return error;
   if (error is UploadCancelled) return 'upload cancelled';
   if (error is TimeoutException) {
