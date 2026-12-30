@@ -88,17 +88,29 @@ class CallTicket {
   /// or a room can be rung but not connected, and the screens say so rather than failing silently.
   /// A copy with the video flag corrected. The answer endpoint can come back without `is_video`,
   /// and a video call that joins audio-only is black on both phones.
-  CallTicket copyWith({bool? isVideo}) => CallTicket(
+  /// A copy with fields replaced. The answer carries this side's room and token but not who is on
+  /// the other end, so the ring's own ticket fills those in rather than being thrown away.
+  CallTicket copyWith({
+    bool? isVideo,
+    String? room,
+    String? token,
+    String? appId,
+    String? callerId,
+    String? callerName,
+    String? callerPicture,
+    String? toUserId,
+  }) =>
+      CallTicket(
         callId: callId,
         isVideo: isVideo ?? this.isVideo,
-        room: room,
-        token: token,
-        appId: appId,
+        room: room ?? this.room,
+        token: token ?? this.token,
+        appId: appId ?? this.appId,
         uid: uid,
-        callerId: callerId,
-        callerName: callerName,
-        callerPicture: callerPicture,
-        toUserId: toUserId,
+        callerId: callerId ?? this.callerId,
+        callerName: callerName ?? this.callerName,
+        callerPicture: callerPicture ?? this.callerPicture,
+        toUserId: toUserId ?? this.toUserId,
         createdTime: createdTime,
       );
 

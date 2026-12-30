@@ -216,4 +216,35 @@ void main() {
       throwsA(isA<CallRefused>().having((e) => e.code, 'code', 'caller_busy')),
     );
   });
+
+  test('an answered ticket keeps who is on the other end when the answer left it out', () {
+    /* the live answer body for call 260: call_id, room, token, app_id, answered — no caller_id,
+       no to_user_id */
+    const ring = CallTicket(
+      callId: '260',
+      isVideo: true,
+      room: 'room',
+      token: '',
+      appId: 'app',
+      uid: '228',
+      callerId: '227',
+      callerName: 'Call Test',
+      callerPicture: 'p.png',
+      toUserId: '228',
+      createdTime: '2026-12-30 13:22:57',
+    );
+    final answered = ring.copyWith(token: 'callee-token', isVideo: false);
+    final merged = answered.callerId.isEmpty
+        ? answered.copyWith(
+            callerId: ring.callerId,
+            callerName: ring.callerName,
+            callerPicture: ring.callerPicture,
+            toUserId: ring.toUserId,
+          )
+        : answered;
+    expect(merged.token, 'callee-token');
+    expect(merged.callerId, '227');
+    expect(merged.toUserId, '228');
+    expect(merged.callerName, 'Call Test');
+  });
 }

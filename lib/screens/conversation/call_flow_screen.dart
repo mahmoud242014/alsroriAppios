@@ -339,8 +339,18 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       var ticket = answered ?? t;
       /* the ringing ticket is the one that knows whether this is a video call; the answer can come
          back without that flag, and joining audio-only on a video call is a black screen on both
-         phones. The call's own flag wins. */
+         phones. The call's own flag wins. The answer also leaves out who is on the other end, so
+         the ring's own ticket fills that in: without it the call's gift sheet has nobody to send
+         to, and a socket call has no peer to reach. */
       if (t.isVideo && !ticket.isVideo) ticket = ticket.copyWith(isVideo: true);
+      if (ticket.callerId.isEmpty) {
+        ticket = ticket.copyWith(
+          callerId: t.callerId,
+          callerName: t.callerName,
+          callerPicture: t.callerPicture,
+          toUserId: t.toUserId,
+        );
+      }
       _ticket = ticket;
       _video = ticket.isVideo;
       await _join();
