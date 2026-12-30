@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../utilities/developer_api.dart';
+import '../../utilities/functions.dart';
 
 /// The developer portal, as screens of its own.
 ///
@@ -387,7 +388,7 @@ class _DeveloperAppScreenState extends State<DeveloperAppScreen> {
                             contentPadding: EdgeInsets.zero,
                             dense: true,
                             leading: const Icon(Icons.person_outline),
-                            title: Text('${p['name'] ?? p['username'] ?? p['user_id'] ?? ''}'),
+                            title: Text(cleanServerText('${p['name'] ?? p['username'] ?? p['user_id'] ?? ''}')),
                           ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(

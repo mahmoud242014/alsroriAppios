@@ -9,7 +9,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/system_provider.dart';
 import '../providers/theme_provider.dart';
 import '../utilities/language_flag.dart';
-import '../../../utilities/functions.dart';
+import '../utilities/functions.dart';
 
 class LanguageSelectionDialog extends ConsumerWidget {
   const LanguageSelectionDialog({super.key});
@@ -30,7 +30,7 @@ class LanguageSelectionDialog extends ConsumerWidget {
               Navigator.pop(context);
             },
             leading: languageFlag(language),
-            title: Text(language['title']),
+            title: Text(cleanServerText('${language['title'] ?? ''}')),
             trailing: (context.locale.languageCode == language['code'].split('_')[0]) ? const Icon(Icons.check) : null,
           ),
       ],

@@ -7,6 +7,7 @@ import '../../utilities/gift_attempt_store.dart';
 import '../../utilities/gift_pin.dart';
 import '../../widgets/gift_pin_prompt.dart';
 import '../feed/money_gifts.dart' show giftsFetcher;
+import '../../utilities/functions.dart';
 
 /// The gift sheet for a call that is on the dedicated call route.
 ///
@@ -248,8 +249,8 @@ class _CallGiftSheetState extends State<CallGiftSheet> {
                       key: ValueKey('call_gift_${g['gift_id'] ?? g['id']}'),
                       onPressed: _busy ? null : () => _send(g),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('${g['name'] ?? g['title'] ?? ''}'),
-                        Text('${g['price_formatted'] ?? g['price'] ?? ''}',
+                        Text(cleanServerText('${g['name'] ?? g['title'] ?? ''}')),
+                        Text(cleanServerText('${g['price_formatted'] ?? g['price'] ?? ''}'),
                             style: theme.textTheme.bodySmall),
                       ]),
                     ),

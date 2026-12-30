@@ -312,7 +312,7 @@ class ReelMidrollAdState extends State<ReelMidrollAd> {
               padding: const EdgeInsets.all(12),
               child: Row(children: [
                 Expanded(
-                  child: Text((widget.ad['title'] ?? '').toString(),
+                  child: Text(cleanServerText((widget.ad['title'] ?? '').toString()),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),

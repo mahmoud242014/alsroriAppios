@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/groups_api.dart';
+import '../../utilities/functions.dart';
 
 /// Create or edit a group through `groups/create` and `groups/update`.
 ///
@@ -145,7 +146,7 @@ class _GroupWriteScreenState extends State<GroupWriteScreen> {
               for (final c in widget.categories)
                 DropdownMenuItem(
                     value: '${c['category_id'] ?? c['id']}',
-                    child: Text('${c['category_name'] ?? c['name'] ?? ''}')),
+                    child: Text(cleanServerText('${c['category_name'] ?? c['name'] ?? ''}'))),
             ],
             onChanged: _busy ? null : (v) => setState(() => _category = v),
           ),

@@ -519,7 +519,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> with _Set
             if (name.isNotEmpty)
               ListTile(dense: true, title: Text(tr('Name')), trailing: Text(name)),
             if (_account['user_name'] != null)
-              ListTile(dense: true, title: Text(tr('Username')), trailing: Text(_account['user_name'].toString())),
+              ListTile(dense: true, title: Text(tr('Username')), trailing: Text(cleanServerText(_account['user_name'].toString()))),
             const Divider(),
             for (final k in kPrivacySelectKeys)
               ListTile(

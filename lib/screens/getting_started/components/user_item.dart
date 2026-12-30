@@ -90,7 +90,7 @@ class _UserItemState extends ConsumerState<UserItem> {
       leading: CircleAvatar(
         backgroundImage: NetworkImage(widget.userObject['user_picture']!),
       ),
-      title: Text(widget.userObject['user_firstname']!),
+      title: Text(cleanServerText('${widget.userObject['user_firstname'] ?? ''}')),
       trailing: (isTrue($system['friends_enabled']))
           ? ElevatedButton(
               onPressed: addFriend,

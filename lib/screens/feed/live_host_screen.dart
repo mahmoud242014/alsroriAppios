@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/live_api.dart';
 import '../../widgets/live_room_ui.dart';
 import 'live_room_screen.dart';
+import '../../utilities/functions.dart';
 
 /// The host side of a live: the form that starts it, then the controls that run it.
 ///
@@ -284,7 +285,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
                       backgroundImage: pic.isEmpty ? null : NetworkImage(pic),
                       child: pic.isEmpty ? const Icon(Icons.person) : null,
                     ),
-                    title: Text('${v['name'] ?? v['user_name'] ?? ''}'),
+                    title: Text(cleanServerText('${v['name'] ?? v['user_name'] ?? ''}')),
                     trailing: verified ? const Icon(Icons.verified, size: 16) : null,
                   );
                 },

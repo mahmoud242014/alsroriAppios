@@ -516,7 +516,7 @@ class PendingPostCard extends StatelessWidget {
           Row(children: [
             Icon(Icons.hourglass_top, size: 16, color: grey),
             const SizedBox(width: 6),
-            Text((post['post_author_name'] ?? '').toString(),
+            Text(cleanServerText((post['post_author_name'] ?? '').toString()),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(width: 8),
             Container(

@@ -5,7 +5,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../utilities/functions.dart' show isTrue;
+import '../../utilities/functions.dart' show isTrue, cleanServerText;
 import '../../utilities/live_api.dart';
 import '../../utilities/unshipped.dart';
 import '../../utilities/live_gifts.dart';
@@ -1448,8 +1448,8 @@ class _InviteBoxState extends State<_InviteBox> {
               backgroundImage: '${m['picture'] ?? ''}'.isEmpty ? null : NetworkImage('${m['picture']}'),
               child: '${m['picture'] ?? ''}'.isEmpty ? const Icon(Icons.person) : null,
             ),
-            title: Text('${m['name'] ?? m['user_name'] ?? ''}'),
-            subtitle: '${m['user_name'] ?? ''}'.isEmpty ? null : Text('@${m['user_name']}'),
+            title: Text(cleanServerText('${m['name'] ?? m['user_name'] ?? ''}')),
+            subtitle: '${m['user_name'] ?? ''}'.isEmpty ? null : Text('@${cleanServerText('${m['user_name'] ?? ''}')}'),
             trailing: TextButton(
               key: ValueKey('live_invite_send_${m['id'] ?? m['user_id']}'),
               onPressed: _busy ? null : () => _invite(m),

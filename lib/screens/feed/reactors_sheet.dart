@@ -269,7 +269,7 @@ class _ReactorsSheetState extends State<ReactorsSheet> {
                                       fallback: Icon(reactionVisuals(r).$1, size: 16, color: reactionVisuals(r).$3)))),
                         ]),
                       ),
-                      title: Text(name.isEmpty ? '${u['user_name'] ?? ''}' : name,
+                      title: Text(name.isEmpty ? cleanServerText('${u['user_name'] ?? ''}') : cleanServerText(name),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

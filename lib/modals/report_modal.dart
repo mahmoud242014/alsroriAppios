@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 // Import App Files
-import '../../../../utilities/functions.dart';
+import '../utilities/functions.dart';
 import '../widgets/snackbar.dart';
 
 /// Network seam for the report sheet (replaceable in tests; no live reports from tests).
@@ -137,7 +137,7 @@ class _ReportContentModalState extends ConsumerState<ReportContentModal> {
                               .map(
                                 (category) => DropdownMenuItem(
                                   value: category['category_id'],
-                                  child: Text('${category['category_name']}'),
+                                  child: Text(cleanServerText('${category['category_name'] ?? ''}')),
                                 ),
                               )
                               .toList(),

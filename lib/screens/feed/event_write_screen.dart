@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/events_api.dart';
+import '../../utilities/functions.dart';
 
 /// Create or edit an event through `events/create` and `events/update`.
 ///
@@ -187,7 +188,7 @@ class _EventWriteScreenState extends State<EventWriteScreen> {
             decoration: InputDecoration(labelText: tr('Category'), border: const OutlineInputBorder()),
             items: [
               for (final c in widget.categories)
-                DropdownMenuItem(value: '${c['category_id'] ?? c['id']}', child: Text('${c['category_name'] ?? c['name'] ?? ''}')),
+                DropdownMenuItem(value: '${c['category_id'] ?? c['id']}', child: Text(cleanServerText('${c['category_name'] ?? c['name'] ?? ''}'))),
             ],
             onChanged: _busy ? null : (v) => setState(() => _category = v),
           ),
