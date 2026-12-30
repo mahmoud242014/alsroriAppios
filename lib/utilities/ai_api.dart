@@ -18,6 +18,12 @@ class AiOptions {
   final int wordsBalance;
   final int imagesBalance;
 
+  /// Credits one written word costs. The site charges three: its own grant note reads
+  /// «500 كريدت (~166 كلمة)», and two measured generations moved the balance by exactly three
+  /// credits a word. `feed/ai/options` carries no cost field today, so the site's rate is the
+  /// default and a cost field the site adds later is read without changing the shape here.
+  final int creditsPerWord;
+
   const AiOptions({
     this.post = false,
     this.blog = false,
@@ -25,6 +31,7 @@ class AiOptions {
     this.credits = 0,
     this.wordsBalance = 0,
     this.imagesBalance = 0,
+    this.creditsPerWord = 3,
   });
 
   factory AiOptions.from(Map data) => AiOptions(
@@ -34,12 +41,18 @@ class AiOptions {
         credits: _int(data['credits']),
         wordsBalance: _int(data['words_balance']),
         imagesBalance: _int(data['images_balance']),
+        creditsPerWord: _int(data['ai_generated_word_cost']) > 0
+            ? _int(data['ai_generated_word_cost'])
+            : (_int(data['word_cost']) > 0 ? _int(data['word_cost']) : 3),
       );
 
   bool get canWrite => post || blog;
 
   /// What the sheet shows as the balance, from whichever counter the site filled.
   int get wordsLeft => wordsBalance > 0 ? wordsBalance : credits;
+
+  /// The least a generation can cost, so a balance under it is a balance that cannot write.
+  int get minimumGeneration => creditsPerWord * 10;
 }
 
 /// The site's own sentence when it refuses a generation: no credit, no prompt, a switched-off

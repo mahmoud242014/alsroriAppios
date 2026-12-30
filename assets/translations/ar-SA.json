@@ -1907,5 +1907,7 @@
   "The site did not write it. Try again.": "الموقع مكتبش. جرّب تاني.",
   "The site answered with no text. Try again.": "الموقع رد من غير نص. جرّب تاني.",
   "Write what the text should be about first.": "اكتب الأول النص يكون عن إيه.",
-  "Buying from the app is coming soon.": "الشراء من التطبيق قريبًا."
+  "Buying from the app is coming soon.": "الشراء من التطبيق قريبًا.",
+  "%1 credits a word · %2 words left": "%1 كريدت لكل كلمة · باقي %2 كلمة",
+  "Buy credits": "اشترِ كريدت"
 }

@@ -62,7 +62,9 @@ void main() {
       if (endpoint == 'feed/ai/options') {
         return answer(200, {
           'status': 'success',
-          'data': {'post': 1, 'blog': 1, 'image': 0, 'credits': 0, 'words_balance': 0}
+          /* a balance that can pay for a generation, so the button is live and the site's own
+             refusal is what the sheet has to show */
+          'data': {'post': 1, 'blog': 1, 'image': 0, 'credits': 300, 'words_balance': 100}
         });
       }
       /* the answer account 227 gets today, measured against the live route */

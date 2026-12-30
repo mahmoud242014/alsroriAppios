@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/ai_api.dart';
+import '../../widgets/purchases_soon.dart';
 
 /// The composer's AI writing sheet: one prompt in, one text out, inserted where the cursor was.
 ///
@@ -95,10 +96,6 @@ class _AiComposeSheetState extends State<AiComposeSheet> {
                 Text(tr('Write with AI'),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 const Spacer(),
-                if (o != null && o.canWrite)
-                  Text(tr('%1 words left').replaceFirst('%1', '${o.wordsLeft}'),
-                      key: const ValueKey('ai_words_left'),
-                      style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
               ]),
               const SizedBox(height: 12),
               TextField(
@@ -114,6 +111,38 @@ class _AiComposeSheetState extends State<AiComposeSheet> {
                   isDense: true,
                 ),
               ),
+              if (o != null && o.canWrite)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    Icon(Icons.info_outline, size: 14, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 6),
+                    /* what one generation costs, before it is charged: the balance moves the moment
+                       «اكتب» is pressed, and a person is owed that number first */
+                    Flexible(
+                      child: Text(
+                        tr('%1 credits a word · %2 words left')
+                            .replaceFirst('%1', '${o.creditsPerWord}')
+                            .replaceFirst('%2', '${o.wordsLeft}'),
+                        key: const ValueKey('ai_cost_line'),
+                        style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ]),
+                ),
+              if (o != null && o.canWrite && o.wordsLeft < o.minimumGeneration)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(tr('رصيد الذكاء الاصطناعي غير كافٍ'),
+                        key: const ValueKey('ai_no_credit'),
+                        style: TextStyle(color: scheme.error, fontSize: 12.5)),
+                    const SizedBox(height: 8),
+                    /* the buy button is the same disabled one every other purchase uses: credits
+                       are bought through the same route the app cannot take yet */
+                    PurchasesSoon(label: tr('Buy credits'), name: 'ai_buy'),
+                  ]),
+                ),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
@@ -152,7 +181,13 @@ class _AiComposeSheetState extends State<AiComposeSheet> {
                 Expanded(
                   child: FilledButton.tonal(
                     key: const ValueKey('ai_write'),
-                    onPressed: (_busy || _loading) ? null : _write,
+                    style: FilledButton.styleFrom(
+                      disabledBackgroundColor: scheme.surfaceContainerHighest,
+                      disabledForegroundColor: scheme.onSurfaceVariant,
+                    ),
+                    onPressed: (_busy || _loading || (o != null && o.canWrite && o.wordsLeft < o.minimumGeneration))
+                        ? null
+                        : _write,
                     child: _busy
                         ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
                         : Text(_written.isEmpty ? tr('Write it') : tr('Write another')),

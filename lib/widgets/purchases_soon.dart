@@ -23,6 +23,12 @@ class PurchasesSoon extends StatelessWidget {
       FilledButton.icon(
         key: ValueKey('${name}_soon'),
         onPressed: null,
+        /* the theme's disabled pair is a light fill under a light label on some surfaces: a pill
+           with nothing readable in it. The colours are set here so the words are always there. */
+        style: FilledButton.styleFrom(
+          disabledBackgroundColor: scheme.surfaceContainerHighest,
+          disabledForegroundColor: scheme.onSurfaceVariant,
+        ),
         icon: const Icon(Icons.lock_clock, size: 17),
         label: Text(label, textAlign: TextAlign.center),
       ),
