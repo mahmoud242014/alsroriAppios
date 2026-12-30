@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/ar_count.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/page_unread.dart';
 import 'space_create_screen.dart';
 import 'space_screen.dart';
 
@@ -23,6 +24,9 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
   List<Map<String, dynamic>>? _pages;
   bool _failed = false;
 
+  /// Unread notifications per page, keyed by page id. Empty means the site sent none.
+  Map<String, PageUnread> _unread = const {};
+
   @override
   void initState() {
     super.initState();
@@ -36,9 +40,12 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
       final rows = (data is List)
           ? data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : <Map<String, dynamic>>[];
+      /* the counters are read with the list: a page with unread notifications says so on its row */
+      final unread = await loadPageUnread();
       if (!mounted) return;
       setState(() {
         _pages = rows;
+        _unread = {for (final p in unread.pages) p.pageId: p};
         _failed = false;
       });
     } catch (_) {
@@ -127,7 +134,24 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if ((_unread[_s(p['page_id'])]?.unread ?? 0) > 0)
+                              Container(
+                                key: ValueKey('my_page_unread_${_s(p['page_id'])}'),
+                                margin: const EdgeInsets.only(right: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                    color: theme.colorScheme.error,
+                                    borderRadius: BorderRadius.circular(10)),
+                                child: Text(
+                                    '${_unread[_s(p['page_id'])]!.unread}',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: theme.colorScheme.onError)),
+                              ),
+                            const Icon(Icons.chevron_right),
+                          ]),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => SpaceScreen(type: 'page', id: _s(p['page_id'])))),
                         );

@@ -10,7 +10,10 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../common/config.dart' as config;
 import '../../../common/themes.dart';
 import '../../../providers/system_provider.dart';
+import '../../../providers/user_provider.dart';
 import '../../../utilities/chat_socket.dart';
+import '../../../utilities/managed_pages.dart';
+import '../../../widgets/identity_picker.dart';
 import '../../../utilities/functions.dart';
 import '../../../widgets/mention_suggestions.dart';
 import '../../../utilities/voice_recorder.dart';
@@ -105,11 +108,37 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       if (mounted && l != null && l.isNotEmpty) setState(() => _stickers = l);
     });
     if (widget.moneyRecipient != null) _loadMoneySwitch();
+    _loadPages();
+  }
+
+  /// Read the pages this account administers once per composer. A failed read leaves the selector
+  /// out rather than offering a page that may not exist.
+  Future<void> _loadPages() async {
+    final pages = await loadManagedPages();
+    if (!mounted || pages.isEmpty) return;
+    setState(() => _pages = pages);
+  }
+
+  Future<void> _pickIdentity() async {
+    final picked = await showIdentityPicker(
+      context,
+      pages: _pages,
+      meName: '${ref.read(userProvider)['user_fullname'] ?? ''}',
+      mePicture: '${ref.read(userProvider)['user_picture'] ?? ''}',
+      current: _asPage,
+    );
+    if (!mounted) return;
+    setState(() => _asPage = picked);
   }
 
   /* Send money is offered only when the site's own switch says app transfers are on; an
      unreadable answer counts as off, the same rule the wallet tab uses. */
   bool _moneyOn = false;
+
+  /// The pages this account administers, and the one the next message is sent as. Empty pages means
+  /// no selector at all, exactly like the comment composer.
+  List<ManagedPage> _pages = const <ManagedPage>[];
+  ManagedPage? _asPage;
   Future<void> _loadMoneySwitch() async {
     final closed = await transferClosed();
     if (mounted) setState(() => _moneyOn = !closed);
@@ -246,6 +275,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       if (imageUrl.isNotEmpty) 'photo': imageUrl,
       if (videoUrl.isNotEmpty) 'video': videoUrl,
       if (voiceNoteUrl.isNotEmpty) 'voice_note': voiceNoteUrl,
+      /* written as a page: the site stores the page as the sender and answers with its snapshot */
+      if (_asPage != null) 'as_page': _asPage!.id,
       if (!isNew) 'conversation_id': widget.conversation!['conversation_id'],
       if (isNew && widget.selectedContacts != null && widget.selectedContacts!.isNotEmpty)
         'recipients': widget.selectedContacts!.map((e) => e['user_id']).toList(),
@@ -452,6 +483,14 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
             /* the list sits above the box, where the keyboard leaves room for it: typing @ and a
                couple of letters opens the site's own members, and a tap puts the handle in */
             MentionSuggestions(controller: textMessageController),
+            if (_pages.isNotEmpty)
+              IdentityBar(
+                pages: _pages,
+                current: _asPage,
+                meName: '${ref.read(userProvider)['user_fullname'] ?? ''}',
+                mePicture: '${ref.read(userProvider)['user_picture'] ?? ''}',
+                onTap: _sending ? null : _pickIdentity,
+              ),
             Row(
               children: [
                 /* Stickers Button (hidden unless the site answered the sticker list) */

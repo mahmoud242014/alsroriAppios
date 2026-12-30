@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -67,6 +68,19 @@ class ChatMessage extends ConsumerWidget {
       );
     }
     final chatBody = chatMessageText(Map<String, dynamic>.from(message));
+    /* a message written as a page carries the page's own snapshot: the site answers sender_name and
+       sender_picture for both kinds, and the page fields are the fallback for an older row */
+    final asPage = '${message['sender_type'] ?? ''}' == 'page' || isTrue(message['is_page']);
+    final senderName = '${message['sender_name'] ?? ''}'.trim().isNotEmpty
+        ? '${message['sender_name']}'
+        : ('${message['page_name'] ?? ''}'.trim().isNotEmpty
+            ? '${message['page_name']}'
+            : '${message['user_fullname'] ?? ''}');
+    final senderPicture = '${message['sender_picture'] ?? ''}'.trim().isNotEmpty
+        ? '${message['sender_picture']}'
+        : ('${message['page_picture'] ?? ''}'.trim().isNotEmpty
+            ? '${message['page_picture']}'
+            : '${message['user_picture'] ?? ''}');
     final $system = ref.read(systemProvider);
     final double avatarRadius = 20;
     final double avatarDiameter = avatarRadius * 2;
@@ -78,7 +92,7 @@ class ChatMessage extends ConsumerWidget {
         crossAxisAlignment:
             isCurrentUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
-          if (!isCurrentUser && isMultipleRecipients)
+          if (!isCurrentUser && (isMultipleRecipients || asPage))
             Padding(
               padding: EdgeInsets.only(bottom: 2, left: avatarDiameter + 10),
               child: Column(
@@ -88,7 +102,7 @@ class ChatMessage extends ConsumerWidget {
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(
                       child: Text(
-                        '${message['user_fullname']}',
+                        senderName,
                         key: const Key('chat_sender_name'),
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -99,6 +113,25 @@ class ChatMessage extends ConsumerWidget {
                                 : Colors.black87),
                       ),
                     ),
+                    if (asPage) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        key: const Key('chat_sender_page_mark'),
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFF1877F2).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.storefront_outlined, size: 11, color: Color(0xFF1877F2)),
+                          const SizedBox(width: 2),
+                          Text(tr('Page'),
+                              style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF1877F2))),
+                        ]),
+                      ),
+                    ],
                     if (isTrue(message['user_verified']) ||
                         familyFlagOf(message)) ...[
                       const SizedBox(width: 3),
@@ -121,9 +154,9 @@ class ChatMessage extends ConsumerWidget {
             children: [
               if (!isCurrentUser) ...[
                 ProfileAvatar(
-                  imageUrl: message['user_picture'],
+                  imageUrl: senderPicture,
                   radius: avatarRadius,
-                  name: '${message['user_fullname'] ?? ''}',
+                  name: senderName,
                 ),
                 SizedBox(width: 10),
               ],
