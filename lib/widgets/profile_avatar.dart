@@ -54,11 +54,25 @@ class ProfileAvatar extends StatelessWidget {
               backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3D3D3D) : const Color(0xFFCCCCCC),
               backgroundImage: imageProvider, /* the already cached, downscaled image: no second download */
             ),
-            placeholder: (context, url) => const CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(xPrimaryColor),
-            ),
-            errorWidget: (context, url, error) => const Icon(Icons.error),
+            /* The placeholder used to be an indeterminate spinner with no size of its own. Inside a
+               small circle it is clipped, and what is left of the arc reads as a blue speck stuck to
+               the avatar's top edge. A picture that is still loading needs no mark at all, and one
+               that failed falls back to the same initial the no-picture case draws. */
+            placeholder: (context, url) => const SizedBox.shrink(),
+            errorWidget: (context, url, error) => name.trim().isEmpty
+                ? Icon(Icons.person,
+                    size: radius * 1.2,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFFB0B3B8)
+                        : const Color(0xFF8A8D91))
+                : Text(
+                    name.trim().characters.first,
+                    style: TextStyle(
+                      fontSize: radius * 0.9,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
           ),
         ),
         (isOnline)
