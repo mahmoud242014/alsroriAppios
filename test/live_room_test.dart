@@ -83,8 +83,9 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7', streamAspect: 9 / 16)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    final frame = t.widget<AspectRatio>(find.byKey(const ValueKey('live_stream_frame')));
-    expect(frame.aspectRatio, closeTo(9 / 16, 0.001));
+    /* the picture fills the phone, so the ratio is the shape of the box inside the fit */
+    final box = t.widget<SizedBox>(find.byKey(const ValueKey('live_stream_ratio')));
+    expect(box.width! / box.height!, closeTo(9 / 16, 0.001));
   });
 
   testWidgets('with no ratio yet the frame falls back to portrait, never to a landscape slice', (t) async {
@@ -92,8 +93,8 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: LiveRoomScreen(postId: '7')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
-    final frame = t.widget<AspectRatio>(find.byKey(const ValueKey('live_stream_frame')));
-    expect(frame.aspectRatio, closeTo(9 / 16, 0.001));
+    final box = t.widget<SizedBox>(find.byKey(const ValueKey('live_stream_ratio')));
+    expect(box.width! / box.height!, closeTo(9 / 16, 0.001));
   });
 
   testWidgets('the viewers tab asks the site and lists who is there', (t) async {

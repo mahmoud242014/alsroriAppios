@@ -674,6 +674,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       return SizedBox.expand(
         key: const ValueKey('live_stream_frame'),
         child: FittedBox(fit: BoxFit.contain, clipBehavior: Clip.hardEdge, child: SizedBox(
+          /* the frame's shape, readable on its own: the picture fills the phone now, so the ratio
+             lives on this box instead of on an AspectRatio the whole screen had to fit into */
+          key: const ValueKey('live_stream_ratio'),
           width: ratio * 1000,
           height: 1000,
           child: media,
@@ -704,7 +707,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
               : FittedBox(
                   fit: BoxFit.cover,
                   clipBehavior: Clip.hardEdge,
-                  child: SizedBox(width: ratio * 1000, height: 1000, child: media),
+                  child: SizedBox(
+                      key: const ValueKey('live_stream_ratio'),
+                      width: ratio * 1000,
+                      height: 1000,
+                      child: media),
                 ),
         ),
       ],
