@@ -90,14 +90,73 @@ class _InfoForm extends StatefulWidget {
 class _InfoFormState extends State<_InfoForm> {
   late final _t = TextEditingController(text: widget.title);
   final _d = TextEditingController();
+  /* the page's own facts: the site keeps them and the app could only read them until now */
+  final _company = TextEditingController();
+  final _location = TextEditingController();
+  final _website = TextEditingController();
+  final _phone = TextEditingController();
+  final _fb = TextEditingController();
+  final _tw = TextEditingController();
+  final _ig = TextEditingController();
+  final _yt = TextEditingController();
+  int? _category, _country, _language;
   bool _busy = false;
   String? _msg, _eventId;
   bool _ok = false;
+  List<Map> _categories = const [], _countries = const [], _languages = const [];
+  bool _loadedOnce = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.type == 'page') _load();
+  }
+
+  /// The current values and the id lists the server offers, so the form shows what is there and
+  /// sends ids (never names) for category, country and language.
+  Future<void> _load() async {
+    try {
+      final opts = await sendAPIRequest('feed/space/create_options', queryParameters: {'type': 'page'});
+      final od = (opts['body'] is Map) ? opts['body']['data'] : null;
+      final info = await sendAPIRequest('feed/space/info', queryParameters: {'type': widget.type, 'id': widget.id});
+      final id = (info['body'] is Map) ? info['body']['data'] : null;
+      if (!mounted) return;
+      setState(() {
+        if (od is Map) {
+          _categories = ((od['categories'] as List?) ?? const []).whereType<Map>().toList();
+          _countries = ((od['countries'] as List?) ?? const []).whereType<Map>().toList();
+          _languages = ((od['languages'] as List?) ?? const []).whereType<Map>().toList();
+        }
+        if (id is Map) {
+          _company.text = '${id['company'] ?? ''}';
+          _location.text = '${id['location'] ?? ''}';
+          _website.text = '${id['website'] ?? ''}';
+          _phone.text = '${id['phone'] ?? ''}';
+          final social = id['social'];
+          if (social is Map) {
+            _fb.text = '${social['facebook'] ?? ''}';
+            _tw.text = '${social['twitter'] ?? ''}';
+            _ig.text = '${social['instagram'] ?? ''}';
+            _yt.text = '${social['youtube'] ?? ''}';
+          }
+          _category = int.tryParse('${id['category_id'] ?? ''}');
+          _country = int.tryParse('${id['country_id'] ?? ''}');
+          _language = int.tryParse('${id['language_id'] ?? ''}');
+        }
+        _loadedOnce = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadedOnce = true);
+    }
+  }
 
   @override
   void dispose() {
     _t.dispose();
     _d.dispose();
+    for (final c in [_company, _location, _website, _phone, _fb, _tw, _ig, _yt]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -117,7 +176,27 @@ class _InfoFormState extends State<_InfoForm> {
     String? m;
     var ok = false;
     try {
-      final r = _readAdmin(await spaceAdminApi('feed/space/edit', method: 'POST', body: {'type': widget.type, 'id': widget.id, 'event_id': _eventId ??= _eid(), 'title': title, 'description': _d.text.trim()}));
+      final body = <String, dynamic>{
+        'type': widget.type,
+        'id': widget.id,
+        'event_id': _eventId ??= _eid(),
+        'title': title,
+        'description': _d.text.trim(),
+        if (widget.type == 'page') ...{
+          'company': _company.text.trim(),
+          'location': _location.text.trim(),
+          'website': _website.text.trim(),
+          'phone': _phone.text.trim(),
+          if (_category != null) 'category': '$_category',
+          if (_country != null) 'country': '$_country',
+          if (_language != null) 'language': '$_language',
+          'social_facebook': _fb.text.trim(),
+          'social_twitter': _tw.text.trim(),
+          'social_instagram': _ig.text.trim(),
+          'social_youtube': _yt.text.trim(),
+        },
+      };
+      final r = _readAdmin(await spaceAdminApi('feed/space/edit', method: 'POST', body: body));
       if (r.data != null) {
         ok = true;
         _eventId = null; // a saved edit is done; the next edit is a new write
@@ -141,10 +220,53 @@ class _InfoFormState extends State<_InfoForm> {
         TextField(key: const ValueKey('sa-title'), controller: _t, decoration: InputDecoration(labelText: tr('Title'), border: const OutlineInputBorder())),
         const SizedBox(height: 12),
         TextField(key: const ValueKey('sa-desc'), controller: _d, minLines: 3, maxLines: 6, decoration: InputDecoration(labelText: tr('Description'), border: const OutlineInputBorder())),
+        if (widget.type == 'page') ...[
+          const SizedBox(height: 20),
+          Text(tr('Page details'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          _dropdown(tr('Category'), _category, _categories, (v) => setState(() => _category = v), key: const ValueKey('sa-category')),
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('sa-company'), controller: _company, decoration: InputDecoration(labelText: tr('Company'), border: const OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('sa-location'), controller: _location, decoration: InputDecoration(labelText: tr('Location'), border: const OutlineInputBorder())),
+          const SizedBox(height: 12),
+          _dropdown(tr('Country'), _country, _countries, (v) => setState(() => _country = v), key: const ValueKey('sa-country')),
+          const SizedBox(height: 12),
+          _dropdown(tr('Language'), _language, _languages, (v) => setState(() => _language = v), key: const ValueKey('sa-language')),
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('sa-website'), controller: _website, decoration: InputDecoration(labelText: tr('Website'), border: const OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('sa-phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Phone'), border: const OutlineInputBorder())),
+          const SizedBox(height: 20),
+          Text(tr('Social'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          TextField(key: const ValueKey('sa-facebook'), controller: _fb, decoration: const InputDecoration(labelText: 'Facebook', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('sa-twitter'), controller: _tw, decoration: const InputDecoration(labelText: 'X / Twitter', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('sa-instagram'), controller: _ig, decoration: const InputDecoration(labelText: 'Instagram', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          TextField(key: const ValueKey('sa-youtube'), controller: _yt, decoration: const InputDecoration(labelText: 'YouTube', border: OutlineInputBorder())),
+        ],
         if (_msg != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg!, key: const ValueKey('sa-msg'), style: TextStyle(color: _ok ? null : Theme.of(context).colorScheme.error))),
         const SizedBox(height: 12),
         FilledButton(key: const ValueKey('sa-save'), onPressed: _busy ? null : _save, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Save'))),
       ]);
+
+  Widget _dropdown(String label, int? value, List<Map> rows, void Function(int?) onPick, {Key? key}) {
+    final known = rows.any((r) => int.tryParse('${r['id']}') == value);
+    return DropdownButtonFormField<int>(
+      key: key,
+      initialValue: known ? value : null,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      items: [
+        for (final r in rows)
+          DropdownMenuItem<int>(value: int.tryParse('${r['id']}'), child: Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: onPick,
+    );
+  }
 }
 
 class _MemberList extends StatefulWidget {
