@@ -118,3 +118,14 @@ String moneyWithSymbol(String formatted) {
   if (own.isNotEmpty) return moneyIsolated(s);
   return '$s\u00A0${MoneyFormat.symbol}';
 }
+
+/// An amount with a direction: `-125,000.00 ج.م`.
+///
+/// The sign is inside a left-to-right isolate, because in the surrounding right-to-left layout a
+/// bare minus is thrown to the far end of the number and «-125,000.00» prints as «125,000.00-».
+String moneySigned(String formatted, {required bool outgoing}) {
+  final digits = formatted.trim();
+  if (digits.isEmpty) return digits;
+  final sign = outgoing ? '-' : '+';
+  return '\u2066$sign$digits\u2069\u00A0${MoneyFormat.symbol}';
+}

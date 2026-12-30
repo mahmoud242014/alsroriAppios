@@ -631,9 +631,11 @@ class WalletTab extends ConsumerWidget {
                   ]),
                   /* the history rows arrive without a currency: the amount carries the site's
                      own symbol, the same one the balance above prints */
-                  trailing: Text(
-                      '${_s(t['type']) == 'out' ? '-' : '+'}'
-                      '${moneyWithSymbol(_s(t['amount_formatted']).isEmpty ? _s(t['amount']) : _s(t['amount_formatted']))}'),
+                  trailing: Text(moneySigned(
+                      _s(t['amount_formatted']).isEmpty
+                          ? _s(t['amount'])
+                          : _s(t['amount_formatted']),
+                      outgoing: _s(t['type']) == 'out')),
                 ),
             ],
             if (!isTrue(d['wallet_enabled'])) Center(child: Text(tr('Nothing here yet'))),
