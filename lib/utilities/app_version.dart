@@ -2,7 +2,7 @@
 ///
 /// It is written here as well as in `pubspec.yaml`, and `test/app_version_test.dart` fails when the
 /// two disagree, so the number on the screen can never quietly drift from the number that was built.
-const String kAppVersion = '2.2.170';
-const String kAppBuild = '3170';
+const String kAppVersion = '2.2.171';
+const String kAppBuild = '3171';
 
 String get kAppVersionLine => '$kAppVersion ($kAppBuild)';
