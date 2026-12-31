@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -99,6 +100,12 @@ class IdentityBar extends StatelessWidget {
 }
 
 /// The round picture an identity is drawn with, with the name's initial when there is none.
+/// Where an avatar's picture comes from. Null asks the cache; a test hands the real bytes so a
+/// render can show the page's own picture without a network, which is the only way to prove the
+/// picture path on a machine that cannot reach the CDN.
+@visibleForTesting
+ImageProvider Function(String url)? identityAvatarImageProvider;
+
 class IdentityAvatar extends StatelessWidget {
   final String picture;
   final String name;
@@ -121,14 +128,21 @@ class IdentityAvatar extends StatelessWidget {
         height: size,
         child: url.isEmpty
             ? fallback()
-            : CachedNetworkImage(
-                imageUrl: url,
-                fit: BoxFit.cover,
-                /* the initial while the picture loads and if it never arrives: an avatar that
-                   draws nothing until a network answer is a hole where a person's face should be */
-                placeholder: (_, __) => fallback(),
-                errorWidget: (_, __, ___) => fallback(),
-              ),
+            : identityAvatarImageProvider != null
+                ? Image(
+                    image: identityAvatarImageProvider!(url),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => fallback(),
+                  )
+                : CachedNetworkImage(
+                    imageUrl: url,
+                    fit: BoxFit.cover,
+                    /* the initial while the picture loads and if it never arrives: an avatar that
+                       draws nothing until a network answer is a hole where a person's face should
+                       be */
+                    placeholder: (_, __) => fallback(),
+                    errorWidget: (_, __, ___) => fallback(),
+                  ),
       ),
     );
   }

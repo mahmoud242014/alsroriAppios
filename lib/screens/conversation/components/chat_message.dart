@@ -70,7 +70,14 @@ class ChatMessage extends ConsumerWidget {
     final chatBody = chatMessageText(Map<String, dynamic>.from(message));
     /* a message written as a page carries the page's own snapshot: the site answers sender_name and
        sender_picture for both kinds, and the page fields are the fallback for an older row */
-    final asPage = '${message['sender_type'] ?? ''}' == 'page' || isTrue(message['is_page']);
+    /* the row says a page wrote it in whichever way the site filled it: a sender type, a flag, or
+       just the page's own id and snapshot (conversations_messages.page_id/page_name/page_picture,
+       which the site writes on every as_page message) */
+    final pageId = '${message['page_id'] ?? ''}'.trim();
+    final asPage = '${message['sender_type'] ?? ''}' == 'page' ||
+        isTrue(message['is_page']) ||
+        (pageId.isNotEmpty && pageId != '0') ||
+        '${message['page_name'] ?? ''}'.trim().isNotEmpty;
     final senderName = '${message['sender_name'] ?? ''}'.trim().isNotEmpty
         ? '${message['sender_name']}'
         : ('${message['page_name'] ?? ''}'.trim().isNotEmpty

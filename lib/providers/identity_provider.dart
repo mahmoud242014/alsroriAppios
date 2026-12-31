@@ -5,6 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../utilities/functions.dart' show getSharedPref, setSharedPref, removeSharedPref;
 import '../utilities/managed_pages.dart';
 
+/// The page id every request that raises an identity carries.
+///
+/// The requests that raise an identity are built deep inside widgets and static senders, where no
+/// ref is in reach, so the value is mirrored here by [IdentityNotifier] and read through
+/// [identityFields]. One writer, one reader, and a test that keeps them in step.
+String activePageId = '';
+
+/// The fields to spread into a request body: `as_page` while a page is active, nothing otherwise.
+Map<String, dynamic> identityFields() =>
+    activePageId.isEmpty ? const <String, dynamic>{} : <String, dynamic>{'as_page': activePageId};
+
 /// The identity the app is speaking as: the person, or one of the pages they administer.
 ///
 /// It is stored, not held in a screen. The app used to offer a page in a composer and forget it the
@@ -22,6 +33,7 @@ class IdentityNotifier extends Notifier<ManagedPage?> {
   }
 
   Future<void> _restore() async {
+    activePageId = '';
     try {
       final raw = await getSharedPref(storageKey);
       if (raw == null || raw.trim().isEmpty) return;
@@ -34,6 +46,7 @@ class IdentityNotifier extends Notifier<ManagedPage?> {
         name: '${decoded['name'] ?? ''}',
         picture: '${decoded['picture'] ?? ''}',
       );
+      activePageId = id;
     } catch (_) {
       /* an unreadable value is no page, never a half page */
     }
@@ -42,6 +55,7 @@ class IdentityNotifier extends Notifier<ManagedPage?> {
   /// Speak as [page] from now on, or as the person when it is null.
   Future<void> use(ManagedPage? page) async {
     state = page;
+    activePageId = page?.id ?? '';
     if (page == null) {
       await clear();
       return;
@@ -55,6 +69,7 @@ class IdentityNotifier extends Notifier<ManagedPage?> {
   /// Back to the person: the stored page goes with the value, so a restart cannot restore it.
   Future<void> clear() async {
     state = null;
+    activePageId = '';
     try {
       await removeSharedPref(storageKey);
     } catch (_) {}

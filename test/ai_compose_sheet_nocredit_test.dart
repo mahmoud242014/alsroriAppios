@@ -72,7 +72,7 @@ void main() {
 
     /* the cost is on screen before anything is charged: three credits a word, five words left */
     expect(find.byKey(const ValueKey('ai_cost_line')), findsOneWidget);
-    expect(find.text('3 كريدت لكل كلمة · باقي 5 كلمة'), findsOneWidget);
+    expect(find.text('3 نقطة لكل كلمة · المتبقي 5 كلمة'), findsOneWidget);
 
     expect(find.byKey(const ValueKey('ai_no_credit')), findsOneWidget);
     final write = t.widget<FilledButton>(find.byKey(const ValueKey('ai_write')));

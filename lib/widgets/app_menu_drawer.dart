@@ -129,20 +129,26 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.45)),
         ),
-        child: Row(children: [
-          Icon(Icons.flag, size: 15, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(tr('Speaking as %1').replaceFirst('%1', pageName),
-                key: const ValueKey('identity_page_strip_text'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w700)),
-          ),
-          TextButton(
-            key: const ValueKey('identity_back_to_me'),
-            onPressed: () => ref.read(activeIdentityProvider.notifier).clear(),
-            child: Text(tr('Back to my account'), style: const TextStyle(fontSize: 11.5)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(Icons.flag, size: 15, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(tr('Speaking as %1').replaceFirst('%1', pageName),
+                  key: const ValueKey('identity_page_strip_text'),
+                  /* the whole sentence, on two lines when it needs them: a cut page name says
+                     less than nothing */
+                  maxLines: 2,
+                  style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              key: const ValueKey('identity_back_to_me'),
+              onPressed: () => ref.read(activeIdentityProvider.notifier).clear(),
+              child: Text(tr('Back to my account'), style: const TextStyle(fontSize: 11.5)),
+            ),
           ),
         ]),
       );

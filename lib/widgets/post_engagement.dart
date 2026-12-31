@@ -102,8 +102,8 @@ Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) re
 Future<ReactOutcome> apiReactOutcome(String postId, {required bool remove, String reaction = 'like'}) async {
   try {
     final r = await (remove
-            ? reactSender('feed/post/unreact', {'id': postId})
-            : reactSender('feed/post/react', {'id': postId, 'reaction': reaction}))
+            ? reactSender('feed/post/unreact', {'id': postId, ...identityFields()})
+            : reactSender('feed/post/react', {'id': postId, 'reaction': reaction, ...identityFields()}))
         .timeout(apiReactTimeout);
     final code = r['statusCode'];
     final b = r['body'];

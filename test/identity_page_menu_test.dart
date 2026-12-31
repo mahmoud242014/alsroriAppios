@@ -109,6 +109,13 @@ void main() {
             'https://pub-f9bde456413e4ec4b6452a31dbb0f952.r2.dev/uploads/photos/2026/09/sngine_9eeee6fa8cafe21c2486a26752ee2f82.webp');
     HttpOverrides.global = _ImageHttpOverrides();
     addTearDown(() => HttpOverrides.global = null);
+    /* the page's own picture, downloaded from the URL the site answered and handed to the avatar
+       as bytes: a widget test cannot reach the CDN, and a letter proves nothing */
+    final pageLogo = File('test/fixtures/alsrori_page_logo.png').readAsBytesSync();
+    final myFace = File('test/fixtures/photo0.jpg').readAsBytesSync();
+    identityAvatarImageProvider =
+        (url) => MemoryImage(url.contains('r2.dev') ? pageLogo : myFace);
+    addTearDown(() => identityAvatarImageProvider = null);
     await t.pumpWidget(ProviderScope(
       overrides: [
         userProvider.overrideWith(_Seed.new),
@@ -158,16 +165,25 @@ void main() {
     /* the card is the page's, not the person's */
     expect(find.text(page.name), findsWidgets);
     expect(find.byKey(const ValueKey('identity_page_strip')), findsOneWidget);
-    expect(find.text('بتتكلم باسم Alsrori'), findsOneWidget);
+    expect(find.text('أنت تتصرف باسم صفحة Alsrori'), findsOneWidget);
 
     /* the card draws the page's picture, not a letter: the avatar is handed the site's URL */
     final avatar = t.widget<IdentityAvatar>(find.byType(IdentityAvatar).first);
     expect(avatar.picture, contains('r2.dev'), reason: 'the page picture reaches the avatar');
+    expect(find.byType(Image), findsWidgets, reason: 'a picture is drawn, not a letter');
     expect(avatar.name, 'Alsrori');
 
     /* and nothing of the person's own account is left on screen */
     expect(find.byKey(const ValueKey('app_menu_row_developer')), findsNothing,
         reason: 'the developer row is the account, and the app is not speaking as the account');
+
+    /* the bytes decode asynchronously: precache the exact instance the avatar asks for, so the
+       frame that is captured is the frame with the picture in it */
+    await t.runAsync(() async {
+      await precacheImage(MemoryImage(pageLogo), t.element(find.byKey(const ValueKey('app_menu_profile'))));
+    });
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
 
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {
@@ -179,8 +195,21 @@ void main() {
     await t.tap(find.byKey(const ValueKey('identity_back_to_me')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
+    await t.runAsync(() async {
+      await precacheImage(MemoryImage(myFace), t.element(find.byKey(const ValueKey('app_menu_profile'))));
+    });
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    final backBoundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
+    await t.runAsync(() async {
+      final image = await backBoundary.toImage(pixelRatio: 2.0);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File('/downloads/menu_back_to_me.png').writeAsBytes(bytes!.buffer.asUint8List());
+    });
     expect(find.byKey(const ValueKey('identity_page_strip')), findsNothing);
     expect(find.text('محمود علي'), findsWidgets, reason: 'the person is back');
+    final backAvatar = t.widget<IdentityAvatar>(find.byType(IdentityAvatar).first);
+    expect(backAvatar.picture, contains('me.jpg'), reason: 'the person\'s own picture returns with them');
     expect(find.byKey(const ValueKey('app_menu_row_developer')), findsOneWidget,
         reason: 'the account rows come back with the account');
   });
@@ -192,7 +221,7 @@ class _Seed extends UserNotifier {
         'user_id': 7,
         'name': 'محمود علي',
         'user_name': 'mahmoud',
-        'picture': '',
+        'picture': 'https://example.com/me.jpg',
         'verified': true,
       };
 }

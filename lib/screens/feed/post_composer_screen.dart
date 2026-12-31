@@ -21,6 +21,7 @@ import '../../widgets/family_badge.dart';
 import '../../utilities/chunk_upload.dart';
 import '../../utilities/converting_posts.dart';
 import '../../utilities/direct_upload.dart';
+import '../../providers/identity_provider.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/upload_dedupe.dart';
 import '../../utilities/background_upload_service.dart';
@@ -644,6 +645,9 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
   }) =>
       {
         'message': _controller.text.trim(),
+        /* written as a page when the app is speaking as one: the same field the comment and the
+           message already carry */
+        ...identityFields(),
         'privacy': _inSpace ? 'public' : _privacy, /* the server forces public inside a space */
         if (_inSpace) ...{'space_type': widget.spaceType, 'space_id': widget.spaceId},
         if (sources.isNotEmpty) 'photos': sources,

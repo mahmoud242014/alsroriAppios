@@ -18,6 +18,7 @@ import '../screens/feed/videos_screen.dart' show WatchScreen;
 import '../utilities/functions.dart';
 import '../screens/feed/blog_write_screen.dart' show BlogWriteScreen;
 import 'purchases_soon.dart';
+import '../providers/identity_provider.dart';
 import '../utilities/purchases_api.dart'
     show postPurchaseBody, postPurchaseRequest, purchasesLive;
 import 'purchase_sheet.dart'
@@ -93,9 +94,9 @@ class PostCard extends ConsumerStatefulWidget {
       (id, r) async {
     final response = r == null
         ? await sendAPIRequest('feed/post/unreact',
-            method: 'POST', body: {'id': id})
+            method: 'POST', body: {'id': id, ...identityFields()})
         : await sendAPIRequest('feed/post/react',
-            method: 'POST', body: {'id': id, 'reaction': r});
+            method: 'POST', body: {'id': id, 'reaction': r, ...identityFields()});
     final code = response['statusCode'];
     final b = response['body'];
     final st = b is Map ? b['status'] : null;
