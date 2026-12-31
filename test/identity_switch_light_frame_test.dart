@@ -167,6 +167,14 @@ void main() {
     expect(find.byKey(const ValueKey('identity_page_strip')), findsOneWidget);
     expect(find.text('أنت تتصرف باسم صفحة Alsrori'), findsOneWidget);
 
+    /* and the settings row is the page's, not the account's */
+    await t.tap(find.byKey(const ValueKey('app_menu_group_settings')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    expect(find.text('إعدادات الصفحة'), findsOneWidget,
+        reason: 'while a page speaks, settings belong to the page');
+
+
     /* the card draws the page's picture, not a letter: the avatar is handed the site's URL */
     final avatar = t.widget<IdentityAvatar>(find.byType(IdentityAvatar).first);
     expect(avatar.picture, contains('r2.dev'), reason: 'the page picture reaches the avatar');

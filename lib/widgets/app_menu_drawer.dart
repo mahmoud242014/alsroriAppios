@@ -31,6 +31,7 @@ import '../screens/feed/wallet_summary_screen.dart';
 import '../screens/packages/packages_screen.dart';
 import '../screens/feed/developer_portal_screen.dart';
 import '../screens/feed/watch_screen.dart';
+import '../screens/feed/space_admin_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/verification_screen.dart';
 import '../screens/sign_in/sign_in_screen.dart';
@@ -348,7 +349,16 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   icon: Icons.settings_outlined,
                   label: tr('Settings and privacy'),
                   children: [
-                    _subRow(key: 'settings_all', label: tr('Settings'), onTap: () => _go(const SettingsScreen())),
+                    /* speaking as a page, settings are the page's: its info, its members, its
+                       admins. The account's own settings are a different screen about somebody
+                       who is not the one sending. */
+                    _subRow(
+                        key: 'settings_all',
+                        label: tr(asPage != null ? 'Page settings' : 'Settings'),
+                        onTap: () => _go(asPage != null
+                            ? SpaceAdminScreen(
+                                type: 'page', id: asPage.id, title: asPage.name)
+                            : const SettingsScreen())),
                   ],
                 ),
                 _collapsible(
