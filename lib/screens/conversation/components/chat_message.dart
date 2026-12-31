@@ -384,9 +384,12 @@ class ChatMessage extends ConsumerWidget {
                       children: [
                         Text(
                           relativeTime(context, convertedTime(message['time'])),
+                          /* the theme's secondary ink: grey[600] measured 4.18:1 on the light
+                             page, just under the floor, and the time is the line people read to
+                             place a message */
                           style: TextStyle(
                             fontSize: 11,
-                            color: Colors.grey[600],
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         if (isCurrentUser) ...[
