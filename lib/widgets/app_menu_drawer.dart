@@ -41,6 +41,7 @@ import '../screens/feed/space_screen.dart';
 import '../utilities/managed_pages.dart';
 import '../utilities/page_unread.dart';
 import 'identity_picker.dart';
+import 'page_identity_strip.dart';
 
 /// The app's menu, drawn the way the site's drawer draws it.
 ///
@@ -118,40 +119,6 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
       });
     });
   }
-
-  /// The line that says the app is speaking as a page, and the one tap back to the person.
-  Widget _speakingAsStrip(String pageName) => Container(
-        key: const ValueKey('identity_page_strip'),
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        decoration: BoxDecoration(
-          color: _tile,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.45)),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(Icons.flag, size: 15, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(tr('Speaking as %1').replaceFirst('%1', pageName),
-                  key: const ValueKey('identity_page_strip_text'),
-                  /* the whole sentence, on two lines when it needs them: a cut page name says
-                     less than nothing */
-                  maxLines: 2,
-                  style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w700)),
-            ),
-          ]),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              key: const ValueKey('identity_back_to_me'),
-              onPressed: () => ref.read(activeIdentityProvider.notifier).clear(),
-              child: Text(tr('Back to my account'), style: const TextStyle(fontSize: 11.5)),
-            ),
-          ),
-        ]),
-      );
 
   /// The pages this account administers, as a switcher: the same list the composers offer, so a
   /// page can be opened from the menu instead of walked to through My pages.
@@ -288,7 +255,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                    read as a stray refresh button over the picture. It sits at the end of the
                    profile row now, where the account it switches is. */
                 _profileCard(name: name, username: username, picture: picture, verified: verified),
-                if (asPage != null) _speakingAsStrip(asPage.name),
+                if (asPage != null)
+                  PageIdentityStrip(background: _tile, ink: _ink),
                 const SizedBox(height: 16),
                 Text(tr('Your shortcuts'),
                     style: TextStyle(color: _muted, fontSize: 12.5, fontWeight: FontWeight.w700)),

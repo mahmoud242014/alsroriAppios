@@ -4,6 +4,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 // Import App Files
 import '../common/themes.dart';
 
+/// The picture behind an avatar in a test: a render that shows a real page logo must not reach the
+/// network, and a letter where a page's picture belongs is a defect he sees at full size.
+ImageProvider Function(String url)? profileAvatarImageProvider;
+
 class ProfileAvatar extends StatelessWidget {
   final String imageUrl;
   final bool isOnline;
@@ -46,7 +50,14 @@ class ProfileAvatar extends StatelessWidget {
                         color: Colors.white,
                       ),
                     ))
-              : CachedNetworkImage(
+              : profileAvatarImageProvider != null
+                  ? Image(
+                      image: profileAvatarImageProvider!(imageUrl),
+                      fit: BoxFit.cover,
+                      width: (hasBorder ? radius + 3 : radius) * 2,
+                      height: (hasBorder ? radius + 3 : radius) * 2,
+                    )
+                  : CachedNetworkImage(
             imageUrl: imageUrl,
             memCacheWidth: (radius * 2 * 3).round(),
             imageBuilder: (context, imageProvider) => CircleAvatar(

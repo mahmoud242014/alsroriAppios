@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -25,6 +24,10 @@ import '../../../widgets/product_preview.dart';
 import '../../../widgets/image_preview.dart';
 import '../../../modals/who_reacts_modal.dart';
 import '../../../widgets/chat_reaction_face.dart' show chatReactionFace;
+
+/// The colour a page's name carries over its own words: the site's blue, the same one it paints a
+/// page's comment with, so a page reads as a page in both places without a badge saying so.
+const Color kPageNameInk = Color(0xFF1877F2);
 
 class ChatMessage extends ConsumerWidget {
   final Map<String, dynamic> message;
@@ -112,33 +115,19 @@ class ChatMessage extends ConsumerWidget {
                         senderName,
                         key: const Key('chat_sender_name'),
                         overflow: TextOverflow.ellipsis,
+                        /* a page's name sits in the site's own blue over its message, the way the
+                           site draws a page's comment: the same word in the same colour in both
+                           places, and no badge repeating that it is a page */
                         style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
-                            color: Theme.of(context).brightness == Brightness.dark
-                                ? Colors.white
-                                : Colors.black87),
+                            color: asPage
+                                ? kPageNameInk
+                                : (Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.white
+                                    : Colors.black87)),
                       ),
                     ),
-                    if (asPage) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        key: const Key('chat_sender_page_mark'),
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                            color: const Color(0xFF1877F2).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6)),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.storefront_outlined, size: 11, color: Color(0xFF1877F2)),
-                          const SizedBox(width: 2),
-                          Text(tr('Page'),
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1877F2))),
-                        ]),
-                      ),
-                    ],
                     if (isTrue(message['user_verified']) ||
                         familyFlagOf(message)) ...[
                       const SizedBox(width: 3),
@@ -152,6 +141,18 @@ class ChatMessage extends ConsumerWidget {
                   ]),
                   SizedBox(height: 4),
                 ],
+              ),
+            ),
+          if (isCurrentUser && asPage)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2, right: 4),
+              child: Text(
+                senderName,
+                key: const Key('chat_own_page_name'),
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, fontSize: 12, color: kPageNameInk),
               ),
             ),
           Row(

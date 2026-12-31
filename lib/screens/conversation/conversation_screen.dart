@@ -28,6 +28,7 @@ import '../../widgets/error.dart';
 import '../../widgets/family_badge.dart';
 import '../../widgets/message_ticks.dart';
 import '../../widgets/loading.dart';
+import '../../widgets/page_identity_strip.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/profile_avatars_overlapping.dart';
 import '../../widgets/snackbar.dart';
@@ -793,6 +794,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           ),
           body: Column(
             children: [
+              /* written as a page: the conversation says so at the top, with the page's own picture
+                 and the way back to the person, the same two sentences the site puts there */
+              PageIdentityStrip(
+                stripKey: 'chat_page_strip',
+                textKey: 'chat_page_strip_text',
+                backKey: 'chat_back_to_me',
+                showAvatar: true,
+                dense: true,
+                margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              ),
               // Messages
               Expanded(
                 child: (conversation.isEmpty && _pending.isEmpty)

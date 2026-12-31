@@ -10,16 +10,32 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 // Import App Files
 import '../../common/themes.dart';
 import '../../providers/chats_provider.dart';
+import '../../providers/identity_provider.dart';
+import '../../utilities/managed_pages.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/chat_live.dart';
 import 'components/conversation_item.dart';
 import 'components/new_message_modal.dart';
 
+/// A conversation belongs to the page only when its row says so. A row that names no page is the
+/// person's, never a guess at whose it might be.
+bool isPageConversation(Map row, ManagedPage page) {
+  final id = '${row['page_id'] ?? ''}'.trim();
+  if (id.isNotEmpty && id != '0') return id == page.id;
+  final name = '${row['page_name'] ?? row['page_title'] ?? ''}'.trim();
+  if (name.isNotEmpty) return name == page.name;
+  return false;
+}
+
 @RoutePage()
 class ChatsScreen extends ConsumerStatefulWidget {
   static const routeName = 'chats';
 
-  const ChatsScreen({super.key});
+  /// Rows handed to the screen instead of the site's list, for a render that has to show the tabs
+  /// with real conversations in them. Production passes nothing.
+  final List<Map<String, dynamic>>? initialConversations;
+
+  const ChatsScreen({super.key, this.initialConversations});
 
   @override
   ConsumerState<ChatsScreen> createState() => _ChatsScreenState();
@@ -39,6 +55,13 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   bool _tickBusy = false;
   Duration _tickDelay = kChatListEvery;
   late final ChatLive _live = chatLive;
+
+  /// Which list the screen is showing while a page is active: the page's own conversations, or the
+  /// person's. A page's mail is not the person's mail, and mixing them in one list is how a page's
+  /// answer ends up read as the admin's.
+  String _tab = 'page';
+
+
 
   // API Call: getConversations
   Future<void> getConversations({bool replace = false}) async {
@@ -225,8 +248,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    getConversations();
-    initHeartbeat();
+    final seeded = widget.initialConversations;
+    if (seeded != null) {
+      conversations.addAll(seeded);
+      initialLoadDone = true;
+      hasMore = false;
+    } else {
+      getConversations();
+      initHeartbeat();
+    }
     scrollController.addListener(onScroll);
   }
 
@@ -242,6 +272,14 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   @override
   Widget build(BuildContext context) {
     ref.listen(chatsRefreshProvider, (_, __) => refreshConversations());
+    final page = ref.watch(activeIdentityProvider);
+    /* a page's conversations, or the person's: while a page is active the list is the page's until
+       he says otherwise, because that is the inbox he opened the app for */
+    final rows = page == null
+        ? conversations
+        : (_tab == 'page'
+            ? conversations.where((c) => c is Map && isPageConversation(c, page)).toList()
+            : conversations.where((c) => c is! Map || !isPageConversation(c, page)).toList());
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
@@ -252,6 +290,29 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
             if (isUpdating) SpinKitFadingCube(color: xPrimaryColor, size: 10),
           ],
         ),
+        bottom: page == null
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(52),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: SegmentedButton<String>(
+                    key: const Key('chats_page_tabs'),
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                    segments: [
+                      ButtonSegment(
+                          value: 'page',
+                          label: Text(tr('Page messages'), key: const Key('chats_tab_page'))),
+                      ButtonSegment(
+                          value: 'all',
+                          label: Text(tr('Chats'), key: const Key('chats_tab_mine'))),
+                    ],
+                    selected: {_tab},
+                    onSelectionChanged: (v) => setState(() => _tab = v.first),
+                  ),
+                ),
+              ),
         actions: [
           IconButton(
             icon: Icon(Icons.add),
@@ -276,7 +337,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
           builder: (context) {
             if (!initialLoadDone) {
               return Center(child: CircularProgressIndicator());
-            } else if (conversations.isEmpty) {
+            } else if (rows.isEmpty) {
               return ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
@@ -293,11 +354,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(bottom: 96), /* clear the floating dock */
                 controller: scrollController,
-                itemCount: conversations.length + (isLoading && hasMore ? 1 : 0),
+                itemCount: rows.length + (isLoading && hasMore ? 1 : 0),
                 itemBuilder: (context, index) {
-                  if (index < conversations.length) {
+                  if (index < rows.length) {
                     return ConversationItem(
-                      conversation: conversations[index],
+                      conversation: rows[index],
                       onDelete: deleteConversation,
                       onLeave: leaveConversation,
                     );
