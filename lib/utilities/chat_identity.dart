@@ -205,12 +205,10 @@ List<Map<String, dynamic>> pageMessagesWithNames(
         '${row['is_page'] ?? ''}'.trim() == '1';
     final hasName = '${row['sender_name'] ?? ''}'.trim().isNotEmpty;
     if (wroteAsPage) {
-      if ('${row['page_name'] ?? ''}'.trim().isEmpty && pageName.isNotEmpty) {
-        row['page_name'] = pageName;
-      }
-    } else if (!hasName &&
-        '${row['user_fullname'] ?? ''}'.trim().isEmpty &&
-        memberName.isNotEmpty) {
+      /* the page's own name wins over whatever else a row carries: one page, one name, everywhere
+         in its inbox. A row naming something else made the same page appear under two names. */
+      if (pageName.isNotEmpty) row['page_name'] = pageName;
+    } else if (!hasName && memberName.isNotEmpty) {
       row['user_fullname'] = memberName;
     }
     return row;

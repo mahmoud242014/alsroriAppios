@@ -930,6 +930,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                           if (index < _pending.length) {
                             final pending = _pending[_pending.length - 1 - index];
                             return ChatMessage(
+                              showSenderName: _pageConversation || _pagePeerThread,
                               /* an id is a key, not a fact about its type: the site answers ints on
                                  some routes and strings on others, and casting threw the whole list */
                               key: ValueKey<String>('${pending['message_id']}'),
@@ -954,6 +955,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                   1 -
                                   (index - _pending.length)];
                           return ChatMessage(
+                            /* the page's inbox names both sides: its member and itself */
+                            showSenderName: _pageConversation || _pagePeerThread,
                             key: ValueKey<String>('${message['message_id']}'),
                             message: message,
                             /* whose bubble sits on whose side is decided by who is reading:

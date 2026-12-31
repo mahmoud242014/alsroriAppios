@@ -44,8 +44,8 @@ void main() {
       conversationRowFromPageApi({
         'conversation_id': 68,
         'user_id': 229,
-        'user_fullname': 'Nada Hany',
-        'user_name': 'nada',
+        'user_fullname': 'Test Member Two',
+        'user_name': 'testmembertwo',
         'user_picture': '',
         'last_message': {
           'message': '&lt;dir=ltr&gt;hi&lt;/dir&gt; <span>STK-1</span> إزيك'
@@ -99,6 +99,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 60));
     }
     expect(find.text('Call Test'), findsWidgets);
+    expect(find.text('Test Member Two'), findsWidgets);
     expect(find.textContaining('STK-1'), findsWidgets);
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {

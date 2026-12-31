@@ -34,6 +34,12 @@ class ChatMessage extends ConsumerWidget {
   final bool isCurrentUser;
   final bool isMultipleRecipients;
 
+  /// Whether this row should name its sender even in a one-to-one thread.
+  ///
+  /// A page's inbox is a one-to-one thread between the page and one member, but the two sides are
+  /// different identities: a bubble with only a letter for a face left the member unnamed.
+  final bool showSenderName;
+
   /// Whether the other person has seen this conversation, from the site's seen_name_list. It is
   /// what lets my messages show the read ticks before the site sends a status on each message.
   final bool recipientSeen;
@@ -49,6 +55,7 @@ class ChatMessage extends ConsumerWidget {
     required this.message,
     required this.isCurrentUser,
     required this.isMultipleRecipients,
+    this.showSenderName = false,
     this.recipientSeen = false,
     required this.onReact,
     this.onCopy,
@@ -102,7 +109,7 @@ class ChatMessage extends ConsumerWidget {
         crossAxisAlignment:
             isCurrentUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
-          if (!isCurrentUser && (isMultipleRecipients || asPage))
+          if (!isCurrentUser && (isMultipleRecipients || asPage || showSenderName))
             Padding(
               padding: EdgeInsets.only(bottom: 2, left: avatarDiameter + 10),
               child: Column(

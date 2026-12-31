@@ -54,7 +54,7 @@ final Map<String, dynamic> _thread = {
       'message_id': 391,
       'user_id': 227,
       'page_id': 6,
-      'page_name': 'QA Inbox',
+      'page_name': 'Test Page',
       'page_picture': 'https://alsrori.com/page-logo.png',
       'message': 'أهلاً بك، الباقات متاحة على الموقع الآن',
       'message_decoded': 'أهلاً بك، الباقات متاحة على الموقع الآن',
@@ -205,7 +205,7 @@ void main() {
           user: {
             'page_peer_id': '6',
             'user_id': '6',
-            'user_fullname': 'QA Inbox',
+            'user_fullname': 'Test Page',
             'user_picture': 'https://alsrori.com/page-logo.png',
           },
         ),
@@ -228,6 +228,7 @@ void main() {
           conversationId: '58',
           user: {
             'page_id': '6',
+            'page_name': 'Test Page',
             'user_id': '227',
             'user_fullname': 'Call Test',
             'user_picture': '',
@@ -247,12 +248,16 @@ void main() {
           conversationId: '58',
           user: {
             'page_id': '6',
+            'page_name': 'Test Page',
             'user_id': '227',
             'user_fullname': 'Call Test',
             'user_picture': '',
           },
         ),
         '/downloads/thread_page_side.png');
+    /* both sides of a page's inbox are named: the page by its own name, the member by theirs */
+    expect(find.text('Test Page'), findsWidgets, reason: 'the page signs its own words');
+    expect(find.text('Call Test'), findsWidgets, reason: 'the member signs theirs');
     final pageText = t.getTopRight(find.text('أهلاً بك، الباقات متاحة على الموقع الآن'));
     final memberText = t.getTopLeft(find.text('استفسار من العضو عن الباقات المتاحة'));
     final oldest = t.getCenter(find.textContaining('منذ 5 دقائق')).dy;
