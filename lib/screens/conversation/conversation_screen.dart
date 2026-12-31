@@ -169,6 +169,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         'user_fullname': '${widget.user?['user_fullname'] ?? ''}',
         'picture': '${widget.user?['user_picture'] ?? ''}',
         'page_id': _pageId,
+        /* a page's thread is between the page and one member */
+        'multiple_recipients': false,
         'messages': messages,
         'has_more': hasMore,
       };
@@ -913,7 +915,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                           if (index < _pending.length) {
                             final pending = _pending[_pending.length - 1 - index];
                             return ChatMessage(
-                              key: ValueKey<String>(pending['message_id']),
+                              /* an id is a key, not a fact about its type: the site answers ints on
+                                 some routes and strings on others, and casting threw the whole list */
+                              key: ValueKey<String>('${pending['message_id']}'),
                               message: pending,
                               isCurrentUser: true,
                               isMultipleRecipients: false,
@@ -935,7 +939,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                   1 -
                                   (index - _pending.length)];
                           return ChatMessage(
-                            key: ValueKey<String>(message['message_id']),
+                            key: ValueKey<String>('${message['message_id']}'),
                             message: message,
                             /* whose bubble sits on whose side is decided by who is reading:
                                a member's thread puts the page's words on the left, the page's own
@@ -946,8 +950,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                                 : _pageConversation
                                     ? messageIsFromPage(message)
                                     : message['user_id'] == $user['user_id'],
+                            /* a thread with no answer to "is this a group" is one-to-one: reading
+                               it as a bool straight off the map threw when the key was missing */
                             isMultipleRecipients:
-                                conversation['multiple_recipients'],
+                                isTrue(conversation['multiple_recipients']),
                             recipientSeen: isRecipientsSeen,
                             onCall: _startCall,
                             onReact: reactMessage,

@@ -150,6 +150,8 @@ Map<String, dynamic> pageThreadFromApi(dynamic data, ManagedPage page) {
     'user_picture': page.picture,
     /* the page this thread belongs to, so the composer sends on the member's page route */
     'page_peer_id': page.id,
+    /* one member and one page: never a group */
+    'multiple_recipients': false,
     'messages': messages is List ? messages : const [],
     'has_more': body['has_more'] == true,
   };
