@@ -361,8 +361,14 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                   Expanded(child: Text(decodeHtml('${info['title']}'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
                 ]),
                 const SizedBox(height: 8),
-                for (final r in metaRuns) Text(r, style: const TextStyle(color: Colors.grey)),
-                if (eventCounts.isNotEmpty) Text(eventCounts, key: const Key('space_event_counts'), style: const TextStyle(color: Colors.grey)),
+                /* the theme's secondary ink: a flat grey measured 2.55:1 on the light page, which
+                   is a fact nobody can read */
+                for (final r in metaRuns)
+                  Text(r, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                if (eventCounts.isNotEmpty)
+                  Text(eventCounts,
+                      key: const Key('space_event_counts'),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 /* Attendees, natively, whenever the answer carries them. Until the site sends an
                    attendees list for the space, the site's own page stays one tap away rather than
                    pretending to have a list it does not have. */
@@ -526,9 +532,10 @@ class _AttendeesRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (people.isEmpty) {
       return Row(key: const Key('space_event_attendees_empty'), children: [
-        const Icon(Icons.groups_outlined, size: 18, color: Colors.grey),
+        Icon(Icons.groups_outlined, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 6),
-        Text(tr('Nobody is going yet.'), style: const TextStyle(color: Colors.grey)),
+        Text(tr('Nobody is going yet.'),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]);
     }
     final shown = people.take(6).toList();

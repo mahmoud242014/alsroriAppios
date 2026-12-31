@@ -254,7 +254,9 @@ class ConversationItem extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: Text(
-                    conversation['unread_messages'].toString(),
+                    /* the count the site sent, whichever field it used: reading one field
+                       straight printed "ull" in the badge when that field was missing */
+                    '${conversationUnread(conversation)}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,

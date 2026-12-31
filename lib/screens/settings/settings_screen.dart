@@ -408,7 +408,10 @@ class _BodyState extends ConsumerState<_Body> {
               child: Text(
                 '${tr('Version')} $kAppVersionLine',
                 key: const Key('settings_version'),
-                style: TextStyle(fontSize: 12, color: ink.withValues(alpha: 0.6)),
+                /* the theme's secondary ink: 60% of the primary ink is a ghost on a light page,
+                   and the version line is the line a person reads when something looks wrong */
+                style: TextStyle(
+                    fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
             const SizedBox(height: 8),

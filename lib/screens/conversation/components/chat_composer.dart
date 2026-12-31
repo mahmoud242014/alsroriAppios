@@ -699,7 +699,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                         contentPadding:
                             EdgeInsets.symmetric(horizontal: 20, vertical: 0),
                         hintText: context.tr("Write a message"),
-                        hintStyle: TextStyle(color: Colors.grey),
+                        /* the theme's secondary ink: a flat grey is a ghost on a light field */
+                        hintStyle: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                       onChanged: handleTyping,
                     ),
