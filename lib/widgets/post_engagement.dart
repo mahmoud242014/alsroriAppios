@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import '../providers/identity_provider.dart';
 import '../providers/user_provider.dart';
 import 'mention_suggestions.dart';
 import 'like_burst.dart';
@@ -502,6 +503,10 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
   /// Read the pages this account administers, once per sheet. A failed read leaves the selector
   /// out rather than showing a page that may not exist.
   Future<void> _loadPages() async {
+    /* the app-wide identity is where a composer starts: a page chosen here is the page the app is
+       speaking as until it is changed, not a choice that dies with this sheet */
+    final active = ref.read(activeIdentityProvider);
+    if (mounted && active != null && _asPage == null) setState(() => _asPage = active);
     final pages = await loadManagedPages();
     if (!mounted || pages.isEmpty) return;
     setState(() => _pages = pages);
@@ -546,6 +551,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     );
     if (picked == null || !mounted) return;
     setState(() => _asPage = picked.page);
+    await ref.read(activeIdentityProvider.notifier).use(picked.page);
   }
 
   /// The line above the composer: who this comment will be written as. Drawn only when there is a

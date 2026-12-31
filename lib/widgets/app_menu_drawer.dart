@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/identity_provider.dart';
 import '../providers/user_provider.dart';
 import '../routes/router.gr.dart';
 import '../utilities/accounts.dart';
@@ -118,6 +119,34 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
     });
   }
 
+  /// The line that says the app is speaking as a page, and the one tap back to the person.
+  Widget _speakingAsStrip(String pageName) => Container(
+        key: const ValueKey('identity_page_strip'),
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: _tile,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.45)),
+        ),
+        child: Row(children: [
+          Icon(Icons.flag, size: 15, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(tr('Speaking as %1').replaceFirst('%1', pageName),
+                key: const ValueKey('identity_page_strip_text'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: _ink, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+          TextButton(
+            key: const ValueKey('identity_back_to_me'),
+            onPressed: () => ref.read(activeIdentityProvider.notifier).clear(),
+            child: Text(tr('Back to my account'), style: const TextStyle(fontSize: 11.5)),
+          ),
+        ]),
+      );
+
   /// The pages this account administers, as a switcher: the same list the composers offer, so a
   /// page can be opened from the menu instead of walked to through My pages.
   Future<void> _showPageSwitcher() async {
@@ -145,24 +174,34 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 final unread = _pageUnread
                     .where((u) => u.pageId == page.id)
                     .fold<int>(0, (a, b) => a + b.unread);
-                /* the count takes the place of the chevron rather than sitting on top of it */
-                return unread > 0
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                            color: const Color(0xFFD93025),
-                            borderRadius: BorderRadius.circular(10)),
-                        child: Text('$unread',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700)),
-                      )
-                    : const Icon(Icons.chevron_right);
+                /* the count sits beside the door to the page's own screen: the row switches the
+                   identity, and the arrow opens the page without switching to it */
+                return Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (unread > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFD93025),
+                          borderRadius: BorderRadius.circular(10)),
+                      child: Text('$unread',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                  IconButton(
+                    key: ValueKey('menu_page_open_${page.id}'),
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _go(SpaceScreen(type: 'page', id: page.id));
+                    },
+                  ),
+                ]);
               }(),
-              onTap: () {
-                Navigator.pop(ctx);
-                _go(SpaceScreen(type: 'page', id: page.id));
+              /* the row switches the identity: the menu item is called «Your pages», and opening
+                 a page's screen left the app speaking as the person, which is the defect */
+              onTap: () async {
+                await ref.read(activeIdentityProvider.notifier).use(page);
+                if (ctx.mounted) Navigator.pop(ctx);
               },
             ),
           ListTile(
@@ -214,10 +253,18 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final user = ref.watch(userProvider);
-    final name = _first(user, const ['name', 'full_name', 'user_name', 'username']);
-    final username = _first(user, const ['user_name', 'username']);
-    final picture = _first(user, const ['picture', 'user_picture', 'picture_thumb']);
-    final verified = user['verified'] == true || user['verified'] == 1 || user['verified'] == '1';
+    /* the page this account is speaking as, when there is one: the card, the name and the way back
+       all follow it, so a page mode is never invisible */
+    final asPage = ref.watch(activeIdentityProvider);
+    final name = asPage != null
+        ? asPage.name
+        : _first(user, const ['name', 'full_name', 'user_name', 'username']);
+    final username = asPage != null ? '' : _first(user, const ['user_name', 'username']);
+    final picture = asPage != null
+        ? asPage.picture
+        : _first(user, const ['picture', 'user_picture', 'picture_thumb']);
+    final verified = asPage == null &&
+        (user['verified'] == true || user['verified'] == 1 || user['verified'] == '1');
 
     return Align(
       alignment: AlignmentDirectional.centerEnd,
@@ -235,6 +282,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                    read as a stray refresh button over the picture. It sits at the end of the
                    profile row now, where the account it switches is. */
                 _profileCard(name: name, username: username, picture: picture, verified: verified),
+                if (asPage != null) _speakingAsStrip(asPage.name),
                 const SizedBox(height: 16),
                 Text(tr('Your shortcuts'),
                     style: TextStyle(color: _muted, fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -330,7 +378,9 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                _promoCard(),
+                /* the verification promo is about the person's own account: while the app speaks
+                   as a page it is a card about somebody who is not sending */
+                if (asPage == null) _promoCard(),
                 /* the site's developer portal (API keys, apps, OAuth) is its own pages, so the
                    row opens them in the app rather than rebuilding a screen around secrets */
                 _row(

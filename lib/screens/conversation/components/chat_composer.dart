@@ -10,6 +10,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../common/config.dart' as config;
 import '../../../common/themes.dart';
 import '../../../providers/system_provider.dart';
+import '../../../providers/identity_provider.dart';
 import '../../../providers/user_provider.dart';
 import '../../../utilities/chat_socket.dart';
 import '../../../utilities/managed_pages.dart';
@@ -114,6 +115,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   /// Read the pages this account administers once per composer. A failed read leaves the selector
   /// out rather than offering a page that may not exist.
   Future<void> _loadPages() async {
+    /* the composer opens on the identity the app is already speaking as */
+    final active = ref.read(activeIdentityProvider);
+    if (mounted && active != null && _asPage == null) setState(() => _asPage = active);
     final pages = await loadManagedPages();
     if (!mounted || pages.isEmpty) return;
     setState(() => _pages = pages);
@@ -129,6 +133,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     );
     if (!mounted) return;
     setState(() => _asPage = picked);
+    await ref.read(activeIdentityProvider.notifier).use(picked);
   }
 
   /* Send money is offered only when the site's own switch says app transfers are on; an

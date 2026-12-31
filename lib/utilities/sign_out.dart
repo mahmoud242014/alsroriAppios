@@ -2,6 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/identity_provider.dart';
 import '../providers/user_provider.dart';
 import '../routes/router.gr.dart';
 import 'accounts.dart';
@@ -22,6 +23,8 @@ import 'push/push_service.dart';
 Future<void> signOutCurrentAccount(BuildContext context, WidgetRef ref) async {
   final router = context.router;
   final notifier = ref.read(userProvider.notifier);
+  /* the page this account was speaking as belongs to the session that is ending */
+  final identity = ref.read(activeIdentityProvider.notifier);
   final id = accountIdOf(ref.read(userProvider));
 
   try {
@@ -35,6 +38,7 @@ Future<void> signOutCurrentAccount(BuildContext context, WidgetRef ref) async {
     /* the phone can still stop its own notifications later */
   }
 
+  await identity.clear();
   AccountSession? left;
   if (id == null) {
     await clearAccounts();
