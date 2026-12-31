@@ -259,7 +259,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w700)),
         subtitle: Text(
-          '${closed ? tr('Closed group') : tr('Open group')} · $members ${tr('members')}',
+          '${ownerLabel(g)} · ${closed ? tr('Closed group') : tr('Open group')} · $members ${tr('members')}',
           style: TextStyle(
               color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
               fontSize: 11.5),

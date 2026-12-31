@@ -50,3 +50,11 @@ class ActingPageBar extends ConsumerWidget {
     );
   }
 }
+
+/// Whose row this is, in the site's own words: `page_name` when the row belongs to a page, and
+/// «أنا» when it does not. The site sends `page_name`/`page_username` on the page-aware rows and
+/// leaves them empty for the person's own; the name is never derived from `page_id`.
+String ownerLabel(Map row) {
+  final page = '${row['page_name'] ?? ''}'.trim();
+  return page.isEmpty ? tr('Mine') : page;
+}

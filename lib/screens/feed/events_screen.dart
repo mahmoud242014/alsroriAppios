@@ -50,6 +50,9 @@ class EventRow {
   final bool isGoing;
   final bool isInterested;
 
+  /// The site's `page_name` for this row, empty for the person's own events.
+  final String owner;
+
   const EventRow({
     required this.id,
     required this.title,
@@ -63,6 +66,7 @@ class EventRow {
     required this.interested,
     this.isGoing = false,
     this.isInterested = false,
+    this.owner = '',
   });
 
   static EventRow? from(dynamic row) {
@@ -82,6 +86,7 @@ class EventRow {
       interested: int.tryParse(_s(row['interested'])) ?? 0,
       isGoing: row['is_going'] == true || row['is_going'] == 1 || row['is_going'] == '1',
       isInterested: row['is_interested'] == true || row['is_interested'] == 1 || row['is_interested'] == '1',
+      owner: _s(row['page_name']).trim(),
     );
   }
 }
@@ -421,6 +426,12 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
                   Text('${e.interested} ${tr('Interested')}',
                       key: Key('event_interested_${e.id}'),
                       style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  /* whose event it is, from the site's own page_name; empty means the person's own */
+                  Text(e.owner.isEmpty ? tr('Mine') : e.owner,
+                      key: Key('event_owner_${e.id}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   /* the site's own two controls. They do not toggle on the server: the client posts
                      the explicit action and the list is read again, which is also how the card leaves

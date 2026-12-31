@@ -34,6 +34,9 @@ class MarketOrderRow {
   final String otherParty;
   final bool isSale;
 
+  /// The site's row as it arrived: the owner label reads `page_name` from it.
+  final Map raw;
+
   const MarketOrderRow({
     required this.id,
     required this.title,
@@ -44,6 +47,7 @@ class MarketOrderRow {
     required this.currency,
     required this.otherParty,
     required this.isSale,
+    this.raw = const {},
   });
 
   static String _first(Map m, List<String> keys) {
@@ -90,6 +94,8 @@ class MarketOrderRow {
           ? (buyerName.isNotEmpty ? buyerName : buyerId)
           : (sellerName.isNotEmpty ? sellerName : sellerId),
       isSale: isSale,
+      /* the row as the site sent it: page_name/owner_type live at the top level */
+      raw: Map<String, dynamic>.from(m),
     );
   }
 
@@ -331,6 +337,7 @@ class _OrderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bits = [
+      ownerLabel(row.raw),
       if (row.status.isNotEmpty) row.status,
       if (row.otherParty.isNotEmpty) row.otherParty,
       if (row.date.isNotEmpty) row.date,
