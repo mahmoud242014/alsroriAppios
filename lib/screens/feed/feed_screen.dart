@@ -127,8 +127,11 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
                 /* the greeting names whoever is speaking: the page while one is active, the
                    person otherwise, from the same value the bar and the composer draw */
                 FeedGreeting(name: ref.watch(speakingIdentityProvider).name),
+                /* the stories strip sits at the top of the site's feed, above the composer: its
+                   first tile is the person's own story with the add button, so it is never hidden
+                   just because nobody else has posted one */
+                const StoryTray(),
                 const PostComposerBar(),
-                const _StoryTrayOrNothing(),
                 for (final pending in ref.watch(pendingPostsProvider))
                   PendingPostCard(
                       key: ValueKey(pending.id), post: pending.post),
@@ -221,9 +224,14 @@ PreferredSizeWidget buildFeedAppBar(
       final actions = 46.0 * (3 + (liveDoorShipped ? 1 : 0));
       final room = box.maxWidth - leading - actions;
       final width = room.clamp(0.0, 96.0);
-      return Padding(
-        padding: EdgeInsetsDirectional.only(start: leading, end: actions),
-        child: Center(child: BrandLogo(width: width, height: width * 34 / 118)),
+      /* flexibleSpace spans the bar's whole height, status bar included, so a mark centred in it
+         slid up under the clock and the island. SafeArea keeps it in the bar's own band. */
+      return SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(start: leading, end: actions),
+          child: Center(child: BrandLogo(width: width, height: width * 34 / 118)),
+        ),
       );
     }),
     actions: [
@@ -448,23 +456,6 @@ class PostComposerBar extends ConsumerWidget {
 
 /// The story strip, or nothing at all.
 ///
-/// A strip whose only card is «create» is an empty band across the top of the feed: it was the
-/// first thing the eye landed on and it held nothing. With no stories from anyone else the strip is
-/// gone, and the way to make one is the story chip in the creation row.
-class _StoryTrayOrNothing extends ConsumerWidget {
-  const _StoryTrayOrNothing();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stories = ref.watch(storiesProvider);
-    final groups = stories.value ?? const <dynamic>[];
-    final adsFree = ref.watch(userProvider.select(isAdsFreeUser));
-    final ads = adsFree ? const <Map>[] : ref.watch(storiesAdsProvider);
-    if (storyTrayEntries(groups, ads).isEmpty) return const SizedBox.shrink();
-    return const StoryTray();
-  }
-}
-
 /// Horizontal stories row, own story first.
 class StoryTray extends ConsumerWidget {
   const StoryTray({super.key});

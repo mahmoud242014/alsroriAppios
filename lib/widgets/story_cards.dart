@@ -79,9 +79,10 @@ class StoryCardsRow extends StatelessWidget {
           if (index == 0) {
             return _CardShell(
               key: const ValueKey('story-create'),
-              width: groups.isEmpty
-                  ? MediaQuery.sizeOf(context).width - 24
-                  : null,
+              /* one card wide, always: the first tile is «ستوريك» with its add button, and it
+                 keeps the row's own size even when it is the only tile. Stretching it across the
+                 feed was a band of nothing, which is what made the strip look missing. */
+              width: null,
               onTap: onCreate,
               child: Column(children: [
                 Expanded(
@@ -95,7 +96,7 @@ class StoryCardsRow extends StatelessWidget {
                     color: scheme.surfaceContainerLow,
                     alignment: Alignment.bottomCenter,
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(tr('Create story'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    child: Text(tr('Your story'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   ),
                 ),
               ]),
