@@ -199,7 +199,7 @@ class _BodyState extends ConsumerState<_Body> {
     final $user = ref.watch(userProvider);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tile = Theme.of(context).colorScheme.surfaceContainerHighest;
-    final page = dark ? const Color(0xFF18191A) : const Color(0xFFF0F2F5);
+    final page = Theme.of(context).colorScheme.surface;
     final ink = Theme.of(context).colorScheme.onSurface;
     final username = ($user['user_name'] ?? '').toString();
     final picture = ($user['user_picture'] ?? '').toString();

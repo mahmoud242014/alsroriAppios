@@ -300,7 +300,7 @@ class _HeaderButton extends StatelessWidget {
             child: CircleAvatar(
               radius: 19,
               backgroundColor:
-                  dark ? const Color(0xFF3A3B3C) : const Color(0xFFE4E6EB),
+                  Theme.of(context).colorScheme.surfaceContainerHighest,
               child: Icon(icon,
                   size: 22, color: Theme.of(context).colorScheme.onSurface),
             ),
@@ -349,7 +349,7 @@ class PostComposerBar extends ConsumerWidget {
     }
 
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final pill = dark ? Colors.white12 : const Color(0xFFF0F2F5);
+    final pill = Theme.of(context).colorScheme.surfaceContainerHighest;
     Widget quick(String key, IconData icon, Color color, String label) =>
         Expanded(
           child: InkWell(
@@ -532,9 +532,7 @@ class PendingPostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = (post['text_plain'] ?? '').toString();
-    final grey = Theme.of(context).brightness == Brightness.dark
-        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)
-        : Colors.grey.shade600;
+    final grey = Theme.of(context).colorScheme.onSurfaceVariant;
     return Card(
       margin: const EdgeInsets.only(top: 8),
       elevation: 0,

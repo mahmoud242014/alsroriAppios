@@ -118,9 +118,7 @@ class _HandleRequestViewState extends State<HandleRequestView> {
   Widget _card(String label, String value, bool approved, {String? note}) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF242526)
-              : const Color(0xFFF2F2F2),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: approved ? const Color(0xFF5e72e4) : const Color(0xFF3E4042),

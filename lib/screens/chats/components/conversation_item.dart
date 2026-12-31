@@ -217,9 +217,7 @@ class ConversationItem extends StatelessWidget {
                     tr('No messages yet'),
                     style: TextStyle(
                       fontWeight: weight,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF8A8D91)
-                          : const Color(0xFF8A8D91),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   );
                 }

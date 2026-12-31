@@ -140,7 +140,7 @@ class _BodyState extends State<_Body> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           child: Container(
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark ? const Color(0XFF3a3b3b) : const Color(0XFFf0f1f4),
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(50),
             ),
             child: TextField(
@@ -168,7 +168,7 @@ class _BodyState extends State<_Body> {
                         },
                         icon: Icon(
                           Icons.close,
-                          color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+                          color: Theme.of(context).colorScheme.onSurface,
                           size: 16,
                         ),
                       )

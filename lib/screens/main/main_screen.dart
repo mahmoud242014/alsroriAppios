@@ -619,18 +619,13 @@ class FloatingDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark
-        ? const Color(0xFF1C1E21).withValues(alpha: 0.9)
-        : Theme.of(context).colorScheme.surface.withValues(alpha: 0.9);
-    final iconColor =
-        isDark ? const Color(0xFFE4E6EB) : const Color(0xFF111827);
-    final activeBg = isDark
-        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12)
-        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08);
-    final borderColor = isDark
-        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)
-        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08);
+    /* the bar's own surface and ink come from the theme: the dock is the one element on every
+       screen, so a hand-written dark/light pair here was the most visible break in the light build */
+    final scheme = Theme.of(context).colorScheme;
+    final bg = scheme.surface.withValues(alpha: 0.9);
+    final iconColor = scheme.onSurface;
+    final activeBg = scheme.onSurface.withValues(alpha: 0.1);
+    final borderColor = scheme.onSurface.withValues(alpha: 0.09);
 
     /* The live door in the bar itself, as a filled red button: an icon in a header was not found
        once already, so this one is the loudest thing on the bar and it says what it is. */

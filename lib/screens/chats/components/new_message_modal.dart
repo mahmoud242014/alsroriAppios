@@ -180,7 +180,7 @@ class _NewMessageModalState extends ConsumerState<NewMessageModal> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
               decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark ? const Color(0XFF3a3b3b) : const Color(0XFFf0f1f4),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(0),
               ),
               child: Row(
@@ -238,7 +238,7 @@ class _NewMessageModalState extends ConsumerState<NewMessageModal> {
                                         },
                                         icon: Icon(
                                           Icons.close,
-                                          color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+                                          color: Theme.of(context).colorScheme.onSurface,
                                           size: 16,
                                         ),
                                       )

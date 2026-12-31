@@ -79,7 +79,7 @@ class HeroDialogMessage extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3a3b3b) : Colors.grey.shade200,
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(30),
                       ),
                       child: Row(
@@ -105,7 +105,7 @@ class HeroDialogMessage extends StatelessWidget {
                     Container(
                       width: 200,
                       decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF3a3b3b) : Colors.grey.shade200,
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: Column(

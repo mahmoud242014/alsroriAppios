@@ -674,9 +674,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                   child: Container(
                     padding: EdgeInsets.all(0),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF3a3b3b)
-                          : Colors.grey.shade200,
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(40),
                     ),
                     child: TextField(

@@ -460,7 +460,7 @@ class _ConversationInfoScreenState
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -472,7 +472,7 @@ class _ConversationInfoScreenState
                   icon: Icon(
                     Icons.block_rounded,
                     size: 24,
-                    color: isDark ? Colors.white : Colors.black,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               if (isGroup)
