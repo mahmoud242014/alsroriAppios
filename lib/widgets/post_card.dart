@@ -37,6 +37,7 @@ import 'reaction_strip.dart'
         reactionFace,
         reactionLabel;
 import 'reaction_sync.dart';
+import '../utilities/ar_count.dart';
 import 'tab_navigator.dart' show mediaRoute;
 import 'shared_post_origin.dart';
 import 'site_reaction_art.dart';
@@ -47,7 +48,7 @@ import 'family_badge.dart';
 /// The stats the site prints under a post, in its own order, using the
 /// formatted strings the post object carries when the site sent them.
 /// Reactions stay on the left of the row, where the icons are.
-String postStatsLine(Map post, String Function(String) tr) {
+String postStatsLine(Map post, String Function(String) tr, {bool arabic = false}) {
   String pick(String formatted, String raw) {
     final f = '${post[formatted] ?? ''}'.trim();
     if (f.isNotEmpty) return f;
@@ -55,11 +56,46 @@ String postStatsLine(Map post, String Function(String) tr) {
     return r.isEmpty ? '0' : r;
   }
 
+  /* Arabic counts a noun three ways and has its own zero, so «2 التعليقات» is wrong in a way that
+     reads as machine translation. A plain number goes through arCount; a shorthand the site has
+     already formatted (1.2K) is kept as it is, because counting it again would print 12. */
+  String count(String formatted, String raw,
+      {required String one,
+      required String two,
+      required String few,
+      required String many,
+      required String plural,
+      required String none}) {
+    final f = pick(formatted, raw);
+    final plain = RegExp(r'^\d+$').hasMatch(f) ? int.tryParse(f) : null;
+    if (plain == null) return '$f $plural';
+    return arCount(plain,
+        arabic: arabic, one: one, two: two, few: few, many: many, plural: plural, zero: none);
+  }
+
   return [
-    '${pick('comments_formatted', 'comments')} ${tr('Comments')}',
-    '${pick('views_formatted', 'views')} ${tr('Views')}',
-    '${pick('reviews_count_formatted', 'reviews_count')} ${tr('Reviews')}',
-  ].join('  ');
+    count('comments_formatted', 'comments',
+        one: tr('comment one'),
+        two: tr('comment two'),
+        few: tr('comment few'),
+        many: tr('comment many'),
+        plural: tr('Comments'),
+        none: tr('comment none')),
+    count('views_formatted', 'views',
+        one: tr('view one'),
+        two: tr('view two'),
+        few: tr('view few'),
+        many: tr('view many'),
+        plural: tr('Views'),
+        none: tr('view none')),
+    count('reviews_count_formatted', 'reviews_count',
+        one: tr('review one'),
+        two: tr('review two'),
+        few: tr('review few'),
+        many: tr('review many'),
+        plural: tr('Reviews'),
+        none: tr('review none')),
+  ].join(' · ');
 }
 
 /// Whether a shared post's original has anything of its own to show: text, a picture, or a
@@ -704,7 +740,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(postStatsLine(post, tr),
+                  child: Text(postStatsLine(post, tr,
+                      arabic: Localizations.localeOf(context).languageCode == 'ar'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,

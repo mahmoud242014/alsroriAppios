@@ -1916,5 +1916,20 @@
   "No page messages yet": "لا توجد رسائل للصفحة بعد",
   "Page messages are text only for now": "رسائل الصفحة نص فقط حالياً",
   "Messaging a page from the app is coming with the site update.": "المراسلة من التطبيق إلى الصفحة ستصل مع تحديث الموقع.",
-  "Buy with the wallet": "اشترِ بالمحفظة"
+  "Buy with the wallet": "اشترِ بالمحفظة",
+  "comment one": "تعليق واحد",
+  "comment two": "تعليقان",
+  "comment few": "تعليقات",
+  "comment many": "تعليقًا",
+  "comment none": "لا تعليقات",
+  "view one": "مشاهدة واحدة",
+  "view two": "مشاهدتان",
+  "view few": "مشاهدات",
+  "view many": "مشاهدة",
+  "view none": "لا مشاهدات",
+  "review one": "تقييم واحد",
+  "review two": "تقييمان",
+  "review few": "تقييمات",
+  "review many": "تقييمًا",
+  "review none": "لا تقييمات"
 }

@@ -24,11 +24,14 @@ String arCount(
   required String few,
   required String many,
   required String plural,
+  /// The site has no zero form; a screen that wants one ("لا مشاهدات") passes it here.
+  String? zero,
   String Function(int n)? number,
 }) {
   final count = n < 0 ? 0 : n;
   final digits = number ?? (int value) => '$value';
   if (!arabic) return '${digits(count)} $plural';
+  if (count == 0 && zero != null) return zero;
   if (count == 1) return '${digits(count)} $one';
   if (count == 2) return two;
   if (count >= 3 && count <= 10) return '${digits(count)} $few';

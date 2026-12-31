@@ -351,12 +351,39 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
             if (cover.isNotEmpty)
               AspectRatio(aspectRatio: 16 / 7, child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover, errorWidget: (_, __, ___) => const SizedBox()))
             else
-              Container(height: 90, color: Theme.of(context).colorScheme.surfaceContainerHighest),
+              /* a page with no cover: the brand's own tint, because a grey rectangle is the
+                 first thing the eye lands on and it says "nothing here" */
+              Container(
+                height: 90,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [Color(0xFF1877F2), Color(0xFF5AA0F7)],
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  CircleAvatar(radius: 28, backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192)),
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                    backgroundImage: pic.isEmpty ? null : CachedNetworkImageProvider(pic, maxWidth: 192),
+                    child: pic.isEmpty
+                        ? Text(
+                            (decodeHtml('${info['title']}').trim().isEmpty
+                                    ? '#'
+                                    : decodeHtml('${info['title']}').trim().characters.first)
+                                .toUpperCase(),
+                            style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.onPrimaryContainer),
+                          )
+                        : null,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(child: Text(decodeHtml('${info['title']}'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
                 ]),
@@ -477,6 +504,7 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                         key: ValueKey('space_tab_${tab.$1}'),
                         label: Text(tr(tab.$2)),
                         selected: _mediaTab == tab.$1,
+                        showCheckmark: false,
                         onSelected: (_) => _loadMedia(tab.$1),
                       ),
                     ),
@@ -623,23 +651,6 @@ class _AtAGlance extends StatelessWidget {
                 Icon(row.$1, size: 18, color: theme.colorScheme.onSurfaceVariant),
                 const SizedBox(width: 10),
                 Expanded(child: Text(row.$2, maxLines: 2, overflow: TextOverflow.ellipsis)),
-              ]),
-            ),
-          if (likes > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(children: [
-                Icon(Icons.favorite_border, size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(arCount(likes,
-                      arabic: Localizations.localeOf(context).languageCode == 'ar',
-                      one: tr('like one'),
-                      two: tr('like two'),
-                      few: tr('like few'),
-                      many: tr('like many'),
-                      plural: tr('likes'))),
-                ),
               ]),
             ),
         ]),
