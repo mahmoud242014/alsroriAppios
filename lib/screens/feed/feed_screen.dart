@@ -362,13 +362,17 @@ class PostComposerBar extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child:
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(icon, color: color, size: 22),
-                const SizedBox(width: 6),
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 4),
                 Flexible(
+                  /* the four labels share a narrow row: at 13 the longest one («استطلاع») lost its
+                     last letters on a 360 phone, which read as a misspelling rather than a cut */
                   child: Text(label,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
+                          fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
               ]),
             ),
