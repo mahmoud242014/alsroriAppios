@@ -587,6 +587,9 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
   bool _saved = false;
   bool _captionOpen = false;
 
+  /// The caption after an edit, until the screen is rebuilt from a fresh read. Null = the site's own.
+  String? _captionEdit;
+
   /// Whether this author is followed, from the site's own profile answer: 'me', 'following',
   /// 'friends', or empty while unknown. The pill is drawn from this and updated by the site's
   /// answer to a tap, never guessed.
@@ -971,6 +974,17 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
           /* The owner's own reel: the site's own manage flag decides, and delete goes through the
              same route the feed's post menu uses rather than a second path of the app's invention. */
           if (isTrue(post['manage_post'])) ...[
+            /* the caption is editable after publishing: POST feed/post/edit {id, message}. The
+               site keeps every field the body leaves out, so only the caption is sent. */
+            ListTile(
+              key: const ValueKey('reel-menu-edit'),
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(tr('Edit caption')),
+              onTap: () {
+                Navigator.pop(c);
+                _editReel(context);
+              },
+            ),
             ListTile(
               key: const ValueKey('reel-menu-delete'),
               leading: const Icon(Icons.delete_outline),
@@ -1013,6 +1027,59 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         ]),
       ),
     );
+  }
+
+  /// Editing the reel's caption: POST feed/post/edit {id, message}, proven against the live site
+  /// (a reel published as 227 answered 200 «تم تحديث المنشور» and the new text read back).
+  /// A refused or unconfirmed save keeps the old caption and says so.
+  Future<void> _editReel(BuildContext context) async {
+    final id = '${widget.post['post_id'] ?? ''}';
+    if (id.isEmpty) return;
+    final controller = TextEditingController(
+        text: (_captionEdit ?? '${widget.post['text_plain'] ?? ''}'));
+    final next = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Edit caption')),
+        content: TextField(
+          key: const ValueKey('reel_edit_caption'),
+          controller: controller,
+          maxLines: 4,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Cancel'))),
+          FilledButton(
+            key: const ValueKey('reel_edit_save'),
+            onPressed: () => Navigator.pop(c, controller.text.trim()),
+            child: Text(tr('Save')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (next == null || !mounted) return;
+    if (next == (_captionEdit ?? '${widget.post['text_plain'] ?? ''}')) return;
+    try {
+      final r = await sendAPIRequest('feed/post/edit',
+          method: 'POST', body: {'id': id, 'message': next});
+      if (!mounted) return;
+      if (r['statusCode'] == 200) {
+        setState(() => _captionEdit = next);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(tr('Caption updated'))));
+      } else {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(refusalText(r))));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr('Not confirmed. Check before trying again.'))));
+    }
   }
 
   /// Deleting the reel he owns: the site's confirm first, then the site's own delete route, and the
@@ -1109,7 +1176,7 @@ class _ReelPageState extends State<ReelPage> with WidgetsBindingObserver {
         c.value.size.width > 0 &&
         c.value.size.height > 0;
     final thumb = (postMedia(post)?['thumbnail'] ?? '').toString();
-    final text = (post['text_plain'] ?? '').toString();
+    final text = _captionEdit ?? (post['text_plain'] ?? '').toString();
     final author = (post['post_author_name'] ?? '').toString();
     final username = post['user_name']?.toString();
     return Stack(fit: StackFit.expand, children: [
