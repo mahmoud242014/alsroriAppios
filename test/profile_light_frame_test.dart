@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:alsrori_app/providers/feed_provider.dart';
+import 'package:alsrori_app/utilities/profile_about.dart';
 import 'package:alsrori_app/providers/system_provider.dart';
 import 'package:alsrori_app/providers/user_provider.dart';
 import 'package:alsrori_app/screens/feed/profile_screen.dart';
@@ -47,9 +48,35 @@ void main() {
     );
     logo = await File('test/fixtures/alsrori_page_logo.png').readAsBytes();
     profileAvatarImageProvider = (url) => MemoryImage(logo);
+    /* the header's counters come from feed/profile/about, not from the profile payload, so the
+       render stubs that route too: without it the row draws zeros and shows nothing */
+    profileAboutApi = (path, {Map<String, String>? query}) async {
+      if (path == 'feed/profile/about') {
+        return {
+          'statusCode': 200,
+          'body': {
+            'status': 'success',
+            'data': {
+              'visible': <String, dynamic>{},
+              'about': <String, dynamic>{},
+              'counts': {'friends': 12, 'followers': 348, 'following': 96, 'posts': 41},
+              'friends': <dynamic>[],
+            },
+          },
+        };
+      }
+      return {
+        'statusCode': 200,
+        'body': {'status': 'success', 'data': {'friends': <dynamic>[], 'has_more': false}},
+      };
+    };
   });
 
-  tearDownAll(() => profileAvatarImageProvider = null);
+  tearDownAll(() {
+    profileAvatarImageProvider = null;
+    profileAboutApi = (path, {Map<String, String>? query}) async =>
+        {'statusCode': 0, 'body': null};
+  });
 
   testWidgets('the profile, light', (t) async {
     t.view.physicalSize = const Size(390, 844);
