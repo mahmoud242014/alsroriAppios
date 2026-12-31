@@ -45,10 +45,14 @@ Future<List<ManagedPage>> loadManagedPages() async {
     final id = '${row['page_id'] ?? row['id'] ?? ''}'.trim();
     /* 0 and an empty id are the site's "no page", never a page called nothing */
     if (id.isEmpty || id == '0') continue;
+    /* The site names a page's picture `page_picture` and answers a full URL on the public routes;
+       the manage view has also been seen with the plain `picture` and with a path relative to the
+       site, so every field is read and a bare path is resolved before it reaches an avatar. */
+    final raw = '${row['page_picture'] ?? row['page_picture_thumb'] ?? row['picture'] ?? row['page_logo'] ?? row['logo'] ?? ''}';
     pages.add(ManagedPage(
       id: id,
-      name: '${row['page_name'] ?? row['name'] ?? ''}',
-      picture: '${row['page_picture'] ?? row['picture'] ?? ''}',
+      name: '${row['page_name'] ?? row['name'] ?? row['page_title'] ?? ''}',
+      picture: absoluteImageUrl(raw),
     ));
   }
   return pages;

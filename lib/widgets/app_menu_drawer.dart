@@ -390,7 +390,8 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   onTap: () => _go(const DeveloperPortalScreen()),
                 ),
                 /* where the site's own dropdown keeps its last entry: just above sign out */
-                _developerRow(),
+                /* the developer row is the person's: in page mode nothing of the account is left on screen */
+                if (asPage == null) _developerRow(),
                 const SizedBox(height: 6),
                 _row(
                   key: 'sign_out_row',
@@ -434,20 +435,9 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
         key: const ValueKey('app_menu_profile'),
         onTap: username.isEmpty ? null : () => _go(ProfileScreen(username: username)),
         child: Row(children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _tile,
-              image: picture.isEmpty ? null : DecorationImage(image: NetworkImage(picture), fit: BoxFit.cover),
-            ),
-            alignment: Alignment.center,
-            child: picture.isEmpty && name.isNotEmpty
-                ? Text(name.characters.first,
-                    style: TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w700))
-                : null,
-          ),
+          /* one avatar for every identity: it caches, resolves a bare path and falls back to the
+             initial when the picture will not load */
+          IdentityAvatar(picture: picture, name: name, size: 48),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

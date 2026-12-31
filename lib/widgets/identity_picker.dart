@@ -124,6 +124,9 @@ class IdentityAvatar extends StatelessWidget {
             : CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.cover,
+                /* the initial while the picture loads and if it never arrives: an avatar that
+                   draws nothing until a network answer is a hole where a person's face should be */
+                placeholder: (_, __) => fallback(),
                 errorWidget: (_, __, ___) => fallback(),
               ),
       ),

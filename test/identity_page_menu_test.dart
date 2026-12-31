@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,8 +15,72 @@ import 'package:alsrori_app/providers/identity_provider.dart';
 import 'package:alsrori_app/providers/user_provider.dart';
 import 'package:alsrori_app/utilities/managed_pages.dart';
 import 'package:alsrori_app/widgets/app_menu_drawer.dart';
+import 'package:alsrori_app/widgets/identity_picker.dart';
 
 import 'support/app_fonts.dart';
+
+/// A stand-in for the CDN: a widget test has no network, and a page avatar that draws nothing is
+/// the very defect this screen is here to prove gone. The bytes are a local picture; the address
+/// the widget is given is the page's own URL, and the test asserts that address.
+class _ImageHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _FakeClient();
+}
+
+class _FakeClient implements HttpClient {
+  @override
+  bool autoUncompress = true;
+  @override
+  Duration? connectionTimeout;
+  @override
+  Duration idleTimeout = const Duration(seconds: 15);
+  @override
+  int? maxConnectionsPerHost;
+  @override
+  String? userAgent;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _FakeRequest();
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _FakeRequest();
+  @override
+  void close({bool force = false}) {}
+  @override
+  noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _FakeRequest implements HttpClientRequest {
+  @override
+  final HttpHeaders headers = _FakeHeaders();
+  @override
+  Future<HttpClientResponse> close() async => _FakeResponse();
+  @override
+  noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _FakeHeaders implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _FakeResponse implements HttpClientResponse {
+  @override
+  int get statusCode => 200;
+  @override
+  int get contentLength => _bytes.length;
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+  final List<int> _bytes = File('test/fixtures/gift_square.png').readAsBytesSync();
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int>)? onData,
+          {Function? onError, void Function()? onDone, bool? cancelOnError}) =>
+      Stream<List<int>>.fromIterable([_bytes]).listen(onData,
+          onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+  @override
+  noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
 
 /// Speaking as a page is visible and reversible: the menu draws the page, says so, and one tap puts
 /// the person back.
@@ -25,12 +91,24 @@ void main() {
   });
 
   testWidgets('the menu shows the page, says it, and takes one tap to go back', (t) async {
+    /* the cached image provider asks the platform for a cache folder */
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => Directory.systemTemp.createTempSync().path,
+    );
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(1170, 2532);
     t.view.devicePixelRatio = 3.0;
     addTearDown(t.view.reset);
 
-    const page = ManagedPage(id: '41', name: 'Alsrori', picture: '');
+    /* the address the site answered for the page on 2026-12-31 */
+    const page = ManagedPage(
+        id: '1',
+        name: 'Alsrori',
+        picture:
+            'https://pub-f9bde456413e4ec4b6452a31dbb0f952.r2.dev/uploads/photos/2026/09/sngine_9eeee6fa8cafe21c2486a26752ee2f82.webp');
+    HttpOverrides.global = _ImageHttpOverrides();
+    addTearDown(() => HttpOverrides.global = null);
     await t.pumpWidget(ProviderScope(
       overrides: [
         userProvider.overrideWith(_Seed.new),
@@ -82,6 +160,15 @@ void main() {
     expect(find.byKey(const ValueKey('identity_page_strip')), findsOneWidget);
     expect(find.text('بتتكلم باسم Alsrori'), findsOneWidget);
 
+    /* the card draws the page's picture, not a letter: the avatar is handed the site's URL */
+    final avatar = t.widget<IdentityAvatar>(find.byType(IdentityAvatar).first);
+    expect(avatar.picture, contains('r2.dev'), reason: 'the page picture reaches the avatar');
+    expect(avatar.name, 'Alsrori');
+
+    /* and nothing of the person's own account is left on screen */
+    expect(find.byKey(const ValueKey('app_menu_row_developer')), findsNothing,
+        reason: 'the developer row is the account, and the app is not speaking as the account');
+
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 2.0);
@@ -94,6 +181,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey('identity_page_strip')), findsNothing);
     expect(find.text('محمود علي'), findsWidgets, reason: 'the person is back');
+    expect(find.byKey(const ValueKey('app_menu_row_developer')), findsOneWidget,
+        reason: 'the account rows come back with the account');
   });
 }
 
@@ -110,5 +199,9 @@ class _Seed extends UserNotifier {
 
 class _Page extends IdentityNotifier {
   @override
-  ManagedPage? build() => const ManagedPage(id: '41', name: 'Alsrori', picture: '');
+  ManagedPage? build() => const ManagedPage(
+      id: '1',
+      name: 'Alsrori',
+      picture:
+          'https://pub-f9bde456413e4ec4b6452a31dbb0f952.r2.dev/uploads/photos/2026/09/sngine_9eeee6fa8cafe21c2486a26752ee2f82.webp');
 }
