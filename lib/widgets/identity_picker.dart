@@ -36,9 +36,10 @@ Future<ManagedPage?> showIdentityPicker(
           ListTile(
             key: const ValueKey('identity_me'),
             leading: IdentityAvatar(picture: mePicture, name: meName),
-            title: Text(meName.isEmpty ? tr('You') : meName),
+            /* the tick sits beside the name it marks, not out at the sheet's far edge where it
+               belongs to no row in particular */
+            title: _titleWithTick(theme, meName.isEmpty ? tr('You') : meName, current == null),
             subtitle: Text(tr('Account')),
-            trailing: current == null ? const Icon(Icons.check) : null,
             onTap: () => Navigator.pop(ctx),
           ),
           const Divider(height: 1),
@@ -46,9 +47,8 @@ Future<ManagedPage?> showIdentityPicker(
             ListTile(
               key: ValueKey('identity_page_${page.id}'),
               leading: IdentityAvatar(picture: page.picture, name: page.name),
-              title: Text(page.name),
+              title: _titleWithTick(theme, page.name, current?.id == page.id),
               subtitle: Text(tr('Page')),
-              trailing: current?.id == page.id ? const Icon(Icons.check) : null,
               onTap: () => Navigator.pop(ctx, page),
             ),
         ]),
@@ -56,6 +56,20 @@ Future<ManagedPage?> showIdentityPicker(
     },
   );
 }
+
+/// A row's name with the tick of the chosen identity right beside it.
+Widget _titleWithTick(ThemeData theme, String name, bool chosen) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        if (chosen) ...[
+          const SizedBox(width: 6),
+          Icon(Icons.check, size: 18, color: theme.colorScheme.primary),
+        ],
+      ],
+    );
 
 /// The line above an input box: who the next thing will be written as, and a tap to change it.
 ///

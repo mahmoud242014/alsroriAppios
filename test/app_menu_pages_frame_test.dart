@@ -56,6 +56,7 @@ void main() {
           return RepaintBoundary(
             key: const ValueKey('frame'),
             child: MaterialApp(
+              debugShowCheckedModeBanner: false,
               theme: ThemeData.dark(),
               locale: const Locale('ar', 'SA'),
               localizationsDelegates: context.localizationDelegates,

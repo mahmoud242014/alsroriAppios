@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -70,9 +72,12 @@ Future<void> showAppMenu(BuildContext context) {
     pageBuilder: (context, _, __) => const _MenuPanel(),
     transitionBuilder: (context, animation, _, child) {
       final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-      /* the panel slides in from the start edge, which is the right on an Arabic screen */
+      /* the panel slides in from the start edge, which is the right on an Arabic screen. The offset
+         is mirrored with the reading direction, so it is -1 in Arabic: +1 would bring the panel in
+         from the left, off the far edge from where it lands. */
+      final rtl = Directionality.of(context) == ui.TextDirection.rtl;
       return SlideTransition(
-        position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
+        position: Tween<Offset>(begin: Offset(rtl ? -1 : 1, 0), end: Offset.zero).animate(curved),
         child: child,
       );
     },
@@ -239,8 +244,10 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
     final verified = asPage == null &&
         (user['verified'] == true || user['verified'] == 1 || user['verified'] == '1');
 
+    /* the reading-start edge: right in Arabic, left in English. centerEnd put the Arabic panel on
+       the left with the dimmed page on its right, which is the mirror image of every Arabic menu. */
     return Align(
-      alignment: AlignmentDirectional.centerEnd,
+      alignment: AlignmentDirectional.centerStart,
       child: Material(
         color: _panel,
         child: SizedBox(
@@ -276,17 +283,20 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                 ]),
                 const SizedBox(height: 14),
                 _row(key: 'friends', icon: Icons.people_outline, label: tr('Friends'), onTap: () => _go(const FriendsScreen())),
-                _row(key: 'ads', icon: Icons.insights, label: tr('Control panel'), onTap: () => _go(const AdsCampaignsScreen())),
+                _row(key: 'ads', icon: Icons.dashboard_outlined, label: tr('Control panel'), onTap: () => _go(const AdsCampaignsScreen())),
                 _row(
                     key: 'my_pages_row',
                     icon: Icons.flag_outlined,
                     label: tr('My pages'),
                     badge: _pageUnreadTotal,
                     onTap: () => _go(const MyPagesScreen())),
+                /* «صفحاتي» opens the pages screen; this row switches who the app speaks as. Two
+                   rows with almost the same name said nothing about the difference, so this one
+                   says what it does. */
                 _row(
                     key: 'page_switcher_row',
                     icon: Icons.swap_horiz,
-                    label: tr('Your pages'),
+                    label: tr('Switch to a page'),
                     onTap: _showPageSwitcher),
                 /* Saved, Reels, Groups and Pages are the shortcuts above: the same destination
                    twice in one screen made the menu look like a list of duplicates. */
@@ -506,6 +516,10 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                     style: const TextStyle(
                         color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
               ),
+            /* every row here opens a screen, so every row says so. Three rows of eighteen had an
+               arrow, which read as a mark on those three rather than a sign of the others. */
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_left, color: _muted, size: 18),
           ]),
         ),
       );
