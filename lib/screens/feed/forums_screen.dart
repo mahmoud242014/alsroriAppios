@@ -148,7 +148,7 @@ class _ForumsTabState extends State<ForumsTab> {
                 '${_word('threads', tr('Threads'))} ${_s(_insights['threads'])} · '
                 '${_word('replies', tr('Replies'))} ${_s(_insights['replies'])} · '
                 '${_word('users', tr('Users'))} ${_s(_insights['users'])}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
           ));
@@ -162,7 +162,7 @@ class _ForumsTabState extends State<ForumsTab> {
               child: Text(
                 '${_word('online', tr('Online now'))}: '
                 '${_online.map((u) => _s((u as Map)['user_fullname'] ?? u['user_name'])).where((n) => n.isNotEmpty).join('، ')}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
           ));
@@ -584,14 +584,14 @@ class _ForumScreenState extends State<ForumScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (_s(f['description']).trim().isNotEmpty) ...[
-                Text(_s(f['description']), style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                Text(_s(f['description']), style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 4),
               ],
               const SizedBox(height: 6),
               Text(
                 '${_s(f['threads'])} ${_word('threads', tr('Threads'))} · '
                 '${_s(f['replies'])} ${_word('replies', tr('Replies'))}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
               const Divider(height: 20),
             ]),
@@ -624,7 +624,7 @@ class _ForumScreenState extends State<ForumScreen> {
                     '${_word('replies', tr('Replies'))} ${_s(t['replies'])} · '
                     '${_word('views', tr('Views'))} ${_s(t['views'])} · '
                     '${_word('last_reply', tr('Last reply'))} ${_ltr(_s(t['last_reply']))}',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ]),
               ),
@@ -730,11 +730,11 @@ class _ThreadScreenState extends State<ThreadScreen> {
               const SizedBox(height: 4),
               /* the thread row's own fields: author_fullname, time, views, and the body in `text` */
               Text('${_s(t['author_fullname'] ?? t['author_name'])} · ${_ltr(_s(t['time']))}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 4),
               Text('${_word('replies', tr('Replies'))} ${_s(t['replies'])} · '
                   '${_word('views', tr('Views'))} ${_s(t['views'])}',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 10),
               Text(_s(t['text'] ?? t['text_plain'])),
               const Divider(height: 24),

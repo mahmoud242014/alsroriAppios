@@ -1010,7 +1010,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                           ),
                           child: IntrinsicWidth(
                             child: SpinKitThreeBounce(
-                              color: Colors.grey,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               size: 16,
                             ),
                           ),

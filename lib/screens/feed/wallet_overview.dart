@@ -78,11 +78,11 @@ class WalletOverview extends StatelessWidget {
                 key: const Key('wallet_pin_status')),
             if (!pinSet)
               Text(tr('Set up an 8-digit PIN to secure transfers & payments'),
-                  style: const TextStyle(color: Colors.grey)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             if (pending)
               Text(tr('A PIN reset request is waiting for review.'),
                   key: const Key('pin_reset_pending'),
-                  style: const TextStyle(color: Colors.grey)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             if (kWalletTransferEnabled && wd.isNotEmpty)
               row(tr('Min Withdrawal:'), moneyIsolated(_s(wd['min_formatted'])),
                   key: const Key('wallet_min_withdraw'), money: true),

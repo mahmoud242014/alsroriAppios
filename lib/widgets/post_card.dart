@@ -497,19 +497,19 @@ class _PostCardState extends ConsumerState<PostCard> {
                         style: const TextStyle(fontSize: 12)),
                   ),
                 if (_pinned)
-                  const Padding(
+                  Padding(
                       padding: EdgeInsets.only(left: 4),
                       child: Icon(Icons.push_pin,
                           key: Key('post_pinned_icon'),
                           size: 12,
-                          color: Colors.grey)),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 if (_saved)
-                  const Padding(
+                  Padding(
                       padding: EdgeInsets.only(left: 4),
                       child: Icon(Icons.bookmark,
                           key: Key('post_saved_icon'),
                           size: 12,
-                          color: Colors.grey)),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(width: 4),
                 Icon(
                   post['privacy'] == 'public'
@@ -518,7 +518,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                           ? Icons.group
                           : Icons.lock),
                   size: 12,
-                  color: Colors.grey,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ],
             ),
@@ -599,8 +599,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(tr('This post is not available'),
-                          style: const TextStyle(
-                              fontSize: 13, color: Colors.grey)),
+                          style: TextStyle(
+                              fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ),
             ),
           if (photos.isNotEmpty)
@@ -698,7 +698,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       const SizedBox(width: 4),
                       Text('$_count',
                           style:
-                              const TextStyle(fontSize: 12, color: Colors.grey)),
+                              TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ],
                   ]),
                 ),
@@ -708,7 +708,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
               ],
             ),

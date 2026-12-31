@@ -244,7 +244,7 @@ class _SpaceCreateScreenState extends State<SpaceCreateScreen> {
         return Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(color: Colors.grey)),
+              Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               Wrap(spacing: 6, children: [
                 for (var i = 0; i < opts.length; i++)
                   FilterChip(

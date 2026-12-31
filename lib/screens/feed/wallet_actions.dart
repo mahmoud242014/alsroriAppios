@@ -318,7 +318,7 @@ class _SendMoneyScreenState extends ConsumerState<SendMoneyScreen> {
         appBar: AppBar(title: Text(tr('Send money'))),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Text('${tr('Wallet balance')}: ${widget.balanceLabel}'),
-          if (widget.max > 0) Text('${tr('Maximum per transfer')}: ${widget.maxLabel}', style: const TextStyle(color: Colors.grey)),
+          if (widget.max > 0) Text('${tr('Maximum per transfer')}: ${widget.maxLabel}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           if (_to == null) ...[
             TextField(

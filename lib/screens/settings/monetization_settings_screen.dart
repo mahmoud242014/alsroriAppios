@@ -224,7 +224,7 @@ class _MonetizationSettingsScreenState extends State<MonetizationSettingsScreen>
                           if (_balance.isNotEmpty) Text('${tr('Balance')}: $_balance'),
                           if (_minWithdrawal.isNotEmpty) Text('${tr('Minimum withdrawal')}: $_minWithdrawal'),
                           if (!_withdrawEnabled) Text(tr('Withdrawals are closed on this site right now.'),
-                              style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                         ]),
                       ),
                     ),

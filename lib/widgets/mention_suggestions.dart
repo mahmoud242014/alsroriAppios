@@ -213,7 +213,7 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Text(tr('No one found'),
-            style: widget.style ?? const TextStyle(fontSize: 12, color: Colors.grey)),
+            style: widget.style ?? TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       );
     }
     final theme = Theme.of(context);

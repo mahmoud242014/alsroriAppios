@@ -208,7 +208,7 @@ class _MoviesScreenState extends State<MoviesScreen> {
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             if (m.genres.isNotEmpty)
               Text(m.genres.join('، '), maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         );
       },

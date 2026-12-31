@@ -1239,8 +1239,8 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                           _editId != null
                               ? tr('Editing comment')
                               : '${tr('Replying to')} $_replyToName',
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.grey)),
+                          style: TextStyle(
+                              fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ),
                     IconButton(
                       key: const ValueKey('cancel-compose'),
@@ -1553,8 +1553,8 @@ class _CommentActionsState extends State<CommentActions> {
             minimumSize: const Size(0, 28),
             padding: const EdgeInsets.symmetric(horizontal: 8)),
         child: Text(tr('Reply'),
-            style: const TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey)),
+            style: TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ),
       const Spacer(),
       if (_count > 0)
@@ -1619,7 +1619,7 @@ class CommentReactionSummary extends StatelessWidget {
         const SizedBox(width: 2),
         Text('$total',
             key: const ValueKey('crs-total'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(width: 8),
       ]),
     );

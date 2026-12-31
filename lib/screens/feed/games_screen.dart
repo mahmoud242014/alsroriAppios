@@ -175,7 +175,7 @@ class _GamesScreenState extends State<GamesScreen> with SingleTickerProviderStat
             alignment: AlignmentDirectional.centerStart,
             child: Text(tr('Discover new games'),
                 key: const Key('games_subtitle'),
-                style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         ),
         if (_genres.isNotEmpty)
@@ -262,7 +262,7 @@ class _GamesScreenState extends State<GamesScreen> with SingleTickerProviderStat
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             /* the site's own word on the card: تشغيل */
-            Text(tr('Play'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(tr('Play'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         );
       },

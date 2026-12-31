@@ -68,8 +68,8 @@ class SharedPostOrigin extends StatelessWidget {
                       if (time != null)
                         Text(
                           relativeTime(context, time),
-                          style: const TextStyle(
-                              fontSize: 11.5, color: Colors.grey),
+                          style: TextStyle(
+                              fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                     ],
                   ),

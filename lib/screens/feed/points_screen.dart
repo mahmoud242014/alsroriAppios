@@ -103,7 +103,7 @@ class PointsBody extends ConsumerWidget {
             if (ppc > 0) Text('${tr('Each')} ${plainNum(ppc)} ${tr('points equal')} ${fmtMoney(money, 1)}'),
             Text('${tr('Your daily points limit is')} ${plainNum(_n(data['daily_limit']))}', key: const Key('points_limit')),
             Text('${tr('Remaining today')}: ${plainNum(_n(data['remaining_today']))}', key: const Key('points_remaining')),
-            Text(tr('Your daily points limit will be reset after 24 hours from your last valid earned action'), style: const TextStyle(color: Colors.grey)),
+            Text(tr('Your daily points limit will be reset after 24 hours from your last valid earned action'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
       ),

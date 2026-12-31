@@ -219,7 +219,7 @@ class _RechargeBankScreenState extends State<RechargeBankScreen> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(
                   width: 120,
-                  child: Text(l, style: const TextStyle(color: Colors.grey))),
+                  child: Text(l, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
               Expanded(
                   child: SelectableText(_s(v),
                       textDirection: ui.TextDirection.ltr))
@@ -396,7 +396,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   key: const Key('withdraw_available')),
               Text(
                   '${tr('Min Withdrawal:')} ${_sep(widget.moneyLabel, widget.withdraw['min'] is num ? (widget.withdraw['min'] as num).toDouble() : 0)}',
-                  style: const TextStyle(color: Colors.grey)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                   key: const Key('withdraw_method'),

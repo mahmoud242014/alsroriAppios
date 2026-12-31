@@ -442,11 +442,11 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                   const Spacer(),
                   Text(_verified ? tr('Verified') : tr('Not verified'),
                       key: const Key('account_badge_state'),
-                      style: const TextStyle(color: Colors.grey)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ]),
                 const SizedBox(height: 6),
                 Text(tr('Build trust and security in your account with the official badge.'),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 Align(
                   alignment: AlignmentDirectional.centerEnd,

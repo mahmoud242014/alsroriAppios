@@ -158,7 +158,7 @@ class _ProductWriteScreenState extends State<ProductWriteScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text(tr('Physical products only. To sell a digital product, open the website.'), style: const TextStyle(color: Colors.grey)),
+          child: Text(tr('Physical products only. To sell a digital product, open the website.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
         _tf('name', 'Product name'),
         Row(children: [
@@ -176,7 +176,7 @@ class _ProductWriteScreenState extends State<ProductWriteScreen> {
             child: Text(
               tr('Photos are changed on the website.'),
               key: const ValueKey('pw-photos-note'),
-              style: const TextStyle(color: Colors.grey),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           )
         else

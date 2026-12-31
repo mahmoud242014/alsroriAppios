@@ -155,7 +155,7 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
           Text(tr('Wallet top-up'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(tr('Balance is added through Google Play'),
-              style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           if (offers == null && _problem == null)
             const Padding(
@@ -224,7 +224,7 @@ class _WalletPlayPacksSheetState extends State<WalletPlayPacksSheet> {
                       ? Text(moneyAmount('${offer.pack.credit.toStringAsFixed(2)}',
                           currency: offer.pack.currency),
                           key: Key('play_credit_${offer.pack.productId}'),
-                          style: const TextStyle(fontSize: 12, color: Colors.grey))
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))
                       : null,
                   trailing: _busyProduct == offer.pack.productId
                       ? const SizedBox(

@@ -418,7 +418,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
                      or category, so neither does this one. */
                   Text('${e.interested} ${tr('Interested')}',
                       key: Key('event_interested_${e.id}'),
-                      style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   /* the site's own two controls. They do not toggle on the server: the client posts
                      the explicit action and the list is read again, which is also how the card leaves

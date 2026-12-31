@@ -144,7 +144,7 @@ class _TipSheetState extends State<TipSheet> {
           if (_off) Text(tr('Tips are not available right now.'), key: const Key('tip_off')),
           if (!_ready && !_off) const LinearProgressIndicator(),
           if (_ready) ...[
-            Text('${tr('Minimum tip')}: $_min  ·  ${tr('Maximum tip')}: $_max', style: const TextStyle(color: Colors.grey)),
+            Text('${tr('Minimum tip')}: $_min  ·  ${tr('Maximum tip')}: $_max', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             TextField(key: const Key('tip_amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Amount'))),
             pinField(_pin, key: const Key('tip_pin')),
             if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, key: const Key('tip_err'), style: TextStyle(color: Theme.of(context).colorScheme.error))),

@@ -357,7 +357,7 @@ Widget _card(BuildContext context, String filter, Map p) {
             Text(s.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             if (s.sub.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(s.sub, maxLines: 2, overflow: TextOverflow.ellipsis)),
             const SizedBox(height: 4),
-            Text(_s(p['author_name'] ?? p['post_author_name']), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            Text(_s(p['author_name'] ?? p['post_author_name']), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
           ]),
         ),
       ]),
@@ -472,7 +472,7 @@ class _ExploreDetailState extends State<_ExploreDetail> {
         if (s.chip != null && s.chip!.isNotEmpty) Wrap(children: [Chip(label: Text(s.chip!))]),
         Text(s.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        Text(_s(post['author_name']), style: const TextStyle(color: Colors.grey)),
+        Text(_s(post['author_name']), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         if (filter != 'article' && s.sub.isNotEmpty && filter != 'poll') Text(s.sub),
         if (body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText(body, style: const TextStyle(fontSize: 16, height: 1.5))),
@@ -489,7 +489,7 @@ class _ExploreDetailState extends State<_ExploreDetail> {
         if (filter != 'article' && filter != 'poll')
           Padding(
             padding: const EdgeInsets.only(top: 20),
-            child: Text(tr(filter == 'job' || filter == 'course' ? 'Open the website to buy, donate or claim.' : 'Open the website to apply, buy, donate or claim.'), style: const TextStyle(color: Colors.grey)),
+            child: Text(tr(filter == 'job' || filter == 'course' ? 'Open the website to buy, donate or claim.' : 'Open the website to apply, buy, donate or claim.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
       ]),
     );
@@ -597,7 +597,7 @@ class WalletTab extends ConsumerWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(4, 8, 4, 0),
                 child: Text(tr('Top-up and paying with the wallet are not available in the app yet.'),
                     key: const ValueKey('wallet_app_note'),
-                    style: const TextStyle(color: Colors.grey, fontSize: 12.5)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
               ),
               const SizedBox(height: 8),
               /* the new list carries each request's type, so it replaces the old rows; the old

@@ -236,11 +236,11 @@ class _AccountsSettingsScreenState extends State<AccountsSettingsScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(tr('This account has no password yet. Set one before unlinking a sign-in method.'),
-                          key: const Key('accounts_no_password'), style: const TextStyle(color: Colors.grey)),
+                          key: const Key('accounts_no_password'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ),
                   if (shown.isEmpty)
                     Text(tr('No sign-in provider is open on this site right now.'),
-                        key: const Key('accounts_none'), style: const TextStyle(color: Colors.grey)),
+                        key: const Key('accounts_none'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   for (final p in shown)
                     ListTile(
                       key: Key('account_provider_${p.provider}'),

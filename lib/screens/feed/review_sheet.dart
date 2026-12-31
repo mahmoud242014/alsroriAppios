@@ -266,7 +266,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
             ),
           if (!_loading && _enabled) ...[
             Text('$count ${tr('reviews')}${rate.isEmpty ? '' : ' · $rate'}',
-                key: const Key('review_summary'), style: const TextStyle(color: Colors.grey)),
+                key: const Key('review_summary'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             /* the site's own empty state for the list, not a blank */
             if (count == '0')
               Padding(
@@ -298,7 +298,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
               _photosRow(),
               if (_replaces && _mine.isNotEmpty)
                 Text(tr('Saving a new review replaces your earlier one.'),
-                    style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
               const SizedBox(height: 8),
               FilledButton(
                 key: const Key('review_submit'),

@@ -298,7 +298,7 @@ class _MarketOrderListState extends State<MarketOrderList> {
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       if (_count != null)
-                        Text('$_count', style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey)),
+                        Text('$_count', style: theme.textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       if (widget.isSale && _monthlySales.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),

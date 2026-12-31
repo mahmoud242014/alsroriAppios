@@ -100,7 +100,7 @@ Future<bool> showProfilePlansSheet(
                 subtitle: p.description.isEmpty ? null : Text(p.description, maxLines: 2, overflow: TextOverflow.ellipsis),
                 trailing: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(p.price, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (p.period.isNotEmpty) Text(p.period, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  if (p.period.isNotEmpty) Text(p.period, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ]),
                 onTap: () => Navigator.pop(ctx, p),
               ),

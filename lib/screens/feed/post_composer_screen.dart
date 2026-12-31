@@ -874,7 +874,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
           Icon(icon, color: onTap == null ? Colors.grey : color),
           const SizedBox(height: 4),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: onTap == null ? Colors.grey : null)),
-          if (badge != null) Text(badge, style: const TextStyle(fontSize: 9, color: Colors.grey)),
+          if (badge != null) Text(badge, style: TextStyle(fontSize: 9, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
       ),
     );
@@ -947,14 +947,14 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                             Text((user['user_fullname'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
                             if (_inSpace)
                               Row(key: const ValueKey('space-chip'), children: [
-                                const Icon(Icons.public, size: 13, color: Colors.grey),
+                                Icon(Icons.public, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
                                     '${tr('Public')} · ${widget.spaceTitle ?? widget.spaceType}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                   ),
                                 ),
                               ])
@@ -971,17 +971,17 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                                       PopupMenuItem(value: 'me', child: Text(tr('Only me'))),
                                     ],
                                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                      Icon(_privacy == 'public' ? Icons.public : _privacy == 'friends' ? Icons.group : Icons.lock, size: 13, color: Colors.grey),
+                                      Icon(_privacy == 'public' ? Icons.public : _privacy == 'friends' ? Icons.group : Icons.lock, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                       const SizedBox(width: 4),
-                                      Text(tr(_privacy == 'public' ? 'Public' : _privacy == 'friends' ? 'Friends' : 'Only me'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                      const Icon(Icons.arrow_drop_down, size: 16, color: Colors.grey),
+                                      Text(tr(_privacy == 'public' ? 'Public' : _privacy == 'friends' ? 'Friends' : 'Only me'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                                      Icon(Icons.arrow_drop_down, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                     ]),
                                   )
                                 : _audienceChoice == false
                                     ? Row(children: [
-                                        const Icon(Icons.public, size: 13, color: Colors.grey),
+                                        Icon(Icons.public, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                                         const SizedBox(width: 4),
-                                        Text(tr('Public'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                        Text(tr('Public'), style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                       ])
                                     : InkWell(
                                         key: const ValueKey('audience-retry'),
@@ -1182,7 +1182,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                             items: [for (final c in _cats) DropdownMenuItem<int>(value: c['id'] as int, child: Text(c['name'].toString()))],
                             onChanged: _busy ? null : (v) => setState(() => _catId = v),
                           ),
-                        if (_uploadNote != null) Text(_uploadNote!, style: const TextStyle(color: Colors.grey)),
+                        if (_uploadNote != null) Text(_uploadNote!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                       ]),
                     ),
                   UploadQueueView(
@@ -1242,7 +1242,7 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                     width: 22,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(gradient: LinearGradient(begin: AlignmentDirectional.centerEnd, end: AlignmentDirectional.centerStart, colors: [Theme.of(context).scaffoldBackgroundColor, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0)])),
-                    child: const Icon(Icons.chevron_right, size: 18, color: Colors.grey),
+                    child: Icon(Icons.chevron_right, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),

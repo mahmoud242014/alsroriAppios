@@ -156,7 +156,7 @@ class _LibraryState extends State<_Library> with AutomaticKeepAliveClientMixin {
                       ),
                       const SizedBox(height: 4),
                       Text(_s(m['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text([_s(m['release_year']), for (final g in (m['genres_list'] as List? ?? []).take(2)) _s((g as Map)['genre_name'])].where((e) => e.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text([_s(m['release_year']), for (final g in (m['genres_list'] as List? ?? []).take(2)) _s((g as Map)['genre_name'])].where((e) => e.isNotEmpty).join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ]),
                   );
                 },
@@ -260,12 +260,12 @@ class MovieScreen extends StatelessWidget {
                   _s(m['release_year']),
                   for (final g in (m['genres_list'] as List? ?? [])) _s((g as Map)['genre_name']),
                   if (_s(m['duration']).isNotEmpty) '${_s(m['duration'])} ${tr('minutes')}',
-                ].where((e) => e.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.grey)),
+                ].where((e) => e.isNotEmpty).join(' · '), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 12),
                 Text(_s(m['description_plain'])),
                 if (_s(m['stars']).isNotEmpty) ...[const SizedBox(height: 12), Text('${tr('Stars')}: ${_s(m['stars'])}')],
                 const SizedBox(height: 8),
-                Text('${tr('Views')}: ${_s(m['views'])}', style: const TextStyle(color: Colors.grey)),
+                Text('${tr('Views')}: ${_s(m['views'])}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ]),
             ),
           ]);

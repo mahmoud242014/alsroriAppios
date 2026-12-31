@@ -352,7 +352,7 @@ class _SectionListScreenState extends State<SectionListScreen> {
             alignment: AlignmentDirectional.centerStart,
             child: Text(tr(widget.subtitleKey),
                 key: Key('${widget.keyPrefix}_subtitle'),
-                style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         ),
         SizedBox(
