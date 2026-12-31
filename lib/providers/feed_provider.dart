@@ -133,25 +133,30 @@ final storiesProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
 /// has_more of the first notifications page (top level next to data); null when unknown.
 final ValueNotifier<bool?> notificationsFirstHasMore = ValueNotifier<bool?>(null);
 
-/// The notifications of whoever is speaking: a page's own while a page is active.
+/// The notifications of whoever is speaking: a page's own rows while a page is active, the person's
+/// while it is not.
 ///
-/// The same `as_page` every other identity request carries. The server's answer for a page is the
-/// page's list, and without the field the bell would keep counting the person's while the app says
-/// it is speaking as a page.
-Map<String, String> _notificationIdentity() =>
-    activePageId.isEmpty ? const {} : {'as_page': activePageId};
+/// The site's contract for this route: one list, `page_id` on every row (the page it belongs to, or
+/// null for the person), and no `as_page` field at all. The split is made here, on the rows, and
+/// never by asking the server for a different list.
+List<dynamic> notificationsForIdentity(List<dynamic> rows) {
+  final want = activePageId.trim();
+  return rows.where((row) {
+    final raw = row is Map ? row['page_id'] : null;
+    final pageId = raw == null ? '' : '$raw'.trim();
+    return want.isEmpty ? pageId.isEmpty : pageId == want;
+  }).toList();
+}
 
 /// Later pages. offset is a PAGE INDEX (1, 2, ...). Replaceable in tests.
-Future<Map<String, dynamic>> Function(int page) notificationsPageFetcher = (page) =>
-    sendAPIRequest('feed/notifications',
-        queryParameters: {'offset': '$page', ..._notificationIdentity()});
+Future<Map<String, dynamic>> Function(int page) notificationsPageFetcher =
+    (page) => sendAPIRequest('feed/notifications', queryParameters: {'offset': '$page'});
 
 final notificationsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
-  /* watching the identity rebuilds the list the moment the switch happens, so the bell never shows
-     one identity's notifications under the other's name */
+  /* the switch rebuilds the list, so the bell never shows one identity's rows under the other's
+     name. The rows are read once and split here, by page_id */
   ref.watch(activeIdentityProvider);
-  final response =
-      await sendAPIRequest('feed/notifications', queryParameters: _notificationIdentity());
+  final response = await sendAPIRequest('feed/notifications');
   if (response['statusCode'] != 200) return [];
   final b = response['body'];
   notificationsFirstHasMore.value = b is Map && b['has_more'] != null ? (b['has_more'] == true || b['has_more'] == 1) : null;

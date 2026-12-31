@@ -948,7 +948,11 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
           if (items.isEmpty) return Center(child: Text(tr('No notifications')));
           final first = notificationsFirstHasMore.value;
           final more = _hasMore ?? first ?? false;
-          final shown = filterNotifications([...items, ..._more], _filter);
+          /* the identity filter runs over both the first page and the pages loaded after it, in
+             one place: the rows carry page_id, and whoever is speaking decides which of them are
+             theirs */
+          final shown = notificationsForIdentity(
+              filterNotifications([...items, ..._more], _filter));
           if (shown.isEmpty) {
             return Column(children: [
               NotifFilterBar(
