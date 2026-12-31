@@ -62,13 +62,108 @@ class StoryCardsRow extends StatelessWidget {
     this.imageBuilder,
   });
 
-  static const double cardWidth = 112;
-  static const double cardHeight = 188;
+  static const double cardWidth = 100;
+  static const double cardHeight = 140;
+
+  /// «ستوريك»: the person's own face inside a ring, the add badge on it, and the name under it -
+  /// the same three things every other card carries, so the first tile reads as a story card.
+  Widget _createCard(BuildContext context, StoryImageBuilder img, ColorScheme scheme) {
+    final initial = (userPicture.isEmpty) ? '?' : '';
+    return _CardShell(
+      key: const ValueKey('story-create'),
+      width: null,
+      onTap: onCreate,
+      child: Column(children: [
+        Expanded(
+          child: Container(
+            color: scheme.surfaceContainerHighest,
+            alignment: Alignment.center,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                key: const ValueKey('story-create-avatar'),
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: kStoryRingNew, width: 2.5),
+                  image: userPicture.isEmpty
+                      ? null
+                      : DecorationImage(image: NetworkImage(userPicture), fit: BoxFit.cover),
+                ),
+                child: userPicture.isEmpty
+                    ? Center(
+                        child: Text(initial,
+                            style: TextStyle(fontSize: 18, color: scheme.onSurfaceVariant)))
+                    : null,
+              ),
+              Positioned(
+                bottom: -6,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF5e72e4),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.surface, width: 2),
+                    ),
+                    child: const Icon(Icons.add, color: Colors.white, size: 14),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        Container(
+          height: 34,
+          width: double.infinity,
+          color: scheme.surfaceContainerLow,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(tr('Your story'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5)),
+        ),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final img = imageBuilder ?? _net;
     final scheme = Theme.of(context).colorScheme;
+    /* Nobody else has a story: the person's own tile plus one quiet line fills the strip. A single
+       card beside a screen of empty black is the dead space he refuses. */
+    if (groups.isEmpty) {
+      return SizedBox(
+        height: cardHeight + 16,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+          child: Row(children: [
+            _createCard(context, img, scheme),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                key: const ValueKey('story-strip-empty'),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Text(tr('No new stories from people you follow'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+              ),
+            ),
+          ]),
+        ),
+      );
+    }
     return SizedBox(
       height: cardHeight + 16,
       child: ListView.builder(
@@ -76,47 +171,7 @@ class StoryCardsRow extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
         itemCount: groups.length + 1,
         itemBuilder: (context, index) {
-          if (index == 0) {
-            return _CardShell(
-              key: const ValueKey('story-create'),
-              /* one card wide, always: the first tile is «ستوريك» with its add button, and it
-                 keeps the row's own size even when it is the only tile. Stretching it across the
-                 feed was a band of nothing, which is what made the strip look missing. */
-              width: null,
-              onTap: onCreate,
-              child: Column(children: [
-                Expanded(
-                  flex: 3,
-                  child: SizedBox(width: double.infinity, child: userPicture.isEmpty ? ColoredBox(color: scheme.surfaceContainerHighest) : img(userPicture)),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Container(
-                    width: double.infinity,
-                    color: scheme.surfaceContainerLow,
-                    alignment: Alignment.bottomCenter,
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(tr('Your story'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  ),
-                ),
-              ]),
-              overlay: Positioned.fill(
-                child: Align(
-                  alignment: const Alignment(0, 0.18),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF5e72e4),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: scheme.surface, width: 3),
-                    ),
-                    child: const Icon(Icons.add, color: Colors.white, size: 20),
-                  ),
-                ),
-              ),
-            );
-          }
+          if (index == 0) return _createCard(context, img, scheme);
           final g = groups[index - 1] as Map;
           final seen = g['seen'] == true;
           final ad = isAdStoryGroup(g);
