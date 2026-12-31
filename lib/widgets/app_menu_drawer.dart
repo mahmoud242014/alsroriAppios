@@ -499,23 +499,31 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
           child: Row(children: [
             Icon(icon, color: _ink, size: 21),
             const SizedBox(width: 14),
-            Expanded(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w600)),
+            /* the count belongs to the name it counts for: out at the row's far edge it read as a
+               badge on the menu rather than on this row */
+            Flexible(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: _ink, fontSize: 14, fontWeight: FontWeight.w600)),
+                ),
+                if (badge > 0) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    key: ValueKey('app_menu_badge_$key'),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFD93025), borderRadius: BorderRadius.circular(10)),
+                    child: Text('$badge',
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ]),
             ),
-            if (badge > 0)
-              Container(
-                key: ValueKey('app_menu_badge_$key'),
-                margin: const EdgeInsetsDirectional.only(start: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                    color: const Color(0xFFD93025), borderRadius: BorderRadius.circular(10)),
-                child: Text('$badge',
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-              ),
+            const Spacer(),
             /* every row here opens a screen, so every row says so. Three rows of eighteen had an
                arrow, which read as a mark on those three rather than a sign of the others. */
             const SizedBox(width: 6),

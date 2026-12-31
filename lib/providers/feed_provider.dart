@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'identity_provider.dart';
 import '../utilities/converting_posts.dart';
 
 // Import App Files
@@ -131,12 +133,25 @@ final storiesProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
 /// has_more of the first notifications page (top level next to data); null when unknown.
 final ValueNotifier<bool?> notificationsFirstHasMore = ValueNotifier<bool?>(null);
 
+/// The notifications of whoever is speaking: a page's own while a page is active.
+///
+/// The same `as_page` every other identity request carries. The server's answer for a page is the
+/// page's list, and without the field the bell would keep counting the person's while the app says
+/// it is speaking as a page.
+Map<String, String> _notificationIdentity() =>
+    activePageId.isEmpty ? const {} : {'as_page': activePageId};
+
 /// Later pages. offset is a PAGE INDEX (1, 2, ...). Replaceable in tests.
-Future<Map<String, dynamic>> Function(int page) notificationsPageFetcher =
-    (page) => sendAPIRequest('feed/notifications', queryParameters: {'offset': '$page'});
+Future<Map<String, dynamic>> Function(int page) notificationsPageFetcher = (page) =>
+    sendAPIRequest('feed/notifications',
+        queryParameters: {'offset': '$page', ..._notificationIdentity()});
 
 final notificationsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
-  final response = await sendAPIRequest('feed/notifications');
+  /* watching the identity rebuilds the list the moment the switch happens, so the bell never shows
+     one identity's notifications under the other's name */
+  ref.watch(activeIdentityProvider);
+  final response =
+      await sendAPIRequest('feed/notifications', queryParameters: _notificationIdentity());
   if (response['statusCode'] != 200) return [];
   final b = response['body'];
   notificationsFirstHasMore.value = b is Map && b['has_more'] != null ? (b['has_more'] == true || b['has_more'] == 1) : null;

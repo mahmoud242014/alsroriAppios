@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../../utilities/video_prepare.dart';
+import '../../utilities/speaking_identity.dart';
 import '../../widgets/mention_suggestions.dart';
 import 'dart:io';
 
@@ -813,13 +814,15 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
         await ConvertingPosts.add(data is Map ? data['post_id']?.toString() : null);
         /* the site hides a converting post everywhere, its author included, so leave a placeholder
            on this device that disappears on its own once the real post shows up */
-        final user = ref.read(userProvider);
+        /* the placeholder carries the speaker, not the account: a post written as a page that
+           waits on the feed under the person's name says the wrong thing about who wrote it */
+        final speaker = ref.read(speakingIdentityProvider);
         ref.read(pendingPostsProvider.notifier).add({
           'text_plain': _controller.text.trim(),
           'post_type': _video != null ? _videoKind : (_photos.isNotEmpty ? 'photos' : 'text'),
           'time': DateTime.now().toUtc().toString().split('.').first,
-          'post_author_name': (user['user_fullname'] ?? '').toString(),
-          'post_author_picture': (user['user_picture'] ?? '').toString(),
+          'post_author_name': speaker.name,
+          'post_author_picture': speaker.picture,
         });
       }
       ref.invalidate(feedProvider);
@@ -908,6 +911,8 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
+    /* who this post will be written as, drawn from the same value the send uses */
+    final speaking = ref.watch(speakingIdentityProvider);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
@@ -935,16 +940,24 @@ class _PostComposerScreenState extends ConsumerState<PostComposerScreen>
                   Row(
                     children: [
                       CircleAvatar(
-                        backgroundImage: (user['user_picture'] ?? '').toString().isEmpty
+                        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                        backgroundImage: speaking.picture.isEmpty
                             ? null
-                            : NetworkImage(user['user_picture'].toString()),
+                            : NetworkImage(speaking.picture),
+                        /* no picture is a face not made yet, not an empty ring */
+                        child: speaking.picture.isNotEmpty || speaking.name.isEmpty
+                            ? null
+                            : Text(speaking.name.characters.first.toUpperCase(),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context).colorScheme.onPrimaryContainer)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text((user['user_fullname'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text(speaking.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                             if (_inSpace)
                               Row(key: const ValueKey('space-chip'), children: [
                                 Icon(Icons.public, size: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),

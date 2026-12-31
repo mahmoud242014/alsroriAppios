@@ -24,7 +24,9 @@ class FeedGreeting extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            who.isEmpty ? tr(word) : '${tr(word)}, $who',
+            /* the name is wrapped in first-strong isolates: a Latin page name beside an Arabic
+               greeting otherwise pulls the comma and the word around it */
+            who.isEmpty ? tr(word) : '${tr(word)}, \u2068$who\u2069',
             key: const Key('feed_greeting'),
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
