@@ -460,13 +460,19 @@ class _PostCardState extends ConsumerState<PostCard> {
                          and the chat list draw one. An empty circle reads as a failed image. */
                       child: picture.isNotEmpty
                           ? null
-                          : Text(
-                              name.isEmpty ? '#' : name.characters.first.toUpperCase(),
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Theme.of(context).colorScheme.onPrimaryContainer),
-                            ),
+                          : name.isEmpty
+                              /* no name to take a letter from: a person, not a symbol. '#' reads as
+                                 a hashtag, not as somebody. */
+                              ? Icon(Icons.person,
+                                  size: 22,
+                                  color: Theme.of(context).colorScheme.onPrimaryContainer)
+                              : Text(
+                                  name.characters.first.toUpperCase(),
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: Theme.of(context).colorScheme.onPrimaryContainer),
+                                ),
                     );
                   }),
             /* the site's order: the A badge, then the name, then the blue check */
@@ -864,7 +870,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                   /* four actions share one row on a narrow phone: no side padding to speak of,
                      and a label that stays on one line instead of wrapping a letter at a time */
                   style: TextButton.styleFrom(
-                      foregroundColor: Colors.grey.shade600,
+                      foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       minimumSize: const Size(0, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
