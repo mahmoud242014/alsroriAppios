@@ -69,7 +69,9 @@ void main() {
     await t.pumpAndSettle();
     /* feed/settings/account has no two-factor write at all: every shape of it answers 400 */
     expect(writes, isEmpty);
-    expect(find.text('Managed on the site'), findsOneWidget);
+    /* the row says on or off, and never sends the person to the site */
+    expect(find.text('Managed on the site'), findsNothing);
+    expect(find.textContaining('Off'), findsWidgets);
   });
 
   testWidgets('a site without the route says so instead of pretending to save', (t) async {
@@ -86,6 +88,7 @@ void main() {
     await t.enterText(find.byKey(const Key('acct_password_new')), 'newpass1');
     await t.tap(find.byKey(const Key('acct_password_new_ok')));
     await t.pumpAndSettle();
-    expect(find.text('Not available on this site.'), findsOneWidget);
+    /* this test draws without the bundle, so tr() answers the key itself */
+    expect(find.text('This service is not available right now.'), findsOneWidget);
   });
 }

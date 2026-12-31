@@ -59,7 +59,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
       if (d == null || d['_unavailable'] != null) {
         setState(() {
           _loading = false;
-          _loadError = tr('Not available on this site.');
+          _loadError = tr('This service is not available right now.');
         });
         return;
       }
@@ -98,7 +98,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
       }
       setState(() => _saving = false);
       if (code == 404) {
-        _tell(tr('Not available on this site.'));
+        _tell(tr('This service is not available right now.'));
       } else if (message != null && message.isNotEmpty) {
         /* the site's own words: a wrong password and a taken username read differently */
         _tell(message);
@@ -215,13 +215,13 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                   ),
                   /* feed/settings/account does not take two-factor at all: every shape of that
                      request answers 400 «لا يوجد ما يتم تحديثه», and the settings payload documents
-                     no other route. So the row reports the state and says where it is set instead of
-                     sending a request the site is certain to refuse. */
+                     no other route. The row reports the state — on or off — and nothing else: a
+                     sentence pointing at the site is not a feature. */
                   SwitchListTile(
                     key: const Key('acct_two_factor'),
                     secondary: const Icon(Icons.verified_user_outlined),
                     title: Text(tr('Two-factor authentication')),
-                    subtitle: Text(tr('Managed on the site')),
+                    subtitle: Text(tr(twoFactor ? 'On' : 'Off')),
                     value: twoFactor,
                     onChanged: null,
                   ),

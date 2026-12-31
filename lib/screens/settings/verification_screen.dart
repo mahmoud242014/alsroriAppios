@@ -74,7 +74,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
       if (r['statusCode'] == 200 && b is Map && b['status'] == 'success' && b['data'] is Map) {
         _data = Map<String, dynamic>.from(b['data'] as Map);
       } else if (r['statusCode'] == 404) {
-        err = tr('Not available on this site.');
+        err = tr('This service is not available right now.');
       } else {
         err = tr('Could not load. Try again later.');
       }

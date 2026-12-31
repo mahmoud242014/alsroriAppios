@@ -56,7 +56,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
         // When the site cannot identify the current session it says so; sign-out buttons hide.
         if (b.containsKey('current_known')) _currentKnown = isTrue(b['current_known']);
       } else if (r['statusCode'] == 404) {
-        err = tr('Not available on this site.');
+        err = tr('This service is not available right now.');
       } else {
         err = tr('Could not load. Try again later.');
       }
