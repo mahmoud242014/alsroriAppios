@@ -13,6 +13,12 @@ import 'space_screen.dart';
 /// `feed/pages?view=manage` answers with the pages this account administers, so the list is the
 /// account's own pages and not the public directory: the directory stays in [DirectoryScreen].
 /// A page row opens the page itself; nothing here invents a follower count the server did not send.
+
+/// The list of pages this account manages. Replaceable in tests, like every other list seam.
+Future<Map<String, dynamic>> Function(String path, {Map<String, String>? queryParameters})
+    myPagesRequest = (path, {Map<String, String>? queryParameters}) =>
+        sendAPIRequest(path, queryParameters: queryParameters);
+
 class MyPagesScreen extends StatefulWidget {
   const MyPagesScreen({super.key});
 
@@ -35,7 +41,7 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await sendAPIRequest('feed/pages', queryParameters: {'view': 'manage'});
+      final r = await myPagesRequest('feed/pages', queryParameters: {'view': 'manage'});
       final data = (r['body'] is Map) ? (r['body']['data']) : null;
       final rows = (data is List)
           ? data.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
