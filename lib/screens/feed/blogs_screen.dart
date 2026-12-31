@@ -23,6 +23,10 @@ Future<Map<String, dynamic>> Function() blogsListApi =
     () => sendAPIRequest('feed/blogs');
 Future<Map<String, dynamic>> Function() blogModulesApi =
     () => sendAPIRequest('feed/modules');
+/// GET feed/blogs/explore: every public article, whoever speaks. The site's only un-scoped blog
+/// read; `/feed/blogs` stays scoped to the acting identity.
+Future<Map<String, dynamic>> Function() blogExploreApi =
+    () => sendAPIRequest('feed/blogs/explore');
 
 String _s(dynamic v) => v == null ? '' : '$v'.trim();
 
@@ -90,6 +94,10 @@ class BlogsScreen extends ConsumerStatefulWidget {
 
 class _BlogsScreenState extends ConsumerState<BlogsScreen> {
   List<BlogRow> _rows = const [];
+  List<BlogRow> _explore = const [];
+  bool _exploreLoaded = false;
+  bool _exploreLoading = false;
+  String _exploreError = '';
   List<Map> _cats = const [];
   bool _canWrite = false;
   bool _loading = true;
@@ -100,6 +108,8 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
     super.initState();
     _load();
     _rights();
+    /* both lists are one small read each; the second tab is a real tab, not a lazy afterthought */
+    _loadExplore();
   }
 
   Future<void> _load() async {
@@ -130,6 +140,36 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
     }
   }
 
+  Future<void> _loadExplore() async {
+    if (_exploreLoading) return;
+    setState(() {
+      _exploreLoading = true;
+      _exploreError = '';
+    });
+    try {
+      final r = await blogExploreApi();
+      if (!mounted) return;
+      if (r['statusCode'] != 200) {
+        setState(() {
+          _exploreLoading = false;
+          _exploreError = refusalText(r);
+        });
+        return;
+      }
+      setState(() {
+        _explore = BlogRow.list(r['body']);
+        _exploreLoading = false;
+        _exploreLoaded = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _exploreLoading = false;
+        _exploreError = tr('Could not load');
+      });
+    }
+  }
+
   Future<void> _rights() async {
     try {
       final r = await blogModulesApi();
@@ -152,72 +192,97 @@ class _BlogsScreenState extends ConsumerState<BlogsScreen> {
   }
 
   @override
+  /// One article row: the site's own title, author and time. A row without a title still opens.
+  Widget _tile(BlogRow b) => ListTile(
+        key: ValueKey('blog_${b.id}'),
+        leading: CircleAvatar(
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          backgroundImage: b.picture.isEmpty ? null : NetworkImage(b.picture),
+          child: b.picture.isEmpty
+              ? Text(b.author.isEmpty ? '?' : b.author.substring(0, 1))
+              : null,
+        ),
+        title: Text(b.title.isEmpty ? tr('Untitled article') : b.title,
+            maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          [if (b.author.isNotEmpty) b.author, if (b.time.isNotEmpty) b.time].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+
+  Widget _list(List<BlogRow> rows, {required Future<void> Function() onRefresh, required String empty}) {
+    if (rows.isEmpty) return Center(child: Text(empty));
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: rows.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (_, i) => _tile(rows[i]),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final who = ref.watch(speakingIdentityProvider);
-    return Scaffold(
-      appBar: AppBar(
-        /* the site has no public blog discovery route: this is the person's own articles, or the
-           acting page's, and the title says which */
-        title: Text(who.isPage ? tr('Page blogs') : tr('My blogs')),
-        actions: [
-          if (_canWrite)
-            TextButton(
-              key: const ValueKey('blogs_compose'),
-              onPressed: _compose,
-              child: Text(tr('Write')),
-            ),
-        ],
-      ),
-      body: Column(children: [
-        const ActingPageBar(),
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error.isNotEmpty
-                  ? Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_error, textAlign: TextAlign.center),
-                      TextButton(
-                          key: const ValueKey('blogs_retry'),
-                          onPressed: _load,
-                          child: Text(tr('Retry'))),
-                    ]))
-                  : _rows.isEmpty
-                      ? Center(
-                          child: Text(who.isPage
-                              ? tr('No articles from this page yet')
-                              : tr('No articles yet')))
-                      : RefreshIndicator(
-                          onRefresh: _load,
-                          child: ListView.separated(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            itemCount: _rows.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (_, i) {
-                              final b = _rows[i];
-                              return ListTile(
-                                key: ValueKey('blog_${b.id}'),
-                                leading: CircleAvatar(
-                                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                  backgroundImage: b.picture.isEmpty ? null : NetworkImage(b.picture),
-                                  child: b.picture.isEmpty
-                                      ? Text(b.author.isEmpty ? '?' : b.author.substring(0, 1))
-                                      : null,
-                                ),
-                                title: Text(b.title.isEmpty ? tr('Untitled article') : b.title,
-                                    maxLines: 2, overflow: TextOverflow.ellipsis),
-                                subtitle: Text(
-                                  [if (b.author.isNotEmpty) b.author, if (b.time.isNotEmpty) b.time]
-                                      .join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          /* the first tab is the speaking identity's own articles; the second is the site's only
+             un-scoped read, every public article. There is no third kind of list. */
+          title: Text(who.isPage ? tr('Page blogs') : tr('My blogs')),
+          bottom: TabBar(
+            key: const ValueKey('blogs_tabs'),
+            tabs: [Tab(text: who.isPage ? tr('Page blogs') : tr('My blogs')), Tab(text: tr('Discover'))],
+          ),
+          actions: [
+            if (_canWrite)
+              TextButton(
+                key: const ValueKey('blogs_compose'),
+                onPressed: _compose,
+                child: Text(tr('Write')),
+              ),
+          ],
         ),
-      ]),
+        body: TabBarView(children: [
+          Column(children: [
+            const ActingPageBar(),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error.isNotEmpty
+                      ? Center(
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(_error, textAlign: TextAlign.center),
+                          TextButton(
+                              key: const ValueKey('blogs_retry'),
+                              onPressed: _load,
+                              child: Text(tr('Retry'))),
+                        ]))
+                      : _list(_rows,
+                          onRefresh: _load,
+                          empty: who.isPage
+                              ? tr('No articles from this page yet')
+                              : tr('No articles yet')),
+            ),
+          ]),
+          _exploreError.isNotEmpty
+              ? Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_exploreError, textAlign: TextAlign.center),
+                  TextButton(
+                      key: const ValueKey('blogs_explore_retry'),
+                      onPressed: _loadExplore,
+                      child: Text(tr('Retry'))),
+                ]))
+              : !_exploreLoaded
+                  ? const Center(child: CircularProgressIndicator())
+                  : _list(_explore, onRefresh: _loadExplore, empty: tr('No public articles yet')),
+        ]),
+      ),
     );
   }
 }

@@ -12,6 +12,11 @@ void main() {
 
   setUp(() {
     blogModulesApi = () async => {'statusCode': 200, 'body': {'data': <String, dynamic>{}}};
+    blogExploreApi = () async => ok([
+          {'post_id': '691', 'post_type': 'article', 'page_name': '', 'user_id': '194',
+           'time': '2026-12-30 20:03:35',
+           'blog': {'title': 'Exploring the App', 'text': '&lt;p&gt;Testing article creation.&lt;/p&gt;'}},
+        ]);
   });
 
   testWidgets('an article row is drawn from the site\'s fields', (t) async {
@@ -31,6 +36,16 @@ void main() {
     expect(find.byKey(const ValueKey('blog_738')), findsOneWidget);
     expect(find.text('Test Page Article'), findsOneWidget);
     expect(find.textContaining('Page Notify Test'), findsWidgets);
+  });
+
+  testWidgets('the discover tab lists every public article', (t) async {
+    blogsListApi = () async => ok(const []);
+    await t.pumpWidget(const ProviderScope(child: MaterialApp(home: BlogsScreen())));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Discover'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('blog_691')), findsOneWidget);
+    expect(find.text('Exploring the App'), findsOneWidget);
   });
 
   testWidgets('a refused read shows the site\'s own sentence', (t) async {
