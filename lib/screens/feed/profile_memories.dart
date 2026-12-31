@@ -196,7 +196,7 @@ class _ProfileMemoriesScreenState extends State<ProfileMemoriesScreen> {
       return Center(
         child: Text(
           _word('no_data',
-              context.locale.languageCode == 'ar' ? 'مفيش ذكريات لسه' : 'No memories yet'),
+              context.locale.languageCode == 'ar' ? 'لا توجد ذكريات بعد' : 'No memories yet'),
           key: const Key('memories_empty'),
         ),
       );

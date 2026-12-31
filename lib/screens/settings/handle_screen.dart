@@ -81,7 +81,7 @@ class _HandleScreenState extends State<HandleScreen> {
           body: const Center(
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Text('الخدمة غير متاحة الآن. جرّب تاني بعد شوية.', textAlign: TextAlign.center),
+              child: Text('الخدمة غير متاحة الآن. حاول مرة أخرى بعد قليل.', textAlign: TextAlign.center),
             ),
           ),
         ),
