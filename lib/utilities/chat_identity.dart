@@ -1,0 +1,125 @@
+/// Speaking as a page, in one place.
+///
+/// The site names the same idea in three places: `as_page` in a request body, `page_id` on the row
+/// it writes, and the page's own name and picture in the answer. The app reads and writes those
+/// fields from here and nowhere else, so when the site's contract settles, the change is one edit
+/// in this file rather than a hunt through every composer and list.
+///
+/// Nothing here invents a field. Each name below is one the site already uses; the day it says
+/// otherwise, this is the file that changes.
+library;
+
+import 'managed_pages.dart';
+
+/// The page a conversation row belongs to, as the site's own fields describe it.
+///
+/// A row may name the page by id, by name, or by neither. Neither means the row is the person's:
+/// a conversation is never guessed into a page.
+class ConversationPage {
+  final String id;
+  final String name;
+  const ConversationPage(this.id, this.name);
+
+  static const ConversationPage none = ConversationPage('', '');
+
+  bool get isEmpty => id.isEmpty && name.isEmpty;
+
+  /// Whether this row is [page]'s. The id decides when the site sends one; the name is the fallback
+  /// for a row that carries only that.
+  bool belongsTo(ManagedPage page) {
+    if (id.isNotEmpty) return id == page.id;
+    if (name.isNotEmpty) return name == page.name;
+    return false;
+  }
+}
+
+/// Reads the page a conversation row names, from the fields the site puts on it.
+ConversationPage conversationPageOf(dynamic row) {
+  if (row is! Map) return ConversationPage.none;
+  final id = '${row['page_id'] ?? ''}'.trim();
+  final name = '${row['page_name'] ?? row['page_title'] ?? ''}'.trim();
+  return ConversationPage(id == '0' ? '' : id, name);
+}
+
+/// Where a message goes, and what it carries.
+///
+/// Two paths, one decision. A person's message goes to `chat/conversation` (a new thread) or
+/// `chat/message` (one that exists) with `recipients`. A page's message goes to `chat/page` with
+/// `page_id` and, when the thread exists, `conversation_id`. The site refuses `recipients: [page_id]`
+/// outright, so the page's own route is not an alternative spelling: it is the only way.
+class ChatSendRequest {
+  final String path;
+  final Map<String, dynamic> body;
+  const ChatSendRequest(this.path, this.body);
+
+  bool get createsConversation => path == 'chat/conversation';
+  bool get isPage => path == 'chat/page';
+}
+
+ChatSendRequest chatSendFor({
+  required String message,
+  String photo = '',
+  String video = '',
+  String voiceNote = '',
+  String asPageId = '',
+  String conversationId = '',
+  /* the ids as the site sent them: an int stays an int, because the array is what the site reads */
+  List<Object?> recipients = const <Object?>[],
+}) {
+  if (asPageId.isNotEmpty) {
+    /* the page's contract carries the page, the words and the thread - no recipients, and no
+       as_page: the page in the path is the identity */
+    return ChatSendRequest('chat/page', <String, dynamic>{
+      'page_id': asPageId,
+      'message': message,
+      if (conversationId.isNotEmpty) 'conversation_id': conversationId,
+    });
+  }
+  return ChatSendRequest(
+    conversationId.isEmpty ? 'chat/conversation' : 'chat/message',
+    <String, dynamic>{
+      'message': message,
+      if (photo.isNotEmpty) 'photo': photo,
+      if (video.isNotEmpty) 'video': video,
+      if (voiceNote.isNotEmpty) 'voice_note': voiceNote,
+      if (conversationId.isNotEmpty) 'conversation_id': conversationId,
+      if (conversationId.isEmpty && recipients.isNotEmpty) 'recipients': recipients,
+    },
+  );
+}
+
+/// A row of `GET /chat/page/conversations`, read into the shape the app's conversation row already
+/// has. The page's inbox answers its own fields (`user_fullname`, `last_message` as a string,
+/// `unread_count`), and the list draws one kind of row, so the reading happens here.
+Map<String, dynamic> conversationRowFromPageApi(Map row, ManagedPage page) {
+  final id = '${row['conversation_id'] ?? ''}'.trim();
+  final fullname = '${row['user_fullname'] ?? ''}'.trim();
+  final username = '${row['user_name'] ?? ''}'.trim();
+  final name = fullname.isNotEmpty ? fullname : username;
+  final picture = '${row['user_picture'] ?? ''}'.trim();
+  final last = '${row['last_message'] ?? ''}'.trim();
+  final time = '${row['last_message_time'] ?? row['time'] ?? ''}'.trim();
+  return <String, dynamic>{
+    'conversation_id': id,
+    'user_id': row['user_id'],
+    'name': name,
+    'user_name': username,
+    'user_fullname': name,
+    'picture': picture,
+    'user_picture': picture,
+    'seen': row['seen'] == true ? '1' : '0',
+    'unread_count': row['unread_count'] ?? 0,
+    'time': time,
+    'last_message_id': '${row['last_message_id'] ?? ''}',
+    'last_message': <String, dynamic>{
+      'message_id': '${row['last_message_id'] ?? ''}',
+      'message_decoded': last,
+      'message_orginal_decoded': last,
+      'time': time,
+    },
+    /* the page this row belongs to, carried to the thread so it opens on the page's own route */
+    'page_id': page.id,
+    'page_name': page.name,
+    'page_picture': page.picture,
+  };
+}

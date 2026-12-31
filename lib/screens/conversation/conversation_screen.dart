@@ -148,10 +148,51 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   bool isLoading = false;
   bool hasMore = true;
 
+  /// The page whose inbox this thread belongs to, when it is a page's conversation. The site keeps
+  /// a page's messages on the page's own routes, so the thread is read and written there.
+  String get _pageId => '${widget.user?['page_id'] ?? ''}'.trim();
+  bool get _pageConversation => _pageId.isNotEmpty;
+
+  /// A page's thread, read into the shape the screen already draws: the peer's name and picture
+  /// come from the row that opened it, the messages from the page's own route.
+  Map<String, dynamic> _pageConversationFrom(List messages, bool hasMore) => {
+        'conversation_id': widget.conversationId,
+        'user_id': widget.user?['user_id'],
+        'name': '${widget.user?['user_fullname'] ?? ''}',
+        'user_fullname': '${widget.user?['user_fullname'] ?? ''}',
+        'picture': '${widget.user?['user_picture'] ?? ''}',
+        'page_id': _pageId,
+        'messages': messages,
+        'has_more': hasMore,
+      };
+
   // API Call: getConversation
   Future<void> getConversation() async {
     final $user = ref.read(userProvider);
     try {
+      if (_pageConversation) {
+        final pageResponse = await chatScreenApi(
+          'chat/page/messages',
+          queryParameters: {
+            'page_id': _pageId,
+            'conversation_id': widget.conversationId,
+            'offset': '0',
+          },
+        );
+        if (pageResponse['statusCode'] == 200) {
+          final body = pageResponse['body'];
+          final data = body is Map ? body['data'] : null;
+          final messages = data is List ? data : const [];
+          setState(() {
+            conversation = _pageConversationFrom(messages, isTrue(body is Map ? body['has_more'] : false));
+            hasMore = isTrue(conversation['has_more']);
+            loadState = LoadState.loaded;
+          });
+        } else {
+          setState(() => loadState = LoadState.error);
+        }
+        return;
+      }
       final response = await chatScreenApi(
         'chat/conversation',
         queryParameters: {
@@ -199,8 +240,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       isLoading = true;
     });
     final response = await sendAPIRequest(
-      'chat/messages',
+      _pageConversation ? 'chat/page/messages' : 'chat/messages',
       queryParameters: {
+        if (_pageConversation) 'page_id': _pageId,
         'conversation_id': widget.conversationId,
         'offset': offset.toString(),
       },
@@ -368,6 +410,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (!isTrue($system['chat_seen_enabled'])) return;
     if (conversation.isEmpty) return;
     try {
+      if (_pageConversation) {
+        /* a page's conversation is marked read on the page's own route, by the page */
+        await sendAPIRequest('chat/page/seen',
+            method: 'POST',
+            body: {'page_id': _pageId, 'conversation_id': conversation['conversation_id']});
+        return;
+      }
       await sendAPIRequest(
         'chat/actions/seen',
         method: 'POST',
@@ -486,7 +535,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   /// the case where nothing was fetched. Safe to repeat: the site keeps a per-recipient watermark.
   Future<void> markDelivered() async {
     final id = conversation['conversation_id'];
-    if (id == null) return;
+    if (id == null || _pageConversation) return;
     try {
       await sendAPIRequest('chat/actions/delivered',
           method: 'POST', body: {'conversation_id': id});

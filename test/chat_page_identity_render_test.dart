@@ -43,6 +43,15 @@ class _FixedIdentity extends IdentityNotifier {
   ManagedPage? build() => page;
 }
 
+/// A time the app draws as "12 minutes ago": a fixed timestamp in the file would read as a future
+/// time whenever the test ran before it, and a render is only honest when its clocks are past.
+String _ago(int minutes) => DateTime.now()
+    .toUtc()
+    .subtract(Duration(minutes: minutes))
+    .toIso8601String()
+    .replaceFirst('T', ' ')
+    .substring(0, 19);
+
 Map<String, dynamic> _pageMessage({bool mine = false, String text = ''}) => {
       'message_id': '${mine ? 66 : 55}',
       'user_id': '7',
@@ -53,7 +62,7 @@ Map<String, dynamic> _pageMessage({bool mine = false, String text = ''}) => {
       'image': '',
       'video': '',
       'voice_note': '',
-      'time': '2026-12-31 09:00:00',
+      'time': _ago(mine ? 3 : 14),
       'reactions': <String, dynamic>{},
       'reactions_total_count': 0,
       'post': null,
@@ -72,7 +81,7 @@ Map<String, dynamic> _personMessage() => {
       'image': '',
       'video': '',
       'voice_note': '',
-      'time': '2026-12-31 09:01:00',
+      'time': _ago(9),
       'reactions': <String, dynamic>{},
       'reactions_total_count': 0,
       'post': null,
@@ -218,12 +227,9 @@ void main() {
         'picture': '',
         'page_id': '12',
         'page_name': 'Alsrori',
-        'last_message': {
-          'message_decoded': 'ممكن أعرف سعر الباقة؟',
-          'message_orginal_decoded': 'ممكن أعرف سعر الباقة؟',
-          'time': '2026-12-31 07:05:00',
-        },
-        'time': '2026-12-31 07:05:00',
+        'last_message': 'ممكن أعرف سعر الباقة؟',
+        'last_message_time': _ago(6),
+        'last_message_id': '385',
         'unread': 2,
       },
       {
@@ -235,22 +241,18 @@ void main() {
         'last_message': {
           'message_decoded': 'شكراً على الرد',
           'message_orginal_decoded': 'شكراً على الرد',
-          'time': '2026-12-31 06:40:00',
+          'time': _ago(41),
         },
         'seen': '1',
-        'time': '2026-12-31 06:40:00',
+        'time': _ago(41),
         'unread': 0,
       },
       {
         'conversation_id': '73',
         'name': 'خالد',
         'picture': '',
-        'last_message': {
-          'message_decoded': 'كلام شخصي',
-          'message_orginal_decoded': 'كلام شخصي',
-          'time': '2026-12-31 06:10:00',
-        },
-        'time': '2026-12-31 06:10:00',
+        'last_message': 'كلام شخصي',
+        'last_message_time': _ago(120),
         'unread': 0,
       },
     ];
@@ -280,7 +282,10 @@ void main() {
               textDirection: ui.TextDirection.rtl,
               child: RepaintBoundary(
                 key: const ValueKey('frame'),
-                child: ChatsScreen(initialConversations: rows),
+                child: ChatsScreen(
+                  initialPageConversations: rows.where((r) => r.containsKey('page_id')).toList(),
+                  initialConversations: rows.where((r) => !r.containsKey('page_id')).toList(),
+                ),
               ),
             ),
           ),

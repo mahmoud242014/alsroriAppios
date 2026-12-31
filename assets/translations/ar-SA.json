@@ -1912,5 +1912,8 @@
   "Buy credits": "شراء النقاط",
   "Speaking as %1": "أنت تتصرف باسم صفحة %1",
   "Back to my account": "العودة إلى حسابك",
-  "Page messages": "رسائل الصفحة"
+  "Page messages": "رسائل الصفحة",
+  "No page messages yet": "لا توجد رسائل للصفحة بعد",
+  "Page messages are text only for now": "رسائل الصفحة نص فقط حالياً",
+  "Messaging a page from the app is coming with the site update.": "المراسلة من التطبيق إلى الصفحة ستصل مع تحديث الموقع."
 }

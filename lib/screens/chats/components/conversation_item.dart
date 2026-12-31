@@ -28,7 +28,12 @@ class ConversationItem extends StatelessWidget {
     required this.conversation,
     this.onDelete,
     this.onLeave,
+    this.routeUser,
   });
+
+  /// What the thread needs to open on the right route. A page's conversation opens through the
+  /// page's own messages route, so the row carries the page with it.
+  final Map<String, dynamic>? routeUser;
 
   /// The last message's receipt state, or null when the site sent none.
   ///
@@ -142,7 +147,7 @@ class ConversationItem extends StatelessWidget {
       child: InkWell(
         onTap: () {
           context.router.push(ConversationRoute(
-              conversationId: conversation['conversation_id']));
+              conversationId: conversation['conversation_id'], user: routeUser));
         },
         child: ListTile(
           leading: (conversation['multiple_recipients'] == true &&

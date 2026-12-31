@@ -15,6 +15,7 @@ import '../../../providers/user_provider.dart';
 import '../../../utilities/chat_socket.dart';
 import '../../../utilities/managed_pages.dart';
 import '../../../widgets/identity_picker.dart';
+import '../../../utilities/chat_identity.dart';
 import '../../../utilities/functions.dart';
 import '../../../widgets/mention_suggestions.dart';
 import '../../../utilities/voice_recorder.dart';
@@ -28,6 +29,11 @@ import '../../../utilities/pay_route.dart';
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
     chatSendRequest =
     (body) => sendAPIRequest('chat/message', method: 'POST', body: body);
+
+/// POST chat/page: a message written as a page. Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
+    chatPageSend =
+    (body) => sendAPIRequest('chat/page', method: 'POST', body: body);
 
 /// POST chat/conversation: creates a conversation with one or more recipients (2+ = group chat).
 /// A first message or media is required by the site. Replaceable in tests.
@@ -271,23 +277,34 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
         return;
       }
     }
+    /* the page's own route carries the words only: the site has no attachment field on it, and a
+       picture that looks sent and never arrives is worse than a sentence saying so */
+    if (_asPage != null && (imageUrl.isNotEmpty || videoUrl.isNotEmpty || voiceNoteUrl.isNotEmpty)) {
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(snackBarMessage(tr('Page messages are text only for now')));
+      return;
+    }
     final isNew = (widget.conversation == null || widget.conversation!.isEmpty) &&
         (widget.user != null || (widget.selectedContacts?.isNotEmpty ?? false));
     /* the site refuses an empty first message: no text, photo, video or voice note, no request */
     if (isNew && sentText.trim().isEmpty && imageUrl.isEmpty && videoUrl.isEmpty && voiceNoteUrl.isEmpty) return;
-    final body = <String, dynamic>{
-      'message': sentText,
-      if (imageUrl.isNotEmpty) 'photo': imageUrl,
-      if (videoUrl.isNotEmpty) 'video': videoUrl,
-      if (voiceNoteUrl.isNotEmpty) 'voice_note': voiceNoteUrl,
-      /* written as a page: the site stores the page as the sender and answers with its snapshot */
-      if (_asPage != null) 'as_page': _asPage!.id,
-      if (!isNew) 'conversation_id': widget.conversation!['conversation_id'],
-      if (isNew && widget.selectedContacts != null && widget.selectedContacts!.isNotEmpty)
-        'recipients': widget.selectedContacts!.map((e) => e['user_id']).toList(),
-      if (isNew && (widget.selectedContacts == null || widget.selectedContacts!.isEmpty) && widget.user != null)
-        'recipients': [widget.user!['user_id']],
-    };
+    /* the body comes from one builder: the identity fields and the recipients are the site's
+       contract, and a contract that lives in one function is a contract a change can follow */
+    final request = chatSendFor(
+      message: sentText,
+      photo: imageUrl,
+      video: videoUrl,
+      voiceNote: voiceNoteUrl,
+      asPageId: _asPage?.id ?? '',
+      conversationId: isNew ? '' : '${widget.conversation!['conversation_id']}',
+      recipients: isNew
+          ? (widget.selectedContacts != null && widget.selectedContacts!.isNotEmpty
+              ? widget.selectedContacts!.map((e) => e['user_id']).toList()
+              : (widget.user != null ? <Object?>[widget.user!['user_id']] : const <Object?>[]))
+          : const <Object?>[],
+    );
+    final body = request.body;
     /* The box empties and the bubble appears the moment he sends. Waiting for
        the server to answer before either happened is what made a send feel like
        nothing was happening. */
@@ -320,13 +337,18 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     if (chatSendDebugLog) {
       final wire = jsonEncode(body);
       chatSendDebugSink(
-          'chat send ➜ ${config.apiBaseURL}/${isNew ? 'chat/conversation' : 'chat/message'}'
+          'chat send ➜ ${config.apiBaseURL}/${request.path}'
           ' · text ${sentText.runes.length} runes'
           ' · body ${utf8.encode(wire).length} bytes');
     }
     Map<String, dynamic> response;
     try {
-      response = await (isNew ? chatConversationCreate(body) : chatSendRequest(body)).timeout(chatSendTimeout);
+      response = await (request.createsConversation
+              ? chatConversationCreate(body)
+              : request.isPage
+                  ? chatPageSend(body)
+                  : chatSendRequest(body))
+          .timeout(chatSendTimeout);
     } catch (_) {
       widget.onPendingResolved?.call(localId, null);
       _giveTextBack(sentText);

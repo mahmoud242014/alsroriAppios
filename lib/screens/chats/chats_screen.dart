@@ -11,6 +11,7 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import '../../common/themes.dart';
 import '../../providers/chats_provider.dart';
 import '../../providers/identity_provider.dart';
+import '../../utilities/chat_identity.dart';
 import '../../utilities/managed_pages.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/chat_live.dart';
@@ -19,14 +20,6 @@ import 'components/new_message_modal.dart';
 
 /// A conversation belongs to the page only when its row says so. A row that names no page is the
 /// person's, never a guess at whose it might be.
-bool isPageConversation(Map row, ManagedPage page) {
-  final id = '${row['page_id'] ?? ''}'.trim();
-  if (id.isNotEmpty && id != '0') return id == page.id;
-  final name = '${row['page_name'] ?? row['page_title'] ?? ''}'.trim();
-  if (name.isNotEmpty) return name == page.name;
-  return false;
-}
-
 @RoutePage()
 class ChatsScreen extends ConsumerStatefulWidget {
   static const routeName = 'chats';
@@ -35,7 +28,10 @@ class ChatsScreen extends ConsumerStatefulWidget {
   /// with real conversations in them. Production passes nothing.
   final List<Map<String, dynamic>>? initialConversations;
 
-  const ChatsScreen({super.key, this.initialConversations});
+  /// Rows handed in as the page's own inbox, for the same reason. Production passes nothing.
+  final List<Map<String, dynamic>>? initialPageConversations;
+
+  const ChatsScreen({super.key, this.initialConversations, this.initialPageConversations});
 
   @override
   ConsumerState<ChatsScreen> createState() => _ChatsScreenState();
@@ -60,6 +56,41 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   /// person's. A page's mail is not the person's mail, and mixing them in one list is how a page's
   /// answer ends up read as the admin's.
   String _tab = 'page';
+
+  /// The page's own inbox, as `GET /chat/page/conversations` answers it. It is a separate list from
+  /// the person's: the site never puts a page's conversations in `chat/conversations`, so the page's
+  /// list is fetched from the page's own route and kept apart.
+  final List<dynamic> pageConversations = [];
+  int pageOffset = 0;
+  bool pageHasMore = true;
+  bool pageLoading = false;
+  String _loadedPageId = '';
+
+  Future<void> getPageConversations(ManagedPage page, {bool replace = false}) async {
+    if (pageLoading) return;
+    setState(() => pageLoading = true);
+    final response = await sendAPIRequest('chat/page/conversations',
+        queryParameters: {'page_id': page.id, 'offset': pageOffset.toString()});
+    if (!mounted) return;
+    if (response['statusCode'] == 200) {
+      final body = response['body'];
+      final data = body is Map ? body['data'] : null;
+      setState(() {
+        if (replace) pageConversations.clear();
+        if (data is List) {
+          pageConversations
+              .addAll(data.whereType<Map>().map((r) => conversationRowFromPageApi(r, page)));
+          pageOffset++;
+          pageHasMore = isTrue(body['has_more']);
+        } else {
+          pageHasMore = false;
+        }
+        pageLoading = false;
+      });
+    } else {
+      setState(() => pageLoading = false);
+    }
+  }
 
 
 
@@ -238,6 +269,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   // Scroll Listener
   void onScroll() {
     if (scrollController.position.pixels >= scrollController.position.maxScrollExtent - 200) {
+      final page = ref.read(activeIdentityProvider);
+      if (page != null && _tab == 'page') {
+        if (!pageLoading && pageHasMore) getPageConversations(page);
+        return;
+      }
       if (!isLoading && hasMore) {
         getConversations();
       }
@@ -248,6 +284,17 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final seededPage = widget.initialPageConversations;
+    if (seededPage != null) {
+      /* a page already in use, with its own inbox handed in: the screen draws it without asking
+         the site, so a render shows the rows rather than an empty list */
+      final page = ref.read(activeIdentityProvider);
+      if (page != null) {
+        pageConversations.addAll(
+            seededPage.whereType<Map>().map((r) => conversationRowFromPageApi(r, page)));
+        _loadedPageId = page.id;
+      }
+    }
     final seeded = widget.initialConversations;
     if (seeded != null) {
       conversations.addAll(seeded);
@@ -273,13 +320,21 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   Widget build(BuildContext context) {
     ref.listen(chatsRefreshProvider, (_, __) => refreshConversations());
     final page = ref.watch(activeIdentityProvider);
+    /* the page's own inbox is read from the page's own route the first time the screen draws with
+       that page active, and again when the page changes */
+    if (page != null && _loadedPageId != page.id) {
+      _loadedPageId = page.id;
+      pageOffset = 0;
+      pageHasMore = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) getPageConversations(page, replace: true);
+      });
+    }
     /* a page's conversations, or the person's: while a page is active the list is the page's until
        he says otherwise, because that is the inbox he opened the app for */
     final rows = page == null
         ? conversations
-        : (_tab == 'page'
-            ? conversations.where((c) => c is Map && isPageConversation(c, page)).toList()
-            : conversations.where((c) => c is! Map || !isPageConversation(c, page)).toList());
+        : (_tab == 'page' ? pageConversations : conversations);
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
@@ -344,7 +399,11 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
                   Padding(
                     padding: EdgeInsets.only(top: 100),
                     child: Center(
-                      child: Text(tr("No conversations found")),
+                      /* a page with no conversations yet says so in its own words: an empty list
+                         that reads as "nothing found" looks broken rather than new */
+                      child: Text(page != null && _tab == 'page'
+                          ? tr('No page messages yet')
+                          : tr("No conversations found")),
                     ),
                   ),
                 ],
@@ -359,6 +418,16 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
                   if (index < rows.length) {
                     return ConversationItem(
                       conversation: rows[index],
+                      /* a page's row opens the page's own messages route, with the member's name
+                         and picture carried along for the header */
+                      routeUser: (page != null && _tab == 'page')
+                          ? <String, dynamic>{
+                              'page_id': page.id,
+                              'user_id': (rows[index] is Map) ? rows[index]['user_id'] : null,
+                              'user_fullname': (rows[index] is Map) ? rows[index]['name'] : '',
+                              'user_picture': (rows[index] is Map) ? rows[index]['picture'] : '',
+                            }
+                          : null,
                       onDelete: deleteConversation,
                       onLeave: leaveConversation,
                     );

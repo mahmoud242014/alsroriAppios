@@ -1,4 +1,3 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -6,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../modals/report_modal.dart';
-import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import '../../widgets/post_card.dart' show PostCard;
@@ -188,51 +186,6 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
     }
   }
 
-  /// A conversation with this page: the one that already exists, or a new one that the first
-  /// message opens. The site keeps a page's conversations under the page, so an existing one is
-  /// looked for by the page's own id and name before a second thread is started.
-  Future<void> _messagePage(Map info) async {
-    final pageId = '${widget.id}'.trim();
-    final title = decodeHtml('${info['title'] ?? ''}');
-    String existing = '';
-    try {
-      final r = await sendAPIRequest('chat/conversations', queryParameters: {'offset': '0'});
-      final data = (r['body'] is Map) ? r['body']['data'] : null;
-      if (data is List) {
-        for (final row in data) {
-          if (row is! Map) continue;
-          final pid = '${row['page_id'] ?? ''}'.trim();
-          final pname = '${row['page_name'] ?? row['page_title'] ?? ''}'.trim();
-          final hit = (pid.isNotEmpty && pid != '0' && pid == pageId) ||
-              (pid.isEmpty && pname.isNotEmpty && pname == title);
-          if (hit) {
-            existing = '${row['conversation_id'] ?? ''}'.trim();
-            if (existing.isNotEmpty) break;
-          }
-        }
-      }
-    } catch (_) {
-      /* the list is a shortcut to the thread that already exists; when it cannot be read the chat
-         still opens and the site decides whether it is new */
-    }
-    if (!mounted) return;
-    if (existing.isNotEmpty) {
-      context.router.push(ConversationRoute(conversationId: existing));
-      return;
-    }
-    context.router.push(ConversationRoute(
-      userId: pageId,
-      user: {
-        'user_id': pageId,
-        'user_fullname': title,
-        'user_name': title,
-        'user_picture': '${info['picture'] ?? ''}',
-        'user_is_online': '0',
-        'user_last_seen': '',
-      },
-    ));
-  }
-
   Widget _buttons(Map info) {
     final cur = _state ?? (info['i_am_in'] ?? 'off').toString();
     switch (widget.type) {
@@ -243,12 +196,21 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
           cur == 'on'
               ? OutlinedButton(onPressed: _busy ? null : () => _act('page-unlike', 'off'), child: Text(tr('Liked')))
               : FilledButton(onPressed: _busy ? null : () => _act('page-like', 'on'), child: Text(tr('Like'))),
-          OutlinedButton.icon(
-            key: Key('space_page_message_${widget.id}'),
-            onPressed: _busy ? null : () => _messagePage(info),
-            icon: const Icon(Icons.chat_bubble_outline, size: 17),
-            label: Text(tr('Message')),
-          ),
+          /* a member writing to a page has no route yet: the site's own page routes are the page
+             speaking, and `recipients: [page_id]` is refused by design. The button says so rather
+             than opening a thread that cannot send. */
+          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            OutlinedButton.icon(
+              key: Key('space_page_message_${widget.id}'),
+              onPressed: null,
+              icon: const Icon(Icons.chat_bubble_outline, size: 17),
+              label: Text(tr('Message')),
+            ),
+            const SizedBox(height: 4),
+            Text(tr('Messaging a page from the app is coming with the site update.'),
+                key: const Key('space_page_message_note'),
+                style: Theme.of(context).textTheme.bodySmall),
+          ]),
         ]);
       case 'group':
         if (cur == 'approved' || cur == 'on') {

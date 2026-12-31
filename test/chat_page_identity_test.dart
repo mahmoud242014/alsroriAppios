@@ -193,19 +193,21 @@ void main() {
     });
   });
 
-  group('which conversations belong to the page', () {
-    test('a row naming the page is the page\'s, by id or by name', () {
-      expect(isPageConversation({'conversation_id': '9', 'page_id': '12'}, _page), isTrue);
-      expect(isPageConversation({'conversation_id': '9', 'page_name': 'Alsrori'}, _page), isTrue);
-    });
-
-    test('a row naming another page, or none, is not', () {
-      expect(isPageConversation({'conversation_id': '9', 'page_id': '13'}, _page), isFalse);
-      expect(isPageConversation({'conversation_id': '9', 'page_name': 'Someone else'}, _page), isFalse);
-      expect(isPageConversation({'conversation_id': '9', 'name': 'عمر'}, _page), isFalse,
-          reason: 'a row that says nothing about a page is the person\'s');
+  group('the page\'s inbox when the site sends no page rows yet', () {
+    testWidgets('says the page has no messages, not that nothing was found', (t) async {
+      await _app(const ChatsScreen(
+              initialConversations: <Map<String, dynamic>>[],
+              initialPageConversations: <Map<String, dynamic>>[]))
+          .pumpWith(t);
+      expect(find.byKey(const Key('chats_page_tabs')), findsOneWidget);
+      expect(find.text('لا توجد رسائل للصفحة بعد'), findsOneWidget,
+          reason: 'a page with no mail yet is new, not broken');
+      expect(find.text('لا يوجد دردشات'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(const Duration(seconds: 2));
     });
   });
+
 }
 
 extension on Widget {
