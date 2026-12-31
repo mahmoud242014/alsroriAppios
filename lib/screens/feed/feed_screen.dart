@@ -286,7 +286,6 @@ class _HeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 8),
       child: Tooltip(
@@ -348,7 +347,6 @@ class PostComposerBar extends ConsumerWidget {
       if (result != null && context.mounted) _publishSnack(context, result);
     }
 
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final pill = Theme.of(context).colorScheme.surfaceContainerHighest;
     Widget quick(String key, IconData icon, Color color, String label) =>
         Expanded(
@@ -405,7 +403,9 @@ class PostComposerBar extends ConsumerWidget {
                           /* the theme's own secondary ink: 60% of onSurface reads as a ghost on a
                              light card, which is what the light build showed */
                           style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              /* the theme's own ink: a secondary tone on a light card reads as a
+                                 ghost, and a composer nobody can read is a composer nobody uses */
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontSize: 15)),
                     ),
                   ),

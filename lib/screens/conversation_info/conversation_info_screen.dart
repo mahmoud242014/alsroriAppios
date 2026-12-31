@@ -352,7 +352,6 @@ class _ConversationInfoScreenState
   @override
   Widget build(BuildContext context) {
     final isGroup = isTrue(widget.conversation['multiple_recipients']);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -417,9 +416,7 @@ class _ConversationInfoScreenState
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark
-                                ? Colors.grey.shade400
-                                : Colors.grey.shade600,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -442,9 +439,7 @@ class _ConversationInfoScreenState
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
-                            color: isDark
-                                ? Colors.grey.shade400
-                                : Colors.grey.shade600,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -482,7 +477,7 @@ class _ConversationInfoScreenState
                   icon: Icon(
                     Icons.logout_rounded,
                     size: 24,
-                    color: isDark ? Colors.white : Colors.black,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               MenuTile(
@@ -491,7 +486,7 @@ class _ConversationInfoScreenState
                 icon: Icon(
                   Icons.report_outlined,
                   size: 24,
-                  color: isDark ? Colors.white : Colors.black,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               MenuTile(
@@ -500,7 +495,7 @@ class _ConversationInfoScreenState
                 icon: Icon(
                   Icons.palette_outlined,
                   size: 24,
-                  color: isDark ? Colors.white : Colors.black,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               if (!isGroup)

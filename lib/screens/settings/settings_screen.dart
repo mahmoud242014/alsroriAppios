@@ -197,7 +197,6 @@ class _BodyState extends ConsumerState<_Body> {
   @override
   Widget build(BuildContext context) {
     final $user = ref.watch(userProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final tile = Theme.of(context).colorScheme.surfaceContainerHighest;
     final page = Theme.of(context).colorScheme.surface;
     final ink = Theme.of(context).colorScheme.onSurface;
