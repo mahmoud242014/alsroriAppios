@@ -61,18 +61,6 @@ class _ApplyScreenState extends State<ApplyScreen> {
     return ch.isEmpty ? [] : ch.split(RegExp(r'\r?\n')).where((e) => e.isNotEmpty).toList();
   }
 
-  /// A titled question the app cannot render must block submit, never be skipped.
-  bool get _unsupportedQuestion {
-    if (!widget.job) return false;
-    for (var i = 1; i <= 3; i++) {
-      if ((_job['question_${i}_title'] ?? '').toString().isEmpty) continue;
-      final t = (_job['question_${i}_type'] ?? '').toString();
-      if (t == 'free_text' || t == 'yes_no_question') continue;
-      if (t == 'multiple_choice' && _options(i).isNotEmpty) continue;
-      return true;
-    }
-    return false;
-  }
 
   Future<void> _pickCv() async {
     if (_cvBusy || _busy) return;
@@ -116,7 +104,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
   }
 
   Future<void> _submit() async {
-    if (_busy || _cvBusy || _unsupportedQuestion) return;
+    if (_busy || _cvBusy) return;
     final body = <String, dynamic>{
       'post_id': widget.post['post_id'].toString(),
       'name': _t('name').text.trim(),
@@ -135,7 +123,9 @@ class _ApplyScreenState extends State<ApplyScreen> {
       for (var i = 1; i <= 3; i++) {
         if ((_job['question_${i}_title'] ?? '').toString().isEmpty) continue;
         final type = (_job['question_${i}_type'] ?? '').toString();
-        body['question_${i}_answer'] = type == 'free_text' ? _t('q$i').text.trim() : (_answers[i] ?? '');
+        final answeredInWords = type == 'free_text' || (type == 'multiple_choice' && _options(i).isEmpty);
+        body['question_${i}_answer'] =
+            answeredInWords ? _t('q$i').text.trim() : (_answers[i] ?? '');
       }
     }
     setState(() {
@@ -221,17 +211,21 @@ class _ApplyScreenState extends State<ApplyScreen> {
                             child: RadioListTile<String>(key: ValueKey('ap-q$i-$v'), contentPadding: EdgeInsets.zero, value: v, groupValue: _answers[i], onChanged: (x) => setState(() => _answers[i] = x!), title: Text(tr(v == 'yes' ? 'Yes' : 'No'))),
                           ),
                       ])
+                    else if (_options(i).isEmpty)
+                      /* a multiple-choice question the site sent with no choices: the person still
+                         has to answer it, and the app asks in words rather than sending them to the
+                         website to finish applying */
+                      _field('q$i', 'Your answer', lines: 2)
                     else
                       for (final e in _options(i).asMap().entries)
                         RadioListTile<String>(key: ValueKey('ap-q$i-${e.key}'), contentPadding: EdgeInsets.zero, value: '${e.key}', groupValue: _answers[i], onChanged: (x) => setState(() => _answers[i] = x!), title: Text(e.value)),
                   ],
               ],
               if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
-              if (_unsupportedQuestion) Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('This job has a question the app cannot show yet. Open the website to apply.'), style: const TextStyle(color: Colors.red))),
               const SizedBox(height: 16),
               FilledButton(
                 key: const ValueKey('ap-submit'),
-                onPressed: (_busy || _unsupportedQuestion) ? null : _submit,
+                onPressed: _busy ? null : _submit,
                 child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(tr('Apply')),
               ),
             ]),

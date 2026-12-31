@@ -158,7 +158,8 @@ class _ProductWriteScreenState extends State<ProductWriteScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text(tr('Physical products only. To sell a digital product, open the website.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          /* the limit is stated; where else to go is not this screen's business */
+          child: Text(tr('Physical products only.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ),
         _tf('name', 'Product name'),
         Row(children: [
@@ -171,14 +172,9 @@ class _ProductWriteScreenState extends State<ProductWriteScreen> {
         _tf('location', 'Location'),
         _tf('message', 'Description', lines: 4),
         if (_editing)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              tr('Photos are changed on the website.'),
-              key: const ValueKey('pw-photos-note'),
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-          )
+          /* nothing here points at the website: the note is hidden until the site's own product
+             edit route answers whether it takes new photos */
+          const SizedBox.shrink()
         else
           OutlinedButton.icon(
             key: const ValueKey('pw-photo'),

@@ -9,14 +9,17 @@ Future<void> _open(WidgetTester t, Map<String, dynamic> job, {bool isJob = true}
 }
 
 void main() {
-  testWidgets('unknown question type blocks submit', (t) async {
+  /* a question the app cannot draw as a choice is answered in words, and the form still submits:
+     blocking it sent the person to the website to finish applying */
+  testWidgets('a question type the app does not draw is answered in words', (t) async {
     await _open(t, {'question_1_title': 'Q?', 'question_1_type': 'weird'});
+    expect(find.text('Q?'), findsOneWidget);
     final b = t.widget<FilledButton>(find.byKey(const ValueKey('ap-submit')));
-    expect(b.onPressed, isNull);
+    expect(b.onPressed, isNotNull, reason: 'the form is answerable in the app');
   });
-  testWidgets('multiple choice without options blocks submit', (t) async {
+  testWidgets('multiple choice without options is answered in words, not blocked', (t) async {
     await _open(t, {'question_1_title': 'Q?', 'question_1_type': 'multiple_choice'});
-    expect(t.widget<FilledButton>(find.byKey(const ValueKey('ap-submit'))).onPressed, isNull);
+    expect(t.widget<FilledButton>(find.byKey(const ValueKey('ap-submit'))).onPressed, isNotNull);
   });
   testWidgets('multiple choice from serializer options renders and enables', (t) async {
     await _open(t, {'question_1_title': 'Q?', 'question_1_type': 'multiple_choice', 'question_1_options': ['A', 'B']});

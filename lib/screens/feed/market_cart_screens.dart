@@ -612,13 +612,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       /* «رصيد محفظتك غير كافٍ», «لقد دفعت لهذا الطلب بالفعل», «غير مصرح لك بتنفيذ هذا الإجراء»:
          the site's own sentence, and the cart is left exactly as it was */
       final said = e.message.isEmpty ? tr('Could not pay') : e.message;
-      /* a short balance is the one refusal the app can add to: on Android there is nowhere in the
-         app to top up, so the sentence says where */
-      _snack(
-          context,
-          e.message.contains('رصيد')
-              ? '$said - ${tr('Your balance is short. Top it up on the website for now.')}'
-              : said);
+      /* the site's own sentence, and nothing that sends him somewhere else to finish */
+      _snack(context, said);
     } catch (_) {
       if (mounted) {
         setState(() => _busy = false);
@@ -690,12 +685,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             Text(tr('Payment from the wallet'),
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            /* the app cannot top up a wallet on Android, so a short balance is said plainly
-               rather than hidden behind a button that would fail */
-            Text(tr('The balance has to be topped up on the website for now.'),
-                key: const Key('checkout_topup_note'),
-                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
-            const SizedBox(height: 10),
+            /* a note pointing at the website is gone: a checkout screen does not send the person
+               away from the checkout. A short balance is said by the payment's own refusal. */
+            const SizedBox(height: 4),
             FilledButton(
               key: const Key('checkout_pay'),
               onPressed: _busy ? null : _payFromWallet,

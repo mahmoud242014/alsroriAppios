@@ -77,7 +77,8 @@ void main() {
     expect(find.text('50.00 ج.م'), findsOneWidget);
     expect(find.text('شهرياً'), findsOneWidget);
     expect(find.byKey(const ValueKey('package_subscribe_3')), findsOneWidget);
-    expect(find.byKey(const ValueKey('packages_ios_note')), findsNothing);
+    /* no note points at the website */
+      expect(find.byKey(const ValueKey('packages_ios_note')), findsNothing);
   });
 
   testWidgets('iOS shows the same plans with no buy button and says where to subscribe',
@@ -86,7 +87,7 @@ void main() {
     expect(find.byKey(const ValueKey('package_3')), findsOneWidget);
     expect(find.byKey(const ValueKey('package_subscribe_3')), findsNothing);
     expect(find.byKey(const ValueKey('package_subscribe_7')), findsNothing);
-    expect(find.byKey(const ValueKey('packages_ios_note')), findsOneWidget);
+    expect(find.byKey(const ValueKey('packages_ios_note')), findsNothing);
   });
 
   testWidgets('a subscription that is on shows the plan and its days left, with nothing to buy',

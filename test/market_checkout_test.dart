@@ -85,7 +85,8 @@ void main() {
     /* no card form and no Play billing: the wallet is the only route, and the shortfall is said */
     expect(find.byKey(const Key('checkout_pay')), findsOneWidget);
     expect(find.byKey(const Key('checkout_balance')), findsOneWidget);
-    expect(find.byKey(const Key('checkout_topup_note')), findsOneWidget);
+    /* no note sends him to the website: the refusal itself is the message */
+      expect(find.byKey(const Key('checkout_topup_note')), findsNothing);
     expect(find.byType(TextField), findsNothing);
   });
 

@@ -64,7 +64,8 @@ void main() {
 
       /* the photos cannot be changed from the app, and the form says so instead of offering it */
       expect(find.byKey(const ValueKey('pw-photo')), findsNothing);
-      expect(find.byKey(const ValueKey('pw-photos-note')), findsOneWidget);
+      /* nothing on the edit form points at the website */
+      expect(find.byKey(const ValueKey('pw-photos-note')), findsNothing);
 
       await t.ensureVisible(find.byKey(const ValueKey('pw-submit')));
       await t.tap(find.byKey(const ValueKey('pw-submit')));

@@ -486,11 +486,8 @@ class _ExploreDetailState extends State<_ExploreDetail> {
               child: Text(tr('Apply')),
             ),
           ),
-        if (filter != 'article' && filter != 'poll')
-          Padding(
-            padding: const EdgeInsets.only(top: 20),
-            child: Text(tr(filter == 'job' || filter == 'course' ? 'Open the website to buy, donate or claim.' : 'Open the website to apply, buy, donate or claim.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ),
+        /* the line that sent people to the website is gone: applying and enrolling happen in the
+           app, and a list does not need to announce what it cannot do */
       ]),
     );
   }

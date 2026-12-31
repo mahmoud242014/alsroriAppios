@@ -233,13 +233,8 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
           _planCard(view, plan, canBuy && !plan.hasPendingRequest),
           const SizedBox(height: 12),
         ],
-        if (!packagePurchaseAllowed())
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(tr('Subscribing is available on Android or on the website.'),
-                key: const ValueKey('packages_ios_note'),
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ),
+        /* the note that sent people to the website is gone; a purchase this build cannot make
+           stays a decision for the owner, not a sentence pointing somewhere else */
         if (_error.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),

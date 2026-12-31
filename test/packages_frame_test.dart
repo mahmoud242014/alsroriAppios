@@ -142,7 +142,7 @@ void main() {
 
   testWidgets('the packages screen on iOS', (t) async {
     await _shoot(t, 'packages_ios.png', allowed: false);
-    expect(find.byKey(const ValueKey('packages_ios_note')), findsOneWidget);
+    expect(find.byKey(const ValueKey('packages_ios_note')), findsNothing);
   });
 
   testWidgets('the packages screen with a subscription on', (t) async {
