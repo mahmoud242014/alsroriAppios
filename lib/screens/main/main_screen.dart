@@ -17,7 +17,8 @@ import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/identity_provider.dart' show activeIdentityProvider, activePageId;
 import '../../providers/page_unread_provider.dart';
-import '../../utilities/page_unread.dart' show activePageUnread, bellBadge;
+import '../../utilities/page_unread.dart'
+    show PageBellWatcher, activePageUnread, bellBadge;
 //import '../../providers/socket_provider.dart';
 import '../../utilities/chat_socket.dart';
 import '../../utilities/functions.dart';
@@ -102,6 +103,7 @@ bool _watchingPushSubscription = false;
 
 class _MainScreenState extends ConsumerState<MainScreen> {
   Timer? heartbeatTimer;
+  PageBellWatcher? pageBell;
   int? _previousIndex;
   //late final socket;
 
@@ -214,6 +216,14 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   void initState() {
     super.initState();
     initHeartbeat();
+    /* a page's bell is not in the user payload the heartbeat refreshes: its number comes from
+       `feed/notifications`'s page_unread rows, so it is read again while a page speaks */
+    pageBell = PageBellWatcher(
+      speakingAsPage: () => activePageId.trim().isNotEmpty,
+      readAgain: () {
+        if (mounted) ref.invalidate(pageUnreadProvider);
+      },
+    );
     registerOneSignalId();
     /* the account's own icon, when the site answers: it follows the member to a new phone. A
        failure leaves the phone's copy in place, which is why the result is not waited on. */
@@ -237,6 +247,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   void dispose() {
     /* the socket belongs to the session, not this screen: it is closed on sign-out */
     heartbeatTimer?.cancel();
+    pageBell?.dispose();
     super.dispose();
     // if (socket != null) {
     //   socket.disconnect();

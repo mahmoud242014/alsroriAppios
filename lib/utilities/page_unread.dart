@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 
 import 'functions.dart';
@@ -73,4 +75,34 @@ String bellBadge({
   final id = activePage.trim();
   if (id.isEmpty) return personCounter;
   return '$pageUnread';
+}
+
+/// How often the page bell reads its count again while a page speaks. A page's number is not in
+/// the user payload the heartbeat refreshes, so without a read of its own the badge kept the
+/// number it was built with until the identity switched or the app restarted.
+const Duration kPageBellEvery = Duration(seconds: 20);
+
+/// Re-reads the page bell's count while a page speaks. One timer for the shell's lifetime; a tick
+/// asks again only while a page is the speaking identity, so the person's own badge (which rides on
+/// the user payload) is not read twice.
+class PageBellWatcher {
+  PageBellWatcher({
+    required bool Function() speakingAsPage,
+    required void Function() readAgain,
+    Duration every = kPageBellEvery,
+  })  : _speakingAsPage = speakingAsPage,
+        _readAgain = readAgain {
+    _timer = Timer.periodic(every, (_) {
+      if (_speakingAsPage()) _readAgain();
+    });
+  }
+
+  final bool Function() _speakingAsPage;
+  final void Function() _readAgain;
+  Timer? _timer;
+
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+  }
 }
