@@ -402,9 +402,10 @@ class PostComposerBar extends ConsumerWidget {
                       decoration: BoxDecoration(
                           color: pill, borderRadius: BorderRadius.circular(24)),
                       child: Text(tr("What's on your mind?"),
+                          /* the theme's own secondary ink: 60% of onSurface reads as a ghost on a
+                             light card, which is what the light build showed */
                           style: TextStyle(
-                              color:
-                                  Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                               fontSize: 15)),
                     ),
                   ),

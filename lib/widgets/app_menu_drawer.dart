@@ -94,7 +94,7 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
   ColorScheme get _scheme => Theme.of(context).colorScheme;
   Color get _panel => _dark ? kMenuPanel : _scheme.surface;
-  Color get _ink => _dark ? kMenuInk : _scheme.onSurface;
+  Color get _ink => _scheme.onSurface;
   Color get _muted =>
       _dark ? kMenuMuted : _scheme.onSurface.withValues(alpha: 0.65);
   Color get _tile => _dark ? kMenuTile : _scheme.surfaceContainerHighest;

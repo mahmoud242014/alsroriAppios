@@ -102,7 +102,7 @@ class SettingsScreen extends StatelessWidget {
               width: 24,
               height: 24,
               colorFilter: ColorFilter.mode(
-                Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+                Theme.of(context).colorScheme.onSurface,
                 BlendMode.srcIn,
               ),
             ),
@@ -198,9 +198,9 @@ class _BodyState extends ConsumerState<_Body> {
   Widget build(BuildContext context) {
     final $user = ref.watch(userProvider);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tile = dark ? const Color(0xFF242526) : Colors.white;
+    final tile = Theme.of(context).colorScheme.surfaceContainerHighest;
     final page = dark ? const Color(0xFF18191A) : const Color(0xFFF0F2F5);
-    final ink = dark ? Colors.white : Colors.black87;
+    final ink = Theme.of(context).colorScheme.onSurface;
     final username = ($user['user_name'] ?? '').toString();
     final picture = ($user['user_picture'] ?? '').toString();
 
@@ -290,7 +290,7 @@ class _BodyState extends ConsumerState<_Body> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(decodeHtmlEntities($user['user_fullname'] ?? ''),
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      Text('@$username', textDirection: ui.TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: dark ? Colors.white60 : Colors.black54)),
+                      Text('@$username', textDirection: ui.TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     ]),
                   ),
                 ),

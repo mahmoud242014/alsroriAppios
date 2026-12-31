@@ -123,9 +123,7 @@ class ChatMessage extends ConsumerWidget {
                             fontSize: 12,
                             color: asPage
                                 ? kPageNameInk
-                                : (Theme.of(context).brightness == Brightness.dark
-                                    ? Colors.white
-                                    : Colors.black87)),
+                                : Theme.of(context).colorScheme.onSurface),
                       ),
                     ),
                     if (isTrue(message['user_verified']) ||
@@ -295,12 +293,11 @@ class ChatMessage extends ConsumerWidget {
                                               Brightness.dark
                                           ? const Color(0xFF3a3b3b)
                                           : Colors.grey.shade200,
+                                  /* the bubble's own text: white on the coloured outgoing bubble,
+                                     the theme's ink on the incoming one */
                                   foreground: isCurrentUser
                                       ? Colors.white
-                                      : Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? Colors.white
-                                          : Colors.black,
+                                      : Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                             // Product Message
@@ -343,11 +340,7 @@ class ChatMessage extends ConsumerWidget {
                                       borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
                                         width: 2,
-                                        color: Theme.of(context).brightness ==
-                                                Brightness.dark
-                                            ? Theme.of(context)
-                                                .scaffoldBackgroundColor
-                                            : Colors.white,
+                                        color: Theme.of(context).colorScheme.surface,
                                       ),
                                     ),
                                     child: Row(
