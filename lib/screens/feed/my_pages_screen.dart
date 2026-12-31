@@ -104,7 +104,7 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       itemCount: pages.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, __) => const SizedBox(height: 2),
                       itemBuilder: (context, i) {
                         final p = pages[i];
                         final name = _s(p['page_name']).isNotEmpty
@@ -117,13 +117,38 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
                         final picture = _s(p['page_picture']);
                         return ListTile(
                           key: ValueKey('my_page_row_${_s(p['page_id'])}'),
-                          leading: CircleAvatar(
-                            radius: 22,
-                            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                            backgroundImage:
-                                picture.isEmpty ? null : CachedNetworkImageProvider(picture),
-                            child: picture.isEmpty ? const Icon(Icons.flag_outlined) : null,
-                          ),
+                          leading: Stack(clipBehavior: Clip.none, children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                              backgroundImage:
+                                  picture.isEmpty ? null : CachedNetworkImageProvider(picture),
+                              child: picture.isEmpty ? const Icon(Icons.flag_outlined) : null,
+                            ),
+                            /* the count sits on the page's picture: the site's own list puts it there,
+                               and a badge floating beside the chevron reads as a row action */
+                            if ((_unread[_s(p['page_id'])]?.unread ?? 0) > 0)
+                              PositionedDirectional(
+                                end: -4,
+                                bottom: -2,
+                                child: Container(
+                                  key: ValueKey('my_page_unread_${_s(p['page_id'])}'),
+                                  constraints: const BoxConstraints(minWidth: 18),
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                      color: theme.colorScheme.error,
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(color: theme.colorScheme.surface, width: 1.5)),
+                                  child: Text(
+                                      '${_unread[_s(p['page_id'])]!.unread}',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: theme.colorScheme.onError)),
+                                ),
+                              ),
+                          ]),
                           title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                             [
@@ -140,24 +165,7 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            if ((_unread[_s(p['page_id'])]?.unread ?? 0) > 0)
-                              Container(
-                                key: ValueKey('my_page_unread_${_s(p['page_id'])}'),
-                                margin: const EdgeInsets.only(right: 6),
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                    color: theme.colorScheme.error,
-                                    borderRadius: BorderRadius.circular(10)),
-                                child: Text(
-                                    '${_unread[_s(p['page_id'])]!.unread}',
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: theme.colorScheme.onError)),
-                              ),
-                            const Icon(Icons.chevron_right),
-                          ]),
+                          trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => SpaceScreen(type: 'page', id: _s(p['page_id'])))),
                         );
