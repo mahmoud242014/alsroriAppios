@@ -1951,5 +1951,13 @@
   "Turn on two-factor authentication": "تشغيل المصادقة الثنائية",
   "Scan this code in Google Authenticator": "امسح الكود ده في Google Authenticator",
   "Enter the 6-digit code": "اكتب الكود المكوّن من 6 أرقام",
-  "Turn on": "تشغيل"
+  "Turn on": "تشغيل",
+  "Write": "اكتب",
+  "Untitled article": "مقال بلا عنوان",
+  "No articles yet": "لا توجد مقالات بعد",
+  "No articles from this page yet": "لا توجد مقالات لهذه الصفحة بعد",
+  "Acting as": "بتتكلم باسم",
+  "This page is not one of your pages, so nothing was done.": "هذه الصفحة ليست من صفحاتك، فلم يتم تنفيذ الطلب.",
+  "My blogs": "مدوناتي",
+  "Page blogs": "مدونات الصفحة"
 }

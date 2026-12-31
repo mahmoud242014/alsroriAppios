@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -109,11 +110,14 @@ void main() {
             supportedLocales: context.supportedLocales,
             home: Directionality(
               textDirection: ui.TextDirection.rtl,
-              child: EventsScreen(
-                openEvent: (_, __) {},
-                imageBuilder: (url) => Image.memory(
-                    File('/downloads/event_cover.jpg').readAsBytesSync(),
-                    fit: BoxFit.cover),
+              /* the screen reads the identity provider for its acting-page line */
+              child: ProviderScope(
+                child: EventsScreen(
+                  openEvent: (_, __) {},
+                  imageBuilder: (url) => Image.memory(
+                      File('/downloads/event_cover.jpg').readAsBytesSync(),
+                      fit: BoxFit.cover),
+                ),
               ),
             ),
           ),

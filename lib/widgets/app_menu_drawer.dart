@@ -12,6 +12,7 @@ import '../utilities/accounts.dart';
 import '../utilities/sign_out.dart';
 import '../utilities/functions.dart';
 import '../utilities/push/push_service.dart';
+import '../screens/feed/blogs_screen.dart';
 import '../screens/feed/directory_screen.dart';
 import '../screens/feed/explore_screen.dart';
 import '../screens/feed/offers_screen.dart';
@@ -306,8 +307,10 @@ class _MenuPanelState extends ConsumerState<_MenuPanel> {
                   _row(key: 'events', icon: Icons.event_outlined, label: tr('Events'),
                       onTap: () => _go(const EventsScreen())),
                   _row(key: 'market', icon: Icons.shopping_bag_outlined, label: tr('Market'), onTap: () => _go(const MarketBrowseScreen())),
+                  /* the app's own blogs screen: the list plus writing an article, which the explore
+                     tab only ever opened as a filtered feed */
                   _row(key: 'blogs', icon: Icons.article_outlined, label: tr('Blogs'),
-                      onTap: () => _go(const ExploreScreen(initialTab: 'article'))),
+                      onTap: () => _go(const BlogsScreen())),
                   _row(key: 'wallet', icon: Icons.account_balance_wallet_outlined, label: tr('Wallet'),
                       onTap: () => _go(const WalletSummaryScreen())),
                   _row(key: 'memories', icon: Icons.history, label: tr('Memories'),

@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/money_text.dart';
 import '../../utilities/status_text.dart';
+import '../../widgets/acting_page_bar.dart';
 
 /// The viewer's own orders and sales, read from the site API instead of the site's page in a
 /// WebView: a WebView cannot establish a session there, so the old rows sat on the splash screen.
@@ -247,7 +248,9 @@ class _MarketOrderListState extends State<MarketOrderList> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: RefreshIndicator(
+      body: Column(children: [
+        const ActingPageBar(),
+        Expanded(child: RefreshIndicator(
         onRefresh: () => _load(retry: true),
         child: Builder(builder: (context) {
           if (!_started && _loading) {
@@ -314,7 +317,8 @@ class _MarketOrderListState extends State<MarketOrderList> {
             ),
           );
         }),
-      ),
+        )),
+      ]),
     );
   }
 }

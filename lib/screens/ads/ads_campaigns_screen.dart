@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/ads_api.dart';
+import '../../widgets/acting_page_bar.dart';
 import '../../utilities/functions.dart';
 import 'ads_campaign_screen.dart';
 import 'ads_dashboard_screen.dart';
@@ -75,7 +76,9 @@ class _AdsCampaignsScreenState extends State<AdsCampaignsScreen> {
         icon: const Icon(Icons.add),
         label: Text(tr('New campaign')),
       ),
-      body: FutureBuilder<AdsCampaigns>(
+      body: Column(children: [
+        const ActingPageBar(),
+        Expanded(child: FutureBuilder<AdsCampaigns>(
         key: ValueKey('ads-campaigns-$_gen'),
         future: _future,
         builder: (context, snap) {
@@ -147,7 +150,8 @@ class _AdsCampaignsScreenState extends State<AdsCampaignsScreen> {
             ),
           );
         },
-      ),
+        )),
+      ]),
     );
   }
 }

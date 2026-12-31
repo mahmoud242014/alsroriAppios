@@ -5,6 +5,7 @@ import '../../utilities/groups_api.dart';
 import 'group_admin_screen.dart';
 import 'group_write_screen.dart';
 import 'space_screen.dart';
+import '../../widgets/acting_page_bar.dart';
 
 /// The site's groups, read from groups/list.
 ///
@@ -82,6 +83,8 @@ class _GroupsScreenState extends State<GroupsScreen> {
         ],
       ),
       body: Column(children: [
+        /* whose groups these are: the site answers the acting page's rows only */
+        const ActingPageBar(),
         _tabs(),
         Expanded(child: _body()),
       ]),

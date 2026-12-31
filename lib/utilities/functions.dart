@@ -300,6 +300,24 @@ dynamic goHome(WidgetRef ref, {context, returnRoute = false}) {
   return null;
 }
 
+/// The site's own words for a refused request, and a clear sentence when it sent none.
+///
+/// The acting-page check answers 403 before anything is written. That answer is shown as it comes -
+/// the page is not the member's - and is never turned into a quiet fallback that pretends the write
+/// went through under the person's own name.
+String refusalText(Map<String, dynamic> response) {
+  final b = response['body'];
+  if (b is Map) {
+    final m = (b['message'] ?? b['error'])?.toString().trim() ?? '';
+    if (m.isNotEmpty) return m;
+  }
+  /* 401/403/404 carry a JSON body too, so the message above is the site's own words. These are
+     only for the case where it sent nothing at all. */
+  if (response['statusCode'] == 403) return tr('This page is not one of your pages, so nothing was done.');
+  if (response['statusCode'] == 404) return tr('This service is not available right now.');
+  return tr('Not confirmed. Check before trying again.');
+}
+
 /// The site's own contract for acting as a page: the header `X-Acting-Page` on every request,
 /// absent while the person speaks. A page that is not the member's answers 403 before anything is
 /// written, and that answer is shown as it comes - never replaced by a quiet fallback.

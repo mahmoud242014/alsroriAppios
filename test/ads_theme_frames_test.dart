@@ -7,6 +7,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -60,7 +61,8 @@ Future<void> _shoot(WidgetTester t, Widget screen, String file, Brightness brigh
         /* the app's own theme, not a stand-in: the frame has to be the theme the phone draws */
         theme: appTheme(isDark: brightness == Brightness.dark, context: context),
         debugShowCheckedModeBanner: false,
-        home: RepaintBoundary(key: const ValueKey('frame'), child: screen),
+        /* the campaign screen reads the identity provider for its acting-page line */
+        home: RepaintBoundary(key: const ValueKey('frame'), child: ProviderScope(child: screen)),
       ),
     ),
   ));

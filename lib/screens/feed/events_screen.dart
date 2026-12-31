@@ -9,6 +9,7 @@ import '../../utilities/functions.dart';
 import 'event_write_screen.dart';
 import 'space_screen.dart';
 import '../../common/app_tokens.dart';
+import '../../widgets/acting_page_bar.dart';
 
 /// The site's own events section, carried over from GET events/list.
 ///
@@ -263,6 +264,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
         ),
       ),
       body: Column(children: [
+        const ActingPageBar(),
         SizedBox(
           height: 44,
           child: ListView(

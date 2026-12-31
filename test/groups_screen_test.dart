@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/screens/feed/groups_screen.dart';
@@ -25,7 +26,7 @@ void main() {
         'paging': {'page': 0, 'has_more': false},
       });
     };
-    await t.pumpWidget(const MaterialApp(home: GroupsScreen()));
+    await t.pumpWidget(const MaterialApp(home: ProviderScope(child: GroupsScreen())));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const ValueKey('groups_list')), findsOneWidget);
@@ -37,7 +38,7 @@ void main() {
 
   testWidgets('no groups yet says something useful instead of a blank page', (t) async {
     GroupsApi.get = (p, q) async => wrap({'groups': [], 'paging': {'page': 0, 'has_more': false}});
-    await t.pumpWidget(const MaterialApp(home: GroupsScreen()));
+    await t.pumpWidget(const MaterialApp(home: ProviderScope(child: GroupsScreen())));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const ValueKey('groups_empty')), findsOneWidget);

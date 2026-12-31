@@ -1473,6 +1473,9 @@ class _PostCardState extends ConsumerState<PostCard> {
     setState(() => _manageBusy = true);
     var ok = false;
     try {
+      /* feed/blog/delete for an article, feed/post/delete for anything else. The site refused a
+         page-owned article here for a while (400 «This post type is not supported here») and that
+         is fixed: an article published as page 13 deletes through this route again. */
       final response = await sendAPIRequest(_article != null ? 'feed/blog/delete' : 'feed/post/delete',
           method: 'POST', body: {'id': post['post_id'].toString()});
       ok = response['statusCode'] == 200;
