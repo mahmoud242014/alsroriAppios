@@ -1,3 +1,4 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../modals/report_modal.dart';
+import '../../routes/router.gr.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
 import '../../widgets/post_card.dart' show PostCard;
@@ -196,21 +198,19 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
           cur == 'on'
               ? OutlinedButton(onPressed: _busy ? null : () => _act('page-unlike', 'off'), child: Text(tr('Liked')))
               : FilledButton(onPressed: _busy ? null : () => _act('page-like', 'on'), child: Text(tr('Like'))),
-          /* a member writing to a page has no route yet: the site's own page routes are the page
-             speaking, and `recipients: [page_id]` is refused by design. The button says so rather
-             than opening a thread that cannot send. */
-          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            OutlinedButton.icon(
-              key: Key('space_page_message_${widget.id}'),
-              onPressed: null,
-              icon: const Icon(Icons.chat_bubble_outline, size: 17),
-              label: Text(tr('Message')),
-            ),
-            const SizedBox(height: 4),
-            Text(tr('Messaging a page from the app is coming with the site update.'),
-                key: const Key('space_page_message_note'),
-                style: Theme.of(context).textTheme.bodySmall),
-          ]),
+          /* writing to the page: the site keeps a member's thread with a page on its own route, and
+             finds the existing one instead of opening a second */
+          OutlinedButton.icon(
+            key: Key('space_page_message_${widget.id}'),
+            onPressed: () => context.router.push(ConversationRoute(user: {
+              'page_peer_id': '${widget.id}',
+              'user_id': '${widget.id}',
+              'user_fullname': decodeHtml('${info['title'] ?? ''}'),
+              'user_picture': '${info['picture'] ?? ''}',
+            })),
+            icon: const Icon(Icons.chat_bubble_outline, size: 17),
+            label: Text(tr('Message')),
+          ),
         ]);
       case 'group':
         if (cur == 'approved' || cur == 'on') {

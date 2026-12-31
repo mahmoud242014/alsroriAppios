@@ -62,6 +62,8 @@ ChatSendRequest chatSendFor({
   String video = '',
   String voiceNote = '',
   String asPageId = '',
+  /* a member writing to a page: the page is the other party, not the identity */
+  String pagePeerId = '',
   String conversationId = '',
   /* the ids as the site sent them: an int stays an int, because the array is what the site reads */
   List<Object?> recipients = const <Object?>[],
@@ -71,6 +73,15 @@ ChatSendRequest chatSendFor({
        as_page: the page in the path is the identity */
     return ChatSendRequest('chat/page', <String, dynamic>{
       'page_id': asPageId,
+      'message': message,
+      if (conversationId.isNotEmpty) 'conversation_id': conversationId,
+    });
+  }
+  if (pagePeerId.isNotEmpty) {
+    /* the member's own route: the site finds the conversation with this page, or opens it, and
+       never makes a second thread for the same pair */
+    return ChatSendRequest('chat/page/message', <String, dynamic>{
+      'page_id': pagePeerId,
       'message': message,
       if (conversationId.isNotEmpty) 'conversation_id': conversationId,
     });
@@ -121,5 +132,25 @@ Map<String, dynamic> conversationRowFromPageApi(Map row, ManagedPage page) {
     'page_id': page.id,
     'page_name': page.name,
     'page_picture': page.picture,
+  };
+}
+
+/// A member's thread with a page, read into the shape the screen draws. The site answers
+/// `conversation_id: null` and no messages when the thread does not exist yet, which is a new
+/// conversation, not an error: the first word creates it.
+Map<String, dynamic> pageThreadFromApi(dynamic data, ManagedPage page) {
+  final body = data is Map ? data : const <String, dynamic>{};
+  final messages = body['messages'];
+  final id = '${body['conversation_id'] ?? ''}'.trim();
+  return <String, dynamic>{
+    'conversation_id': id == 'null' ? '' : id,
+    'name': page.name,
+    'user_fullname': page.name,
+    'picture': page.picture,
+    'user_picture': page.picture,
+    /* the page this thread belongs to, so the composer sends on the member's page route */
+    'page_peer_id': page.id,
+    'messages': messages is List ? messages : const [],
+    'has_more': body['has_more'] == true,
   };
 }

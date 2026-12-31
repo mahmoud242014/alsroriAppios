@@ -30,6 +30,11 @@ Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
     chatSendRequest =
     (body) => sendAPIRequest('chat/message', method: 'POST', body: body);
 
+/// POST chat/page/message: a member writing to a page. Replaceable in tests.
+Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
+    chatPageMemberSend =
+    (body) => sendAPIRequest('chat/page/message', method: 'POST', body: body);
+
 /// POST chat/page: a message written as a page. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, dynamic> body)
     chatPageSend =
@@ -53,6 +58,10 @@ Duration chatSendTimeout = const Duration(seconds: 25);
 
 class ChatComposer extends ConsumerStatefulWidget {
   final String? conversationId;
+
+  /// The page the person is writing to, when the other party is a page: their messages go on the
+  /// member's own page route, which the site keeps apart from the page's own inbox.
+  final String pagePeerId;
   final Map<String, dynamic>? conversation;
   final Map<String, dynamic>? user;
   final List<dynamic>? selectedContacts;
@@ -78,6 +87,7 @@ class ChatComposer extends ConsumerStatefulWidget {
   const ChatComposer({
     super.key,
     this.conversationId,
+    this.pagePeerId = '',
     this.conversation,
     this.user,
     this.selectedContacts,
@@ -297,6 +307,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
       video: videoUrl,
       voiceNote: voiceNoteUrl,
       asPageId: _asPage?.id ?? '',
+      pagePeerId: widget.pagePeerId,
       conversationId: isNew ? '' : '${widget.conversation!['conversation_id']}',
       recipients: isNew
           ? (widget.selectedContacts != null && widget.selectedContacts!.isNotEmpty
@@ -347,7 +358,9 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
               ? chatConversationCreate(body)
               : request.isPage
                   ? chatPageSend(body)
-                  : chatSendRequest(body))
+                  : request.path == 'chat/page/message'
+                      ? chatPageMemberSend(body)
+                      : chatSendRequest(body))
           .timeout(chatSendTimeout);
     } catch (_) {
       widget.onPendingResolved?.call(localId, null);

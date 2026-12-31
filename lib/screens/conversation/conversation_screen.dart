@@ -16,7 +16,9 @@ import '../../routes/router.gr.dart';
 import '../../common/themes.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../utilities/chat_identity.dart';
 import '../../utilities/functions.dart';
+import '../../utilities/managed_pages.dart';
 import '../../utilities/chat_live.dart';
 import '../../utilities/chat_socket.dart';
 import '../../utilities/presence.dart';
@@ -153,6 +155,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   String get _pageId => '${widget.user?['page_id'] ?? ''}'.trim();
   bool get _pageConversation => _pageId.isNotEmpty;
 
+  /// The page the person is writing to, when this thread is theirs with a page. It is the mirror
+  /// of [_pageId]: that one is the page speaking, this one is the person writing to it.
+  String get _pagePeerId => '${widget.user?['page_peer_id'] ?? ''}'.trim();
+  bool get _pagePeerThread => _pagePeerId.isNotEmpty;
+
   /// A page's thread, read into the shape the screen already draws: the peer's name and picture
   /// come from the row that opened it, the messages from the page's own route.
   Map<String, dynamic> _pageConversationFrom(List messages, bool hasMore) => {
@@ -170,6 +177,31 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Future<void> getConversation() async {
     final $user = ref.read(userProvider);
     try {
+      if (_pagePeerThread) {
+        final peerResponse = await chatScreenApi(
+          'chat/page/thread',
+          queryParameters: {'page_id': _pagePeerId, 'offset': '0'},
+        );
+        if (peerResponse['statusCode'] == 200) {
+          final body = peerResponse['body'];
+          final data = body is Map ? body['data'] : null;
+          setState(() {
+            /* no conversation yet is a new thread, not a failure: the first word creates it */
+            conversation = pageThreadFromApi(
+                data,
+                ManagedPage(
+                  id: _pagePeerId,
+                  name: '${widget.user?['user_fullname'] ?? ''}',
+                  picture: '${widget.user?['user_picture'] ?? ''}',
+                ));
+            hasMore = isTrue(conversation['has_more']);
+            loadState = LoadState.loaded;
+          });
+        } else {
+          setState(() => loadState = LoadState.error);
+        }
+        return;
+      }
       if (_pageConversation) {
         final pageResponse = await chatScreenApi(
           'chat/page/messages',
@@ -240,8 +272,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       isLoading = true;
     });
     final response = await sendAPIRequest(
-      _pageConversation ? 'chat/page/messages' : 'chat/messages',
+      _pagePeerThread
+          ? 'chat/page/thread'
+          : _pageConversation
+              ? 'chat/page/messages'
+              : 'chat/messages',
       queryParameters: {
+        if (_pagePeerThread) 'page_id': _pagePeerId,
         if (_pageConversation) 'page_id': _pageId,
         'conversation_id': widget.conversationId,
         'offset': offset.toString(),
@@ -974,6 +1011,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                 ),
               // Chat Composer
               ChatComposer(
+                pagePeerId: _pagePeerId,
                 conversationId: widget.conversationId,
                 conversation: conversation as Map<String, dynamic>?,
                 user: widget.user,

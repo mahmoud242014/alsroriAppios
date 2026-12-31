@@ -314,4 +314,135 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('the live thread with page 6, as the site answered it', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    /* the rows GET /chat/page/thread?page_id=6 answered on 31/12 at 08:07:56, unchanged */
+    final live = <Map<String, dynamic>>[
+      {
+        'message_id': 391,
+        'user_id': 227,
+        'page_id': 6,
+        'page_name': 'QA Inbox',
+        'page_picture': 'https://alsrori.com/page-logo.png',
+        'message': 'أهلاً بك، الباقات متاحة على الموقع الآن',
+        'image': '',
+        'video': '',
+        'voice_note': '',
+        'time': _ago(2),
+        'is_page': true,
+        'message_decoded': 'أهلاً بك، الباقات متاحة على الموقع الآن',
+        'reactions': <String, dynamic>{},
+        'reactions_total_count': 0,
+      },
+      {
+        'message_id': 390,
+        'user_id': 227,
+        'page_id': null,
+        'page_name': null,
+        'page_picture': '',
+        'message': 'استفسار من العضو عن الباقات المتاحة',
+        'image': '',
+        'video': '',
+        'voice_note': '',
+        'time': _ago(3),
+        'is_page': false,
+        'message_decoded': 'استفسار من العضو عن الباقات المتاحة',
+        'reactions': <String, dynamic>{},
+        'reactions_total_count': 0,
+      },
+      {
+        'message_id': 389,
+        'user_id': 227,
+        'page_id': null,
+        'page_name': null,
+        'page_picture': '',
+        'message': 'رسالة ثانية من العضو في نفس المحادثة',
+        'image': '',
+        'video': '',
+        'voice_note': '',
+        'time': _ago(4),
+        'is_page': false,
+        'message_decoded': 'رسالة ثانية من العضو في نفس المحادثة',
+        'reactions': <String, dynamic>{},
+        'reactions_total_count': 0,
+      },
+    ];
+
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        systemProvider.overrideWithValue({
+          'system_uploads': 'https://example.invalid/uploads',
+          'reactions_enabled': <String, dynamic>{},
+        }),
+      ],
+      child: EasyLocalization(
+        supportedLocales: const [Locale('ar', 'SA')],
+        path: 'assets/translations',
+        assetLoader: const _Disk(),
+        fallbackLocale: const Locale('ar', 'SA'),
+        startLocale: const Locale('ar', 'SA'),
+        child: Builder(
+          builder: (context) => MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Tajawal', useMaterial3: true),
+            locale: context.locale,
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            home: Directionality(
+              textDirection: ui.TextDirection.rtl,
+              child: RepaintBoundary(
+                key: const ValueKey('frame'),
+                child: Scaffold(
+                  appBar: AppBar(
+                    title: const Row(children: [
+                      ProfileAvatar(
+                          imageUrl: 'https://alsrori.com/page-logo.png',
+                          radius: 18,
+                          name: 'QA Inbox'),
+                      SizedBox(width: 10),
+                      Text('QA Inbox', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ]),
+                  ),
+                  body: ListView(
+                    padding: const EdgeInsets.only(top: 10),
+                    children: [
+                      for (final m in live)
+                        ChatMessage(
+                            message: m,
+                            isCurrentUser: false,
+                            isMultipleRecipients: false,
+                            onReact: () {}),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    for (var i = 0; i < 14; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    await t.runAsync(() => precacheImage(MemoryImage(logo), t.element(find.byKey(const ValueKey('frame')))));
+    await t.pump();
+
+    final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
+    await t.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 2.0);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File('/downloads/chat_page_live_thread.png').writeAsBytes(bytes!.buffer.asUint8List());
+    });
+
+    expect(find.text('أهلاً بك، الباقات متاحة على الموقع الآن'), findsOneWidget);
+    expect(find.text('QA Inbox'), findsWidgets, reason: 'the page names its own reply');
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(seconds: 2));
+  });
 }
