@@ -357,9 +357,9 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
                 height: 90,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    begin: AlignmentDirectional.centerStart,
-                    end: AlignmentDirectional.centerEnd,
-                    colors: [Color(0xFF1877F2), Color(0xFF5AA0F7)],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF1877F2), Color(0xFF7FB4FA)],
                   ),
                 ),
               ),

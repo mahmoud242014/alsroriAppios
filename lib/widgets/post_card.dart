@@ -446,13 +446,29 @@ class _PostCardState extends ConsumerState<PostCard> {
             leading: PostCard.debugAvatarBuilder != null
                 ? PostCard.debugAvatarBuilder!(
                     post['post_author_picture']?.toString() ?? '')
-                : CircleAvatar(
-                    radius: 20,
-                    backgroundImage: CachedNetworkImageProvider(
-                        post['post_author_picture']?.toString() ?? '',
-                        maxWidth:
-                            192), /* decode at avatar size, not at the photo's full size */
-                  ),
+                : Builder(builder: (context) {
+                    final picture = post['post_author_picture']?.toString() ?? '';
+                    final name = post['post_author_name']?.toString().trim() ?? '';
+                    return CircleAvatar(
+                      radius: 20,
+                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      backgroundImage: picture.isEmpty
+                          ? null
+                          : CachedNetworkImageProvider(picture,
+                              maxWidth: 192), /* decode at avatar size, not at the photo's full size */
+                      /* a member with no picture: their first letter, the same way the page header
+                         and the chat list draw one. An empty circle reads as a failed image. */
+                      child: picture.isNotEmpty
+                          ? null
+                          : Text(
+                              name.isEmpty ? '#' : name.characters.first.toUpperCase(),
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.onPrimaryContainer),
+                            ),
+                    );
+                  }),
             /* the site's order: the A badge, then the name, then the blue check */
             title: AuthorLine(
               name: post['post_author_name']?.toString() ?? '',
@@ -547,15 +563,14 @@ class _PostCardState extends ConsumerState<PostCard> {
                           size: 12,
                           color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(width: 4),
-                Icon(
-                  post['privacy'] == 'public'
-                      ? Icons.public
-                      : (post['privacy'] == 'friends'
-                          ? Icons.group
-                          : Icons.lock),
-                  size: 12,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                if ('${post['privacy'] ?? ''}'.isNotEmpty)
+                  Icon(
+                    post['privacy'] == 'public'
+                        ? Icons.public
+                        : (post['privacy'] == 'friends' ? Icons.group : Icons.lock),
+                    size: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
               ],
             ),
           ),
@@ -798,8 +813,9 @@ class _PostCardState extends ConsumerState<PostCard> {
                         child: Text(reaction == null ? tr('Like') : reactionActionLabel(reaction),
                             maxLines: 1, softWrap: false)),
                     style: TextButton.styleFrom(
-                      foregroundColor:
-                          reacted ? visuals.$3 : Colors.grey.shade600,
+                      foregroundColor: reacted
+                          ? visuals.$3
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       minimumSize: const Size(0, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -819,7 +835,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                   /* four actions share one row on a narrow phone: no side padding to speak of,
                      and a label that stays on one line instead of wrapping a letter at a time */
                   style: TextButton.styleFrom(
-                      foregroundColor: Colors.grey.shade600,
+                      foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       minimumSize: const Size(0, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
@@ -834,7 +850,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                   /* four actions share one row on a narrow phone: no side padding to speak of,
                      and a label that stays on one line instead of wrapping a letter at a time */
                   style: TextButton.styleFrom(
-                      foregroundColor: Colors.grey.shade600,
+                      foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       minimumSize: const Size(0, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
