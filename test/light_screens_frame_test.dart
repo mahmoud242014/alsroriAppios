@@ -258,5 +258,5 @@ void main() {
     ]);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 2));
-  }, skip: 'needs the app Router: the shell render carries this screen');
+  }, skip: true);
 }
