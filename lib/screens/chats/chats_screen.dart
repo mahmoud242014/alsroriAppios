@@ -332,8 +332,10 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
     }
     /* a page's conversations, or the person's: while a page is active the list is the page's until
        he says otherwise, because that is the inbox he opened the app for */
+    /* with no page active the page tab has nothing of its own: showing the person's conversations
+       there put the account's inbox under the page's heading */
     final rows = page == null
-        ? conversations
+        ? (_tab == 'page' ? const <dynamic>[] : conversations)
         : (_tab == 'page' ? pageConversations : conversations);
     return Scaffold(
       appBar: AppBar(
@@ -423,6 +425,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
                       routeUser: (page != null && _tab == 'page')
                           ? <String, dynamic>{
                               'page_id': page.id,
+                              /* the page's own name, so its bubbles in the thread are signed */
+                              'page_name': page.name,
                               'user_id': (rows[index] is Map) ? rows[index]['user_id'] : null,
                               'user_fullname': (rows[index] is Map) ? rows[index]['name'] : '',
                               'user_picture': (rows[index] is Map) ? rows[index]['picture'] : '',

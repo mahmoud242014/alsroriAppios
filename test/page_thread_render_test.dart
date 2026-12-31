@@ -142,7 +142,8 @@ void main() {
     identityAvatarImageProvider = null;
   });
 
-  Future<void> shoot(WidgetTester t, Widget screen, String file) async {
+  Future<void> shoot(WidgetTester t, Widget screen, String file,
+      {bool dark = true}) async {
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -167,7 +168,10 @@ void main() {
         child: Builder(
           builder: (context) => MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Tajawal', useMaterial3: true),
+            theme: ThemeData(
+                brightness: dark ? Brightness.dark : Brightness.light,
+                fontFamily: 'Tajawal',
+                useMaterial3: true),
             locale: context.locale,
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
@@ -215,6 +219,25 @@ void main() {
         reason: 'the oldest message is at the top and the newest at the bottom');
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('the page\'s own inbox thread in the light', (t) async {
+    await shoot(
+        t,
+        const ConversationScreen(
+          conversationId: '58',
+          user: {
+            'page_id': '6',
+            'user_id': '227',
+            'user_fullname': 'Call Test',
+            'user_picture': '',
+          },
+        ),
+        '/downloads/thread_page_side_light.png',
+        dark: false);
+    expect(find.textContaining('منذ'), findsWidgets,
+        reason: 'the times are relative, not a raw timestamp');
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('the page\'s own inbox thread: the page speaks on the right', (t) async {

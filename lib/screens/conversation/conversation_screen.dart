@@ -162,19 +162,28 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// A page's thread, read into the shape the screen already draws: the peer's name and picture
   /// come from the row that opened it, the messages from the page's own route.
-  Map<String, dynamic> _pageConversationFrom(List messages, bool hasMore) => {
-        'conversation_id': widget.conversationId,
-        'user_id': widget.user?['user_id'],
-        'name': '${widget.user?['user_fullname'] ?? ''}',
-        'user_fullname': '${widget.user?['user_fullname'] ?? ''}',
-        'picture': '${widget.user?['user_picture'] ?? ''}',
-        'page_id': _pageId,
-        /* a page's thread is between the page and one member */
-        'multiple_recipients': false,
-        /* newest first from the page route, oldest first for the screen: see pageThreadFromApi */
-        'messages': messages.reversed.toList(),
-        'has_more': hasMore,
-      };
+  Map<String, dynamic> _pageConversationFrom(List messages, bool hasMore) {
+    final memberName = '${widget.user?['user_fullname'] ?? ''}'.trim();
+    final pageName = '${widget.user?['page_name'] ?? ''}'.trim();
+    /* `chat/page/messages` carries who wrote each row (user_id, is_page) but no name on either
+       side, so every bubble fell back to a generic word. The thread knows both names already: the
+       member from the row that opened it, the page from the same row or from the active identity. */
+    final rows = pageMessagesWithNames(messages,
+        memberName: memberName, pageName: pageName);
+    return {
+      'conversation_id': widget.conversationId,
+      'user_id': widget.user?['user_id'],
+      'name': memberName,
+      'user_fullname': memberName,
+      'picture': '${widget.user?['user_picture'] ?? ''}',
+      'page_id': _pageId,
+      /* a page's thread is between the page and one member */
+      'multiple_recipients': false,
+      /* newest first from the page route, oldest first for the screen: see pageThreadFromApi */
+      'messages': rows.reversed.toList(),
+      'has_more': hasMore,
+    };
+  }
 
   // API Call: getConversation
   Future<void> getConversation() async {

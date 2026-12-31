@@ -9,6 +9,7 @@
 /// otherwise, this is the file that changes.
 library;
 
+import 'functions.dart';
 import 'managed_pages.dart';
 
 /// The page a conversation row belongs to, as the site's own fields describe it.
@@ -108,7 +109,17 @@ Map<String, dynamic> conversationRowFromPageApi(Map row, ManagedPage page) {
   final username = '${row['user_name'] ?? ''}'.trim();
   final name = fullname.isNotEmpty ? fullname : username;
   final picture = '${row['user_picture'] ?? ''}'.trim();
-  final last = '${row['last_message'] ?? ''}'.trim();
+  /* the site answers `last_message` either as the words themselves or as an object carrying them,
+     and it added a `preview` beside it. All three shapes are read, and the text is flattened before
+     it is drawn: a page's inbox read `&lt;dir=ltr&gt;` and `STK-1` as characters otherwise. */
+  final rawLast = row['last_message'];
+  final fromObject = rawLast is Map
+      ? '${rawLast['message'] ?? rawLast['message_decoded'] ?? rawLast['text'] ?? ''}'
+      : '';
+  final last = plainText(
+      (rawLast is Map ? fromObject : '${rawLast ?? ''}').trim().isEmpty
+          ? '${row['preview'] ?? ''}'
+          : (rawLast is Map ? fromObject : '${rawLast ?? ''}'));
   final time = '${row['last_message_time'] ?? row['time'] ?? ''}'.trim();
   return <String, dynamic>{
     'conversation_id': id,
@@ -175,4 +186,33 @@ bool messageIsFromPage(dynamic message) {
   final id = '${message['page_id'] ?? ''}'.trim();
   if (id.isNotEmpty && id != '0') return true;
   return '${message['page_name'] ?? ''}'.trim().isNotEmpty;
+}
+
+/// A page thread's messages, each one signed with the name of whoever wrote it.
+///
+/// `chat/page/messages` carries `user_id` and `is_page` on every row and no name on either side, so
+/// every bubble in a page's thread fell back to a generic word. The thread already knows both names:
+/// the member it is with, and the page it is speaking as. This stamps them where the bubble reads.
+List<Map<String, dynamic>> pageMessagesWithNames(
+  List messages, {
+  required String memberName,
+  required String pageName,
+}) {
+  return messages.map((m) {
+    final row = m is Map ? Map<String, dynamic>.from(m) : <String, dynamic>{};
+    final wroteAsPage = row['is_page'] == true ||
+        row['is_page'] == 1 ||
+        '${row['is_page'] ?? ''}'.trim() == '1';
+    final hasName = '${row['sender_name'] ?? ''}'.trim().isNotEmpty;
+    if (wroteAsPage) {
+      if ('${row['page_name'] ?? ''}'.trim().isEmpty && pageName.isNotEmpty) {
+        row['page_name'] = pageName;
+      }
+    } else if (!hasName &&
+        '${row['user_fullname'] ?? ''}'.trim().isEmpty &&
+        memberName.isNotEmpty) {
+      row['user_fullname'] = memberName;
+    }
+    return row;
+  }).toList();
 }
