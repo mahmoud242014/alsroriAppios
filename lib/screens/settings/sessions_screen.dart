@@ -136,9 +136,14 @@ class _SessionsScreenState extends State<SessionsScreen> {
         for (final s in _rows)
           ListTile(
             key: ValueKey('ss-row-${s['session_id']}'),
+            /* the rows sit close: five sessions spread over a whole screen read as a form, not as
+               a list of things */
+            dense: true,
+            visualDensity: const VisualDensity(vertical: -2),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             leading: Icon(isTrue(s['current']) ? Icons.smartphone : Icons.devices_other),
-            title: Text(_s(s['device']).isEmpty ? tr('Unknown device') : decodeHtmlEntities(_s(s['device'])), maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text([if (isTrue(s['current'])) tr('This device'), _s(s['type']), _s(s['ip_masked']), _s(s['last_active'])].where((e) => e.isNotEmpty).join(' - ')),
+            title: Text(_deviceName(s['device']), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(_sessionLine(s), maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: isTrue(s['current']) || !_currentKnown
                 ? null
                 : TextButton(key: ValueKey('ss-out-${s['session_id']}'), onPressed: _busy.contains(_s(s['session_id'])) ? null : () => _revoke(s), child: Text(tr('Sign out'))),
@@ -147,4 +152,58 @@ class _SessionsScreenState extends State<SessionsScreen> {
     }
     return Scaffold(appBar: AppBar(title: Text(tr('Active sessions'))), body: body);
   }
+
+}
+
+/// The device's own name, or one built from the operating system when the site sends only that.
+///
+/// The site answers `(Android)` for a phone that named itself nothing, which drew a pair of empty
+/// brackets, and `Handheld Browser (iPhone)` in English inside an Arabic list.
+String _deviceName(String raw) {
+  final name = decodeHtmlEntities(raw).trim();
+  if (name.isEmpty) return tr('Unknown device');
+  if (name.startsWith('(')) {
+    final os = name.replaceAll(RegExp(r'[()]'), '').trim();
+    if (os.toLowerCase() == 'android') return tr('An Android device');
+    return os.isEmpty ? tr('Unknown device') : '${tr('A device')} ($os)';
+  }
+  if (name.toLowerCase().startsWith('handheld browser')) {
+    final rest = name.substring('handheld browser'.length).trim();
+    return rest.isEmpty ? tr('Mobile browser') : '${tr('Mobile browser')} $rest';
+  }
+  return name;
+}
+
+/// When the session was last used, as one short piece that cannot wrap apart.
+///
+/// The site sends `2026-12-31 12:21:54`; printed as-is the clock dropped to a line of its own under
+/// the date. A short date and a short time, joined by a non-breaking space, stay together.
+String _sessionWhen(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty) return '';
+  final parts = text.split(' ');
+  final date = parts.first.split('-');
+  if (date.length != 3) return text;
+  final clock = parts.length > 1 ? parts[1].split(':') : const <String>[];
+  final day = '${date[2]}/${date[1]}';
+  final time = clock.length >= 2 ? '${clock[0]}:${clock[1]}' : '';
+  return time.isEmpty ? day : '$day\u00A0·\u00A0$time';
+}
+
+/// The line under a session's name: where it was used from, from which address, and when.
+String _sessionLine(Map s) {
+  final kind = switch ('${s['type'] ?? ''}'.trim().toUpperCase()) {
+    'W' => tr('Web'),
+    'A' => tr('App'),
+    _ => '',
+  };
+  final ip = '${s['ip_masked'] ?? ''}'.trim();
+  final when = _sessionWhen('${s['last_active'] ?? ''}');
+  final bits = <String>[
+    if (isTrue(s['current'])) tr('This device'),
+    if (kind.isNotEmpty) kind,
+    if (ip.isNotEmpty) ip,
+    if (when.isNotEmpty) when,
+  ];
+  return bits.join('\u00A0·\u00A0');
 }

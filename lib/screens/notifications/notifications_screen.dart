@@ -302,39 +302,24 @@ class NotifFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rtl = Directionality.of(context) == ui.TextDirection.rtl;
-    return SizedBox(
-      height: 48,
-      /* the strip runs past the edge of the screen, so its tail fades instead of a chip being cut
-         in half: the fade is the sign that it scrolls. The chips keep their own breathing room at
-         the reading edge, so the first one is never flush against the screen. */
-      child: ShaderMask(
-        shaderCallback: (rect) => LinearGradient(
-          begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-          end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-          colors: const [Colors.white, Colors.white, Colors.transparent],
-          stops: const [0, 0.82, 0.97],
-        ).createShader(rect),
-        blendMode: BlendMode.dstIn,
-        child: SingleChildScrollView(
-        key: const ValueKey('notif-filters'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Row(
-          children: [
-            for (final f in notifFilters)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: ChoiceChip(
-                  key: ValueKey('notif-filter-$f'),
-                  label: Text(tr(notifFilterLabel(f))),
-                  selected: value == f,
-                  onSelected: (_) => onChanged(f),
-                ),
-              ),
-          ],
-        ),
-        ),
+    /* Wrapped, not scrolled sideways: a sideways strip cut the last chip at the screen edge, and
+       a chip sliced through a letter reads as a broken screen. Two short rows show every filter
+       whole, at any width, with nothing hidden and nothing to discover by dragging. */
+    return Padding(
+      key: const ValueKey('notif-filters'),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final f in notifFilters)
+            ChoiceChip(
+              key: ValueKey('notif-filter-$f'),
+              label: Text(tr(notifFilterLabel(f))),
+              selected: value == f,
+              onSelected: (_) => onChanged(f),
+            ),
+        ],
       ),
     );
   }

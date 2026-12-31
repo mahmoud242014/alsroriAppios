@@ -45,16 +45,39 @@ void main() {
             locale: const Locale('ar', 'SA'),
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
+            /* a real stack under the screen: the app opens these pushed, and a pushed AppBar
+               carries the back arrow. A bare home has nothing to go back to, so it has none. */
             home: Directionality(
               textDirection: ui.TextDirection.rtl,
-              child: screen,
+              /* keyed per shot: an unkeyed Navigator keeps its state, so the second shot would
+                 still be looking at the first screen with nothing to tap */
+              child: Navigator(
+                key: ValueKey(path),
+                onGenerateRoute: (_) => MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    body: Builder(
+                      builder: (inner) => TextButton(
+                        onPressed: () => Navigator.of(inner).push(
+                            MaterialPageRoute(builder: (_) => screen)),
+                        child: const Text('open'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         );
       }),
     ));
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
-    for (var i = 0; i < 8; i++) {
+    /* the translations load off a real asset read: wait for the first screen rather than guess */
+    for (var i = 0; i < 40 && find.text('open').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await t.tap(find.text('open'));
+    await t.pump();
+    for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 80));
     }
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
@@ -71,6 +94,10 @@ void main() {
     final verification = real('real_verification.json');
     accountReader = () async =>
         Map<String, dynamic>.from((account['body'] as Map)['data'] as Map);
+    /* the two-factor block lives on feed/settings/account: the same live answer the app reads */
+    final detail = real('real_account_detail.json');
+    accountDetailReader = () async => Map<String, dynamic>.from(detail['data'] as Map);
+    addTearDown(() => accountDetailReader = () async => null);
     sessionsApi = (endpoint, {method = 'GET', body}) async => sessions;
     verificationApi = (endpoint, {method = 'GET', body, query}) async => verification;
     addTearDown(() {

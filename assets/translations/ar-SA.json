@@ -1,4 +1,5 @@
 {
+  "Coming soon": "قريبًا",
   "Call declined": "مرفوضة",
   "No answer": "لم يتم الرد",
   "Missed call": "فائتة",
@@ -686,7 +687,7 @@
   "Paid": "مدفوع",
   "Part Time": "دوام جزئي",
   "Passport": "جواز السفر",
-  "Password": "كلمه السر",
+  "Password": "كلمة السر",
   "Pause": "إيقاف مؤقت",
   "Paused": "متوقفة",
   "Pay per": "الدفع لكل",
@@ -1935,5 +1936,20 @@
   "Send as": "الإرسال باسم",
   "Switch to a page": "التبديل إلى صفحة",
   "Page settings": "إعدادات الصفحة",
-  "This service is not available right now.": "هذه الخدمة غير متاحة الآن."
+  "This service is not available right now.": "هذه الخدمة غير متاحة الآن.",
+  "An Android device": "جهاز أندرويد",
+  "A device": "جهاز",
+  "Mobile browser": "متصفح الجوال",
+  "Web": "موقع",
+  "Confirm your email address": "أكّد بريدك الإلكتروني",
+  "Add a phone number": "أضف رقم هاتف",
+  "Confirm your phone number": "أكّد رقم هاتفك",
+  "To turn it on, finish these first:": "لتشغيلها، كمّل الآتي أولاً:",
+  "By code from Google Authenticator": "بكود من Google Authenticator",
+  "By code sent to your phone": "بكود يوصل على هاتفك",
+  "By code sent to your email": "بكود يوصل على بريدك الإلكتروني",
+  "Turn on two-factor authentication": "تشغيل المصادقة الثنائية",
+  "Scan this code in Google Authenticator": "امسح الكود ده في Google Authenticator",
+  "Enter the 6-digit code": "اكتب الكود المكوّن من 6 أرقام",
+  "Turn on": "تشغيل"
 }

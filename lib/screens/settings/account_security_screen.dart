@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -16,6 +18,21 @@ import '../feed/account_overview_screens.dart' show loadSettings;
 
 /// Test seam: the settings read. Returns the data map of GET feed/settings like loadSettings.
 Future<Map?> Function() accountReader = loadSettings;
+
+/// Test seam: GET feed/settings/account, the route that documents the two-factor block (type,
+/// requirements, QR and the code field). feed/settings carries only the older flat three fields.
+Future<Map<String, dynamic>?> Function() accountDetailReader = () async {
+  try {
+    final r = await sendAPIRequest(kAccountEndpoint);
+    if (r['statusCode'] != 200) return null;
+    final b = r['body'];
+    if (b is! Map) return null;
+    final d = b['data'];
+    return d is Map ? Map<String, dynamic>.from(d) : null;
+  } catch (_) {
+    return null;
+  }
+};
 
 /// Test seam: the write. (endpoint, body) -> response like sendAPIRequest.
 Future<Map<String, dynamic>> Function(String endpoint, Map<String, dynamic> body) accountWriter =
@@ -63,9 +80,40 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
         });
         return;
       }
+      /* the two-factor block lives on feed/settings/account, not on feed/settings: read it there.
+         If that read fails, the three flat fields feed/settings does carry still describe the same
+         state, so the row shows the truth rather than disappearing. */
+      final detail = await accountDetailReader();
+      if (!mounted) return;
+      final security = Map<String, dynamic>.from((d['security'] as Map?) ?? const {});
+      final block = detail?['two_factor'];
+      if (block is Map) {
+        security['two_factor'] = Map<String, dynamic>.from(block);
+      } else if (security['two_factor'] == null && security['two_factor_available'] != null) {
+        security['two_factor'] = <String, dynamic>{
+          'available': security['two_factor_available'],
+          'type': security['two_factor_type'],
+          'enabled': security['two_factor_enabled'],
+          'requires': const <String>[],
+        };
+      }
+      /* feed/settings names the person but does not carry their email or phone; the account route
+         does. Merged here so the rows show the site's own values instead of blanks. */
+      final account = Map<String, dynamic>.from((d['account'] as Map?) ?? const {});
+      if (detail != null) {
+        for (final pair in const [
+          ['user_email', 'email'],
+          ['user_phone', 'phone'],
+          ['user_name', 'username'],
+        ]) {
+          final current = '${account[pair[0]] ?? ''}'.trim();
+          final fallback = '${detail[pair[1]] ?? ''}'.trim();
+          if (current.isEmpty && fallback.isNotEmpty) account[pair[0]] = fallback;
+        }
+      }
       setState(() {
-        _account = Map<String, dynamic>.from((d['account'] as Map?) ?? const {});
-        _security = Map<String, dynamic>.from((d['security'] as Map?) ?? const {});
+        _account = account;
+        _security = security;
         _loading = false;
       });
     } catch (_) {
@@ -166,11 +214,69 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
         builder: (_) => _Prompt(title: title ?? tr('Your current password'), fieldKey: key, obscure: true),
       );
 
+  /* ---- two-factor -----------------------------------------------------------------------
+     The site decides every part of it: `available` (whether the feature exists for this site),
+     `type` (a site setting, not the person's choice), `requires` (what must be finished first),
+     and the endpoint/fields to post. The app reads that block and carries no rules of its own.
+     After a change it re-reads the account: the POST's own reply still carried the old `enabled`. */
+
+  static bool _flag(dynamic v) => v == true || v == 1 || v == '1';
+
+  Map<String, dynamic> get _twoFactorBlock => _security['two_factor'] is Map
+      ? Map<String, dynamic>.from(_security['two_factor'] as Map)
+      : const <String, dynamic>{};
+
+  String _requireLabel(String r) => switch (r) {
+        'email_verified' => tr('Confirm your email address'),
+        'phone' => tr('Add a phone number'),
+        'phone_verified' => tr('Confirm your phone number'),
+        _ => r,
+      };
+
+  String _missingSentence(List<String> requires) =>
+      '${tr('To turn it on, finish these first:')} ${requires.map(_requireLabel).join('، ')}';
+
+  String _twoFactorSubtitle(bool enabled, String type, List<String> requires) {
+    if (requires.isNotEmpty) return _missingSentence(requires);
+    if (enabled) return tr('On');
+    return switch (type) {
+      'google' => tr('By code from Google Authenticator'),
+      'sms' => tr('By code sent to your phone'),
+      'email' => tr('By code sent to your email'),
+      _ => tr('Off'),
+    };
+  }
+
+  Future<void> _toggleTwoFactor(
+      bool on, String type, List<String> requires, String qrUrl) async {
+    /* a missing requirement is the site's own list, said in the person's words, and nothing is
+       posted: the row stays where the server says it is */
+    if (on && requires.isNotEmpty) {
+      _tell(_missingSentence(requires));
+      return;
+    }
+    if (on && type == 'google') {
+      final code = await showDialog<String>(
+        context: context,
+        builder: (_) => _TwoFactorPrompt(qrUrl: qrUrl),
+      );
+      if (code == null || code.trim().isEmpty) return;
+      await _sendTo(kAccountEndpoint, {'two_factor_enabled': true, 'gcode': code.trim()});
+      return;
+    }
+    await _sendTo(kAccountEndpoint, {'two_factor_enabled': on});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final twoFactor = _security['two_factor_enabled'] == true ||
-        _security['two_factor_enabled'] == 1 ||
-        _security['two_factor_enabled'] == '1';
+    final tf = _twoFactorBlock;
+    final tfAvailable = _flag(tf['available']);
+    final tfEnabled = _flag(tf['enabled']);
+    final tfType = '${tf['type'] ?? ''}';
+    final tfRequires = tf['requires'] is List
+        ? List<String>.from((tf['requires'] as List).map((e) => '$e'))
+        : const <String>[];
+    final tfQr = '${tf['qr_url'] ?? ''}';
     return Scaffold(
       appBar: AppBar(title: Text(tr('Account and security'))),
       body: _loading
@@ -202,7 +308,13 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                     key: const Key('acct_row_phone'),
                     leading: const Icon(Icons.phone_outlined),
                     title: Text(tr('Phone')),
-                    subtitle: Text(cleanServerText(_account['user_phone'])),
+                    /* a phone number reads left to right even in an Arabic screen: without this the
+                       leading + lands at the wrong end and it reads 201000000227+ */
+                    subtitle: Directionality(
+                      textDirection: ui.TextDirection.ltr,
+                      child: Text(cleanServerText(_account['user_phone']),
+                          textAlign: TextAlign.end),
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _saving ? null : _editPhone,
                   ),
@@ -213,18 +325,18 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _saving ? null : _editPassword,
                   ),
-                  /* feed/settings/account does not take two-factor at all: every shape of that
-                     request answers 400 «لا يوجد ما يتم تحديثه», and the settings payload documents
-                     no other route. The row reports the state — on or off — and nothing else: a
-                     sentence pointing at the site is not a feature. */
-                  SwitchListTile(
-                    key: const Key('acct_two_factor'),
-                    secondary: const Icon(Icons.verified_user_outlined),
-                    title: Text(tr('Two-factor authentication')),
-                    subtitle: Text(tr(twoFactor ? 'On' : 'Off')),
-                    value: twoFactor,
-                    onChanged: null,
-                  ),
+                  /* hidden outright when the site says the feature is off there: a row that
+                     cannot do anything is worse than no row */
+                  if (tfAvailable)
+                    SwitchListTile(
+                      key: const Key('acct_two_factor'),
+                      secondary: const Icon(Icons.verified_user_outlined),
+                      title: Text(tr('Two-factor authentication')),
+                      subtitle: Text(_twoFactorSubtitle(tfEnabled, tfType, tfRequires)),
+                      value: tfEnabled,
+                      onChanged:
+                          _saving ? null : (v) => _toggleTwoFactor(v, tfType, tfRequires, tfQr),
+                    ),
                 ]),
     );
   }
@@ -273,6 +385,65 @@ class _PromptState extends State<_Prompt> {
             Navigator.pop(context, v);
           },
           child: Text(tr('Save')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for the six-digit code Google Authenticator shows, with the site's own QR beside it so the
+/// account can be added without leaving the app. Nothing is sent from here: the caller posts.
+class _TwoFactorPrompt extends StatefulWidget {
+  final String qrUrl;
+  const _TwoFactorPrompt({required this.qrUrl});
+
+  @override
+  State<_TwoFactorPrompt> createState() => _TwoFactorPromptState();
+}
+
+class _TwoFactorPromptState extends State<_TwoFactorPrompt> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final qr = widget.qrUrl.trim();
+    return AlertDialog(
+      title: Text(tr('Turn on two-factor authentication')),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (qr.isNotEmpty) ...[
+          Center(
+            child: Image.network(
+              qr,
+              key: const Key('acct_two_factor_qr'),
+              height: 160,
+              width: 160,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(tr('Scan this code in Google Authenticator')),
+          const SizedBox(height: 12),
+        ],
+        Text(tr('Enter the 6-digit code')),
+        TextField(
+          key: const Key('acct_two_factor_code'),
+          controller: _c,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+        FilledButton(
+          key: const Key('acct_two_factor_ok'),
+          onPressed: () => Navigator.pop(context, _c.text),
+          child: Text(tr('Turn on')),
         ),
       ],
     );

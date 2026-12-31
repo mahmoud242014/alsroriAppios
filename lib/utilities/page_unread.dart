@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 
 import 'functions.dart';
 
@@ -55,4 +55,22 @@ Future<({List<PageUnread> pages, int total})> loadPageUnread() async {
   final total = int.tryParse('${body['page_unread_total'] ?? ''}') ??
       pages.fold<int>(0, (sum, p) => sum + p.unread);
   return (pages: pages, total: total);
+}
+
+/// The active page's own unread count, mirrored here because both docks are plain widgets with no
+/// ref: the shell passes its own copy, the overlay bar holds a user map and nothing else.
+final ValueNotifier<int> activePageUnread = ValueNotifier<int>(0);
+
+/// The number the bell shows. While a page speaks it is that page's own unread, from the
+/// `page_unread` rows the site answers; while the person speaks it is their live counter.
+/// `user_live_notifications_counter` is the person's own number and never counts a page's rows, so
+/// reading it under a page showed nothing while the page had unread notifications waiting.
+String bellBadge({
+  required String personCounter,
+  required int pageUnread,
+  required String activePage,
+}) {
+  final id = activePage.trim();
+  if (id.isEmpty) return personCounter;
+  return '$pageUnread';
 }

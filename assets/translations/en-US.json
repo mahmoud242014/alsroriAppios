@@ -1,4 +1,5 @@
 {
+  "Coming soon": "Coming soon",
   "Call declined": "Declined",
   "No answer": "No answer",
   "Missed call": "Missed call",
@@ -1811,5 +1812,20 @@
   "Send as": "Send as",
   "Switch to a page": "Switch to a page",
   "Page settings": "Page settings",
-  "This service is not available right now.": "This service is not available right now."
+  "This service is not available right now.": "This service is not available right now.",
+  "An Android device": "An Android device",
+  "A device": "A device",
+  "Mobile browser": "Mobile browser",
+  "Web": "Web",
+  "Confirm your email address": "Confirm your email address",
+  "Add a phone number": "Add a phone number",
+  "Confirm your phone number": "Confirm your phone number",
+  "To turn it on, finish these first:": "To turn it on, finish these first:",
+  "By code from Google Authenticator": "By code from Google Authenticator",
+  "By code sent to your phone": "By code sent to your phone",
+  "By code sent to your email": "By code sent to your email",
+  "Turn on two-factor authentication": "Turn on two-factor authentication",
+  "Scan this code in Google Authenticator": "Scan this code in Google Authenticator",
+  "Enter the 6-digit code": "Enter the 6-digit code",
+  "Turn on": "Turn on"
 }

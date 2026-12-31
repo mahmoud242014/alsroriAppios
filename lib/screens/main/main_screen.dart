@@ -15,6 +15,9 @@ import '../../routes/router.gr.dart';
 import '../../providers/app_provider.dart';
 import '../../providers/system_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../providers/identity_provider.dart' show activeIdentityProvider, activePageId;
+import '../../providers/page_unread_provider.dart';
+import '../../utilities/page_unread.dart' show activePageUnread, bellBadge;
 //import '../../providers/socket_provider.dart';
 import '../../utilities/chat_socket.dart';
 import '../../utilities/functions.dart';
@@ -244,6 +247,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   Widget build(BuildContext context) {
     final $user = ref.watch(userProvider);
     final speaking = ref.watch(speakingIdentityProvider);
+    /* The bell counts the speaking identity's unread. `feed/notifications` answers `page_unread`
+       per administered page, and `user_live_notifications_counter` is the person's own number: read
+       under a page it showed zero while the page had rows waiting. */
+    final speakingPage = ref.watch(activeIdentityProvider)?.id ?? activePageId;
+    activePageUnread.value =
+        unreadForPage(ref.watch(pageUnreadProvider).value, speakingPage);
     /* The ask follows the signed-in user, not this screen's first frame: a session that lands on
        a deep link, or whose user payload arrives after initState, still gets it. */
     ref.listen(userProvider, (previous, next) {
@@ -358,10 +367,13 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       $user['user_live_messages_counter'] != null)
                   ? $user['user_live_messages_counter'].toString()
                   : "0",
-              notificationsCounter: ($user.isNotEmpty &&
-                      $user['user_live_notifications_counter'] != null)
-                  ? $user['user_live_notifications_counter'].toString()
-                  : "0",
+              notificationsCounter: bellBadge(
+                  personCounter: ($user.isNotEmpty &&
+                          $user['user_live_notifications_counter'] != null)
+                      ? $user['user_live_notifications_counter'].toString()
+                      : "0",
+                  pageUnread: activePageUnread.value,
+                  activePage: speakingPage),
             )));
       },
     );

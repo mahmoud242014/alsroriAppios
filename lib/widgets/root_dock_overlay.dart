@@ -6,6 +6,8 @@ import '../screens/main/main_screen.dart';
 import 'account_switcher.dart';
 import 'tab_navigator.dart' show kMediaRoute, mediaRouteOnScreen;
 import '../utilities/dock_metrics.dart' show kDockBarHeight;
+import '../utilities/page_unread.dart' show activePageUnread, bellBadge;
+import '../providers/identity_provider.dart' show activePageId;
 
 /// Shows the floating bottom bar over screens that live above the shell
 /// (chat conversation, story viewer) and reserves its height, so message
@@ -103,7 +105,10 @@ class _RootDockOverlayState extends State<RootDockOverlay> {
                     onSwitched: (_) => context.router.replaceAll([const MainRoute()]),
                   ),
                   messagesCounter: c('user_live_messages_counter'),
-                  notificationsCounter: c('user_live_notifications_counter'),
+                  notificationsCounter: bellBadge(
+                      personCounter: c('user_live_notifications_counter'),
+                      pageUnread: activePageUnread.value,
+                      activePage: activePageId),
                 )),
               ),
             ),
