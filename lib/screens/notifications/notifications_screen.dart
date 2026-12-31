@@ -22,6 +22,8 @@ import '../../widgets/family_badge.dart';
 import '../../widgets/like_sphere.dart';
 import '../../widgets/tab_navigator.dart';
 import '../feed/account_overview_screens.dart';
+import '../feed/wallet_summary_screen.dart';
+import '../feed/merits_screen.dart';
 import '../feed/ad_campaign_detail_screen.dart';
 import '../feed/live_room_screen.dart';
 import '../feed/market_orders_screens.dart';
@@ -714,11 +716,20 @@ Future<void> openNotification(
     case NotifTarget.forumThread:
       _push(context, (_) => ThreadScreen(threadId: t.id));
       return;
+    /* Explore carries no wallet or merits tab: the site answers 400 for those filters and both
+       have their own screens. A notification that opened Explore landed on its first tab, which
+       is a different page from the one the notice is about. */
     case NotifTarget.wallet:
-      _push(context, (_) => const ExploreScreen(initialTab: 'wallet'));
+      _push(context, (_) => const WalletSummaryScreen());
       return;
     case NotifTarget.merits:
-      _push(context, (_) => const ExploreScreen(initialTab: 'merits'));
+      /* merits have a tab, not a screen of their own: it gets the app bar it needs to stand alone */
+      _push(
+          context,
+          (_) => Scaffold(
+                appBar: AppBar(title: Text(tr('Merits'))),
+                body: const MeritsTab(),
+              ));
       return;
     case NotifTarget.points:
       _push(context, (_) => const PointsScreen());

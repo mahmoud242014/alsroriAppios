@@ -8,7 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alsrori_app/providers/feed_provider.dart';
 import 'package:alsrori_app/screens/feed/account_overview_screens.dart';
 import 'package:alsrori_app/screens/feed/affiliates_screen.dart';
+import 'package:alsrori_app/utilities/ads_api.dart';
+import 'package:alsrori_app/screens/ads/ads_campaigns_screen.dart';
 import 'package:alsrori_app/screens/feed/explore_screen.dart';
+import 'package:alsrori_app/screens/feed/wallet_summary_screen.dart';
 import 'package:alsrori_app/screens/feed/feed_screen.dart' show PostCard;
 import 'package:alsrori_app/screens/feed/forums_screen.dart';
 import 'package:alsrori_app/screens/feed/merits_screen.dart';
@@ -223,6 +226,22 @@ void main() {
             'has_more': false
           }
         };
+    /* the wallet's own screen reads wallet/summary, not the Explore tab's provider */
+    walletSummaryFetcher = (q) async => {
+          'statusCode': 200,
+          'body': {
+            'wallet_balance': 928.5,
+            'currency': 'ج',
+            'points': 12,
+            'points_value': 'ج1.20'
+          }
+        };
+    addTearDown(() => walletSummaryFetcher = null);
+    /* the ads screen reads its own loader now: my campaigns lives in ads_campaigns_screen */
+    adsCampaignsLoader = () async => AdsCampaigns([
+          {'campaign_id': 7, 'campaign_title': 'حملة تجريبية', 'status': 'active'}
+        ], const AdsPricing({}));
+    addTearDown(() => adsCampaignsLoader = fetchAdsCampaigns);
     debugCampaignsLoader = () async => {
           'campaigns': [
             {
@@ -494,26 +513,28 @@ void main() {
           .clearSnackBars();
       await t.pump(const Duration(seconds: 1));
 
-      // 8. wallet notice -> Explore screen opened on the wallet tab (read-only view)
+      // 8. wallet notice -> the wallet's own summary screen (Explore has no wallet tab: the site
+      //    answers 400 for that filter, and the tab it landed on was a different page)
       await t.ensureVisible(find.byKey(const ValueKey('notification-W')));
       await t.pump();
       await t.tap(find.byKey(const ValueKey('notification-W')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
-      expect(find.byType(ExploreScreen), findsOneWidget);
-      expect(find.byType(WalletTab), findsOneWidget);
-      expect(find.text('ج928.50'), findsWidgets);
+      expect(find.byType(WalletSummaryScreen), findsOneWidget);
+      expect(find.byType(ExploreScreen), findsNothing);
+      expect(find.textContaining('928'), findsWidgets,
+          reason: 'the wallet screen loaded the balance it was given');
       notificationsNavigatorKey.currentState!.pop();
       await t.pumpAndSettle();
 
-      // 9. merit notice -> Explore screen opened on the merits tab
+      // 9. merit notice -> the merits tab, in a screen of its own
       await t.ensureVisible(find.byKey(const ValueKey('notification-M')));
       await t.pump();
       await t.tap(find.byKey(const ValueKey('notification-M')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
-      expect(find.byType(ExploreScreen), findsOneWidget);
       expect(find.byType(MeritsTab), findsOneWidget);
+      expect(find.byType(ExploreScreen), findsNothing);
       notificationsNavigatorKey.currentState!.pop();
       await t.pumpAndSettle();
 
@@ -554,8 +575,8 @@ void main() {
       await t.tap(find.byKey(const ValueKey('notification-AD')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 600));
-      expect(find.byType(MyCampaignsScreen), findsOneWidget);
-      expect(find.byKey(const ValueKey('campaign-7')), findsOneWidget);
+      expect(find.byType(AdsCampaignsScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('ads-campaign-7')), findsOneWidget);
       notificationsNavigatorKey.currentState!.pop();
       await t.pumpAndSettle();
       expect(find.byType(NotificationsList), findsOneWidget);
