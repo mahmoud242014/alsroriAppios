@@ -302,7 +302,7 @@ class _HeaderButton extends StatelessWidget {
               backgroundColor:
                   dark ? const Color(0xFF3A3B3C) : const Color(0xFFE4E6EB),
               child: Icon(icon,
-                  size: 22, color: dark ? Colors.white : Colors.black87),
+                  size: 22, color: Theme.of(context).colorScheme.onSurface),
             ),
           ),
         ),
@@ -404,7 +404,7 @@ class PostComposerBar extends ConsumerWidget {
                       child: Text(tr("What's on your mind?"),
                           style: TextStyle(
                               color:
-                                  dark ? Colors.white60 : Colors.grey.shade700,
+                                  Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                               fontSize: 15)),
                     ),
                   ),
@@ -532,7 +532,7 @@ class PendingPostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = (post['text_plain'] ?? '').toString();
     final grey = Theme.of(context).brightness == Brightness.dark
-        ? Colors.white60
+        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)
         : Colors.grey.shade600;
     return Card(
       margin: const EdgeInsets.only(top: 8),

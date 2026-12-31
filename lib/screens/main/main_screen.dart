@@ -622,15 +622,15 @@ class FloatingDock extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark
         ? const Color(0xFF1C1E21).withValues(alpha: 0.9)
-        : Colors.white.withValues(alpha: 0.9);
+        : Theme.of(context).colorScheme.surface.withValues(alpha: 0.9);
     final iconColor =
         isDark ? const Color(0xFFE4E6EB) : const Color(0xFF111827);
     final activeBg = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.black.withValues(alpha: 0.08);
+        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12)
+        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08);
     final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.1)
-        : Colors.black.withValues(alpha: 0.08);
+        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)
+        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08);
 
     /* The live door in the bar itself, as a filled red button: an icon in a header was not found
        once already, so this one is the loudest thing on the bar and it says what it is. */
