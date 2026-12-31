@@ -152,7 +152,10 @@ Map<String, dynamic> pageThreadFromApi(dynamic data, ManagedPage page) {
     'page_peer_id': page.id,
     /* one member and one page: never a group */
     'multiple_recipients': false,
-    'messages': messages is List ? messages : const [],
+    /* the page routes answer newest first; the screen draws a thread oldest first, the way the
+       ordinary chat route already answers. The order is normalised here, once, so the screen has
+       one rule for every conversation it draws. */
+    'messages': messages is List ? messages.reversed.toList() : const [],
     'has_more': body['has_more'] == true,
   };
 }

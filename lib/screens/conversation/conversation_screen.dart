@@ -171,7 +171,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         'page_id': _pageId,
         /* a page's thread is between the page and one member */
         'multiple_recipients': false,
-        'messages': messages,
+        /* newest first from the page route, oldest first for the screen: see pageThreadFromApi */
+        'messages': messages.reversed.toList(),
         'has_more': hasMore,
       };
 
@@ -289,7 +290,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     if (response['statusCode'] == 200) {
       if (response['body']['data'] is Map &&
           response['body']['data'].isNotEmpty) {
-        final newMessages = response['body']['data']['messages'] ?? [];
+        final rawMessages = response['body']['data']['messages'] ?? [];
+        /* the page routes answer newest first; this list is oldest first */
+        final newMessages =
+            (_pageConversation || _pagePeerThread) && rawMessages is List
+                ? rawMessages.reversed.toList()
+                : rawMessages;
         if (newMessages.isNotEmpty) {
           setState(() {
             conversation['messages'].insertAll(0, newMessages);

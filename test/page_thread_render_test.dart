@@ -37,8 +37,17 @@ class _SeedUser extends UserNotifier {
   Map<String, dynamic> build() => {'user_id': '227', 'user_fullname': 'Call Test'};
 }
 
-/// GET /chat/page/thread?page_id=6 answered this on 31/12 at 08:07:56.
-const _thread = {
+/// A time the app draws as "X ago". Fixed timestamps would read as future times, and a render is
+/// only honest when its clocks are past.
+String _ago(int minutes) => DateTime.now()
+    .toUtc()
+    .subtract(Duration(minutes: minutes))
+    .toIso8601String()
+    .replaceFirst('T', ' ')
+    .substring(0, 19);
+
+/// GET /chat/page/thread?page_id=6 answered this shape on 31/12 at 08:07:56: newest first.
+final Map<String, dynamic> _thread = {
   'conversation_id': 58,
   'messages': [
     {
@@ -52,7 +61,7 @@ const _thread = {
       'image': '',
       'video': '',
       'voice_note': '',
-      'time': '2026-12-31 08:07:56',
+      'time': _ago(2),
       'is_page': true,
       'reactions': <String, dynamic>{},
       'reactions_total_count': 0,
@@ -68,7 +77,7 @@ const _thread = {
       'image': '',
       'video': '',
       'voice_note': '',
-      'time': '2026-12-31 08:07:55',
+      'time': _ago(3),
       'is_page': false,
       'reactions': <String, dynamic>{},
       'reactions_total_count': 0,
@@ -84,7 +93,7 @@ const _thread = {
       'image': '',
       'video': '',
       'voice_note': '',
-      'time': '2026-12-31 08:05:51',
+      'time': _ago(5),
       'is_page': false,
       'reactions': <String, dynamic>{},
       'reactions_total_count': 0,
@@ -198,6 +207,12 @@ void main() {
         ),
         '/downloads/thread_member_with_page.png');
     expect(find.text('أهلاً بك، الباقات متاحة على الموقع الآن'), findsOneWidget);
+    /* the owner's rule, as a test: the first bubble on screen is the oldest, and the last is the
+       newest. Read from the clocks the bubbles draw, not from the order they were handed in. */
+    final oldest = t.getCenter(find.textContaining('منذ 5 دقائق')).dy;
+    final newest = t.getCenter(find.textContaining('منذ دقيقتين')).dy;
+    expect(oldest < newest, isTrue,
+        reason: 'the oldest message is at the top and the newest at the bottom');
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 2));
   });
@@ -217,6 +232,9 @@ void main() {
         '/downloads/thread_page_side.png');
     final pageText = t.getTopRight(find.text('أهلاً بك، الباقات متاحة على الموقع الآن'));
     final memberText = t.getTopLeft(find.text('استفسار من العضو عن الباقات المتاحة'));
+    final oldest = t.getCenter(find.textContaining('منذ 5 دقائق')).dy;
+    final newest = t.getCenter(find.textContaining('منذ دقيقتين')).dy;
+    expect(oldest < newest, isTrue, reason: 'the oldest message is at the top');
     expect(pageText.dx > 250, isTrue, reason: 'the page is the one speaking: its words sit right');
     expect(memberText.dx < 100, isTrue, reason: 'the member\'s words sit left');
     await t.pumpWidget(const SizedBox.shrink());
