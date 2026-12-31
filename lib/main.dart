@@ -1,5 +1,6 @@
 import 'utilities/keyboard_dismiss.dart';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 // Import Third Party Packages
@@ -56,7 +57,8 @@ Future<void> main() async {
   await AppIconService.loadLocal();
   /* the upload service is registered before the app can start one, so a job handed to it from a
      composer always has a handler waiting */
-  if (Platform.isAndroid) {
+  /* `Platform` throws on the web target, where there is no upload service to register anyway */
+  if (!kIsWeb && Platform.isAndroid) {
     await initBackgroundUploads();
   }
   /* a balance bought through Play but never confirmed is settled on the next start, not lost */
