@@ -49,8 +49,9 @@ class PageIdentityStrip extends ConsumerWidget {
     final page = ref.watch(activeIdentityProvider);
     if (page == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final inkColor = ink ??
-        (Theme.of(context).brightness == Brightness.dark ? Colors.white : scheme.onSurface);
+    /* the theme's own ink, never a literal white: a colour written by hand stops following the
+       theme the moment the person switches it */
+    final inkColor = ink ?? scheme.onSurface;
     return Container(
       key: ValueKey(stripKey),
       margin: margin,
