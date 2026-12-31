@@ -47,6 +47,7 @@ import '../../widgets/shared_post_origin.dart';
 import 'reels_screen.dart';
 import 'videos_screen.dart';
 import '../../providers/user_provider.dart';
+import '../../utilities/speaking_identity.dart';
 import '../../routes/router.gr.dart';
 
 @RoutePage()
@@ -123,13 +124,9 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
             final i = index > stripAt ? index - 1 : index;
             if (i == 0)
               return Column(children: [
-                FeedGreeting(
-                  name: (ref.watch(userProvider.select((u) =>
-                          (u['user_fullname'] ?? u['user_name'] ?? '')
-                              as String? ??
-                          ''))) ??
-                      '',
-                ),
+                /* the greeting names whoever is speaking: the page while one is active, the
+                   person otherwise, from the same value the bar and the composer draw */
+                FeedGreeting(name: ref.watch(speakingIdentityProvider).name),
                 const PostComposerBar(),
                 const _StoryTrayOrNothing(),
                 for (final pending in ref.watch(pendingPostsProvider))
@@ -336,8 +333,10 @@ class PostComposerBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(userProvider);
-    final picture = (user['user_picture'] ?? '').toString();
+    /* the composer's face is the speaker's: a post written as a page is published as it, so the
+       row above the input box has to say the same thing */
+    final speaker = ref.watch(speakingIdentityProvider);
+    final picture = speaker.picture;
     Future<void> open([String? action]) async {
       final result = await Navigator.of(context).push<String>(
         MaterialPageRoute(
@@ -389,9 +388,21 @@ class PostComposerBar extends ConsumerWidget {
               children: [
                 CircleAvatar(
                     radius: 20,
+                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                     backgroundImage: picture.isEmpty
                         ? null
-                        : CachedNetworkImageProvider(picture, maxWidth: 192)),
+                        : CachedNetworkImageProvider(picture, maxWidth: 192),
+                    /* no picture is a person with no face yet, not an empty ring: the same rule the
+                       post cards and the page header follow */
+                    child: picture.isNotEmpty || speaker.name.isEmpty
+                        ? null
+                        : Text(
+                            speaker.name.characters.first.toUpperCase(),
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.onPrimaryContainer),
+                          )),
                 /* decode at avatar size, not at the photo's full size */
                 const SizedBox(width: 10),
                 Expanded(

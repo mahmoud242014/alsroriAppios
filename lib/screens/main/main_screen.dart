@@ -1,4 +1,5 @@
 import '../../utilities/app_icon_service.dart';
+import '../../utilities/speaking_identity.dart';
 import '../../utilities/keyboard_dismiss.dart';
 import 'dart:ui';
 import 'dart:async';
@@ -26,6 +27,7 @@ import '../../widgets/root_dock_overlay.dart'
     show RootDockOverlay, dockRouteSignal;
 import 'package:easy_localization/easy_localization.dart';
 import '../feed/reels_screen.dart';
+import '../feed/space_screen.dart';
 import '../feed/explore_screen.dart';
 import '../feed/live_tab.dart' show LiveHomeScreen;
 import '../feed/profile_screen.dart';
@@ -241,6 +243,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   @override
   Widget build(BuildContext context) {
     final $user = ref.watch(userProvider);
+    final speaking = ref.watch(speakingIdentityProvider);
     /* The ask follows the signed-in user, not this screen's first frame: a session that lands on
        a deep link, or whose user payload arrives after initState, still gets it. */
     ref.listen(userProvider, (previous, next) {
@@ -315,11 +318,19 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             child: DockSlide(
                 child: FloatingDock(
               activeIndex: tabsRouter.activeIndex,
-              avatarUrl: ($user.isNotEmpty && $user['user_picture'] != null)
-                  ? $user['user_picture'].toString()
-                  : null,
+              /* the bar's face is the speaker's: while a page is active it is the page's logo,
+                 not the person's photo */
+              avatarUrl: speaking.picture.isEmpty ? null : speaking.picture,
               onSelect: dockSelect,
               onAccountPress: () {
+                /* speaking as a page, the profile behind this face is the page's own screen: the
+                   person's profile would be a different identity from the one on the bar */
+                if (speaking.isPage) {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) =>
+                          SpaceScreen(type: 'page', id: speaking.pageId)));
+                  return;
+                }
                 final uname = ($user['user_name'] ?? '').toString();
                 if (uname.isEmpty) {
                   /* nothing to open a profile with: show the switcher rather than doing nothing */
