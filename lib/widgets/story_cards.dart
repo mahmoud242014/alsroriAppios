@@ -145,19 +145,18 @@ class StoryCardsRow extends StatelessWidget {
           child: Row(children: [
             _createCard(context, img, scheme),
             const SizedBox(width: 10),
+            /* a quiet line, not a box: a bordered panel beside the card read as an empty input.
+               No border, no fill, no full height - one faint sentence at the card's middle. */
             Expanded(
-              child: Container(
-                key: const ValueKey('story-strip-empty'),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: scheme.outlineVariant),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  tr('No new stories from people you follow'),
+                  key: const ValueKey('story-strip-empty'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
                 ),
-                child: Text(tr('No new stories from people you follow'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
               ),
             ),
           ]),
