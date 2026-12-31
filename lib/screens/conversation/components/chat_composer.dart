@@ -527,8 +527,11 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                     onPressed: () => showStickerPicker(context, _stickers!, _insertSticker),
                     icon: const Icon(Icons.emoji_emotions_outlined),
                   ),
-                /* Attach Image Button */
-                if (isTrue($system['chat_photos_enabled']))
+                /* Attach Image Button. A page's route carries the words only, so the picture and
+                   the video and the microphone are not offered at all while a page is speaking: a
+                   control that opens a picker and cannot send is worse than a control that is not
+                   there. */
+                if (isTrue($system['chat_photos_enabled']) && _asPage == null)
                   if ((imageUrl.isEmpty && !uploadingImage) &&
                       (videoUrl.isEmpty && !uploadingVideo))
                     IconButton(
@@ -588,7 +591,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                     ),
                   ),
                 /* Attach Video Button */
-                if (isTrue($system['chat_videos_enabled']))
+                if (isTrue($system['chat_videos_enabled']) && _asPage == null)
                   if ((imageUrl.isEmpty && !uploadingImage) &&
                       (videoUrl.isEmpty && !uploadingVideo))
                     IconButton(
@@ -694,7 +697,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                 /* Send money to the person in this conversation. It opens the app's
                    existing transfer flow with the recipient already chosen; the flow
                    keeps its own PIN, amount and closed-transfer checks. */
-                if (kWalletTransferEnabled && widget.moneyRecipient != null && _moneyOn)
+                if (kWalletTransferEnabled && widget.moneyRecipient != null && _moneyOn && _asPage == null)
                   IconButton(
                     key: const Key('chat_money'),
                     tooltip: tr('Send money'),
@@ -717,7 +720,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
                    send button's place while the box is empty, and during a recording that
                    same spot becomes cancel, the running timer and send. Nothing else in the
                    composer records, so two record controls can never be on screen at once. */
-                if (isTrue($system['voice_notes_chat_enabled']) &&
+                if (_asPage == null &&
+                    isTrue($system['voice_notes_chat_enabled']) &&
                     (isRecording ||
                         (!isTyping &&
                             imageUrl.isEmpty &&
