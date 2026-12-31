@@ -22,10 +22,16 @@ Future<ManagedPage?> showIdentityPicker(
     builder: (ctx) {
       final theme = Theme.of(ctx);
       return SafeArea(
-        child: ListView(shrinkWrap: true, children: [
+        /* eight pixels under the last row: a sheet whose last tile touches the screen's edge looks
+           cut off, and the gesture inset is not there on every device */
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 8), children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(tr('Send as'), style: theme.textTheme.titleMedium),
+            /* the sheet's own heading, at full ink: the muted titleMedium reads as a disabled label
+               above rows that are darker than it */
+            child: Text(tr('Send as'),
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(color: theme.colorScheme.onSurface)),
           ),
           ListTile(
             key: const ValueKey('identity_me'),
