@@ -400,8 +400,17 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Could not open this post'), findsOneWidget);
-      notificationsNavigatorKey.currentState!.pop();
-      await t.pump(const Duration(milliseconds: 400));
+      /* back to the list, however many screens an earlier step left on the stack: the next tap
+         must land on a notification row, not on a post screen still sitting above it */
+      var guard = 0;
+      while (find.byType(NotificationsList).evaluate().isNotEmpty &&
+          find.byType(PostDetailScreen).evaluate().isNotEmpty &&
+          guard++ < 4) {
+        notificationsNavigatorKey.currentState!.pop();
+        await t.pumpAndSettle();
+      }
+      expect(find.byType(PostDetailScreen), findsNothing,
+          reason: 'the list is the top screen again');
 
       // 5. photo notification -> the photo viewer opens on that photo, not the post
       await t.tap(find.byKey(const ValueKey('notification-P')));
