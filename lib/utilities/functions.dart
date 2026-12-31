@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../providers/identity_provider.dart' show activePageId;
 import 'session_expired.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -299,6 +300,14 @@ dynamic goHome(WidgetRef ref, {context, returnRoute = false}) {
   return null;
 }
 
+/// The site's own contract for acting as a page: the header `X-Acting-Page` on every request,
+/// absent while the person speaks. A page that is not the member's answers 403 before anything is
+/// written, and that answer is shown as it comes - never replaced by a quiet fallback.
+Map<String, String> actingPageHeaders([String? page]) {
+  final id = (page ?? activePageId).trim();
+  return id.isEmpty ? const <String, String>{} : <String, String>{'X-Acting-Page': id};
+}
+
 // getSecureHeaders
 Map<String, String> getSecureHeaders() {
   final timestamp = (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
@@ -345,6 +354,7 @@ Future<Map<String, dynamic>> sendAPIRequest(
   if (isAuth) {
     initHeaders['x-auth-token'] = await getSharedPref('x-auth-token') ?? "";
   }
+  initHeaders.addAll(actingPageHeaders());
   Uri uri = Uri.parse('${config.apiBaseURL}/$endpoint').replace(queryParameters: queryParameters);
   if (config.debugEnabled) {
     logger.i('Request ➜ $method $uri');
