@@ -228,7 +228,7 @@ class MovieScreen extends StatelessWidget {
               Text(tr('This movie is paid.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
               const SizedBox(height: 10),
               if (!purchasesLive)
-                const PurchasesSoon(label: 'Buy with the wallet', name: 'movie_buy')
+                PurchasesSoon(label: tr('Buy with the wallet'), name: 'movie_buy')
               else ...[
                 Text(tr('This movie is paid.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
                 const SizedBox(height: 10),
