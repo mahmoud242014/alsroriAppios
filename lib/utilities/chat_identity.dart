@@ -154,3 +154,20 @@ Map<String, dynamic> pageThreadFromApi(dynamic data, ManagedPage page) {
     'has_more': body['has_more'] == true,
   };
 }
+
+/// Whether a message was written by the page rather than by a person.
+///
+/// The site marks it in whichever way the row was filled: a flag, a sender type, or the page's own
+/// snapshot. The direction the bubble sits on is decided by who is reading it, which is a separate
+/// question and belongs to the screen.
+bool messageIsFromPage(dynamic message) {
+  if (message is! Map) return false;
+  if ('${message['sender_type'] ?? ''}' == 'page') return true;
+  final flag = message['is_page'];
+  if (flag == true || flag == 1 || '${flag ?? ''}'.toLowerCase() == 'true' || '${flag ?? ''}' == '1') {
+    return true;
+  }
+  final id = '${message['page_id'] ?? ''}'.trim();
+  if (id.isNotEmpty && id != '0') return true;
+  return '${message['page_name'] ?? ''}'.trim().isNotEmpty;
+}

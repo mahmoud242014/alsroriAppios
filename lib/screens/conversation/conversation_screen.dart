@@ -937,8 +937,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                           return ChatMessage(
                             key: ValueKey<String>(message['message_id']),
                             message: message,
-                            isCurrentUser:
-                                message['user_id'] == $user['user_id'],
+                            /* whose bubble sits on whose side is decided by who is reading:
+                               a member's thread puts the page's words on the left, the page's own
+                               inbox puts them on the right. The page row's user_id is the admin who
+                               wrote it, so it cannot decide this on its own. */
+                            isCurrentUser: _pagePeerThread
+                                ? !messageIsFromPage(message)
+                                : _pageConversation
+                                    ? messageIsFromPage(message)
+                                    : message['user_id'] == $user['user_id'],
                             isMultipleRecipients:
                                 conversation['multiple_recipients'],
                             recipientSeen: isRecipientsSeen,

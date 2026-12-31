@@ -15,6 +15,7 @@ import 'package:alsrori_app/providers/identity_provider.dart';
 import 'package:alsrori_app/providers/system_provider.dart';
 import 'package:alsrori_app/screens/chats/chats_screen.dart';
 import 'package:alsrori_app/screens/conversation/components/chat_message.dart';
+import 'package:alsrori_app/utilities/chat_identity.dart';
 import 'package:alsrori_app/utilities/managed_pages.dart';
 import 'package:alsrori_app/widgets/identity_picker.dart';
 import 'package:alsrori_app/widgets/page_identity_strip.dart';
@@ -410,10 +411,12 @@ void main() {
                   body: ListView(
                     padding: const EdgeInsets.only(top: 10),
                     children: [
-                      for (final m in live)
+                      /* the site answers newest first; the screen draws oldest at the top, and the
+                         member's own words on the right, the page's on the left */
+                      for (final m in live.reversed)
                         ChatMessage(
                             message: m,
-                            isCurrentUser: false,
+                            isCurrentUser: !messageIsFromPage(m),
                             isMultipleRecipients: false,
                             onReact: () {}),
                     ],
@@ -442,6 +445,15 @@ void main() {
 
     expect(find.text('أهلاً بك، الباقات متاحة على الموقع الآن'), findsOneWidget);
     expect(find.text('QA Inbox'), findsWidgets, reason: 'the page names its own reply');
+    /* the two directions are on two sides: the page's reply sits left, the member's words right */
+    final pageText = t.getTopLeft(find.text('أهلاً بك، الباقات متاحة على الموقع الآن'));
+    final memberText = t.getTopRight(find.text('استفسار من العضو عن الباقات المتاحة'));
+    expect(pageText.dx < 60, isTrue,
+        reason: 'the page speaks from the left edge, with its picture beside it');
+    expect(memberText.dx > 260, isTrue, reason: 'the member speaks from the right edge');
+    final newest = t.getCenter(find.text('أهلاً بك، الباقات متاحة على الموقع الآن')).dy;
+    final oldest = t.getCenter(find.text('رسالة ثانية من العضو في نفس المحادثة')).dy;
+    expect(oldest < newest, isTrue, reason: 'the oldest message is at the top');
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump(const Duration(seconds: 2));
   });
