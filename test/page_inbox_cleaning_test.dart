@@ -70,13 +70,16 @@ void main() {
     expect(rows[0]['page_name'], isNull);
   });
 
-  test('a name the site already sent is kept, not overwritten', () {
+  test('the member\'s own name is kept, and the page is named by the thread\'s page', () {
     final rows = pageMessagesWithNames([
-      {'user_id': 228, 'is_page': false, 'sender_name': 'ندى'},
-      {'user_id': 0, 'is_page': true, 'page_name': 'صفحة تانية'},
+      {'user_id': 228, 'is_page': false, 'sender_name': 'اسم من السيرفر'},
+      {'user_id': 0, 'is_page': true, 'page_name': 'اسم تاني للصفحة'},
     ], memberName: 'Call Test', pageName: 'Page Notify Test');
+    /* a name the server sent for the member stays */
+    expect(rows[0]['sender_name'], 'اسم من السيرفر');
     expect(rows[0]['user_fullname'], isNull);
-    expect(rows[0]['sender_name'], 'ندى');
-    expect(rows[1]['page_name'], 'صفحة تانية');
+    /* the page is one page with one name: the thread's own page wins over a row that says
+       something else, so the same page never appears under two names in its inbox */
+    expect(rows[1]['page_name'], 'Page Notify Test');
   });
 }
