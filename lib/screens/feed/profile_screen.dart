@@ -1,3 +1,4 @@
+import '../../utilities/live_posts.dart';
 import 'post_composer_screen.dart';
 import 'tips_sheet.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -149,7 +150,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       });
       if (r['statusCode'] == 200) {
         final d = Map<String, dynamic>.from(r['body']['data'] ?? {});
-        final got = List<dynamic>.from(d['posts'] ?? []);
+        /* a broadcast belongs to the reels, not to a profile */
+        final got = withoutLivePosts(List<dynamic>.from(d['posts'] ?? []));
         _postPage += 1;
         _morePosts.addAll(got);
         _postsMore = d['has_more'] == true && got.isNotEmpty;
@@ -572,7 +574,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           if (profile is! Map) return _retry();
           final p = Map<String, dynamic>.from(profile);
           _sync(p);
-          final first = (data['posts'] as List?) ?? const [];
+          /* a broadcast belongs to the reels, not to a profile */
+          final first = withoutLivePosts((data['posts'] as List?) ?? const []);
           final seenIds =
               first.map((e) => (e as Map)['post_id'].toString()).toSet();
           final posts = [

@@ -1,3 +1,4 @@
+import '../utilities/live_posts.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,11 +71,13 @@ class FeedNotifier extends Notifier<FeedState> {
         return;
       }
       final body = response['body'];
+      /* a broadcast belongs to the reels: the home feed drops the row the site publishes for it */
+      final posts = withoutLivePosts(List<dynamic>.from(body['data'] ?? []));
       state = FeedState(
-        posts: List<dynamic>.from(body['data'] ?? []),
+        posts: posts,
         hasMore: body['has_more'] == true,
         loading: false,
-        pageSizes: [List<dynamic>.from(body['data'] ?? []).length],
+        pageSizes: [posts.length],
       );
     } catch (e) {
       state = state.copyWith(error: e, loading: false);
@@ -102,7 +105,7 @@ class FeedNotifier extends Notifier<FeedState> {
       final response = await sendAPIRequest('feed/posts', queryParameters: {'offset': '$_offset'});
       if (response['statusCode'] == 200) {
         final body = response['body'];
-        final page = List<dynamic>.from(body['data'] ?? []);
+        final page = withoutLivePosts(List<dynamic>.from(body['data'] ?? []));
         state = state.copyWith(
           posts: [...state.posts, ...page],
           hasMore: body['has_more'] == true,
