@@ -79,6 +79,9 @@ class LiveHostScreen extends StatefulWidget {
   final Future<void> Function(bool on)? setCamera;
   final Future<void> Function()? flipCamera;
 
+  /// The look on the host's own camera: the studio owns the engine, the room draws the strip.
+  final Future<void> Function(String look)? setLook;
+
   /// The state the engine reports after a change, so the button follows the track.
   final bool Function()? micOnState;
   final bool Function()? cameraOnState;
@@ -95,6 +98,7 @@ class LiveHostScreen extends StatefulWidget {
     this.setMic,
     this.setCamera,
     this.flipCamera,
+    this.setLook,
     this.micOnState,
     this.cameraOnState,
   });
@@ -769,6 +773,7 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
         onToggleMic: _toggleMic,
         onToggleCamera: _toggleCamera,
         onFlipCamera: _flipCamera,
+        onLook: widget.setLook,
         micOn: _micOn,
         cameraOn: _cameraOn,
       );

@@ -622,7 +622,7 @@
   "Nobody is inside yet.": "لا أحد داخل الغرفة بعد.",
   "Nobody is live right now.": "لا يوجد بث الآن",
   "Nobody is watching yet.": "لا يوجد مشاهدون بعد.",
-  "None": "لا شيء",
+  "None": "بدون",
   "Not Set": "غير مفعل",
   "Not available for this account": "غير متاح لهذا الحساب",
   "Not available in the app yet.": "غير متاح في التطبيق بعد.",
@@ -1964,5 +1964,8 @@
   "Caption updated": "تم تحديث النص",
   "No new stories from people you follow": "لا توجد استوريات جديدة من اللي بتتابعهم",
   "No public articles yet": "لا توجد مقالات عامة بعد",
-  "waiting to join": "في الانتظار للانضمام"
+  "waiting to join": "في الانتظار للانضمام",
+  "Soft": "ناعم",
+  "Smooth": "ناعم قوي",
+  "Bright": "إشراق"
 }

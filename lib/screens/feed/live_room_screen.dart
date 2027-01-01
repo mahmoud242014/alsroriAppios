@@ -64,6 +64,9 @@ class LiveRoomScreen extends StatefulWidget {
   final VoidCallback? onToggleMic;
   final VoidCallback? onToggleCamera;
   final VoidCallback? onFlipCamera;
+
+  /// The host's own camera look. Null for a viewer: a look is the host's picture, not the room's.
+  final Future<void> Function(String look)? onLook;
   final bool micOn;
   final bool cameraOn;
 
@@ -87,6 +90,7 @@ class LiveRoomScreen extends StatefulWidget {
     this.onToggleMic,
     this.onToggleCamera,
     this.onFlipCamera,
+    this.onLook,
     this.micOn = true,
     this.cameraOn = true,
     this.onDemoted,
@@ -137,6 +141,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   bool _followBusy = false;
   bool _followConfirmed = false;
   String _pane = 'chat';
+
+  /// The look this host picked, and whether the strip is open. The engine is the truth; this is
+  /// what the strip draws.
+  String _look = '';
+  bool _looksOpen = false;
   bool _ended = false;
   bool _loading = true;
   String? _error;
@@ -1092,7 +1101,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                      sheet reads as a request that never arrived */
                   if (_isHost && s.requests.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 10, 0),
+                      padding: const EdgeInsetsDirectional.fromSTEB(14, 2, 14, 0),
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: GestureDetector(
@@ -1262,6 +1271,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         _barIcon('live_bar_mic', widget.micOn ? Icons.mic : Icons.mic_off, widget.onToggleMic!),
       if (_isHost && widget.onFlipCamera != null)
         _barIcon('live_bar_flip', Icons.cameraswitch, widget.onFlipCamera!),
+      if (_isHost && widget.onLook != null)
+        _barIcon('live_bar_looks', Icons.auto_awesome,
+            () => setState(() => _looksOpen = !_looksOpen),
+            color: _looksOpen ? kLivePink.withValues(alpha: 0.9) : null),
     ];
     return Container(
       key: const ValueKey('live_input_bar'),
@@ -1271,6 +1284,38 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_isHost && widget.onLook != null && _looksOpen)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              for (final l in const [
+                ('', 'None'),
+                ('soft', 'Soft'),
+                ('strong', 'Smooth'),
+                ('bright', 'Bright'),
+              ])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: GestureDetector(
+                    key: ValueKey('live_look_${l.$1.isEmpty ? 'none' : l.$1}'),
+                    onTap: () {
+                      setState(() => _look = l.$1);
+                      widget.onLook!(l.$1);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _look == l.$1 ? kLivePink : Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(tr(l.$2),
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
         if (tools.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 2),

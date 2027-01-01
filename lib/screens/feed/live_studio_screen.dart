@@ -213,6 +213,7 @@ class _LiveStudioScreenState extends State<LiveStudioScreen> {
       setMic: (on) async => await _engine?.setMuted(!on),
       setCamera: (on) async => await _engine?.setCameraEnabled(on),
       flipCamera: () async => await _engine?.switchCamera(),
+      setLook: (look) async => await _engine?.setLook(look),
       micOnState: () => _engine?.micOn ?? true,
       cameraOnState: () => _engine?.cameraOn ?? true,
       onStarted: _started,

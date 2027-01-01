@@ -523,6 +523,9 @@ class SfuLiveEngine implements LiveEngine {
   }
 
   @override
+  Future<void> setLook(String look) async {}
+
+  @override
   Future<void> setMuted(bool muted) async {
     for (final t in _local?.getAudioTracks() ?? const <rtc.MediaStreamTrack>[]) {
       t.enabled = !muted;

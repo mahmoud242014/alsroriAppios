@@ -18,6 +18,10 @@ abstract class LiveEngine {
 
   Future<void> leave();
   Future<void> setMuted(bool muted);
+
+  /// The look on this phone's own camera: '' is the camera as it is. The site's browser applies its
+  /// looks to the frames it publishes; the phone asks the SDK for the nearest thing it ships.
+  Future<void> setLook(String look) async {}
   Future<void> setCameraEnabled(bool on);
   Future<void> switchCamera();
 
@@ -257,7 +261,43 @@ class AgoraLiveEngine implements LiveEngine {
   @override
   Future<void> switchCamera() async => _engine?.switchCamera();
 
+  /// The camera's own look, from what this SDK ships: the four settings the owner asked for, all
+  /// built from the beauty options (smoothing and lightening). The site's browser looks are made of
+  /// colour maths the SDK has no route for in this version, and inventing one would promise a look
+  /// the phone cannot produce.
   @override
+  Future<void> setLook(String look) async {
+    final engine = _engine;
+    if (engine == null) return;
+    final off = look.isEmpty || look == 'none';
+    final options = switch (look) {
+      'soft' => const BeautyOptions(
+          lighteningContrastLevel: LighteningContrastLevel.lighteningContrastNormal,
+          lighteningLevel: 0.2,
+          smoothnessLevel: 0.35,
+          rednessLevel: 0.1,
+          sharpnessLevel: 0.1),
+      'strong' => const BeautyOptions(
+          lighteningContrastLevel: LighteningContrastLevel.lighteningContrastHigh,
+          lighteningLevel: 0.35,
+          smoothnessLevel: 0.65,
+          rednessLevel: 0.15,
+          sharpnessLevel: 0.1),
+      'bright' => const BeautyOptions(
+          lighteningContrastLevel: LighteningContrastLevel.lighteningContrastNormal,
+          lighteningLevel: 0.65,
+          smoothnessLevel: 0.2,
+          rednessLevel: 0.05,
+          sharpnessLevel: 0.2),
+      _ => const BeautyOptions(),
+    };
+    try {
+      await engine.setBeautyEffectOptions(enabled: !off, options: options);
+    } catch (_) {
+      /* a phone that cannot do it keeps the camera as it is rather than dropping the picture */
+    }
+  }
+
   bool get micOn => _mic;
 
   @override
@@ -363,6 +403,9 @@ class FakeLiveEngine implements LiveEngine {
 
   @override
   Future<void> setMuted(bool muted) async => calls.add('muted:$muted');
+
+  @override
+  Future<void> setLook(String look) async => calls.add('look:$look');
 
   @override
   Future<void> setCameraEnabled(bool on) async => calls.add('camera:$on');
