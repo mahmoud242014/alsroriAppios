@@ -44,7 +44,7 @@ class ErrorScreen extends StatelessWidget {
                     child: Text(
                       message,
                       style: TextStyle(
-                        color: Colors.grey[600],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 16,
                       ),
                     ),

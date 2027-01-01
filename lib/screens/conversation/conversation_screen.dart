@@ -1017,7 +1017,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                           padding: EdgeInsets.symmetric(
                               horizontal: 10, vertical: 10),
                           decoration: BoxDecoration(
-                            color: Colors.grey[200],
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.all(Radius.circular(40)),
                           ),
                           child: IntrinsicWidth(

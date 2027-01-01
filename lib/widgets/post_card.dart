@@ -651,8 +651,8 @@ class _PostCardState extends ConsumerState<PostCard> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        border: Border.all(color: Colors.grey.shade300),
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(tr('This post is not available'),
@@ -785,7 +785,7 @@ class _PostCardState extends ConsumerState<PostCard> {
                            grey until the member reacts */
                         Icons.thumb_up_outlined,
                         tr('React'),
-                        Colors.grey.shade600
+                        Theme.of(context).colorScheme.onSurfaceVariant
                       );
                 Rect anchor() {
                   final box = context.findRenderObject() as RenderBox;

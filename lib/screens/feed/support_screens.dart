@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 import '../../utilities/status_text.dart';
+import '../../common/app_tokens.dart';
 
 /// Support center (tickets only). Replaceable in tests.
 Future<Map<String, dynamic>> Function(String endpoint, {String method, Map<String, dynamic>? body, Map<String, dynamic>? query}) supportApi =
@@ -354,7 +355,7 @@ class _TicketScreenState extends State<TicketScreen> {
                             padding: const EdgeInsetsDirectional.only(start: 10),
                             child: Text('${_s(t['replies_count'])} ${tr('replies')}',
                                 key: const Key('ticket_replies_count'),
-                                style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                                style: TextStyle(color: context.tokens.textSecondary, fontSize: 12)),
                           ),
                       ]),
                       const SizedBox(height: 8),
@@ -368,10 +369,14 @@ class _TicketScreenState extends State<TicketScreen> {
                             margin: const EdgeInsets.symmetric(vertical: 4),
                             padding: const EdgeInsets.all(10),
                             constraints: const BoxConstraints(maxWidth: 300),
-                            decoration: BoxDecoration(color: replyIsMine(r) ? Colors.blue.shade50 : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
+                            decoration: BoxDecoration(
+                                color: replyIsMine(r)
+                                    ? Color.alphaBlend(context.tokens.brand.withValues(alpha: 0.14), context.tokens.surface)
+                                    : context.tokens.surfaceHigh,
+                                borderRadius: BorderRadius.circular(12)),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(replyIsMine(r) ? tr('You') : tr('Support Agent'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.black54)),
-                              Text(_s(r['text']), style: const TextStyle(color: Colors.black87)),
+                              Text(replyIsMine(r) ? tr('You') : tr('Support Agent'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.tokens.textSecondary)),
+                              Text(_s(r['text']), style: TextStyle(color: context.tokens.textPrimary)),
                             ]),
                           ),
                         ),

@@ -615,7 +615,7 @@ class _ForumScreenState extends State<ForumScreen> {
                     Text(_s(t['snippet']),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: Colors.black87)),
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   ],
                   const SizedBox(height: 6),
                   /* words first, then their number: right to left keeps each label beside its count */

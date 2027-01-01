@@ -431,7 +431,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.black12)),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Icon(_verified ? Icons.verified : Icons.verified_outlined,
