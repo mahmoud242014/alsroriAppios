@@ -368,19 +368,12 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
        drawn at, so a wide gift is a wide card and a tall one is a tall card */
     return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-      ConstrainedBox(
-        key: const ValueKey('gift_art_box'),
-        constraints: BoxConstraints(maxWidth: maxW, maxHeight: maxH),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
-              BoxShadow(color: Color(0x8C000000), blurRadius: 60, offset: Offset(0, 26)),
-              BoxShadow(color: Color(0x38FFD666), blurRadius: 1, spreadRadius: 1),
-            ],
-          ),
+      Stack(alignment: Alignment.center, children: [
+        ConstrainedBox(
+          key: const ValueKey('gift_art_box'),
+          constraints: BoxConstraints(maxWidth: maxW, maxHeight: maxH),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(16),
             child: art.isEmpty
                 ? const Icon(Icons.card_giftcard, color: Colors.white70, size: 96)
                 : widget.event.hasVideo
@@ -394,9 +387,15 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
                         )),
           ),
         ),
-      ),
+        /* the sparks the site throws as a gift lands: eight, painted only while the entry runs, so
+           nothing keeps painting once the gift is held */
+        if (_in.value < 0.98 && _in.value > 0.05)
+          Positioned.fill(
+            child: IgnorePointer(child: CustomPaint(painter: _SparkPainter(t: _in.value))),
+          ),
+      ]),
       if (line.isNotEmpty && !widget.captionAtBandEdge) ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         _caption(line),
       ],
     ]));
@@ -443,6 +442,31 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
       ],
     );
   }
+}
+
+/// The sparks around a landing gift: eight dots thrown outward and fading while the entry runs. The
+/// count is fixed on purpose, and the painter stops with the entry, so the effect costs the same on
+/// every phone and nothing is drawn while the gift is held.
+class _SparkPainter extends CustomPainter {
+  const _SparkPainter({required this.t});
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final base = math.min(size.width, size.height) / 2;
+    const colors = [Color(0xFFFFD666), Color(0xFFFF2D55), Colors.white];
+    for (var i = 0; i < 8; i++) {
+      final a = (math.pi * 2 / 8) * i + 0.35;
+      final r = base * (0.55 + 0.75 * t);
+      final o = (1 - t).clamp(0.0, 1.0);
+      final p = Paint()..color = colors[i % colors.length].withValues(alpha: 0.85 * o);
+      canvas.drawCircle(c + Offset(math.cos(a) * r, math.sin(a) * r), 3.5 * (1 - 0.4 * t), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparkPainter old) => old.t != t;
 }
 
 class _Frame {

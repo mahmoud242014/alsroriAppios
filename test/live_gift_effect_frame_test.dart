@@ -70,10 +70,15 @@ void main() {
       });
     }
 
-    for (var i = 0; i < 3; i++) {
-      await t.pump(const Duration(milliseconds: 80));
+    for (var i = 0; i < 2; i++) {
+      await t.pump(const Duration(milliseconds: 60));
     }
     await shot('/downloads/gift_effect_enter.png');
+    /* mid-entry: the frame that shows the gift growing into place rather than appearing at once */
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(milliseconds: 60));
+    }
+    await shot('/downloads/gift_effect_mid.png');
     for (var i = 0; i < 10; i++) {
       await t.pump(const Duration(milliseconds: 120));
     }
