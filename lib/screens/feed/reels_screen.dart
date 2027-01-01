@@ -459,6 +459,9 @@ class _ReelsScreenState extends State<ReelsScreen> {
                           key: ValueKey('reel-live-${_live.first.postId}'),
                           room: _live.first,
                           others: _live.length - 1,
+                          /* the free Agora minutes go on the tile the person is on, never on a
+                             preview they have scrolled past */
+                          active: i == _current && _visible,
                           onOpen: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                   builder: (_) =>
@@ -1476,7 +1479,11 @@ class LiveSlide extends StatelessWidget {
     required this.room,
     required this.onOpen,
     this.others = 0,
+    this.active = true,
   });
+
+  /// True while this tile is the one on screen: the only one that holds a watching connection.
+  final bool active;
 
   final LiveRoom room;
   final VoidCallback onOpen;
@@ -1492,7 +1499,7 @@ class LiveSlide extends StatelessWidget {
       onTap: onOpen,
       child: Stack(fit: StackFit.expand, children: [
         /* the room's own stream, running: a live tile with a play button reads as a recording */
-        LivePreviewTile(postId: room.postId, cover: room.cover),
+        LivePreviewTile(postId: room.postId, cover: room.cover, active: active),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
