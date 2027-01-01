@@ -249,9 +249,11 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       _watchRemote(null);
       await s.hangUp(notifySite: false);
       if (mounted) setState(() => _error = tr('Could not prepare the connection'));
-    } catch (_) {
+    } catch (e) {
       /* the engine may have half-joined before it failed: stop it rather than leave it running
-         behind an error screen */
+         behind an error screen. The reason — an Agora error code, a refused token — goes on the
+         panel as it is: "could not connect" alone is what left a silent call undiagnosed. */
+      noteCallDiagnostic('join failed: $e');
       _watchRemote(null);
       await s.hangUp(notifySite: false);
       if (mounted) setState(() => _error = tr('Could not connect the call'));

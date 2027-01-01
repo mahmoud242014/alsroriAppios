@@ -458,12 +458,21 @@ class _CallScreenState extends State<CallScreen> {
                           style: TextStyle(color: Colors.white70, fontSize: 12)),
                     ),
                   ),
+                  /* the log is read off a screenshot: it is set larger than the labels and in
+                     one colour, so a photo of the phone still carries the room and the uids */
                   for (final line in lines)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
-                      child: Text(line,
-                          textDirection: ui.TextDirection.ltr,
-                          style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(line,
+                            textDirection: ui.TextDirection.ltr,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                height: 1.3,
+                                fontWeight: FontWeight.w600)),
+                      ),
                     ),
                         ],
                       ),
