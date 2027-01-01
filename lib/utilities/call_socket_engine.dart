@@ -159,6 +159,11 @@ class SocketCallEngine implements CallEngine {
   rtc.MediaStream? _media;
   rtc.RTCVideoRenderer? _localRenderer;
   rtc.RTCVideoRenderer? _remoteRenderer;
+
+  /// The far side's media, kept as it arrived. The renderer is built lazily when the screen first
+  /// draws the remote view, which can be after the stream lands; without keeping it the stream was
+  /// dropped and the call showed each side only itself.
+  rtc.MediaStream? _remoteStream;
   final _remotePresent = ValueNotifier<bool>(false);
   /* the socket engine carries one video track, so a remote stream that arrived is a picture that
      is arriving: the same flag the Agora engine reports from its video state */
@@ -257,9 +262,12 @@ class SocketCallEngine implements CallEngine {
       _remotePresent.value = true;
       _remoteVideo.value = true;
       noteCallDiagnostic('media: remote stream arrived');
-      final renderer = _remoteRenderer;
-      if (renderer != null && stream is rtc.MediaStream) {
-        renderer.srcObject = stream;
+      if (stream is rtc.MediaStream) {
+        _remoteStream = stream;
+        for (final t in stream.getTracks()) {
+          noteCallDiagnostic('remote track ${t.kind} ${(t.muted ?? false) ? 'muted' : 'live'} enabled=${t.enabled}');
+        }
+        _attachRemote();
       }
     });
     if (incoming) {
@@ -351,6 +359,9 @@ class SocketCallEngine implements CallEngine {
           },
         });
         _media = stream;
+        for (final t in stream.getTracks()) {
+          noteCallDiagnostic('local track ${t.kind} ${(t.muted ?? false) ? 'muted' : 'live'} enabled=${t.enabled}');
+        }
         final renderer = _localRenderer ??= rtc.RTCVideoRenderer();
         await renderer.initialize();
         renderer.srcObject = stream;
@@ -364,6 +375,9 @@ class SocketCallEngine implements CallEngine {
     }
     final stream = await rtc.navigator.mediaDevices.getUserMedia({'audio': true, 'video': false});
     _media = stream;
+    for (final t in stream.getTracks()) {
+      noteCallDiagnostic('local track ${t.kind} ${(t.muted ?? false) ? 'muted' : 'live'} enabled=${t.enabled}');
+    }
     return stream;
   }
 
@@ -424,10 +438,21 @@ class SocketCallEngine implements CallEngine {
     }
   }
 
+  /// Puts the far side's stream on the renderer. Called both when the stream arrives and when the
+  /// view is first built, so neither order loses it.
+  void _attachRemote() {
+    final renderer = _remoteRenderer;
+    final stream = _remoteStream;
+    if (renderer == null || stream == null) return;
+    renderer.srcObject = stream;
+    noteCallDiagnostic('media: remote stream attached');
+  }
+
   @override
   Widget? remoteView({Key? key}) {
     final renderer = _remoteRenderer ??= rtc.RTCVideoRenderer();
     _prepare(renderer);
+    _attachRemote();
     return rtc.RTCVideoView(
       renderer,
       key: key,
