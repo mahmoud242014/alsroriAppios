@@ -357,9 +357,11 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
     final captionRoom = line.isEmpty ? 0.0 : 34.0;
     const edge = 12.0;
     /* at least half the picture: a gift the size of an avatar is what read as a cheap effect */
-    final share = math.max(0.5, widget.event.look.frameShare);
-    final maxW = math.max(0.0, (box.width - edge * 2) * share);
-    final maxH = math.max(0.0, (box.height - edge * 2 - captionRoom) * share);
+    /* the site's own numbers: min(74%, 320) wide, or min(92%, 340) for a gift the admin marked as a
+       big one, and never taller than 52% of the picture */
+    final big = widget.event.look.size == 'large';
+    final maxW = math.min(box.width * (big ? 0.92 : 0.74), big ? 340.0 : 320.0);
+    final maxH = math.min((box.height - edge * 2 - captionRoom) * 0.52, maxW);
     final art = widget.event.art;
     /* the gift sits in the middle of the picture, the way the site centres it in the layer, and
        its frame hugs the artwork: the limits are what the size allows, not what the frame is
