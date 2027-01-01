@@ -1,3 +1,4 @@
+import 'call_socket_engine.dart' show noteCallDiagnostic;
 import 'dart:async';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
@@ -76,6 +77,7 @@ class AgoraCallEngine implements CallEngine {
   /* the uid this side actually joined as: when the site's uid is not a number we join as 0 and the
      SDK picks one, and the remote view has to be told the uid the SDK chose, not the one we asked for */
   int _localUid = 0;
+  String _appId = '';
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _remoteVideo = ValueNotifier<bool>(false);
   bool _video = false;
@@ -90,7 +92,10 @@ class AgoraCallEngine implements CallEngine {
   @override
   String get diagnostics {
     final room = _channel.length > 8 ? _channel.substring(0, 8) : _channel;
-    return 'room=$room uid=$_localUid peer=$_remoteUid video=${_remoteVideo.value}';
+    /* the app id is on the line because a call that joins with one project and a token minted for
+       another fails exactly like a call nobody answers */
+    final app = _appId.length > 8 ? _appId.substring(0, 8) : _appId;
+    return 'app=$app room=$room uid=$_localUid peer=$_remoteUid video=${_remoteVideo.value}';
   }
 
   @override
@@ -109,6 +114,7 @@ class AgoraCallEngine implements CallEngine {
     }
     _video = video;
     _channel = channel;
+    _appId = appId;
     final engine = createAgoraRtcEngine();
     _engine = engine;
     await engine.initialize(RtcEngineContext(appId: appId));
@@ -120,10 +126,12 @@ class AgoraCallEngine implements CallEngine {
       onJoinChannelSuccess: (RtcConnection connection, int elapsed) {
         _localUid = connection.localUid ?? _localUid;
         debugPrint('call: joined room=$channel uid=$_localUid in ${elapsed}ms');
+        noteCallDiagnostic('joined uid=$_localUid in ${elapsed}ms');
         if (!joined.isCompleted) joined.complete();
       },
       onError: (ErrorCodeType err, String msg) {
         debugPrint('call: agora error $err ($msg) room=$channel');
+        noteCallDiagnostic('agora error $err ($msg)');
         if (!joined.isCompleted) {
           firstError = err;
           joined.complete();
@@ -131,6 +139,9 @@ class AgoraCallEngine implements CallEngine {
       },
       onUserJoined: (RtcConnection connection, int uid, int elapsed) {
         debugPrint('call: remote uid=$uid joined room=$channel');
+        /* the line that separates "nobody is in my room" from "they are here and the media is not":
+           the panel shows it, so a screenshot answers it without a log reader */
+        noteCallDiagnostic('peer joined uid=$uid');
         _remoteUid = uid;
         _remote.value = true;
       },
@@ -169,6 +180,9 @@ class AgoraCallEngine implements CallEngine {
     final shortToken = token.length <= 12 ? token : token.substring(0, 12);
     _localUid = int.tryParse(uid) ?? 0;
     debugPrint('call: joining room=$channel uid=$_localUid video=$video token=$shortToken...');
+    /* the request itself is a panel line: an answer that never comes then reads as "sent, never
+       joined" instead of nothing at all */
+    noteCallDiagnostic('join sent app=${appId.length > 8 ? appId.substring(0, 8) : appId} room=${channel.length > 8 ? channel.substring(0, 8) : channel} uid=$_localUid');
     await engine.joinChannel(
       token: token,
       channelId: channel,
@@ -182,10 +196,13 @@ class AgoraCallEngine implements CallEngine {
         autoSubscribeVideo: video,
       ),
     );
-    await joined.future.timeout(
-      const Duration(seconds: 12),
-      onTimeout: () => throw StateError('the call did not join within 12 seconds'),
-    );
+    try {
+      await joined.future.timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      /* the site answered, the SDK did not: the panel says which of the two stopped */
+      noteCallDiagnostic('join timeout after 12s');
+      throw StateError('the call did not join within 12 seconds');
+    }
     if (firstError != null) {
       throw StateError('agora refused the join: $firstError');
     }
@@ -306,6 +323,13 @@ class CallSession {
   /// can show "the site has not finished setting calls up" instead of a black screen.
   Future<void> join() async {
     if (!ticket.isUsable) throw StateError('call ticket is not usable');
+    /* what the site handed this side, on one line, next to the line the engine writes: two phones
+       whose panels disagree on the room or the uid are in two rooms, and the screenshots say so */
+    final app = ticket.appId.length > 8 ? ticket.appId.substring(0, 8) : ticket.appId;
+    final room = ticket.room.length > 8 ? ticket.room.substring(0, 8) : ticket.room;
+    noteCallDiagnostic('ticket app=$app room=$room uid=$selfUid'
+        '${ticket.uid.isNotEmpty && ticket.uid != selfUid ? ' (site uid=${ticket.uid})' : ''}'
+        ' token=${ticket.token.isEmpty ? 'none' : 'ok'} video=${ticket.isVideo}');
     final e = await createCallEngine();
     _engine = e;
     await e.join(

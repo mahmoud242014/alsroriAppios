@@ -1293,10 +1293,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   /* A thumb-sized circle, not a 30 px dot: the icon is half the circle, so a wider glyph such as
      the gift can never be clipped by a fixed size. */
-  static const double _toolSize = 48;
+  static const double _toolSize = 40;
   Widget _barIcon(String key, IconData icon, VoidCallback onTap, {Color? color, Color? iconColor}) =>
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
         child: SizedBox(
           width: _toolSize,
           height: _toolSize,
