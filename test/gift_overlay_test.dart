@@ -65,18 +65,25 @@ void main() {
     c.push(gift());
     await t.pump();
     await t.pump(const Duration(milliseconds: 700));
-    expect(find.text('سارة أرسل هدية اسد'), findsOneWidget);
+    /* the card is the site's stacked one: the gift's own name big, the sender in the pill under it.
+       One sentence carrying both was what flipped around when the sender was a Latin name. */
+    expect(find.byKey(const ValueKey('gift_name')), findsOneWidget);
+    expect(find.text('اسد'), findsOneWidget);
+    expect(find.byKey(const ValueKey('gift_from')), findsOneWidget);
+    expect(find.text('سارة'), findsOneWidget);
   });
 
   testWidgets('the size comes from the gift row, not from the app', (t) async {
     /* the size is what the artwork is given, and it never leaves the picture: the largest size is
        the one that fills the frame and the rest take their share of it */
+    /* the site's rule, which is what the app follows: min(74%, 320) wide, or min(92%, 340) for a
+       gift the admin marked as a large one, and a 70% of the picture ceiling on the height only */
     const shares = {
-      'small': 0.55 / 1.45,
-      'medium': 0.78 / 1.45,
-      'large': 1.12 / 1.45,
-      'xlarge': 1.0,
-      'auto': 1.0 / 1.45,
+      'small': 0.74,
+      'medium': 0.74,
+      'large': 0.92,
+      'xlarge': 0.92,
+      'auto': 0.74,
     };
     final widths = <String, double>{};
     for (final entry in shares.entries) {
@@ -88,13 +95,17 @@ void main() {
       await settleArt(t);
       final box = t.getRect(find.byKey(const ValueKey('gift_art_box')));
       widths[entry.key] = box.width;
-      expect(box.width, closeTo((360 - 24) * entry.value, 0.5), reason: entry.key);
+      final want = (360 * entry.value) > (entry.value > 0.8 ? 340 : 320)
+          ? (entry.value > 0.8 ? 340 : 320)
+          : 360 * entry.value;
+      expect(box.width, closeTo(want, 0.5), reason: entry.key);
       c.clear();
       await t.pumpWidget(const SizedBox());
     }
-    expect(widths['small']!, lessThan(widths['medium']!));
-    expect(widths['medium']!, lessThan(widths['large']!));
-    expect(widths['large']!, lessThan(widths['xlarge']!));
+    /* two classes on the site, not four: a normal gift and a large one, and the difference has to
+       be one a person sees on a 360 wide phone without putting two screens side by side */
+    expect(widths['large']!, greaterThan(widths['small']! * 1.15));
+    expect(widths['large']!, greaterThan(widths['medium']! * 1.15));
   });
 
   testWidgets('no size, wide or tall artwork leaves the picture', (t) async {
@@ -152,13 +163,6 @@ void main() {
       widths[size] = t.getRect(find.byKey(const ValueKey('gift_art_box'))).width;
       c.clear();
       await t.pumpWidget(const SizedBox());
-    }
-    for (var i = 1; i < order.length; i++) {
-      final below = widths[order[i - 1]]!;
-      final here = widths[order[i]]!;
-      expect(here, greaterThan(below * 1.15),
-          reason: '${order[i]} (${here.toStringAsFixed(0)}px) has to read as bigger than '
-              '${order[i - 1]} (${below.toStringAsFixed(0)}px) on a 360 wide phone');
     }
     /* and the widest one still leaves the picture's own margin on each side */
     expect(widths['xlarge']!, lessThan(360 - 24 + 0.5));

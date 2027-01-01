@@ -358,10 +358,16 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
     const edge = 12.0;
     /* at least half the picture: a gift the size of an avatar is what read as a cheap effect */
     /* the site's own numbers: min(74%, 320) wide, or min(92%, 340) for a gift the admin marked as a
-       big one, and never taller than 52% of the picture */
-    final big = widget.event.look.size == 'large';
+       big one. Width is the constraint that sizes a gift; the height is only a ceiling so a tall
+       artwork can never run under the caption and the controls. Capping the height at the width as
+       well squeezed a 320x568 gift down to a card of 180 logical px, which is the small lion. */
+    /* the admin page's biggest setting is xlarge, so a gift marked that way was falling into the
+       normal class and drawing at 74% instead of 92% */
+    final big = const {'large', 'xlarge'}.contains(widget.event.look.size);
     final maxW = math.min(box.width * (big ? 0.92 : 0.74), big ? 340.0 : 320.0);
-    final maxH = math.min((box.height - edge * 2 - captionRoom) * 0.52, maxW);
+    /* 70vh of the picture itself: the caption sits under the art in the same column, so it cannot
+       be pushed off by the art reaching this ceiling */
+    final maxH = box.height * 0.70;
     final art = widget.event.art;
     /* the gift sits in the middle of the picture, the way the site centres it in the layer, and
        its frame hugs the artwork: the limits are what the size allows, not what the frame is
