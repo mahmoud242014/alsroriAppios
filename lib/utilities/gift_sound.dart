@@ -39,9 +39,16 @@ Future<void> _playGiftSound({required bool enabled, String url = ''}) async {
         audioFocus: AndroidAudioFocus.none,
         contentType: AndroidContentType.sonification,
       ),
+      /* play-and-record, the same category a call or a broadcast already holds: asking for
+         `playback` would take the session away from the live microphone, which is a gift sound
+         that costs the call its voice. mixWithOthers lets it play over what is already running,
+         and defaultToSpeaker keeps it out of the earpiece. */
       iOS: AudioContextIOS(
-          category: AVAudioSessionCategory.playback,
-          options: const {AVAudioSessionOptions.mixWithOthers}),
+          category: AVAudioSessionCategory.playAndRecord,
+          options: const {
+            AVAudioSessionOptions.mixWithOthers,
+            AVAudioSessionOptions.defaultToSpeaker,
+          }),
     ));
     await p.setReleaseMode(ReleaseMode.stop);
     /* the gift's own clip from its row (`/includes/assets/sounds/<name>.mp3`), and the app's one

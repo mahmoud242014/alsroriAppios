@@ -391,7 +391,7 @@ class _CallScreenState extends State<CallScreen> {
           const SizedBox(height: 6),
           Text(_statusLine,
               key: const ValueKey('call_status'),
-              style: const TextStyle(color: Colors.white70, fontSize: 14)),
+              style: const TextStyle(color: Colors.white70, fontSize: 15)),
           _diagnostics(),
         ],
       ]),
@@ -525,7 +525,7 @@ class _CallScreenState extends State<CallScreen> {
     final connected = _stage == CallStage.connected;
     return Container(
       key: const ValueKey('call_bottom'),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
       decoration: connected && _kind == CallKind.video
           ? const BoxDecoration(
               gradient: LinearGradient(
@@ -544,7 +544,7 @@ class _CallScreenState extends State<CallScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                      color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
             ),
             if (widget.peerVerified) ...[
               const SizedBox(width: 6),
@@ -555,7 +555,7 @@ class _CallScreenState extends State<CallScreen> {
           Text(_timer,
               key: const ValueKey('call_status'),
               style: const TextStyle(color: Colors.white70, fontSize: 14)),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
         ],
         if (_stage == CallStage.incoming)
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -595,7 +595,7 @@ class _CallScreenState extends State<CallScreen> {
                       widget.onLook!(l.$1);
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
                       decoration: BoxDecoration(
                         color: _look == l.$1
                             ? const Color(0xFF2E7D32)
@@ -604,7 +604,7 @@ class _CallScreenState extends State<CallScreen> {
                       ),
                       child: Text(tr(l.$2),
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                              color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ),
@@ -659,7 +659,7 @@ class _CallScreenState extends State<CallScreen> {
               icon: Icons.call_end,
               label: tr('End'),
               color: const Color(0xFFE53935),
-              size: 62,
+              size: 70,
               onTap: widget.onHangUp,
             ),
           ]),
@@ -720,7 +720,7 @@ class _CallScreenState extends State<CallScreen> {
     VoidCallback? onTap,
     bool active = false,
     Color? color,
-    double size = 52,
+    double size = 58,
   }) =>
       Tooltip(
         message: label,
