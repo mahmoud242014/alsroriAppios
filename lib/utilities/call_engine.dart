@@ -39,6 +39,10 @@ abstract class CallEngine {
   Future<void> setCameraEnabled(bool on);
   Future<void> switchCamera();
 
+  /// The camera's look, by the same names the live studio uses. A call and a broadcast are the same
+  /// camera on the same SDK, so a member who picks a look in one expects it in the other.
+  Future<void> setLook(String look) async {}
+
   /// The remote video, once someone is in the channel. Null before that.
   Widget? remoteView({Key? key});
 
@@ -67,6 +71,23 @@ Future<CallEngine> Function() createCallEngine = () async => AgoraCallEngine();
 
 /// Agora, and the only file that knows its name.
 class AgoraCallEngine implements CallEngine {
+  /// [debugVideo] builds the engine as a video call without joining anything, so a widget test can
+  /// prove the remote canvas without an SDK or a device.
+  AgoraCallEngine({@visibleForTesting bool debugVideo = false}) : _video = debugVideo;
+
+  /// Replaces the Agora view in tests. The uid it is called with is the one the canvas was built
+  /// for, which is the whole point of the test below it.
+  @visibleForTesting
+  static Widget Function(int uid)? debugRemoteBuilder;
+
+  /// What `onUserJoined` does, without the SDK: the one path the real callback takes.
+  @visibleForTesting
+  void debugPeerJoined(int uid) => _peerJoined(uid);
+
+  /// And what `onUserOffline` does.
+  @visibleForTesting
+  void debugPeerLeft(int uid) => _peerLeft(uid);
+
   /// Agora asks for its own camera and microphone when it joins, so this has nothing to acquire;
   /// it exists so the screen can treat every engine the same way.
   @override
@@ -145,12 +166,7 @@ class AgoraCallEngine implements CallEngine {
       },
       onUserJoined: (RtcConnection connection, int uid, int elapsed) {
         debugPrint('call: remote uid=$uid joined room=$channel');
-        /* the line that separates "nobody is in my room" from "they are here and the media is not":
-           the panel shows it, so a screenshot answers it without a log reader */
-        noteCallDiagnostic('onUserJoined uid=$uid');
-        _remoteUid = uid;
-        _remoteUidValue.value = uid;
-        _remote.value = true;
+        _peerJoined(uid);
       },
       /* The line that says whether the other side's picture is coming: a joined peer with a muted
          camera stays at stopped, and the screen then draws the person instead of a black window. */
@@ -165,16 +181,15 @@ class AgoraCallEngine implements CallEngine {
         _remoteVideo.value = true;
       },
       onUserOffline: (RtcConnection connection, int uid, UserOfflineReasonType reason) {
-        if (uid == _remoteUid) {
-          _remoteUid = 0;
-          _remoteUidValue.value = 0;
-          _remote.value = false;
-          _remoteVideo.value = false;
-        }
+        _peerLeft(uid);
       },
     ));
     noteCallDiagnostic('handlers on: onUserJoined registered room=$channel');
-    await engine.setChannelProfile(ChannelProfileType.channelProfileCommunication);
+    /* The live path is the one proven on the device, so a call is built the same way: the
+       live-broadcasting profile and an explicit broadcaster role on both sides. The communication
+       profile was what a call nobody could see or hear ran on. */
+    await engine.setChannelProfile(ChannelProfileType.channelProfileLiveBroadcasting);
+    await engine.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
     if (video) {
       await engine.enableVideo();
       /* the picture a person sends must be the right way round for the person receiving it. The
@@ -197,7 +212,7 @@ class AgoraCallEngine implements CallEngine {
       channelId: channel,
       uid: int.tryParse(uid) ?? 0,
       options: ChannelMediaOptions(
-        channelProfile: ChannelProfileType.channelProfileCommunication,
+        channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
         clientRoleType: ClientRoleType.clientRoleBroadcaster,
         publishCameraTrack: video,
         publishMicrophoneTrack: true,
@@ -236,6 +251,41 @@ class AgoraCallEngine implements CallEngine {
     _remoteVideo.value = false;
   }
 
+  /// The camera's own look, built from the beauty options this SDK ships, exactly as the live
+  /// studio does it: four settings, and the same names on both screens.
+  @override
+  Future<void> setLook(String look) async {
+    final engine = _engine;
+    if (engine == null) return;
+    final off = look.isEmpty || look == 'none';
+    final options = switch (look) {
+      'soft' => const BeautyOptions(
+          lighteningContrastLevel: LighteningContrastLevel.lighteningContrastNormal,
+          lighteningLevel: 0.2,
+          smoothnessLevel: 0.35,
+          rednessLevel: 0.1,
+          sharpnessLevel: 0.1),
+      'strong' => const BeautyOptions(
+          lighteningContrastLevel: LighteningContrastLevel.lighteningContrastHigh,
+          lighteningLevel: 0.35,
+          smoothnessLevel: 0.65,
+          rednessLevel: 0.15,
+          sharpnessLevel: 0.1),
+      'bright' => const BeautyOptions(
+          lighteningContrastLevel: LighteningContrastLevel.lighteningContrastNormal,
+          lighteningLevel: 0.65,
+          smoothnessLevel: 0.2,
+          rednessLevel: 0.05,
+          sharpnessLevel: 0.2),
+      _ => const BeautyOptions(),
+    };
+    try {
+      await engine.setBeautyEffectOptions(enabled: !off, options: options);
+    } catch (_) {
+      /* a phone that cannot do it keeps the camera as it is rather than dropping the picture */
+    }
+  }
+
   @override
   Future<void> setMuted(bool muted) async => _engine?.muteLocalAudioStream(muted);
 
@@ -247,6 +297,25 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   Future<void> switchCamera() async => _engine?.switchCamera();
+
+  /// One place the peer's arrival lands: the panel line, the uid the canvas is built for, and the
+  /// flag the screen draws the picture on. The SDK callback and a test both come through here.
+  void _peerJoined(int uid) {
+    /* the line that separates "nobody is in my room" from "they are here and the media is not":
+       the panel shows it, so a screenshot answers it without a log reader */
+    noteCallDiagnostic('onUserJoined uid=$uid');
+    _remoteUid = uid;
+    _remoteUidValue.value = uid;
+    _remote.value = true;
+  }
+
+  void _peerLeft(int uid) {
+    if (uid != _remoteUid) return;
+    _remoteUid = 0;
+    _remoteUidValue.value = 0;
+    _remote.value = false;
+    _remoteVideo.value = false;
+  }
 
   /// The other person's picture: never mirrored.
   VideoCanvas remoteCanvas(int uid) =>
@@ -267,7 +336,10 @@ class AgoraCallEngine implements CallEngine {
       key: key,
       valueListenable: _remoteUidValue,
       builder: (context, uid, _) {
-        if (uid == 0 || _engine == null) return const SizedBox.shrink();
+        if (uid == 0) return const SizedBox.shrink();
+        final probe = debugRemoteBuilder;
+        if (probe != null) return probe(uid);
+        if (_engine == null) return const SizedBox.shrink();
         return AgoraVideoView(
           key: ValueKey('remote_canvas_$uid'),
           controller: VideoViewController.remote(
@@ -423,6 +495,8 @@ class CallSession {
 /// A stand-in engine for tests: records what it was asked to do.
 class FakeCallEngine implements CallEngine {
   final List<String> calls = [];
+  /// Every look this engine was asked for, so a test can prove the chip reached the camera.
+  final List<String> looks = [];
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _remoteVideo = ValueNotifier<bool>(false);
   bool joined = false;
@@ -484,6 +558,9 @@ class FakeCallEngine implements CallEngine {
     joined = false;
     calls.add('leave');
   }
+
+  @override
+  Future<void> setLook(String look) async => looks.add(look);
 
   @override
   Future<void> setMuted(bool muted) async => calls.add('muted:$muted');

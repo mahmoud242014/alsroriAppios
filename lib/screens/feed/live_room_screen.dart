@@ -145,7 +145,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   /// The look this host picked, and whether the strip is open. The engine is the truth; this is
   /// what the strip draws.
   String _look = '';
-  bool _looksOpen = false;
+  /* open on arrival for the host: the four looks were behind an icon nobody found, which read as
+     "the filters do not exist" */
+  bool _looksOpen = true;
   bool _ended = false;
   bool _loading = true;
   String? _error;
@@ -233,7 +235,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             _gifts.push(g);
             /* the gift's own sound: the app's one clip, played on arrival and never on the replay
                of a gift that was already in the room when this phone walked in */
-            playGiftSound(enabled: giftSoundEnabled(context));
+            playGiftSound(
+                enabled: giftSoundEnabled(context), url: resolveGiftSound(g.sound));
           }
         }
         /* who came in, and who liked: the site prints both in the same column */
@@ -1158,7 +1161,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                       ),
                     if (!_ended)
                       Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                          /* 16 off the bottom: the bar sat on the home indicator */
+                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
                           child: _inputBar(s)),
                   ]),
                 ),

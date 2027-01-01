@@ -10,7 +10,7 @@ import 'money_sound.dart' show soundsOn;
 /// he sends per-gift clips this becomes a lookup by gift id and nothing else changes.
 ///
 /// Replaceable in tests, where no audio platform exists.
-Future<void> Function({required bool enabled}) playGiftSound = _playGiftSound;
+Future<void> Function({required bool enabled, String url}) playGiftSound = _playGiftSound;
 
 /// Whether the person hears app sounds at all, read from the same setting the rest of the app
 /// uses. A widget with no provider above it (a test, a preview) hears the sound rather than
@@ -24,22 +24,33 @@ bool giftSoundEnabled(BuildContext? context) {
   }
 }
 
-Future<void> _playGiftSound({required bool enabled}) async {
+Future<void> _playGiftSound({required bool enabled, String url = ''}) async {
   if (!enabled) return;
   final p = AudioPlayer();
   try {
-    /* ambient keeps the phone's silent switch in charge on iOS, and notification usage on Android
-       so a gift does not take audio focus from the stream */
+    /* iOS was the phone with no sound: `ambient` is the one category the ringer switch silences,
+       and a call or a broadcast has the session in play-and-record already, so a clip that asks
+       for its own session gets none. `playback` with mixWithOthers plays over the call instead of
+       taking it away. Android keeps notification usage and no audio focus, so the stream is not
+       interrupted either. */
     await p.setAudioContext(AudioContext(
       android: const AudioContextAndroid(
         usageType: AndroidUsageType.notificationEvent,
         audioFocus: AndroidAudioFocus.none,
         contentType: AndroidContentType.sonification,
       ),
-      iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient, options: const {}),
+      iOS: AudioContextIOS(
+          category: AVAudioSessionCategory.playback,
+          options: const {AVAudioSessionOptions.mixWithOthers}),
     ));
     await p.setReleaseMode(ReleaseMode.stop);
-    await p.play(AssetSource('sounds/bubble.mp3'));
+    /* the gift's own clip from its row (`/includes/assets/sounds/<name>.mp3`), and the app's one
+       clip only when the row names none */
+    if (url.isNotEmpty) {
+      await p.play(UrlSource(url));
+    } else {
+      await p.play(AssetSource('sounds/bubble.mp3'));
+    }
   } catch (_) {
     /* a device that cannot play it must never disturb the room */
   }

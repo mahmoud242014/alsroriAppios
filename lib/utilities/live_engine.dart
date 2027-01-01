@@ -310,7 +310,10 @@ class AgoraLiveEngine implements LiveEngine {
       key: key,
       controller: VideoViewController.remote(
         rtcEngine: _engine!,
-        canvas: VideoCanvas(uid: _remoteUid),
+        /* never mirrored: the host's own preview is flipped locally, and a mirror on this side
+           would show the guest a reversed room on top of it */
+        canvas: VideoCanvas(
+            uid: _remoteUid, mirrorMode: VideoMirrorModeType.videoMirrorModeDisabled),
         connection: RtcConnection(channelId: _channel, localUid: _localUid),
         useAndroidSurfaceView: true,
       ),

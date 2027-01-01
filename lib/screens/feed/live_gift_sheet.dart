@@ -432,7 +432,8 @@ class LiveGiftSheetState extends State<LiveGiftSheet> {
         .toString();
     return (
       raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0,
-      text: text
+      /* the site sends the balance wrapped in a span, and the screen prints it as it is */
+      text: moneyIsolated(text)
     );
   }
 

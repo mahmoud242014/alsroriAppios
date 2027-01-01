@@ -56,6 +56,9 @@ class CallScreen extends StatefulWidget {
   /// Opens the app's own gift sheet for the other person. No button is drawn without it.
   final VoidCallback? onGift;
 
+  /// The camera's look, by the live studio's names. A call and a broadcast are the same camera.
+  final Future<void> Function(String look)? onLook;
+
   /// The other side's video. Null until the SDK is in.
   final Widget Function()? remoteBuilder;
 
@@ -96,6 +99,7 @@ class CallScreen extends StatefulWidget {
     this.onFlipCamera,
     this.onMinimise,
     this.onGift,
+    this.onLook,
     this.remoteBuilder,
     this.remoteVideoLive = true,
     this.diagnostics,
@@ -121,6 +125,9 @@ class _CallScreenState extends State<CallScreen> {
   late CallStage _stage = widget.stage;
   bool _muted = false;
   bool _speaker = false;
+
+  /// The look this person picked, so the chip they tapped is the one that reads as on.
+  String _look = '';
   bool _cameraOn = false;
   bool _controlsShown = true;
 
@@ -567,6 +574,42 @@ class _CallScreenState extends State<CallScreen> {
               onTap: widget.onAccept,
             ),
           ]),
+        /* the looks, on the call itself: four chips, the same names the live studio uses. They
+           were in the engine and nowhere on this screen, which is what he reported. */
+        if (_stage == CallStage.connected && widget.onLook != null && _kind == CallKind.video)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (final l in const [
+                ('', 'None'),
+                ('soft', 'Soft'),
+                ('strong', 'Smooth'),
+                ('bright', 'Bright'),
+              ])
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6),
+                  child: GestureDetector(
+                    key: ValueKey('call_look_${l.$1.isEmpty ? 'none' : l.$1}'),
+                    onTap: () {
+                      setState(() => _look = l.$1);
+                      widget.onLook!(l.$1);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: _look == l.$1
+                            ? const Color(0xFF2E7D32)
+                            : Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(tr(l.$2),
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
         if (_stage == CallStage.outgoing || _stage == CallStage.connected)
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             _roundControl(

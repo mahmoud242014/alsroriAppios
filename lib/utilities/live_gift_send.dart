@@ -14,6 +14,7 @@ library;
 
 import 'gift_pin.dart';
 import 'live_api.dart';
+import 'money_text.dart';
 
 /// What happened to one attempt.
 enum GiftSendOutcome {
@@ -144,7 +145,7 @@ class LiveGiftSender implements GiftSendPort {
         .trim();
     return (
       raw: raw is num ? raw.toDouble() : double.tryParse('$raw') ?? 0,
-      text: text
+      text: moneyIsolated(text)
     );
   }
 

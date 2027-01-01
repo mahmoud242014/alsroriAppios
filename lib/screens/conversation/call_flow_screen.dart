@@ -17,7 +17,7 @@ import '../../common/config.dart' show callDiagnostics;
 import '../../utilities/call_engine.dart';
 import '../feed/money_gifts.dart' show SendGiftSheet;
 import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController;
-import '../../utilities/live_gifts.dart' show LiveGiftEvent;
+import '../../utilities/live_gifts.dart' show LiveGiftEvent, resolveGiftSound;
 import 'call_gift_sheet.dart';
 import 'call_screen.dart';
 import '../../widgets/tab_navigator.dart' show MediaPageRoute;
@@ -436,8 +436,9 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   /// wallet and never appears. The event is built from the sheet's own row so the art, the sound and
   /// the size are the site's, not the app's invention.
   void _showGift(Map gift) {
-    _gifts.push(giftEventForCall(gift, 'me'));
-    playGiftSound(enabled: giftSoundEnabled(context));
+    final event = giftEventForCall(gift, 'me');
+    _gifts.push(event);
+    playGiftSound(enabled: giftSoundEnabled(context), url: resolveGiftSound(event.sound));
   }
 
   /// Gifts are the app's own: the same sheet, catalog and wallet PIN as a profile, sent to the
@@ -559,6 +560,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       },
       onFlipCamera: () => _session?.flipCamera(),
       onGift: _peerUserId.isEmpty ? null : _openGifts,
+      onLook: (look) async => await engine?.setLook(look),
       initialSpeaker: _session?.speaker ?? _video,
       initialCameraOn: _video,
       remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),

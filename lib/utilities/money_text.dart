@@ -1,3 +1,53 @@
+/// The site writes some fields as HTML for its own templates: the wallet balance arrives as
+/// `<span dir="ltr">988,591.00</span> EGP`, and once it was escaped on the way it arrives as
+/// `&lt;span dir="ltr"&gt;...`. Every money string passes through here before it is printed, so a
+/// tag or an entity can never reach a screen as characters. Whitespace is left exactly as it came:
+/// the site's non-breaking space between the amount and the symbol is part of its own formatting.
+final RegExp _markupTag = RegExp(r'<\s*/?\s*[a-zA-Z][^<>]{0,300}>');
+final RegExp _entityRun =
+    RegExp(r'&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,31});');
+const Map<String, String> _namedEntities = {
+  'amp': '&',
+  'lt': '<',
+  'gt': '>',
+  'quot': '"',
+  'apos': "'",
+  'nbsp': '\u00A0',
+  'mdash': '\u2014',
+  'ndash': '\u2013',
+  'hellip': '\u2026',
+  'lsquo': '\u2018',
+  'rsquo': '\u2019',
+  'ldquo': '\u201C',
+  'rdquo': '\u201D',
+  'times': '\u00D7',
+  'minus': '\u2212',
+};
+
+String _decodeEntityRun(String text) => text.replaceAllMapped(_entityRun, (m) {
+      final body = m.group(1)!;
+      if (body.startsWith('#')) {
+        final hex = body.length > 1 && (body[1] == 'x' || body[1] == 'X');
+        final code = int.tryParse(hex ? body.substring(2) : body.substring(1), radix: hex ? 16 : 10);
+        if (code == null || code <= 0 || code > 0x10FFFF) return m.group(0)!;
+        return String.fromCharCode(code);
+      }
+      return _namedEntities[body.toLowerCase()] ?? m.group(0)!;
+    });
+
+/// The same cleaning the rest of the app does, without a dependency on the markup package: the
+/// entities are decoded (twice-escaped text is common on the site), then every tag is removed, and
+/// the loop repeats because a decoded `&lt;span&gt;` is a tag too.
+String plainMoneyText(String value) {
+  var out = value;
+  for (var i = 0; i < 3; i++) {
+    final next = _decodeEntityRun(out).replaceAll(_markupTag, '');
+    if (next == out) break;
+    out = next;
+  }
+  return out.trim();
+}
+
 /// Money as the site prints it: the amount first, then one non-breaking space, then the symbol -
 /// «50.00 ج.م».
 ///
@@ -87,7 +137,7 @@ String _grouped(num value) {
 /// [currency] is the code the site sent (EGP, USD ...): the app's own symbol is used for the local
 /// currency, and the code itself for anything else, so no foreign price is dressed as Egyptian.
 String moneyAmount(String amount, {String currency = ''}) {
-  final a = amount.trim();
+  final a = plainMoneyText(amount);
   if (a.isEmpty) return a;
   final code = currency.trim().toUpperCase();
   final sym = code.isEmpty || code == 'EGP' ? MoneyFormat.symbol : code;
@@ -99,7 +149,7 @@ String moneyAmount(String amount, {String currency = ''}) {
 /// It is a pass-through on purpose: the string is printed as it arrived, and the surrounding
 /// right-to-left layout puts the symbol on the left of the digits, as on the site.
 String moneyIsolated(String formatted) {
-  final s = formatted.trim();
+  final s = plainMoneyText(formatted);
   if (s.isEmpty) return s;
   MoneyFormat.learn(s);
   return s;
@@ -111,7 +161,7 @@ String moneyIsolated(String formatted) {
 /// carries «ج.م». A number with no currency is not money to a reader, so the symbol the site has
 /// already shown is attached here, once, for every screen that prints an amount.
 String moneyWithSymbol(String formatted) {
-  final s = formatted.trim();
+  final s = plainMoneyText(formatted);
   if (s.isEmpty) return s;
   /* a lone minus or plus is not a currency: only an Arabic-letter run counts as the symbol */
   final own = symbolOf(s).replaceAll(RegExp(r'[^\u0600-\u06FF]'), '');
@@ -124,7 +174,7 @@ String moneyWithSymbol(String formatted) {
 /// The sign is inside a left-to-right isolate, because in the surrounding right-to-left layout a
 /// bare minus is thrown to the far end of the number and «-125,000.00» prints as «125,000.00-».
 String moneySigned(String formatted, {required bool outgoing}) {
-  final digits = formatted.trim();
+  final digits = plainMoneyText(formatted);
   if (digits.isEmpty) return digits;
   final sign = outgoing ? '-' : '+';
   return '\u2066$sign$digits\u2069\u00A0${MoneyFormat.symbol}';

@@ -415,6 +415,9 @@ class SocketCallEngine implements CallEngine {
   }
 
   @override
+  Future<void> setLook(String look) async {}
+
+  @override
   Future<void> setMuted(bool muted) async => _call?.setMuted(muted);
 
   @override
