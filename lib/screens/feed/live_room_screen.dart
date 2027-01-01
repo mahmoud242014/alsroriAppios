@@ -1293,10 +1293,10 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             padding: const EdgeInsets.only(bottom: 4),
             child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               for (final l in const [
-                ('', 'None'),
-                ('soft', 'Soft'),
-                ('strong', 'Smooth'),
-                ('bright', 'Bright'),
+                ('', 'بدون'),
+                ('soft', 'ناعم'),
+                ('strong', 'ناعم قوي'),
+                ('bright', 'إشراق'),
               ])
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 6),
@@ -1312,7 +1312,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                         color: _look == l.$1 ? kLivePink : Colors.black.withValues(alpha: 0.45),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(tr(l.$2),
+                      child: Text(l.$2,
                           style: const TextStyle(
                               color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
                     ),

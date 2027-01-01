@@ -583,10 +583,10 @@ class _CallScreenState extends State<CallScreen> {
               fit: BoxFit.scaleDown,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
               for (final l in const [
-                ('', 'None'),
-                ('soft', 'Soft'),
-                ('strong', 'Smooth'),
-                ('bright', 'Bright'),
+                ('', 'بدون'),
+                ('soft', 'ناعم'),
+                ('strong', 'ناعم قوي'),
+                ('bright', 'إشراق'),
               ])
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 6),
@@ -604,7 +604,7 @@ class _CallScreenState extends State<CallScreen> {
                             : Colors.black.withValues(alpha: 0.45),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(tr(l.$2),
+                      child: Text(l.$2,
                           style: const TextStyle(
                               color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700)),
                     ),

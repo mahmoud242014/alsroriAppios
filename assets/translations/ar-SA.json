@@ -1967,5 +1967,8 @@
   "waiting to join": "في الانتظار للانضمام",
   "Soft": "ناعم",
   "Smooth": "ناعم قوي",
-  "Bright": "إشراق"
+  "Bright": "إشراق",
+  "Details": "التفاصيل",
+  "The camera did not switch.": "لم تتبدّل الكاميرا.",
+  "The connection dropped. Still trying.": "انقطع الاتصال. ولا يزال يحاول."
 }
