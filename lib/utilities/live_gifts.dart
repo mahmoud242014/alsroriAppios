@@ -101,14 +101,26 @@ class LiveGiftEvent {
   String get art => media.isNotEmpty ? media : image;
 
   /// The sentence the room shows under the gift, in the site's own words.
-  String get line {
+  /// The sender's name, on its own line. A name inside an Arabic sentence turns the whole line
+  /// around when it is Latin, so the stage prints it above the sentence instead.
+  String get senderLine {
     var who = from.trim();
-    /* a bare number is an id, not a name: an older event with no name prints the gift alone rather
-       than a number pretending to be a person */
+    /* a bare number is an id, not a name: an older event with no name prints the sentence alone
+       rather than a number pretending to be a person */
     if (who.isNotEmpty && RegExp(r'^[0-9]+$').hasMatch(who)) who = '';
+    return who;
+  }
+
+  /// What happened, as a sentence: «أرسل هدية وردة», never a bare «هدية».
+  String get actionLine {
     final what = name.trim();
-    if (who.isNotEmpty) return what.isEmpty ? '$who أرسل هدية' : '$who أرسل هدية $what';
-    return what.isEmpty ? '' : 'هدية $what';
+    return what.isEmpty ? 'أرسل هدية' : 'أرسل هدية $what';
+  }
+
+  /// Both lines in one string, for anything that still reads the old field.
+  String get line {
+    final who = senderLine;
+    return who.isEmpty ? actionLine : '$who\n$actionLine';
   }
 
   /// A polled row, with the per-gift settings looked up by gift id the way the site does it.

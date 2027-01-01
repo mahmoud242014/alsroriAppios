@@ -400,14 +400,38 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
     ]));
   }
 
-  Widget _caption(String line) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    decoration: BoxDecoration(color: const Color(0xA6000000), borderRadius: BorderRadius.circular(999)),
-    child: Text(line,
-      key: const ValueKey('gift_line'), maxLines: 1, overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-  );
+  /// Two lines, each in its own direction: the name above, the sentence below. One line carrying a
+  /// Latin name inside Arabic flips around and reads backwards, which is what the stage showed.
+  Widget _caption(String line) {
+    final who = widget.event.senderLine;
+    final what = widget.event.actionLine;
+    final latin = who.isNotEmpty && RegExp(r'^[A-Za-z]').hasMatch(who);
+    return Container(
+      key: const ValueKey('gift_line'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration:
+          BoxDecoration(color: const Color(0xA6000000), borderRadius: BorderRadius.circular(16)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (who.isNotEmpty)
+          Text(who,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: latin ? TextDirection.ltr : TextDirection.rtl,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w700)),
+        Text(what,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: who.isEmpty ? Colors.white : const Color(0xFFE6ECF3),
+                fontSize: 13,
+                height: 1.3,
+                fontWeight: FontWeight.w600)),
+      ]),
+    );
+  }
 }
 
 class _Frame {

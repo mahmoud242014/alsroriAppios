@@ -25,23 +25,23 @@ void main() {
 
     /* no network in the harness: the artwork is a drawn rose, so the frame shows the effect's own
        shape rather than an empty image slot */
-    giftArtBuilder = (url) => Container(
-          width: 150,
-          height: 150,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(colors: [Color(0xFFFF5C8A), Color(0xFFB3164B)]),
+    giftArtBuilder = (url) => AspectRatio(
+          aspectRatio: 1,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [Color(0xFFFF5C8A), Color(0xFFB3164B)]),
+            ),
+            child: const Center(child: Icon(Icons.local_florist, color: Colors.white, size: 72)),
           ),
-          alignment: Alignment.center,
-          child: const Icon(Icons.local_florist, color: Colors.white, size: 64),
         );
 
     final c = GiftOverlayController()
       ..push(const LiveGiftEvent(
         id: '1',
         giftId: 'rose',
-        from: '502',
-        name: 'Test Member Two',
+        from: 'Test Member Two',
+        name: 'وردة',
         image: 'https://alsrori.com/gift.png',
       ));
 
@@ -70,8 +70,8 @@ void main() {
       });
     }
 
-    for (var i = 0; i < 5; i++) {
-      await t.pump(const Duration(milliseconds: 90));
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(milliseconds: 80));
     }
     await shot('/downloads/gift_effect_enter.png');
     for (var i = 0; i < 10; i++) {
