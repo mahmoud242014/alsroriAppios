@@ -579,7 +579,9 @@ class _CallScreenState extends State<CallScreen> {
         if (_stage == CallStage.connected && widget.onLook != null && _kind == CallKind.video)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
               for (final l in const [
                 ('', 'None'),
                 ('soft', 'Soft'),
@@ -608,10 +610,14 @@ class _CallScreenState extends State<CallScreen> {
                     ),
                   ),
                 ),
-            ]),
+            ])),
           ),
         if (_stage == CallStage.outgoing || _stage == CallStage.connected)
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          /* the controls are sized for a modern phone; on a 320 wide one they scale down together
+             instead of overflowing, which is what a fixed row of five did */
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
             _roundControl(
               key: 'call_mute',
               icon: _muted ? Icons.mic_off : Icons.mic,
@@ -662,7 +668,7 @@ class _CallScreenState extends State<CallScreen> {
               size: 70,
               onTap: widget.onHangUp,
             ),
-          ]),
+          ])),
         if (_stage == CallStage.connected && widget.onMinimise != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
