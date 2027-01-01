@@ -402,34 +402,43 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
 
   /// Two lines, each in its own direction: the name above, the sentence below. One line carrying a
   /// Latin name inside Arabic flips around and reads backwards, which is what the stage showed.
+  /// The site's card, stacked: the gift's own name big (24px, weight 800) with the sender under it
+  /// in the small pill (13px, weight 600). The big word is the gift, never the person.
   Widget _caption(String line) {
+    final gift = widget.event.name.trim();
     final who = widget.event.senderLine;
-    final what = widget.event.actionLine;
     final latin = who.isNotEmpty && RegExp(r'^[A-Za-z]').hasMatch(who);
-    return Container(
+    return Column(
       key: const ValueKey('gift_line'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration:
-          BoxDecoration(color: const Color(0xA6000000), borderRadius: BorderRadius.circular(16)),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (who.isNotEmpty)
-          Text(who,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textDirection: latin ? TextDirection.ltr : TextDirection.rtl,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w700)),
-        Text(what,
-            maxLines: 1,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(gift.isEmpty ? 'هدية' : gift,
+            key: const ValueKey('gift_name'),
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            textDirection: TextDirection.rtl,
             textAlign: TextAlign.center,
-            style: TextStyle(
-                color: who.isEmpty ? Colors.white : const Color(0xFFE6ECF3),
-                fontSize: 13,
-                height: 1.3,
-                fontWeight: FontWeight.w600)),
-      ]),
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                height: 1.15,
+                fontWeight: FontWeight.w800,
+                shadows: [Shadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 4))])),
+        if (who.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Container(
+            key: const ValueKey('gift_from'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+                color: const Color(0x73000000), borderRadius: BorderRadius.circular(999)),
+            child: Text(who,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textDirection: latin ? TextDirection.ltr : TextDirection.rtl,
+                style:
+                    const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ],
     );
   }
 }
