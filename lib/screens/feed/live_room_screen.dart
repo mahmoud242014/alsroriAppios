@@ -1019,8 +1019,11 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           /* The seats and the talk each get their own band: a portrait frame (9:16, cropped) per
              person, then the talk under them. Sizing the tiles by the whole stage made a 1:3 strip
              that no camera has, and the talk rode over the guest's face. */
-          final seatW = (constraints.maxWidth - 22) / 2;
-          final seatH = math.min(seatW * 16 / 9, constraints.maxHeight * 0.60);
+          /* The seats were capped at the 9:16 width, which left a wide black band under them on a
+             tall phone. They now take more height and crop the sides instead (the stream is a
+             portrait frame either way), so the two pictures fill the space above the talk. */
+          final seatW = (constraints.maxWidth - 16) / 2;
+          final seatH = math.min(seatW * 16 / 9 * 1.35, constraints.maxHeight * 0.58);
           final stageBottom = 96 + seatH + 10;
           final talkH = math.max(120.0, constraints.maxHeight - stageBottom - 128);
           final band = tiles.length == 2
@@ -1159,6 +1162,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                         constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.34),
                         child: _chatList(),
                       ),
+                    /* the looks sit above the interaction bar with their own gap: inside the bar
+                       they rode over the hearts and the field, which is what he photographed */
+                    if (!_ended && _isHost && widget.onLook != null && _looksOpen)
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+                          child: _looksStrip()),
                     if (!_ended)
                       Padding(
                           /* 16 off the bottom: the bar sat on the home indicator */
@@ -1255,6 +1264,46 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   /// The input bar the reference room has: the rounded field, then the room's own actions as round
   /// icons. The host's controls join this row rather than forming a bar of their own.
+  /// The four looks, as a strip of its own above the interaction bar.
+  Widget _looksStrip() {
+    return Container(
+      key: const ValueKey('live_looks_strip'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (final l in const [
+          ('', 'بدون'),
+          ('soft', 'ناعم'),
+          ('strong', 'ناعم قوي'),
+          ('bright', 'إشراق'),
+        ])
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: GestureDetector(
+              key: ValueKey('live_look_${l.$1.isEmpty ? 'none' : l.$1}'),
+              onTap: () {
+                setState(() => _look = l.$1);
+                widget.onLook!(l.$1);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                decoration: BoxDecoration(
+                  color: _look == l.$1 ? kLivePink : Colors.black.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(l.$2,
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _inputBar(LiveRoomState s) {
     /* The tools and the field were one row: with the host's own controls the icons took the
        width and the field collapsed under them. The tools get their own row above the field. */
@@ -1288,38 +1337,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (_isHost && widget.onLook != null && _looksOpen)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              for (final l in const [
-                ('', 'بدون'),
-                ('soft', 'ناعم'),
-                ('strong', 'ناعم قوي'),
-                ('bright', 'إشراق'),
-              ])
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 6),
-                  child: GestureDetector(
-                    key: ValueKey('live_look_${l.$1.isEmpty ? 'none' : l.$1}'),
-                    onTap: () {
-                      setState(() => _look = l.$1);
-                      widget.onLook!(l.$1);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _look == l.$1 ? kLivePink : Colors.black.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(l.$2,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                ),
-            ]),
-          ),
         if (tools.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
@@ -1385,7 +1402,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   static const double _toolSize = 40;
   Widget _barIcon(String key, IconData icon, VoidCallback onTap, {Color? color, Color? iconColor}) =>
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5),
+        /* 9 apart: at 5 the eight tools touched, which is what read as one button running into
+           the next */
+        padding: const EdgeInsets.symmetric(horizontal: 9),
         child: SizedBox(
           width: _toolSize,
           height: _toolSize,

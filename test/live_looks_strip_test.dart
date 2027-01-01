@@ -79,10 +79,12 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
 
-    await t.tap(find.byKey(const ValueKey('live_bar_looks')));
+    /* the strip is open on arrival now: it was behind an icon nobody found, which read as the
+       filters not existing. The icon hides and shows it. */
     for (var i = 0; i < 4; i++) {
       await t.pump(const Duration(milliseconds: 80));
     }
+    expect(find.byKey(const ValueKey('live_looks_strip')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_look_soft')), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('live_look_soft')));
