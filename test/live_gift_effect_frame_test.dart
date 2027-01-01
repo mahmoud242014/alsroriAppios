@@ -26,7 +26,17 @@ void main() {
     /* no network in the harness: the artwork is a drawn rose, so the frame shows the effect's own
        shape rather than an empty image slot */
     /* a real gift from the site's table: «اسد», a 320x568 transparent webp, marked as a large one */
-    giftArtBuilder = (url) => Image.file(File('/downloads/gift_real.png'), fit: BoxFit.contain);
+    /* decoded once, before the first frame: a file image decodes off the frame and a precache
+       inside runAsync waits on a scheduler that fake time never advances, which is what made this
+       test time out instead of draw */
+    ui.Image? art;
+    giftArtBuilder = (url) =>
+        art == null ? const SizedBox.shrink() : RawImage(image: art, fit: BoxFit.contain);
+    await t.runAsync(() async {
+      final bytes = await File('/downloads/gift_real.png').readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      art = (await codec.getNextFrame()).image;
+    });
 
     final c = GiftOverlayController()
       ..push(const LiveGiftEvent(
@@ -51,13 +61,6 @@ void main() {
         ),
       ),
     ));
-    await t.pump();
-    /* the real gift is a file, and a file image decodes off the frame: wait for it, or the picture
-       is a frame of an empty slot */
-    await t.runAsync(() async {
-      await precacheImage(FileImage(File('/downloads/gift_real.png')),
-          t.element(find.byType(MaterialApp)));
-    });
     await t.pump();
 
     Future<void> shot(String path) async {
