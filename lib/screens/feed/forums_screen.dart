@@ -6,6 +6,7 @@ import '../../providers/user_provider.dart';
 import '../../modals/report_modal.dart';
 import '../../utilities/functions.dart';
 import '../../widgets/post_engagement.dart';
+import '../../widgets/empty_state.dart';
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
 
@@ -120,7 +121,12 @@ class _ForumsTabState extends State<ForumsTab> {
           add(Map.from(m), 0);
           flatten(m, 0);
         }
-        if (items.isEmpty) return Center(child: Text(tr('Nothing here yet')));
+        if (items.isEmpty) {
+          return EmptyState(
+              key: const Key('forums_empty'),
+              icon: Icons.forum_outlined,
+              title: tr('Nothing here yet'));
+        }
         items.insertAll(0, [
           ListTile(
             key: const Key('forums_search_entry'),

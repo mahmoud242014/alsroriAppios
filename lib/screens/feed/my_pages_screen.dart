@@ -7,6 +7,7 @@ import '../../utilities/functions.dart';
 import '../../utilities/page_unread.dart';
 import 'space_create_screen.dart';
 import 'space_screen.dart';
+import '../../widgets/empty_state.dart';
 
 /// The person's own pages, the way the site's account switcher lists them.
 ///
@@ -92,14 +93,12 @@ class _MyPagesScreenState extends State<MyPagesScreen> {
               child: pages.isEmpty
                   ? ListView(children: [
                       const SizedBox(height: 80),
-                      Icon(Icons.flag_outlined,
-                          size: 44, color: theme.colorScheme.onSurfaceVariant),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Text(_failed ? tr('Could not load your pages') : tr('You have no pages yet'),
-                            key: const Key('my_pages_empty'),
-                            style: theme.textTheme.bodyMedium),
-                      ),
+                      EmptyState(
+                          key: const Key('my_pages_empty'),
+                          icon: Icons.flag_outlined,
+                          title: _failed
+                              ? tr('Could not load your pages')
+                              : tr('You have no pages yet')),
                     ])
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(vertical: 8),

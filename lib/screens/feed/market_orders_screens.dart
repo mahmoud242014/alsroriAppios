@@ -5,6 +5,7 @@ import '../../utilities/functions.dart';
 import '../../utilities/money_text.dart';
 import '../../utilities/status_text.dart';
 import '../../widgets/acting_page_bar.dart';
+import '../../widgets/empty_state.dart';
 
 /// The viewer's own orders and sales, read from the site API instead of the site's page in a
 /// WebView: a WebView cannot establish a session there, so the old rows sat on the splash screen.
@@ -280,13 +281,10 @@ class _MarketOrderListState extends State<MarketOrderList> {
           }
           if (_rows.isEmpty) {
             return ListView(children: [
-              Padding(
-                padding: const EdgeInsets.all(40),
-                child: Center(
+              EmptyState(
                   key: const ValueKey('market_empty'),
-                  child: Text(widget.emptyLabel, textAlign: TextAlign.center),
-                ),
-              ),
+                  icon: Icons.receipt_long_outlined,
+                  title: widget.emptyLabel),
             ]);
           }
           return NotificationListener<ScrollNotification>(

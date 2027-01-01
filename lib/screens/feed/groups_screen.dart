@@ -6,6 +6,7 @@ import 'group_admin_screen.dart';
 import 'group_write_screen.dart';
 import 'space_screen.dart';
 import '../../widgets/acting_page_bar.dart';
+import '../../widgets/empty_state.dart';
 
 /// The site's groups, read from groups/list.
 ///
@@ -148,36 +149,18 @@ class _GroupsScreenState extends State<GroupsScreen> {
       );
     }
     if (_rows.isEmpty) {
-      return Center(
+      return EmptyState(
         key: const ValueKey('groups_empty'),
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.groups_outlined,
-                size: 46,
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45)),
-            const SizedBox(height: 12),
-            Text(tr('No groups here yet.'),
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text(tr('Groups that match your interests will show up here.'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                    fontSize: 12.5,
-                    height: 1.5)),
-          ]),
-        ),
+        icon: Icons.groups_outlined,
+        title: tr('No groups here yet.'),
+        hint: tr('Groups that match your interests will show up here.'),
       );
     }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
         key: const ValueKey('groups_list'),
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 18),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
         itemCount: _rows.length,
         itemBuilder: (context, i) => _row(_rows[i]),
       ),

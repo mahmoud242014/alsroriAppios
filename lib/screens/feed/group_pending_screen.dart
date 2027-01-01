@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 import 'space_screen.dart' show debugGroupReader;
+import '../../widgets/empty_state.dart';
 
 /// A group admin's queue: the posts that are waiting for approval.
 ///
@@ -144,12 +145,10 @@ class _GroupPendingScreenState extends State<GroupPendingScreen> {
                   ]),
                 )
               : _rows.isEmpty
-                  ? Center(
+                  ? EmptyState(
                       key: const ValueKey('group_pending_empty'),
-                      child: Text(tr('Nothing is waiting.'),
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                              fontSize: 13)),
+                      icon: Icons.hourglass_empty,
+                      title: tr('Nothing is waiting.'),
                     )
                   : RefreshIndicator(
                       onRefresh: _load,

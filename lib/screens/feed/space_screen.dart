@@ -15,6 +15,7 @@ import 'group_pending_screen.dart';
 import 'space_admin_screen.dart';
 import '../../utilities/ar_count.dart';
 import '../notifications/notifications_screen.dart';
+import '../../widgets/empty_state.dart';
 
 /// key = "type|id" where type is page | group | event
 /// Test seam: replaces the GET feed/space call (type, id) -> response map like sendAPIRequest returns.
@@ -515,7 +516,10 @@ class _SpaceScreenState extends ConsumerState<SpaceScreen> {
               _media == null
                   ? const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
                   : _media!.isEmpty
-                      ? Padding(padding: const EdgeInsets.all(32), child: Center(child: Text(tr('Nothing here yet'))))
+                      ? EmptyState(
+                          key: const Key('space_media_empty'),
+                          icon: Icons.photo_library_outlined,
+                          title: tr('Nothing here yet'))
                       : GridView.builder(
                           key: const Key('space_media_grid'),
                           shrinkWrap: true,

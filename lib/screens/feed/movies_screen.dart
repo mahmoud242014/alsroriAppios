@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
+import '../../widgets/empty_state.dart';
 
 /// The site's own movies page, from its own route: `movies/list?view=index|genre|search` with the
 /// genre chips the answer carries (Arabised in the site's own table now), and `movies/movie` for one.
@@ -171,7 +172,10 @@ class _MoviesScreenState extends State<MoviesScreen> {
       ]));
     }
     if (_items.isEmpty) {
-      return Center(child: Text(tr('There is nothing to show'), key: const Key('movies_empty')));
+      return EmptyState(
+          key: const Key('movies_empty'),
+          icon: Icons.movie_outlined,
+          title: tr('There is nothing to show'));
     }
     return GridView.builder(
       key: const Key('movies_grid'),

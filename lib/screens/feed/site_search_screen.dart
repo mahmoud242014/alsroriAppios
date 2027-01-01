@@ -12,6 +12,7 @@ import '../../widgets/post_engagement.dart' show decodeHtml;
 import 'explore_screen.dart' show stripTags;
 import '../../widgets/family_badge.dart';
 import '../../utilities/ar_count.dart';
+import '../../widgets/empty_state.dart';
 
 /// Site-wide search over GET /feed/search (read-only). Tabs follow the server's own `tab` switch in
 /// the search trait: users, posts, pages, groups, events, blogs, plus hashtags (contract C:
@@ -289,7 +290,10 @@ class _SiteSearchScreenState extends State<SiteSearchScreen> with SingleTickerPr
           OutlinedButton(key: Key('search_retry_$tab'), onPressed: () => _load(tab), child: Text(tr('Retry'))),
         ]));
       }
-      return Center(child: Text(tr('No results'), key: Key('search_empty_$tab')));
+      return EmptyState(
+          key: Key('search_empty_$tab'),
+          icon: Icons.search_off,
+          title: tr('No results'));
     }
     return NotificationListener<ScrollEndNotification>(
         onNotification: (n) {

@@ -10,6 +10,7 @@ import 'event_write_screen.dart';
 import 'space_screen.dart';
 import '../../common/app_tokens.dart';
 import '../../widgets/acting_page_bar.dart';
+import '../../widgets/empty_state.dart';
 
 /// The site's own events section, carried over from GET events/list.
 ///
@@ -378,13 +379,14 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
       ]));
     }
     if (_items.isEmpty) {
-      return Center(
-          child: Text(_empty.isEmpty ? tr('There is nothing to show') : _empty,
-              key: const Key('events_empty')));
+      return EmptyState(
+          key: const Key('events_empty'),
+          icon: Icons.event_outlined,
+          title: _empty.isEmpty ? tr('There is nothing to show') : _empty);
     }
     return ListView.builder(
       key: const Key('events_list'),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(16),
       itemCount: _items.length + (_hasMore ? 1 : 0),
       itemBuilder: (context, i) {
         if (i == _items.length) {
@@ -400,6 +402,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> with SingleTickerPr
           key: Key('event_${e.id}'),
           clipBehavior: Clip.antiAlias,
           margin: const EdgeInsets.only(bottom: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           child: InkWell(
             onTap: () => _open(e),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -8,6 +8,7 @@ import '../../utilities/functions.dart';
 import 'explore_screen.dart' show stripTags;
 import 'post_detail_screen.dart';
 import 'market_cart_screens.dart' show CartScreen;
+import '../../widgets/empty_state.dart';
 
 /// Market browsing with the site's own filters (contract E):
 /// GET feed/market?q&location&category_id&sort=latest|price-low|price-high&distance&offset -> data[], has_more.
@@ -306,7 +307,13 @@ class _MarketBrowseScreenState extends State<MarketBrowseScreen> {
           OutlinedButton(key: const Key('market_retry'), onPressed: () => _search(reset: true), child: Text(tr('Retry'))),
         ]));
       }
-      if (_loaded) return Center(child: Text(tr('No results'), key: const Key('market_empty')));
+      if (_loaded) {
+        return EmptyState(
+            key: const Key('market_empty'),
+            icon: Icons.search_off,
+            title: tr('No results'),
+            hint: tr('Try another word or a wider area.'));
+      }
       return const Center(child: CircularProgressIndicator());
     }
     return ListView.builder(

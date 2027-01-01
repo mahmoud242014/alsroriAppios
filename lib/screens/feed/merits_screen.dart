@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart';
 import 'profile_screen.dart';
+import '../../widgets/empty_state.dart';
 
 /// GET feed/merits with the chosen category. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, String> query) meritsFetcher = (q) => sendAPIRequest('feed/merits', queryParameters: q);
@@ -115,7 +116,10 @@ class _MeritsTabState extends State<MeritsTab> {
         for (final c in cats) ChoiceChip(key: Key('merits_cat_${_s(c['category_id'])}'), label: Text(_s(c['category_name'])), selected: _cat == _s(c['category_id']), onSelected: (_) => _pick(_s(c['category_id']))),
       ]),
       if (ranking.isEmpty)
-        Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tr('No merits yet'), key: const Key('merits_empty'))))
+        EmptyState(
+            key: const Key('merits_empty'),
+            icon: Icons.military_tech_outlined,
+            title: tr('No merits yet'))
       else
         for (var i = 0; i < ranking.length; i++)
           _person(ranking[i], key: Key('merits_rank_${_s(ranking[i]['user_id'])}'), lead: CircleAvatar(child: Text('${i + 1}')), trailing: Text(_s(ranking[i]['count']), style: const TextStyle(fontWeight: FontWeight.w700))),

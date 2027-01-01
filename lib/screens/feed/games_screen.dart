@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../utilities/functions.dart';
+import '../../widgets/empty_state.dart';
 
 /// The site's games section, carried over: GET feed/games is the site's own listing, and the two
 /// tabs are its own switch — «اكتشف» (the catalogue) and «العابك» (played=1, the games this account
@@ -222,7 +223,10 @@ class _GamesScreenState extends State<GamesScreen> with SingleTickerProviderStat
       ]));
     }
     if (_items.isEmpty) {
-      return Center(child: Text(tr('There is nothing to show'), key: const Key('games_empty')));
+      return EmptyState(
+          key: const Key('games_empty'),
+          icon: Icons.videogame_asset_outlined,
+          title: tr('There is nothing to show'));
     }
     return GridView.builder(
       key: const Key('games_grid'),

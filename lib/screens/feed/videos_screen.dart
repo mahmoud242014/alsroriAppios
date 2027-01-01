@@ -17,6 +17,7 @@ import '../../widgets/reaction_strip.dart' show reactionFace;
 import 'profile_screen.dart';
 import 'reels_screen.dart';
 import '../../widgets/family_badge.dart';
+import '../../widgets/empty_state.dart';
 
 /// Watch: browsable list of video posts (feed/posts?filter=video), with a
 /// Reels shortcut. Tapping a video opens the native player page.
@@ -122,7 +123,11 @@ class _VideosScreenState extends State<VideosScreen> {
                   ]),
                 )
               : _posts.isEmpty
-                  ? Center(child: Text(tr('No videos yet')))
+                  ? EmptyState(
+                      key: const Key('videos_empty'),
+                      icon: Icons.ondemand_video_outlined,
+                      title: tr('No videos yet'),
+                      hint: tr('Videos you and the pages you follow post show up here.'))
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: Consumer(builder: (context, ref, _) {

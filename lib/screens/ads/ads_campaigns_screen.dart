@@ -8,6 +8,7 @@ import 'ads_campaign_screen.dart';
 import 'ads_dashboard_screen.dart';
 import 'ads_create_screen.dart';
 import 'ads_wallet_screen.dart';
+import '../../widgets/empty_state.dart';
 
 /// Test seam: the campaigns answer. Replaceable in tests.
 Future<AdsCampaigns> Function() adsCampaignsLoader = fetchAdsCampaigns;
@@ -133,9 +134,10 @@ class _AdsCampaignsScreenState extends State<AdsCampaignsScreen> {
                 if (shown.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: Text(all.isEmpty ? tr('No campaigns yet') : tr('No campaigns in this state'),
-                          key: const ValueKey('ads-empty')),
+                    child: EmptyState(
+                      key: const ValueKey('ads-empty'),
+                      icon: Icons.campaign_outlined,
+                      title: all.isEmpty ? tr('No campaigns yet') : tr('No campaigns in this state'),
                     ),
                   ),
                 for (final c in shown)

@@ -7,6 +7,7 @@ import 'course_write_screen.dart' show CourseWriteScreen;
 import 'job_write_screen.dart' show JobWriteScreen;
 import 'offer_write_screen.dart' show OfferWriteScreen;
 import 'post_detail_screen.dart' show PostDetailScreen;
+import '../../widgets/empty_state.dart';
 
 /// The site's own offers page (/offers), not a feed tab: its title and subtitle, its search, its
 /// eleven categories with the ids its own URLs carry, and its three sorts.
@@ -417,7 +418,10 @@ class _SectionListScreenState extends State<SectionListScreen> {
       ]));
     }
     if (_items.isEmpty) {
-      return Center(child: Text(tr('No results'), key: Key('${widget.keyPrefix}_empty')));
+      return EmptyState(
+          key: Key('${widget.keyPrefix}_empty'),
+          icon: Icons.search_off,
+          title: tr('No results'));
     }
     return ListView.builder(
       key: Key('${widget.keyPrefix}_list'),

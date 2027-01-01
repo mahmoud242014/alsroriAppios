@@ -11,6 +11,7 @@ import 'ad_campaign_screens.dart' show defaultAdsPost, capBlocked;
 import 'wallet_money_screens.dart' show WithdrawScreen;
 import 'wallet_actions.dart' show convertToWallet, fmtMoney;
 import '../../utilities/pay_route.dart';
+import '../../widgets/empty_state.dart';
 
 /// The site's settings/points page, from GET feed/points.
 final pointsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
@@ -169,7 +170,11 @@ class PointsBody extends ConsumerWidget {
           ),
       ],
       Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(tr('Points Transactions'), style: const TextStyle(fontWeight: FontWeight.w700))),
-      if (tx.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(tr('Nothing here yet')))),
+      if (tx.isEmpty)
+        EmptyState(
+            key: const Key('points_empty'),
+            icon: Icons.stars_outlined,
+            title: tr('Nothing here yet')),
       for (final t in tx)
         ListTile(
           dense: true,

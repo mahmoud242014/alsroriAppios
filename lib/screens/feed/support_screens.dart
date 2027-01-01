@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/status_text.dart';
 import '../../common/app_tokens.dart';
+import '../../widgets/empty_state.dart';
 
 /// Support center (tickets only). Replaceable in tests.
 Future<Map<String, dynamic>> Function(String endpoint, {String method, Map<String, dynamic>? body, Map<String, dynamic>? query}) supportApi =
@@ -148,7 +149,11 @@ class _SupportScreenState extends State<SupportScreen> {
                   TextButton(key: const Key('support_retry'), onPressed: () => _load(reset: true), child: Text(tr('Retry'))),
                 ]))
               : _tickets.isEmpty && !_busy
-                  ? Center(child: Text(tr('No tickets yet'), key: const Key('support_empty')))
+                  ? EmptyState(
+                      key: const Key('support_empty'),
+                      icon: Icons.support_agent,
+                      title: tr('No tickets yet'),
+                      hint: tr('Open a ticket and the answer lands here.'))
                   : ListView(children: [
                       for (final t in _tickets)
                         ListTile(

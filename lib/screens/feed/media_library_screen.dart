@@ -15,6 +15,7 @@ import '../../widgets/purchase_sheet.dart'
     show PurchaseAsk, purchaseRefusalText, runWalletPurchase;
 import '../../utilities/post_pattern.dart' show postPatternImageUrl;
 import '../../widgets/post_engagement.dart' show decodeHtml;
+import '../../widgets/empty_state.dart';
 
 String _s(dynamic v) => v == null ? '' : decodeHtml(v.toString());
 
@@ -123,7 +124,10 @@ class _LibraryState extends State<_Library> with AutomaticKeepAliveClientMixin {
                     ? const CircularProgressIndicator()
                     : _err
                         ? TextButton(onPressed: _next, child: Text(tr('Retry')))
-                        : Text(tr('Nothing here yet')))
+                        : EmptyState(
+                            key: const Key('media_empty'),
+                            icon: Icons.photo_library_outlined,
+                            title: tr('Nothing here yet')))
             : GridView.builder(
                 padding: const EdgeInsets.all(12),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.62, crossAxisSpacing: 10, mainAxisSpacing: 10),

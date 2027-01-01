@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../utilities/functions.dart';
 import 'profile_screen.dart';
+import '../../widgets/empty_state.dart';
 
 /// Replaceable in tests. offset is a PAGE INDEX (1, 2, ...); the first page sends none.
 Future<Map<String, dynamic>> Function(String endpoint, Map<String, String> query) friendsFetcher =
@@ -103,7 +104,12 @@ class _FriendsListState extends ConsumerState<_FriendsList> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, __) => _Retry(onRetry: () => ref.invalidate(_friendsProvider(widget.userId))),
       data: (first) {
-        if (first.isEmpty) return Center(child: Text(tr('No friends to show')));
+        if (first.isEmpty) {
+          return EmptyState(
+              key: const Key('friends_empty'),
+              icon: Icons.people_outline,
+              title: tr('No friends to show'));
+        }
         final seen = first.map((e) => (e as Map)['user_id'].toString()).toSet();
         final list = [...first, ..._extra.where((e) => seen.add((e as Map)['user_id'].toString()))];
         return ListView.builder(
