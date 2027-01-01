@@ -177,15 +177,13 @@ void main() {
           createdTime: '',
         );
 
-    /* the app ships on the site's own signalling, so the bare ticket is a call that can start */
-    expect(ticket(room: 'r', token: 't', appId: 'a').isUsable, isTrue);
-    expect(ticket().isUsable, isTrue);
-
-    /* the Agora rule is still what a build on Agora would use, and it is still right there */
+    /* the app ships on Agora (socketCallsEnabled is false in lib), so the Agora rule is the live
+       one: a ticket with no room, token or app id is not a call and must not join blind */
     socketCallsEnabled = false;
     addTearDown(() => socketCallsEnabled = true);
     expect(ticket(room: 'r', token: 't', appId: 'a').isUsable, isTrue);
     expect(ticket().isUsable, isFalse);
+    expect(ticket(room: 'r', token: 't').isUsable, isFalse);
     socketCallsEnabled = true;
 
     /* our signalling: the room, the token and the app id are Agora's fields and mean nothing, so
