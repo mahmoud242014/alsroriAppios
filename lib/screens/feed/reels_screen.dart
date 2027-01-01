@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../../widgets/live_preview_tile.dart';
 import 'reactors_sheet.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'dart:ui' show PointerDeviceKind;
@@ -199,7 +201,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
     homeFullScreen.addListener(_dockChanged);
     _load();
     _loadLive();
+    /* the rail is asked again while the pager is open: a broadcast that ends takes its tile with it */
+    _liveTimer = Timer.periodic(const Duration(seconds: 30), (_) => _loadLive());
   }
+
+  Timer? _liveTimer;
 
   bool get _hasLive => _live.isNotEmpty;
 
@@ -208,7 +214,12 @@ class _ReelsScreenState extends State<ReelsScreen> {
     try {
       final sections = await LiveApi.sections();
       final onAir = sections.liveNow.where((r) => !r.ended).take(3).toList();
-      if (!mounted || onAir.isEmpty) return;
+      if (!mounted) return;
+      if (onAir.isEmpty) {
+        /* the broadcast ended: the tile leaves the pager instead of opening a room that is over */
+        if (_live.isNotEmpty) setState(() => _live = const []);
+        return;
+      }
       setState(() => _live = onAir);
       _jumpToStartReel();
     } catch (_) {}
@@ -232,6 +243,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
 
   @override
   void dispose() {
+    _liveTimer?.cancel();
     _adsSub?.close();
     homeFullScreen.removeListener(_dockChanged);
     _secAnim?.removeStatusListener(_secStatus);
@@ -1479,14 +1491,8 @@ class LiveSlide extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onOpen,
       child: Stack(fit: StackFit.expand, children: [
-        if (room.cover.isNotEmpty)
-          CachedNetworkImage(
-            imageUrl: room.cover,
-            fit: BoxFit.cover,
-            errorWidget: (_, __, ___) => const ColoredBox(color: Colors.black),
-          )
-        else
-          const ColoredBox(color: Colors.black),
+        /* the room's own stream, running: a live tile with a play button reads as a recording */
+        LivePreviewTile(postId: room.postId, cover: room.cover),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
