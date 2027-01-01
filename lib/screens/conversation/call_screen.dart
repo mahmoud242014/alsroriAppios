@@ -258,18 +258,47 @@ class _CallScreenState extends State<CallScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0B0C0E),
       body: SafeArea(
-        /* the picture and the small window live in the space above the bottom stack, so the
-           window can never be dragged over the name or the buttons */
-        child: Column(children: [
-          Expanded(
-            child: showVideo
-                ? _videoArea(remote, local)
-                : _person(showIdent: _stage != CallStage.connected),
-          ),
-          if (_controlsShown || _stage != CallStage.connected) _bottomStack(),
+        /* the line the phone is read from: transport, room, uid, peer, canvas uid. It is on the
+           screen itself, not behind a panel, so a screenshot answers everything at once. */
+        child: Stack(children: [
+          _body(remote, local, showVideo),
+          if ((widget.diagnostics ?? '').isNotEmpty)
+            Positioned(
+              top: 4,
+              left: 8,
+              right: 8,
+              child: IgnorePointer(
+                child: Text(
+                  widget.diagnostics!,
+                  key: const ValueKey('call_diagnostics_line'),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: ui.TextDirection.ltr,
+                  style: const TextStyle(
+                      color: Color(0xCCFFFFFF),
+                      fontSize: 10,
+                      height: 1.2,
+                      fontFamily: 'monospace'),
+                ),
+              ),
+            ),
         ]),
       ),
     );
+  }
+
+  Widget _body(Widget? remote, Widget? local, bool showVideo) {
+    return Column(children: [
+      /* the picture and the small window live in the space above the bottom stack, so the
+         window can never be dragged over the name or the buttons */
+      Expanded(
+        child: showVideo
+            ? _videoArea(remote, local)
+            : _person(showIdent: _stage != CallStage.connected),
+      ),
+      if (_controlsShown || _stage != CallStage.connected) _bottomStack(),
+    ]);
   }
 
   /// The other person filling the window, with the person's own picture in the small window.

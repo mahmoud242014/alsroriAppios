@@ -28,6 +28,13 @@ void main() {
     expect(moneyWithSymbol('-125,000.00'), '-125,000.00\u00A0${MoneyFormat.symbol}');
   });
 
+  test('a tag whose opening bracket was eaten is still markup', () {
+    /* exactly what the gift panel showed on the phone after 2.2.189 */
+    expect(plainMoneyText('span dir="ltr">988,804.00</span> EGP'), '988,804.00 EGP');
+    expect(plainMoneyText('span> dir="ltr">150.00</span>'), '150.00');
+    expect(moneyIsolated('span dir="ltr">988,804.00</span> EGP'), '988,804.00 EGP');
+  });
+
   test('an amount that is only a number is unchanged', () {
     expect(moneyIsolated('988,591.00'), '988,591.00');
     expect(moneySigned('125,000.00', outgoing: true), '\u2066-125,000.00\u2069\u00A0${MoneyFormat.symbol}');

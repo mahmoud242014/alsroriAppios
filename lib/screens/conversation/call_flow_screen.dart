@@ -565,7 +565,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       initialCameraOn: _video,
       remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),
       remoteVideoLive: engine?.remoteVideoLive.value ?? false,
-      diagnostics: callDiagnostics ? engine?.diagnostics : null,
+      /* always on, not behind a flag: any screenshot then carries the whole story */
+      diagnostics: engine?.diagnostics,
       localBuilder: engine == null ? null : () => engine.localView() ?? const SizedBox.shrink(),
         ),
         /* the gift plays over the picture and never takes a tap: the controls underneath stay

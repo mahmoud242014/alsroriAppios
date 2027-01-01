@@ -38,14 +38,27 @@ String _decodeEntityRun(String text) => text.replaceAllMapped(_entityRun, (m) {
 /// The same cleaning the rest of the app does, without a dependency on the markup package: the
 /// entities are decoded (twice-escaped text is common on the site), then every tag is removed, and
 /// the loop repeats because a decoded `&lt;span&gt;` is a tag too.
+/// A tag whose opening bracket was already eaten by an earlier decode, the way the site's own
+/// `nl2br`/escaping round trip leaves it: `span dir="ltr">988,804.00</span> EGP`. Only a tag name
+/// followed by real attribute syntax matches, so an ordinary word is never cut.
+final RegExp _cutTagFragment = RegExp(
+    r'(?:span|div|p|b|i|em|strong|a|ul|ol|li|h[1-6])\b(?:\s+[a-zA-Z_-]+\s*=\s*"[^"]*")*\s*/?>',
+    caseSensitive: false);
+
 String plainMoneyText(String value) {
   var out = value;
   for (var i = 0; i < 3; i++) {
-    final next = _decodeEntityRun(out).replaceAll(_markupTag, '');
+    final next = _decodeEntityRun(out)
+        .replaceAll(_markupTag, '')
+        .replaceAll(_cutTagFragment, '')
+        /* a closing tag whose bracket went the same way */
+        .replaceAll(RegExp(r'</\s*[a-zA-Z][^<>]{0,40}>'), '')
+        /* and the leftover attributes of a tag whose name went too: `dir="ltr">150.00` */
+        .replaceAll(RegExp(r'\b[a-zA-Z_-]+\s*=\s*"[^"]*"\s*>'), '');
     if (next == out) break;
     out = next;
   }
-  return out.trim();
+  return out.replaceAll(RegExp(r'^[>\s]+'), '').trim();
 }
 
 /// Money as the site prints it: the amount first, then one non-breaking space, then the symbol -
