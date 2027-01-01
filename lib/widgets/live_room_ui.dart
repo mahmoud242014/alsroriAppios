@@ -352,7 +352,7 @@ class LiveStageTopBar extends StatelessWidget {
                       decoration: const BoxDecoration(color: kLivePink, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 5),
-                    Text(tr('LIVE'), style: const TextStyle(color: kLiveSub, fontSize: 11, fontWeight: FontWeight.w700)),
+                    Text(tr('LIVE'), style: const TextStyle(color: kLiveSub, fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w700)),
                   ]),
                 ]),
               ),
@@ -576,7 +576,22 @@ class LiveCommentLine extends StatelessWidget {
                   ),
                 ],
               ]),
-            Text(text, style: const TextStyle(color: kLiveText, fontSize: 13, height: 1.5)),
+            /* the name is repeated inside the sentence as well: the row above can be pushed out by
+               a long level chip or the host label, and a comment with no name is the defect the
+               room showed. One rich line means the words and their writer always travel together. */
+            Text.rich(
+              TextSpan(children: [
+                if (name.isNotEmpty)
+                  TextSpan(
+                      text: '$name ',
+                      style: const TextStyle(
+                          color: kLiveName, fontSize: 13, fontWeight: FontWeight.w700)),
+                TextSpan(text: text, style: const TextStyle(color: kLiveText, fontSize: 13)),
+              ]),
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(height: 1.5),
+            ),
           ]),
         ),
       ]),
@@ -647,11 +662,11 @@ class LiveNoticeLine extends StatelessWidget {
         Flexible(
           child: Text(
             like ? tr('live_liked_line', namedArgs: {'name': name}) : tr('live_joined_line', namedArgs: {'name': name}),
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: like ? kLivePink : kLiveName,
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
           ),

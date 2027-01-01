@@ -201,11 +201,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             ..clear()
             ..addAll(s.catalog);
         }
-        /* comments arrive newest-last from the site; keep the ones already shown and add the new */
+        /* comments arrive newest-last from the site; keep the ones already shown and add the new.
+           A line that came over the socket carries the words but no name and no picture, and the
+           site's own copy of that same comment carries both: the line is filled in, never twinned. */
         for (final c in s.comments) {
-          if (c.id.isEmpty || _socketMids.contains(c.id) || _comments.any((e) => e.id == c.id)) continue;
-          _comments.add(c);
-          _lines.add(c);
+          if (c.id.isEmpty) continue;
+          _absorb(c);
           _lastCommentId = c.id;
         }
         /* Do not replay gifts already in the room when the viewer joins. */
@@ -551,7 +552,14 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       final id = await LiveApi.comment(widget.postId, text);
       if (!mounted) return;
       setState(() {
-        final mine = LiveComment(id: id, userId: '', name: '', picture: '', text: text, time: '');
+        final meId = _state?.meId ?? '';
+        final mine = LiveComment(
+            id: id,
+            userId: meId,
+            name: _nameOfUid(meId),
+            picture: _pictureOfUid(meId),
+            text: text,
+            time: '');
         _comments.add(mine);
         _lines.add(mine);
         if (id.isNotEmpty) _lastCommentId = id;
@@ -622,7 +630,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
               id: line.mid,
               userId: line.uid,
               name: _nameOfUid(line.uid),
-              picture: '',
+              picture: _pictureOfUid(line.uid),
               text: line.text,
               time: '',
             ));
@@ -632,6 +640,54 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       });
       if (widget.realtimeRoom == null) await room.join(widget.postId);
     } catch (_) {/* the poll keeps the room honest when the socket cannot open */}
+  }
+
+  /// One comment into the talk. The same comment reaches the phone twice: over the socket, which
+  /// carries the words and the uid but no name and no picture, and from the site's own list, which
+  /// carries all of it. A line already on screen is filled in, never drawn a second time: that is
+  /// what left the room with empty circles beside the talk while the viewers list had the photos.
+  void _absorb(LiveComment c) {
+    if (c.id.isEmpty) return;
+    var at = _comments.indexWhere((e) => e.id == c.id);
+    if (at < 0 && c.userId.isNotEmpty) {
+      /* the socket and the site number the same comment differently, so a line still waiting for
+         its picture is recognised by who wrote it and what it says */
+      at = _comments.indexWhere((e) => e.picture.isEmpty && e.userId == c.userId && e.text == c.text);
+    }
+    if (at < 0) {
+      _comments.add(c);
+      _lines.add(c);
+      return;
+    }
+    final old = _comments[at];
+    if (old.name.isNotEmpty && old.picture.isNotEmpty) return;
+    final filled = LiveComment(
+      id: old.id,
+      userId: old.userId.isEmpty ? c.userId : old.userId,
+      name: old.name.isEmpty ? c.name : old.name,
+      picture: old.picture.isEmpty ? c.picture : old.picture,
+      text: old.text,
+      time: old.time,
+    );
+    _comments[at] = filled;
+    final li = _lines.indexWhere((e) => e is LiveComment && e.id == old.id);
+    if (li >= 0) _lines[li] = filled;
+  }
+
+  /// A uid to a picture, from what the room has already told us about that person: the members list
+  /// and the viewers list both carry it, and both are the site's own answer.
+  String _pictureOfUid(String uid) {
+    if (uid.isEmpty) return '';
+    for (final c in _comments) {
+      if (c.userId == uid && c.picture.isNotEmpty) return c.picture;
+    }
+    for (final m in _state?.members ?? const <Map>[]) {
+      if ('${m['user_id'] ?? ''}' == uid && '${m['picture'] ?? ''}'.isNotEmpty) return '${m['picture']}';
+    }
+    for (final v in _viewers) {
+      if ('${v['user_id'] ?? ''}' == uid && '${v['picture'] ?? ''}'.isNotEmpty) return '${v['picture']}';
+    }
+    return '';
   }
 
   /// A uid to a name, from what the room has already told us about that person.

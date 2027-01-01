@@ -160,7 +160,7 @@ void main() {
     /* a heart is not a message: the talk carries comments only */
     expect(find.textContaining('أعجب بالبث'), findsNothing,
         reason: 'a heart must not become a chat line');
-    expect(find.text('بث جميل ما شاء الله'), findsOneWidget);
+    expect(find.textContaining('بث جميل ما شاء الله', findRichText: true), findsOneWidget);
 
     await _frame(t, '/downloads/live_full_360.png');
   });

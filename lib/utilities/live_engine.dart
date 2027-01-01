@@ -141,6 +141,10 @@ class AgoraLiveEngine implements LiveEngine {
         role: host ? ClientRoleType.clientRoleBroadcaster : ClientRoleType.clientRoleAudience);
     if (host) {
       await engine.enableVideo();
+      /* The picture the viewers get is the camera's own, never a mirror of it. The mirror the host
+         wants belongs to his preview only, and it is applied to that widget (see localView), so it
+         can never reach the published frame and flip real writing in the scene. */
+      await engine.setLocalVideoMirrorMode(VideoMirrorModeType.videoMirrorModeDisabled);
       await engine.startPreview();
     }
     final joined = Completer<void>();
@@ -276,9 +280,15 @@ class AgoraLiveEngine implements LiveEngine {
   @override
   Widget? localView({Key? key}) {
     if (_engine == null || !_publishing) return null;
-    return AgoraVideoView(
+    /* the host's own preview reads like a mirror; the frame leaving the phone does not. Flipping the
+       widget (not the frame) is the whole difference. */
+    return Transform(
       key: key,
-      controller: VideoViewController(rtcEngine: _engine!, canvas: const VideoCanvas(uid: 0)),
+      alignment: Alignment.center,
+      transform: Matrix4.identity()..scale(-1.0, 1.0, 1.0),
+      child: AgoraVideoView(
+        controller: VideoViewController(rtcEngine: _engine!, canvas: const VideoCanvas(uid: 0)),
+      ),
     );
   }
 

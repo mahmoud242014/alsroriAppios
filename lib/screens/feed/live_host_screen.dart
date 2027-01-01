@@ -298,6 +298,14 @@ class _LiveHostScreenState extends State<LiveHostScreen> {
     try {
       final s = await LiveApi.room(id);
       if (mounted) setViewers(s.viewers);
+      /* the site is the record: a room it says is over stops this clock, so a host who lost the
+         connection never sees a timer running on a stream nobody can watch */
+      if (s.ended && mounted) {
+        _ticker?.cancel();
+        _ticker = null;
+        _viewersTimer?.cancel();
+        _viewersTimer = null;
+      }
     } catch (_) {/* a failed count is not a reason to disturb the host's screen */}
   }
 
