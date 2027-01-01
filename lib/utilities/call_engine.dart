@@ -80,6 +80,11 @@ class AgoraCallEngine implements CallEngine {
   String _appId = '';
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _remoteVideo = ValueNotifier<bool>(false);
+  /* the uid the remote canvas was built with, as a value the view itself listens to: the peer
+     joins after the screen has already been built, and a canvas built for uid 0 never shows the
+     picture even though the call is connected. The view rebuilds from this, not from a screen
+     rebuild that may never come. */
+  final ValueNotifier<int> _remoteUidValue = ValueNotifier<int>(0);
   bool _video = false;
   String _channel = '';
 
@@ -95,7 +100,8 @@ class AgoraCallEngine implements CallEngine {
     /* the app id is on the line because a call that joins with one project and a token minted for
        another fails exactly like a call nobody answers */
     final app = _appId.length > 8 ? _appId.substring(0, 8) : _appId;
-    return 'app=$app room=$room uid=$_localUid peer=$_remoteUid video=${_remoteVideo.value}';
+    return 'app=$app room=$room uid=$_localUid peer=$_remoteUid '
+        'canvas uid=${_remoteUidValue.value} video=${_remoteVideo.value}';
   }
 
   @override
@@ -141,8 +147,9 @@ class AgoraCallEngine implements CallEngine {
         debugPrint('call: remote uid=$uid joined room=$channel');
         /* the line that separates "nobody is in my room" from "they are here and the media is not":
            the panel shows it, so a screenshot answers it without a log reader */
-        noteCallDiagnostic('peer joined uid=$uid');
+        noteCallDiagnostic('onUserJoined uid=$uid');
         _remoteUid = uid;
+        _remoteUidValue.value = uid;
         _remote.value = true;
       },
       /* The line that says whether the other side's picture is coming: a joined peer with a muted
@@ -160,11 +167,13 @@ class AgoraCallEngine implements CallEngine {
       onUserOffline: (RtcConnection connection, int uid, UserOfflineReasonType reason) {
         if (uid == _remoteUid) {
           _remoteUid = 0;
+          _remoteUidValue.value = 0;
           _remote.value = false;
           _remoteVideo.value = false;
         }
       },
     ));
+    noteCallDiagnostic('handlers on: onUserJoined registered room=$channel');
     await engine.setChannelProfile(ChannelProfileType.channelProfileCommunication);
     if (video) {
       await engine.enableVideo();
@@ -222,6 +231,7 @@ class AgoraCallEngine implements CallEngine {
       /* leaving a channel we never joined is not an error worth showing */
     }
     _remoteUid = 0;
+    _remoteUidValue.value = 0;
     _remote.value = false;
     _remoteVideo.value = false;
   }
@@ -249,15 +259,25 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   Widget? remoteView({Key? key}) {
-    if (!_video || _remoteUid == 0) return null;
-    return AgoraVideoView(
+    if (!_video) return null;
+    /* listens to the uid, so the picture appears when the peer joins even if nothing else on the
+       screen rebuilds. The key carries the uid: a reused element would keep the canvas it was
+       first set up with, and that is the black window this fixes. */
+    return ValueListenableBuilder<int>(
       key: key,
-      controller: VideoViewController.remote(
-        rtcEngine: _engine!,
-        canvas: remoteCanvas(_remoteUid),
-        connection: RtcConnection(channelId: _channel, localUid: _localUid),
-        useAndroidSurfaceView: true,
-      ),
+      valueListenable: _remoteUidValue,
+      builder: (context, uid, _) {
+        if (uid == 0 || _engine == null) return const SizedBox.shrink();
+        return AgoraVideoView(
+          key: ValueKey('remote_canvas_$uid'),
+          controller: VideoViewController.remote(
+            rtcEngine: _engine!,
+            canvas: remoteCanvas(uid),
+            connection: RtcConnection(channelId: _channel, localUid: _localUid),
+            useAndroidSurfaceView: true,
+          ),
+        );
+      },
     );
   }
 
@@ -276,6 +296,7 @@ class AgoraCallEngine implements CallEngine {
   @override
   Future<void> dispose() async {
     _remote.dispose();
+    _remoteUidValue.dispose();
     final e = _engine;
     _engine = null;
     try {
@@ -327,16 +348,20 @@ class CallSession {
        whose panels disagree on the room or the uid are in two rooms, and the screenshots say so */
     final app = ticket.appId.length > 8 ? ticket.appId.substring(0, 8) : ticket.appId;
     final room = ticket.room.length > 8 ? ticket.room.substring(0, 8) : ticket.room;
-    noteCallDiagnostic('ticket app=$app room=$room uid=$selfUid'
+    noteCallDiagnostic('transport=agora ticket app=$app room=$room uid=$selfUid'
         '${ticket.uid.isNotEmpty && ticket.uid != selfUid ? ' (site uid=${ticket.uid})' : ''}'
         ' token=${ticket.token.isEmpty ? 'none' : 'ok'} video=${ticket.isVideo}');
     final e = await createCallEngine();
     _engine = e;
+    /* the uid the token was minted for, not the one this screen happens to hold: Agora refuses a
+       join whose uid does not match the token (109/110), and the call then looks connected with
+       nobody in it. The site's uid wins; the screen's own is only the fallback. */
+    final joinUid = ticket.uid.isNotEmpty ? ticket.uid : selfUid;
     await e.join(
       appId: ticket.appId,
       channel: ticket.room,
       token: ticket.token,
-      uid: selfUid,
+      uid: joinUid,
       video: ticket.isVideo,
       peerUid: peerUid,
       callId: ticket.callId,

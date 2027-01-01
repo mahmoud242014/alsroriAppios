@@ -25,23 +25,15 @@ void main() {
 
     /* no network in the harness: the artwork is a drawn rose, so the frame shows the effect's own
        shape rather than an empty image slot */
-    giftArtBuilder = (url) => AspectRatio(
-          aspectRatio: 1,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [Color(0xFFFF5C8A), Color(0xFFB3164B)]),
-            ),
-            child: const Center(child: Icon(Icons.local_florist, color: Colors.white, size: 72)),
-          ),
-        );
+    /* a real gift from the site's table: «اسد», a 320x568 transparent webp, marked as a large one */
+    giftArtBuilder = (url) => Image.file(File('/downloads/gift_real.png'), fit: BoxFit.contain);
 
     final c = GiftOverlayController()
       ..push(const LiveGiftEvent(
         id: '1',
         giftId: 'rose',
         from: 'Test Member Two',
-        name: 'وردة',
+        name: 'اسد',
         image: 'https://alsrori.com/gift.png',
       ));
 
@@ -59,6 +51,13 @@ void main() {
         ),
       ),
     ));
+    await t.pump();
+    /* the real gift is a file, and a file image decodes off the frame: wait for it, or the picture
+       is a frame of an empty slot */
+    await t.runAsync(() async {
+      await precacheImage(FileImage(File('/downloads/gift_real.png')),
+          t.element(find.byType(MaterialApp)));
+    });
     await t.pump();
 
     Future<void> shot(String path) async {
