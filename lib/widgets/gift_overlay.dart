@@ -356,7 +356,8 @@ class _GiftRunState extends State<_GiftRun> with TickerProviderStateMixin {
        its band above the tool row */
     final captionRoom = line.isEmpty ? 0.0 : 34.0;
     const edge = 12.0;
-    final share = widget.event.look.frameShare;
+    /* at least half the picture: a gift the size of an avatar is what read as a cheap effect */
+    final share = math.max(0.5, widget.event.look.frameShare);
     final maxW = math.max(0.0, (box.width - edge * 2) * share);
     final maxH = math.max(0.0, (box.height - edge * 2 - captionRoom) * share);
     final art = widget.event.art;

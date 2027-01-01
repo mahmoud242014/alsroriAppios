@@ -102,7 +102,10 @@ class LiveGiftEvent {
 
   /// The sentence the room shows under the gift, in the site's own words.
   String get line {
-    final who = from.trim();
+    var who = from.trim();
+    /* a bare number is an id, not a name: an older event with no name prints the gift alone rather
+       than a number pretending to be a person */
+    if (who.isNotEmpty && RegExp(r'^[0-9]+$').hasMatch(who)) who = '';
     final what = name.trim();
     if (who.isNotEmpty) return what.isEmpty ? '$who أرسل هدية' : '$who أرسل هدية $what';
     return what.isEmpty ? '' : 'هدية $what';
@@ -130,7 +133,10 @@ class LiveGiftEvent {
     return LiveGiftEvent(
       id: s(row['id'] ?? row['event_id']),
       giftId: giftId,
-      from: s(row['from'] ?? row['from_name'] ?? row['sender']),
+      /* the sender's own name, never their number: the site's event carries the id in `from` and
+         the display name beside it, and printing `from` first is what put «502 أرسل هدية» on the
+         stage instead of the person's name */
+      from: s(row['from_name'] ?? row['sender_name'] ?? row['sender'] ?? row['from']),
       name: s(row['name'] ?? row['title']),
       image: s(row['image'] ?? row['image_url']),
       media: s(row['media']),
