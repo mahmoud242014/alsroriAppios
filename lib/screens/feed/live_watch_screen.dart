@@ -552,8 +552,8 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
                   child: Text(tr('Cancel request'), style: const TextStyle(color: Colors.white70)),
                 ),
               ],
-              /* asking to join the stage needs live/request_access, which the site answers 404, so
-                 the button stays off rather than opening a sheet whose answer never arrives */
+              /* the site answers live/request-access; the app used to ask live/request_access and
+                 read the 404 as a route that does not exist */
               if (kLiveStageRequests && (_door == LiveDoor.closed || _door == LiveDoor.refused)) ...[
                 const SizedBox(height: 20),
                 FilledButton(

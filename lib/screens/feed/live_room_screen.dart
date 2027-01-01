@@ -443,8 +443,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 verified: isTrue(row['verified']),
                 guest: '${row['mode'] ?? 'viewer'}' == 'guest',
                 actions: [
-                  /* both of these go through live/set_mode, which the site answers 404: the tap
-                     would report a change that never happened */
+                  /* both of these go through live/set-mode, the route the site answers */
                   if (kLiveStageRequests)
                     (label: tr('Viewer'), key: ValueKey('live_member_viewer_${row['user_id']}'), filled: false, tap: () => change(row, 'viewer')),
                   if (kLiveStageRequests)
@@ -1089,6 +1088,31 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                     flat: true,
                   ),
                   _pillRow(s),
+                  /* the host's door, on the stage: a request that only shows up after opening a
+                     sheet reads as a request that never arrived */
+                  if (_isHost && s.requests.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 10, 0),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: GestureDetector(
+                          key: const ValueKey('live_requests_banner'),
+                          onTap: () => _openRequests(s.requests),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration:
+                                BoxDecoration(color: kLivePink, borderRadius: BorderRadius.circular(999)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.how_to_reg, color: Colors.white, size: 15),
+                              const SizedBox(width: 6),
+                              Text('${s.requests.length} ${tr('waiting to join')}',
+                                  style: const TextStyle(
+                                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
                 ]),
               ),
               const Spacer(),
@@ -1349,8 +1373,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
             Row(children: [
               _paneTab('viewers', tr('Viewers'), setSheet),
               if (s.members.isNotEmpty) _paneTab('members', tr('Members'), setSheet),
-              /* the requests list comes from live/requests and live/member_search, which the site
-                 answers 404, so the chip would open an empty sheet over a dead route */
+              /* the same queue the banner over the stage opens, for a host already inside the sheet */
               if (kLiveStageRequests && s.requests.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(left: 10, right: 10),

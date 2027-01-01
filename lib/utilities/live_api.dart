@@ -552,7 +552,7 @@ class LiveApi {
   /// pending when the ask landed. Someone already admitted gets their existing state back, so this
   /// is not a refusal route.
   static Future<String> requestAccess(String postId, {String mode = 'viewer', String note = ''}) async {
-    final data = _checked(await livePost('live/request_access', {
+    final data = _checked(await livePost('live/request-access', {
       'post_id': postId,
       /* the site's own two modes, and a note up to 200 characters that the host reads */
       'mode': mode == 'guest' ? 'guest' : 'viewer',
@@ -561,16 +561,16 @@ class LiveApi {
     return _s(data['state']).isEmpty ? 'pending' : _s(data['state']);
   }
 
-  /// Taking the ask back. The site's action is cancel_request; the path spelling follows the app's
-  /// existing live/request_access and is the one thing here the site worker has not confirmed.
+  /// Taking the ask back. The site's action is cancel-request; every live route the site answers is
+  /// spelled with a hyphen, which is why the underscore spellings never reached it.
   static Future<bool> cancelRequest(String postId) async =>
-      liveVerdict(await livePost('live/cancel_request', {'post_id': postId})).ok;
+      liveVerdict(await livePost('live/cancel-request', {'post_id': postId})).ok;
 
   /// The host's queue, polled on its own: requests, members and how many invites are left this hour.
   /// The members are also inside the room state; this is for the queue, not a second truth.
   static Future<({List<Map> requests, List<Map> members, int invitesLeft})> requests(String postId) async {
-    /* the site answers the host's queue inside the room read (`live?do=room` -> data.requests);
-       there is no separate requests action, which is why a host never saw anybody waiting */
+    /* the site answers the host's queue inside the room read as well, and on its own route; the room
+       read is what the host's screen polls, so a request lands without opening anything */
     final data = _checked(await liveGet('live/room', {'post_id': postId}));
     List<Map> rows(dynamic raw) => raw is List
         ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
@@ -596,12 +596,12 @@ class LiveApi {
   /// [mode] is the site's own word (viewer or guest), sent with the accept flag.
   static Future<bool> decideRequest(String postId, String userId,
           {required bool accept, String mode = 'viewer'}) async =>
-      liveOk(await livePost('live/decide_request',
-          {'post_id': postId, 'user_id': userId, 'accept': accept ? '1' : '0', 'mode': mode}));
+      liveOk(await livePost('live/decide-request',
+          {'post_id': postId, 'user_id': userId, 'accept': accept, 'mode': mode}));
 
   /// A member already inside is a viewer or a guest; the host changes that without re-admitting.
   static Future<bool> setMode(String postId, String userId, {required String mode}) async =>
-      liveOk(await livePost('live/set_mode', {'post_id': postId, 'user_id': userId, 'mode': mode}));
+      liveOk(await livePost('live/set-mode', {'post_id': postId, 'user_id': userId, 'mode': mode}));
 
   /// Taking a guest back out. The site marks a removal as state refused, so a success here is the
   /// site's answer, not an error.
