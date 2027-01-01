@@ -20,7 +20,7 @@ void main() {
   });
 
   testWidgets('the live room text', (t) async {
-    t.view.physicalSize = const Size(390, 420);
+    t.view.physicalSize = const Size(780, 1120);
     t.view.devicePixelRatio = 2.0;
     addTearDown(t.view.reset);
     await t.pumpWidget(EasyLocalization(
@@ -72,6 +72,8 @@ void main() {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await t.pump(const Duration(milliseconds: 40));
     }
+    // ignore: avoid_print
+    // ignore: avoid_print
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('frame')));
     await t.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 2.0);

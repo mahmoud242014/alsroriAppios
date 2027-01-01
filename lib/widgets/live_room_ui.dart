@@ -314,7 +314,7 @@ class LiveStageTopBar extends StatelessWidget {
             key: const ValueKey('live_host_chip'),
             padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
             decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(999)),
-            child: Row(textDirection: ui.TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
+            child: Row(textDirection: ui.TextDirection.ltr, children: [
               Container(
                 width: 34,
                 height: 34,
@@ -330,9 +330,9 @@ class LiveStageTopBar extends StatelessWidget {
                     : null,
               ),
               const SizedBox(width: 8),
-              Flexible(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Row(mainAxisSize: MainAxisSize.min, children: [
+              Expanded(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
                     Flexible(
                       child: Text(hostName,
                           maxLines: 1,
@@ -576,22 +576,12 @@ class LiveCommentLine extends StatelessWidget {
                   ),
                 ],
               ]),
-            /* the name is repeated inside the sentence as well: the row above can be pushed out by
-               a long level chip or the host label, and a comment with no name is the defect the
-               room showed. One rich line means the words and their writer always travel together. */
-            Text.rich(
-              TextSpan(children: [
-                if (name.isNotEmpty)
-                  TextSpan(
-                      text: '$name ',
-                      style: const TextStyle(
-                          color: kLiveName, fontSize: 13, fontWeight: FontWeight.w700)),
-                TextSpan(text: text, style: const TextStyle(color: kLiveText, fontSize: 13)),
-              ]),
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(height: 1.5),
-            ),
+            /* the name is written once, on the row above: the words and their writer travel together
+               only when the writer is known, and the site now fills it in (see _absorb in the room) */
+            Text(text,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: kLiveText, fontSize: 13, height: 1.5)),
           ]),
         ),
       ]),
