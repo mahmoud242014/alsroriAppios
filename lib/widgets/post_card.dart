@@ -429,9 +429,11 @@ class _PostCardState extends ConsumerState<PostCard> {
 
     if (_hidden) return const SizedBox.shrink(key: Key('post_hidden'));
     return Card(
-      margin: const EdgeInsets.only(top: 8),
+      /* one card shape for the app: the same 14 the settings tiles use, and the gap the feed's
+         own spacers use, so a post and a tile are the same object at different sizes */
+      margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
-      shape: const RoundedRectangleBorder(),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

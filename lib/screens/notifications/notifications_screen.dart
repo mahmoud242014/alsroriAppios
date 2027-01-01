@@ -42,6 +42,7 @@ import '../../utilities/push/pending_notification.dart';
 import '../../widgets/gallery_post_footer.dart'
     show ResolvedGalleryFooter;
 import '../ads/ads_campaigns_screen.dart';
+import '../../widgets/empty_state.dart';
 
 /// Visual kind of a notification, taken from the site's own action names.
 class NotifStyle {
@@ -442,7 +443,7 @@ class _NotificationRow extends StatelessWidget {
         child: InkWell(
           onTap: () => onOpen(n),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 10),
             child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               SizedBox(
                 key: const ValueKey('notification_avatar'),
@@ -941,7 +942,12 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
            list, the phone showed `'type 'Null' is not a subtype of type 'bool'` */
         error: (e, _) => Center(child: Text(tr('Could not load'))),
         data: (items) {
-          if (items.isEmpty) return Center(child: Text(tr('No notifications')));
+          if (items.isEmpty) {
+            return EmptyState(
+                key: const ValueKey('notif-empty'),
+                icon: Icons.notifications_none,
+                title: tr('No notifications'));
+          }
           final first = notificationsFirstHasMore.value;
           final more = _hasMore ?? first ?? false;
           /* the identity filter runs over both the first page and the pages loaded after it, in
@@ -955,9 +961,11 @@ class NotificationsRootState extends ConsumerState<NotificationsRoot> {
                   value: _filter,
                   onChanged: (f) => setState(() => _filter = f)),
               Expanded(
-                  child: Center(
-                      child: Text(tr('No notifications'),
-                          key: const ValueKey('notif-filter-empty')))),
+                  child: EmptyState(
+                      key: const ValueKey('notif-filter-empty'),
+                      icon: Icons.filter_alt_off_outlined,
+                      title: tr('No notifications'),
+                      hint: tr('Nothing in this filter.'))),
             ]);
           }
           return Column(children: [

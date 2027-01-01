@@ -49,6 +49,7 @@ import 'videos_screen.dart';
 import '../../providers/user_provider.dart';
 import '../../utilities/speaking_identity.dart';
 import '../../routes/router.gr.dart';
+import '../../widgets/empty_state.dart';
 
 @RoutePage()
 class FeedScreen extends StatelessWidget {
@@ -187,6 +188,15 @@ class _FeedScreenState extends ConsumerState<FeedHome> {
                   padding: EdgeInsets.all(32),
                   child: Center(child: CircularProgressIndicator()),
                 );
+              }
+              /* nothing in the feed and nothing loading: the same empty state the other lists use,
+                 rather than a page that looks like it failed to draw */
+              if (feed.posts.isEmpty) {
+                return EmptyState(
+                    key: const Key('feed_empty'),
+                    icon: Icons.article_outlined,
+                    title: context.tr('No posts yet'),
+                    hint: context.tr('Posts from the people and pages you follow land here.'));
               }
               return const SizedBox.shrink();
             }

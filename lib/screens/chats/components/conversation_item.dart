@@ -259,7 +259,7 @@ class ConversationItem extends StatelessWidget {
                     '${conversationUnread(conversation)}',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 12,
+                      fontSize: 13,
                     ),
                   ),
                 ),

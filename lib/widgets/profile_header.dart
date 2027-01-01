@@ -336,7 +336,7 @@ class ProfileHeader extends StatelessWidget {
                   Icon(d.icon, size: 14, color: muted.withValues(alpha: 0.55)),
                   const SizedBox(width: 5),
                   Text(d.text,
-                      style: TextStyle(fontSize: 12.5, color: muted),
+                      style: TextStyle(fontSize: 13, color: muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                 ]),

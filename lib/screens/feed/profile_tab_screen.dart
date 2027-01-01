@@ -17,6 +17,7 @@ import '../../widgets/gallery_post_footer.dart';
 import 'post_detail_screen.dart';
 import 'profile_screen.dart';
 import 'space_screen.dart';
+import '../../widgets/empty_state.dart';
 
 /// GET feed/profile/tab. Replaceable in tests.
 Future<Map<String, dynamic>> Function(Map<String, String> query) profileTabFetcher =
@@ -423,7 +424,10 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                 ],
               ])));
     } else if (_rows.isEmpty) {
-      body = Center(child: Text(tr('Nothing to show here.'), key: const Key('ptab_empty')));
+      body = EmptyState(
+          key: const Key('ptab_empty'),
+          icon: Icons.grid_view_outlined,
+          title: tr('Nothing to show here.'));
     } else {
       final grid = widget.view == 'photos' || widget.view == 'albums' || widget.view == 'album' || widget.view == 'videos' || widget.view == 'reels';
       final more = _more

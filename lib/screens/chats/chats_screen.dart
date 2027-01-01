@@ -15,6 +15,7 @@ import '../../utilities/chat_identity.dart';
 import '../../utilities/managed_pages.dart';
 import '../../utilities/functions.dart';
 import '../../utilities/chat_live.dart';
+import '../../widgets/empty_state.dart';
 import 'components/conversation_item.dart';
 import 'components/new_message_modal.dart';
 
@@ -334,9 +335,13 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
        he says otherwise, because that is the inbox he opened the app for */
     /* with no page active the page tab has nothing of its own: showing the person's conversations
        there put the account's inbox under the page's heading */
+    /* no page speaking: there is no page inbox to open on, so the person's list is the one the
+       screen starts on. Reading the page tab here showed "No conversations found" to a member
+       who has conversations, because the tab started on a list that cannot exist without a page. */
+    final tab = page == null ? 'all' : _tab;
     final rows = page == null
-        ? (_tab == 'page' ? const <dynamic>[] : conversations)
-        : (_tab == 'page' ? pageConversations : conversations);
+        ? conversations
+        : (tab == 'page' ? pageConversations : conversations);
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
@@ -365,7 +370,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
                           value: 'all',
                           label: Text(tr('Chats'), key: const Key('chats_tab_mine'))),
                     ],
-                    selected: {_tab},
+                    selected: {tab},
                     onSelectionChanged: (v) => setState(() => _tab = v.first),
                   ),
                 ),
@@ -403,9 +408,17 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
                     child: Center(
                       /* a page with no conversations yet says so in its own words: an empty list
                          that reads as "nothing found" looks broken rather than new */
-                      child: Text(page != null && _tab == 'page'
-                          ? tr('No page messages yet')
-                          : tr("No conversations found")),
+                      child: EmptyState(
+                          key: const Key('chats_empty'),
+                          icon: page != null && tab == 'page'
+                              ? Icons.mark_chat_unread_outlined
+                              : Icons.chat_bubble_outline,
+                          title: page != null && tab == 'page'
+                              ? tr('No page messages yet')
+                              : tr("No conversations found"),
+                          hint: page != null && tab == 'page'
+                              ? tr('Messages sent to this page land here.')
+                              : null),
                     ),
                   ),
                 ],
