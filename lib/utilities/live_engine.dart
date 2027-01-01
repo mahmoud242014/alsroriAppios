@@ -325,12 +325,18 @@ class AgoraLiveEngine implements LiveEngine {
     if (_engine == null || !_publishing) return null;
     /* the host's own preview reads like a mirror; the frame leaving the phone does not. Flipping the
        widget (not the frame) is the whole difference. */
+    /* one mirror, in one place: the canvas is explicitly unmirrored and the Transform is the whole
+       of the flip. Before this the SDK's own default mirror was on as well, so the host's preview
+       was flipped twice - it looked right, and it told the host nothing about what the guest saw. */
     return Transform(
       key: key,
       alignment: Alignment.center,
       transform: Matrix4.identity()..scale(-1.0, 1.0, 1.0),
       child: AgoraVideoView(
-        controller: VideoViewController(rtcEngine: _engine!, canvas: const VideoCanvas(uid: 0)),
+        controller: VideoViewController(
+          rtcEngine: _engine!,
+          canvas: const VideoCanvas(uid: 0, mirrorMode: VideoMirrorModeType.videoMirrorModeDisabled),
+        ),
       ),
     );
   }
