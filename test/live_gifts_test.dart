@@ -51,7 +51,8 @@ void main() {
     expect(e.look.seconds, 4);
     expect(e.art, 'https://cdn.example/art.webp');
     expect(e.hasVideo, isFalse);
-    expect(e.line, 'سارة أرسل gift'.replaceAll('gift', 'هدية اسد'));
+    expect(e.senderLine, 'سارة');
+    expect(e.actionLine, 'أرسل هدية اسد');
   });
 
   test('a row that carries its own size and directions wins, as it does on the site', () {
@@ -81,10 +82,14 @@ void main() {
   });
 
   test('the sentence under the gift names the sender and the gift', () {
-    expect(const LiveGiftEvent(id: '1', giftId: '7', from: 'سارة', name: 'اسد').line,
-        'سارة أرسل هدية اسد');
-    expect(const LiveGiftEvent(id: '1', giftId: '7', name: 'اسد').line, 'هدية اسد');
-    expect(const LiveGiftEvent(id: '1', giftId: '7').line, '');
+    const sent = LiveGiftEvent(id: '1', giftId: '7', from: 'سارة', name: 'اسد');
+    expect(sent.senderLine, 'سارة');
+    expect(sent.actionLine, 'أرسل هدية اسد');
+    /* an event with no sender still says what happened, and never prints a bare «هدية» */
+    const anon = LiveGiftEvent(id: '1', giftId: '7', name: 'اسد');
+    expect(anon.senderLine, '');
+    expect(anon.actionLine, 'أرسل هدية اسد');
+    expect(const LiveGiftEvent(id: '1', giftId: '7').actionLine, 'أرسل هدية');
   });
 
   test('a bare sound name resolves against the site\'s sounds folder', () {
