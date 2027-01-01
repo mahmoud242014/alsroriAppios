@@ -47,6 +47,17 @@ abstract class CallEngine {
   /// The other side arrived, or left.
   ValueListenable<bool> get remotePresent;
 
+  /// The other side's picture is actually arriving, not just their presence in the channel.
+  ///
+  /// A call can be connected with the peer joined and still draw nothing: their camera is off, or
+  /// the first frame has not been decoded yet. The screen uses this to put the person's picture and
+  /// name in the window instead of leaving a black rectangle that reads as a broken call.
+  ValueListenable<bool> get remoteVideoLive;
+
+  /// One short line about this side of the call, for the diagnostics build: the room it joined, the
+  /// uid it joined as, and the peer's uid once they arrive. Empty when the engine has nothing to say.
+  String get diagnostics;
+
   Future<void> dispose();
 }
 
@@ -66,11 +77,21 @@ class AgoraCallEngine implements CallEngine {
      SDK picks one, and the remote view has to be told the uid the SDK chose, not the one we asked for */
   int _localUid = 0;
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _remoteVideo = ValueNotifier<bool>(false);
   bool _video = false;
   String _channel = '';
 
   @override
   ValueListenable<bool> get remotePresent => _remote;
+
+  @override
+  ValueListenable<bool> get remoteVideoLive => _remoteVideo;
+
+  @override
+  String get diagnostics {
+    final room = _channel.length > 8 ? _channel.substring(0, 8) : _channel;
+    return 'room=$room uid=$_localUid peer=$_remoteUid video=${_remoteVideo.value}';
+  }
 
   @override
   Future<void> join({
@@ -113,10 +134,23 @@ class AgoraCallEngine implements CallEngine {
         _remoteUid = uid;
         _remote.value = true;
       },
+      /* The line that says whether the other side's picture is coming: a joined peer with a muted
+         camera stays at stopped, and the screen then draws the person instead of a black window. */
+      onRemoteVideoStateChanged: (RtcConnection connection, int remoteUid,
+          RemoteVideoState state, RemoteVideoStateReason reason, int elapsed) {
+        final live = state == RemoteVideoState.remoteVideoStateDecoding;
+        debugPrint('call: remote video uid=$remoteUid state=$state reason=$reason live=$live');
+        if (remoteUid == _remoteUid || _remoteUid == 0) _remoteVideo.value = live;
+      },
+      onFirstRemoteVideoFrame: (RtcConnection connection, int remoteUid, int width, int height, int elapsed) {
+        debugPrint('call: first remote frame uid=$remoteUid ${width}x$height after ${elapsed}ms');
+        _remoteVideo.value = true;
+      },
       onUserOffline: (RtcConnection connection, int uid, UserOfflineReasonType reason) {
         if (uid == _remoteUid) {
           _remoteUid = 0;
           _remote.value = false;
+          _remoteVideo.value = false;
         }
       },
     ));
@@ -172,6 +206,7 @@ class AgoraCallEngine implements CallEngine {
     }
     _remoteUid = 0;
     _remote.value = false;
+    _remoteVideo.value = false;
   }
 
   @override
@@ -340,6 +375,7 @@ class CallSession {
 class FakeCallEngine implements CallEngine {
   final List<String> calls = [];
   final ValueNotifier<bool> _remote = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _remoteVideo = ValueNotifier<bool>(false);
   bool joined = false;
   String? appId, channel, token, uid;
 
@@ -359,8 +395,20 @@ class FakeCallEngine implements CallEngine {
   @override
   ValueListenable<bool> get remotePresent => _remote;
 
+  @override
+  ValueListenable<bool> get remoteVideoLive => _remoteVideo;
+
+  @override
+  String get diagnostics => 'fake uid=$uid room=$channel';
+
   void arrive() => _remote.value = true;
-  void leaveRemote() => _remote.value = false;
+  void leaveRemote() {
+    _remote.value = false;
+    _remoteVideo.value = false;
+  }
+
+  /// A test makes the peer's picture start arriving, or stop while they stay in the call.
+  void remoteVideo(bool live) => _remoteVideo.value = live;
 
   @override
   Future<void> join({

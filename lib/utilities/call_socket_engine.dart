@@ -160,6 +160,9 @@ class SocketCallEngine implements CallEngine {
   rtc.RTCVideoRenderer? _localRenderer;
   rtc.RTCVideoRenderer? _remoteRenderer;
   final _remotePresent = ValueNotifier<bool>(false);
+  /* the socket engine carries one video track, so a remote stream that arrived is a picture that
+     is arriving: the same flag the Agora engine reports from its video state */
+  final _remoteVideo = ValueNotifier<bool>(false);
   bool _video = true;
 
   @override
@@ -252,6 +255,7 @@ class SocketCallEngine implements CallEngine {
     _call = call;
     call.remoteStreams.listen((stream) {
       _remotePresent.value = true;
+      _remoteVideo.value = true;
       noteCallDiagnostic('media: remote stream arrived');
       final renderer = _remoteRenderer;
       if (renderer != null && stream is rtc.MediaStream) {
@@ -453,6 +457,13 @@ class SocketCallEngine implements CallEngine {
 
   @override
   ValueListenable<bool> get remotePresent => _remotePresent;
+
+  @override
+  ValueListenable<bool> get remoteVideoLive => _remoteVideo;
+
+  @override
+  String get diagnostics =>
+      'room=${_call?.room ?? ''} peer=${_remotePresent.value} video=${_remoteVideo.value}';
 }
 
 /// The factory the app uses, once the switch is on.

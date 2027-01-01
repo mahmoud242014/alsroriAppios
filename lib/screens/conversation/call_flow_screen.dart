@@ -11,6 +11,7 @@ import '../../utilities/call_gift_route.dart';
 import '../../utilities/frame_probe.dart';
 import '../../utilities/call_diagnostics.dart';
 import '../../utilities/call_socket_engine.dart' show SocketCallEngine, noteCallDiagnostic;
+import '../../common/config.dart' show callDiagnostics;
 import '../../utilities/call_engine.dart';
 import '../feed/money_gifts.dart' show SendGiftSheet;
 import '../../widgets/gift_overlay.dart' show GiftOverlay, GiftOverlayController;
@@ -153,9 +154,20 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
     _remoteWatch?.removeListener(_onRemoteChanged);
     _remoteWatch = engine?.remotePresent;
     _remoteWatch?.addListener(_onRemoteChanged);
+    /* the peer's picture arriving is a second event, later than their joining: the window has to be
+       redrawn when it lands, or the person stays a black rectangle on a working call */
+    _remoteVideoWatch?.removeListener(_onRemoteChanged);
+    _remoteVideoWatch = engine?.remoteVideoLive;
+    _remoteVideoWatch?.addListener(_onRemoteChanged);
   }
 
+  ValueListenable<bool>? _remoteVideoWatch;
+
   void _onRemoteChanged() {
+    /* the panel on the call screen is what a failed call is read from: the room this side joined,
+       the uid it joined as, and whether the other side's picture is arriving. */
+    final e = _session?.engine;
+    if (e != null) noteCallDiagnostic('media: ${e.diagnostics}');
     if (mounted) setState(() {});
   }
 
@@ -228,6 +240,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       /* the engine exists from here on: listen for the peer, and redraw once in case they were
          already in the room before the listener went on */
       _watchRemote(s.engine);
+      final joinedEngine = s.engine;
+      if (joinedEngine != null) noteCallDiagnostic('media: ${joinedEngine.diagnostics}');
       if (mounted) setState(() => _stage = CallStage.outgoing);
     } on CallSetupRefused {
       /* the call could not be given a relay: it is refused here, with the reason on the details
@@ -541,6 +555,8 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       initialSpeaker: _session?.speaker ?? _video,
       initialCameraOn: _video,
       remoteBuilder: engine == null ? null : () => engine.remoteView() ?? const SizedBox.shrink(),
+      remoteVideoLive: engine?.remoteVideoLive.value ?? false,
+      diagnostics: callDiagnostics ? engine?.diagnostics : null,
       localBuilder: engine == null ? null : () => engine.localView() ?? const SizedBox.shrink(),
         ),
         /* the gift plays over the picture and never takes a tap: the controls underneath stay

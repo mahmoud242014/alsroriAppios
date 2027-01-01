@@ -28,7 +28,7 @@ class IncomingCallWatcher extends StatefulWidget {
     super.key,
     required this.selfUid,
     required this.child,
-    this.interval = const Duration(seconds: 4),
+    this.interval = const Duration(seconds: 2),
   });
 
   @override

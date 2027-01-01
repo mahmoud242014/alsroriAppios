@@ -40,5 +40,9 @@ const String apiBaseURL = "$apiURL/$apiBase/$apiStack";
 // Audio/Video calls: the site issues the room and the token, the app joins it.
 bool audioVideoCallEnabled = true;
 
+/// A test build that prints the call's room and uids on the screen itself, so a call that carries
+/// no media can be read off the phone instead of guessed at. Off in every normal build.
+const bool callDiagnostics = bool.fromEnvironment('CALL_DIAG', defaultValue: false);
+
 // Social Login (Not implemented yet)
 bool socialLoginEnabled = false;

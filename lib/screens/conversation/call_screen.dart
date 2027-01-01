@@ -59,6 +59,14 @@ class CallScreen extends StatefulWidget {
   /// The other side's video. Null until the SDK is in.
   final Widget Function()? remoteBuilder;
 
+  /// Whether the other side's picture is actually arriving. False while their camera is off or the
+  /// first frame has not been decoded: the window then shows the person instead of a black rectangle
+  /// that reads as a broken call.
+  final bool remoteVideoLive;
+
+  /// One line about this side of the call, drawn only in the diagnostics build.
+  final String? diagnostics;
+
   /// The local preview, drawn as a small draggable corner picture inside the call surface.
   final Widget Function()? localBuilder;
 
@@ -89,6 +97,8 @@ class CallScreen extends StatefulWidget {
     this.onMinimise,
     this.onGift,
     this.remoteBuilder,
+    this.remoteVideoLive = true,
+    this.diagnostics,
     this.localBuilder,
     this.initialSpeaker = false,
     this.initialCameraOn = false,
@@ -276,7 +286,31 @@ class _CallScreenState extends State<CallScreen> {
               color: Colors.black,
               child: big == null
                   ? _avatar(size: 96)
-                  : SizedBox.expand(child: big),
+                  : Stack(fit: StackFit.expand, children: [
+                      SizedBox.expand(child: big),
+                      /* joined, but no picture yet: their camera is off, or the first frame has
+                         not arrived. The person's name and picture say the call is alive. */
+                      if (!_swapped && !widget.remoteVideoLive)
+                        ColoredBox(
+                          key: const ValueKey('call_remote_off'),
+                          color: const Color(0xFF0B0C0E),
+                          child: Center(
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              _avatar(size: 96),
+                              const SizedBox(height: 12),
+                              Text(widget.peerName,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 4),
+                              Text(tr('Camera off'),
+                                  style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                            ]),
+                          ),
+                        ),
+                    ]),
             ),
           ),
           if (small != null)
