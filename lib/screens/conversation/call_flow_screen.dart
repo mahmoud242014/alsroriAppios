@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../../utilities/gift_sound.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import '../../utilities/call_api.dart';
@@ -433,7 +435,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   /// The sheet sent it and nothing showed it, which is what he photographed: a gift that leaves the
   /// wallet and never appears. The event is built from the sheet's own row so the art, the sound and
   /// the size are the site's, not the app's invention.
-  void _showGift(Map gift) => _gifts.push(giftEventForCall(gift, 'me'));
+  void _showGift(Map gift) {
+    _gifts.push(giftEventForCall(gift, 'me'));
+    playGiftSound(enabled: giftSoundEnabled(context));
+  }
 
   /// Gifts are the app's own: the same sheet, catalog and wallet PIN as a profile, sent to the
   /// person on the other end of this call.

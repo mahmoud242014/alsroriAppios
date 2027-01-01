@@ -11,6 +11,7 @@ import '../../utilities/unshipped.dart';
 import '../../utilities/live_gifts.dart';
 import '../../utilities/live_room.dart' as socket_room;
 import '../../utilities/money_text.dart';
+import '../../utilities/gift_sound.dart';
 import '../../widgets/gift_overlay.dart';
 import '../../widgets/live_room_ui.dart';
 import 'live_gift_sheet.dart';
@@ -218,7 +219,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
              a poll that answers with the last few again must not draw them twice. The event's own id
              is what makes one send one animation. */
           if (g.id.isEmpty || !_seenGiftEvents.add(g.id)) continue;
-          if (!_firstPoll) _gifts.push(g);
+          if (!_firstPoll) {
+            _gifts.push(g);
+            /* the gift's own sound: the app's one clip, played on arrival and never on the replay
+               of a gift that was already in the room when this phone walked in */
+            playGiftSound(enabled: giftSoundEnabled(context));
+          }
         }
         /* who came in, and who liked: the site prints both in the same column */
         for (final j in s.joins) {

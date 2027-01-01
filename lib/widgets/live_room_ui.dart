@@ -556,26 +556,27 @@ class LiveCommentLine extends StatelessWidget {
                   child: Text(name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kLiveName, fontSize: 12, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(color: kLiveName, fontSize: 12.5, height: 1.2, fontWeight: FontWeight.w700)),
                 ),
                 if (level.isNotEmpty) ...[
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 7),
                   LiveLevelChip(level: level),
                 ],
                 if (isHost) ...[
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 7),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
                       color: kLivePink.withValues(alpha: 0.9),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(tr('Host'),
                         key: const ValueKey('live_feed_host_label'),
-                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(color: Colors.white, fontSize: 10, height: 1.2, fontWeight: FontWeight.w700)),
                   ),
                 ],
               ]),
+            if (name.isNotEmpty) const SizedBox(height: 3),
             /* the name is written once, on the row above: the words and their writer travel together
                only when the writer is known, and the site now fills it in (see _absorb in the room) */
             Text(text,
@@ -597,7 +598,7 @@ class LiveLevelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
         color: kLiveGold.withValues(alpha: 0.16),
@@ -655,9 +656,10 @@ class LiveNoticeLine extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: like ? kLivePink : kLiveName,
+              color: like ? kLivePink : kLiveText,
               fontSize: 13,
-              fontWeight: FontWeight.w600,
+              height: 1.35,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
