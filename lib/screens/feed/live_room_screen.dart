@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../utilities/functions.dart' show isTrue, cleanServerText;
 import '../../utilities/live_api.dart';
+import '../../utilities/live_people.dart';
 import '../../utilities/unshipped.dart';
 import '../../utilities/live_gifts.dart';
 import '../../utilities/live_room.dart' as socket_room;
@@ -539,6 +540,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         });
       }
     } catch (_) {}
+    /* the site's viewers answer can be short: the room's own member list carries everyone the site
+       says is inside, with their picture and whether they are a guest. Both are merged by user id,
+       so a person is never listed twice and nobody inside is missing from the list. */
+    if (!mounted) return;
+    setState(() {
+      final merged = mergeRoomPeople(_viewers, _state?.members ?? const <Map>[]);
+      _viewers
+        ..clear()
+        ..addAll(merged);
+    });
   }
 
   Future<void> _like() async {
@@ -1239,24 +1250,27 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         if (tools.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              /* seven tools do not fit a phone's width at full size, and the row used to overflow
-                 off the left edge: each one shrinks to the share it is given instead */
-              children: [for (final t in tools) Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: t))],
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              /* the row is laid out at its natural width and scaled as one piece when a phone is
+                 too narrow for seven tools. Giving each one an equal share instead made the gaps
+                 uneven, which is what read as the buttons being stuck together. */
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: tools),
+              ),
             ),
           ),
-        Row(children: [
-          Expanded(
-            child: Container(
-              height: 36,
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 14),
-              alignment: AlignmentDirectional.centerStart,
-              decoration: BoxDecoration(
-                color: const Color(0xFF141922),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-              ),
+        Container(
+          height: 44,
+          padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF141922),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          child: Row(children: [
+            Expanded(
               child: TextField(
                 key: const ValueKey('live_comment_field'),
                 controller: _text,
@@ -1274,19 +1288,21 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 4),
-          GestureDetector(
-            key: const ValueKey('live_send'),
-            onTap: _send,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: kLivePink),
-              child: const Icon(Icons.send, color: Colors.white, size: 17),
+            const SizedBox(width: 6),
+            /* inside the field's own bar: a circle floating over the field's edge is what read as
+               the send button sitting on top of the comment box */
+            GestureDetector(
+              key: const ValueKey('live_send'),
+              onTap: _send,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: kLivePink),
+                child: const Icon(Icons.send, color: Colors.white, size: 17),
+              ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       ]),
     );
   }

@@ -1128,9 +1128,11 @@ class _LiveHeartsState extends State<LiveHearts> with SingleTickerProviderStateM
         animation: _run,
         builder: (context, _) => Stack(children: [
           for (var i = math.max(0, beats.length - 12); i < beats.length; i++)
+            /* a heart leaves the heart button, not the middle of the screen: the column starts just
+               above the action strip and rises from there, with a narrow spread around it */
             Positioned(
-              left: 18 + ((i * 37) % 90).toDouble(),
-              bottom: 20 + ((_run.value + i * 0.17) % 1.0) * 220,
+              left: 22 + ((i * 9) % 26).toDouble(),
+              bottom: 112 + ((_run.value + i * 0.17) % 1.0) * 175,
               child: Opacity(
                 opacity: 1 - ((_run.value + i * 0.17) % 1.0),
                 child: Transform.translate(
