@@ -26,9 +26,18 @@ typedef SfuCall = Future<Map<String, dynamic>> Function(String action, Map<Strin
 /// The real one: the site's own live actions, with the app's session.
 Future<Map<String, dynamic>> _siteSfuCall(String action, Map<String, dynamic> body,
     {bool get = false}) async {
-  final response = get
-      ? await liveGet('live/sfu-$action', body.map((k, v) => MapEntry(k, '$v')))
-      : await livePost('live/sfu-$action', body);
+  /* the action's own name goes into every failure: "the sfu would not answer" without knowing
+     whether it was the room, the session, the subscribe or the answer is a report nobody can act
+     on, and the watcher is the one that fails */
+  final Map<String, dynamic> response;
+  try {
+    response = get
+        ? await liveGet('live/sfu-$action', body.map((k, v) => MapEntry(k, '$v')))
+        : await livePost('live/sfu-$action', body);
+  } catch (e) {
+    _recordSfuAnswer(action, {'ok': false, 'error': '$e'});
+    throw StateError('sfu $action: $e');
+  }
   /* the site's verdict, not just its payload: a refused session read as an empty one is what
      turned "the site said no" into "the sfu opened no session" on the screen */
   final answer = liveChecked(response);
