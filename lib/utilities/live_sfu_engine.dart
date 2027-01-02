@@ -194,11 +194,11 @@ class SfuLiveEngine implements LiveEngine {
   }
 
   Future<void> _openPublisher(rtc.MediaStream media) async {
-    final session = await sfuCall('session', {'post_id': _postId});
-    _pubSession = '${session['sessionId'] ?? ''}';
-    if (_pubSession.isEmpty) throw StateError('the sfu opened no session');
-    _note('publish session $_pubSession');
-
+    /* Everything that can take time happens BEFORE the session is opened: the camera is already
+       running by the time this is called, but the transceivers, the bitrate and the offer all take
+       a moment, and Cloudflare closes a session that has no peer attached within 10 to 20 seconds.
+       The site's own client keeps the gap at about three seconds, and a measured 20 second gap
+       comes back 400 «الـSFU رفض النشر» with `410 session_error` from Cloudflare. */
     final pc = await rtc.createPeerConnection({
       'iceServers': sfuIceServers,
       'sdpSemantics': 'unified-plan',
@@ -236,12 +236,25 @@ class SfuLiveEngine implements LiveEngine {
     if (tracks.isEmpty) throw StateError('no track to publish');
 
     final local = await pc.getLocalDescription();
-    final answer = await sfuCall('publish', {
-      'post_id': _postId,
-      'session_id': _pubSession,
-      'sdp': local?.sdp ?? '',
-      'tracks': jsonEncode(tracks),
-    });
+    /* the session is opened here, with the offer in hand, and the publish follows immediately */
+    final session = await sfuCall('session', {'post_id': _postId});
+    _pubSession = '${session['sessionId'] ?? ''}';
+    if (_pubSession.isEmpty) throw StateError('the sfu opened no session');
+    _note('publish session $_pubSession');
+    final Map<String, dynamic> answer;
+    try {
+      answer = await sfuCall('publish', {
+        'post_id': _postId,
+        'session_id': _pubSession,
+        'sdp': local?.sdp ?? '',
+        'tracks': jsonEncode(tracks),
+      });
+    } catch (e) {
+      /* a session Cloudflare has already dropped cannot be published into: say so at once and let
+         the caller start again from a fresh session rather than leaving a dead broadcast on screen */
+      _note('publish refused, starting over: $e');
+      rethrow;
+    }
     final sdp = _sdpOf(answer['sessionDescription']);
     if (sdp.isEmpty) throw StateError('the sfu answered nothing');
     await pc.setRemoteDescription(rtc.RTCSessionDescription(sdp, _typeOf(answer['sessionDescription'])));
@@ -341,7 +354,7 @@ class SfuLiveEngine implements LiveEngine {
     if (_negotiating) return;
     _negotiating = true;
     try {
-      final room = await sfuCall('room', {'post_id': _postId});
+      final room = await sfuCall('room', {'post_id': _postId}, get: true);
       final pubs = (room['pubs'] as List? ?? const []).whereType<Map>();
       final wanted = <int>{};
       for (final p in pubs) {
@@ -378,12 +391,9 @@ class SfuLiveEngine implements LiveEngine {
     /* one receiving connection carries every publisher: a second tracks/new that lands while the
        first exchange is open comes back 406, so the session is rebuilt instead of patched */
     await _resetSubscriber();
-    final session = await sfuCall('session', {'post_id': _postId});
-    final sessionId = '${session['sessionId'] ?? ''}';
-    if (sessionId.isEmpty) return;
-    _subSession = sessionId;
-
-    final room = await sfuCall('room', {'post_id': _postId});
+    /* the room is read first: the session must be followed by the subscribe with nothing slow in
+       between, because a session with no peer attached is dropped by Cloudflare in 10 to 20 seconds */
+    final room = await sfuCall('room', {'post_id': _postId}, get: true);
     final pubs = (room['pubs'] as List? ?? const []).whereType<Map>();
     final ask = <Map<String, String>>[];
     final owner = <String, int>{}; // "sessionId|trackName" -> uid
@@ -400,6 +410,11 @@ class SfuLiveEngine implements LiveEngine {
       _wanted.clear();
       return;
     }
+
+    final session = await sfuCall('session', {'post_id': _postId});
+    final sessionId = '${session['sessionId'] ?? ''}';
+    if (sessionId.isEmpty) return;
+    _subSession = sessionId;
 
     final pc = await rtc.createPeerConnection({
       'iceServers': sfuIceServers,
