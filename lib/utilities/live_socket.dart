@@ -416,6 +416,15 @@ class LiveSocket {
   }
 }
 
+/// What a refused token request means.
+///
+/// The site answers **401 `invalid or expired session token`** for a dead session. That is a
+/// sign-in, not a broken socket: read as a transport failure, a call that can never open says
+/// nothing about why, and the person sees a call that does not ring.
+LiveSocketRefused liveTokenRefusal(int status) => status == 401
+    ? const LiveSocketRefused('the session has expired', 401, needsSignIn: true)
+    : LiveSocketRefused('the site refused a realtime token ($status)', status);
+
 /// Ask the site for a realtime token.
 ///
 /// The endpoint is on the site root, not under /apis/php: `is_ajax()` runs before the
@@ -434,9 +443,7 @@ Future<LiveToken> fetchRealtimeToken({String? room}) async {
     if (auth.isNotEmpty) req.headers.set('x-auth-token', auth);
     final res = await req.close();
     final body = await res.transform(utf8.decoder).join();
-    if (res.statusCode != 200) {
-      throw LiveSocketRefused('the site refused a realtime token (${res.statusCode})', res.statusCode);
-    }
+    if (res.statusCode != 200) throw liveTokenRefusal(res.statusCode);
     final decoded = jsonDecode(body);
     if (decoded is! Map) {
       throw const LiveSocketRefused('the token answer was not an object', 200);
