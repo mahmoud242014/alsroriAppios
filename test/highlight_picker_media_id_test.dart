@@ -8,9 +8,11 @@ import 'package:alsrori_app/utilities/story_highlights.dart';
 void main() {
   late Map<String, dynamic>? answer;
   setUp(() {
+    /* the client reads the site the way the site answers: an envelope with a status code, and the
+       route's own body inside it */
     storyHighlightsApi = (path,
             {String method = 'GET', Map<String, dynamic>? body, Map<String, String>? query}) async =>
-        answer ?? const {};
+        {'statusCode': 200, 'body': answer ?? const {}};
   });
 
   Future<List<HighlightStory>> choices(Map<String, dynamic> body) async {
@@ -40,6 +42,7 @@ void main() {
 
   test('an old highlight photo p:11 reads the same way', () async {
     final rows = await choices({
+      'status': 'success',
       'data': [
         {'media_id': 'p:11', 'expired': 1},
       ],
@@ -50,6 +53,7 @@ void main() {
 
   test('a plain number still reads as a number', () async {
     final rows = await choices({
+      'status': 'success',
       'data': [
         {'media_id': 84},
       ],

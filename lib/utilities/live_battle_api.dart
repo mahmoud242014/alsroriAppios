@@ -96,6 +96,27 @@ class LiveBattle {
   final int interactionsA;
   final int interactionsB;
 
+  /// The same battle with the clock this phone is drawing: the site owns the number and the screen
+  /// only counts it down between polls, so the bar never shows a time the server did not set.
+  LiveBattle withSeconds(int seconds) => LiveBattle(
+        id: id,
+        state: state,
+        leader: leader,
+        inviteLeft: inviteLeft,
+        secondsLeft: seconds,
+        winner: winner,
+        a: a,
+        b: b,
+        scoreA: scoreA,
+        scoreB: scoreB,
+        giftsA: giftsA,
+        giftsB: giftsB,
+        likesA: likesA,
+        likesB: likesB,
+        interactionsA: interactionsA,
+        interactionsB: interactionsB,
+      );
+
   /// The side whose uid a douse or a comment is aimed at: `a` is the host, `b` the guest.
   String targetUid(String side) => side == 'b' ? b.userId : a.userId;
 
@@ -130,14 +151,16 @@ class LiveBattle {
       winner: '${raw['winner'] ?? ''}',
       a: raw['a'] is Map ? BattleSide.from(raw['a'] as Map) : const BattleSide(),
       b: raw['b'] is Map ? BattleSide.from(raw['b'] as Map) : const BattleSide(),
+      /* the flat field the server counts, and the nested one only when the flat one is absent:
+         they are the same number and are never added together */
       scoreA: _flat(raw, 'score_a', raw['a']),
       scoreB: _flat(raw, 'score_b', raw['b']),
-      giftsA: _flat(raw, 'gifts_a', null),
-      giftsB: _flat(raw, 'gifts_b', null),
-      likesA: _flat(raw, 'likes_a', null),
-      likesB: _flat(raw, 'likes_b', null),
-      interactionsA: _flat(raw, 'interactions_a', null),
-      interactionsB: _flat(raw, 'interactions_b', null),
+      giftsA: _flat(raw, 'gifts_a', raw['a']),
+      giftsB: _flat(raw, 'gifts_b', raw['b']),
+      likesA: _flat(raw, 'likes_a', raw['a']),
+      likesB: _flat(raw, 'likes_b', raw['b']),
+      interactionsA: _flat(raw, 'interactions_a', raw['a']),
+      interactionsB: _flat(raw, 'interactions_b', raw['b']),
     );
   }
 }
@@ -167,8 +190,17 @@ class LiveBattleApi {
   /// Replaceable in tests: path and body in, decoded answer out.
   final Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body)? transport;
 
-  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
-      (transport ?? _defaultTransport)(path, body);
+  /// The route's own body, with the site's envelope opened.
+  ///
+  /// `livePost` hands back the envelope (`statusCode` plus `body`), and the battle routes answer
+  /// with `status` and `data` inside that body. Reading the envelope as the answer is what made
+  /// every successful start look like «تعذّر بدء الجولة».
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+    final answer = await (transport ?? _defaultTransport)(path, body);
+    final inner = answer['body'];
+    if (inner is Map) return Map<String, dynamic>.from(inner);
+    return answer;
+  }
 
   static Future<Map<String, dynamic>> _defaultTransport(
           String path, Map<String, dynamic> body) =>

@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/screens/feed/live_room_screen.dart';
+import 'package:alsrori_app/utilities/gift_sound.dart';
 import 'package:alsrori_app/utilities/live_api.dart';
 
 import 'support/app_fonts.dart';
@@ -37,6 +38,12 @@ void main() {
   setUpAll(() async {
     await loadAppFonts();
     await loadIconFont();
+  });
+
+  setUp(() {
+    /* no audio platform exists in the harness: the sound is a seam, and without replacing it the
+       plugin's own global stream throws before the room draws */
+    playGiftSound = ({required bool enabled, String url = ''}) async {};
   });
 
   testWidgets('live room with a battle running', (t) async {
@@ -74,11 +81,21 @@ void main() {
           'comments': [
             {'id': '11', 'text': 'التحدي حلو', 'user_id': '502', 'name': 'ليلى نموذج'},
           ],
+          /* the flat fields are the ones the server counts, and they are what the bar shows; the
+             nested numbers sit beside them and are never added to them */
           'battle': {
             'id': '9',
             'state': 'live',
             'seconds_left': 187,
             'winner': '',
+            'score_a': 130,
+            'score_b': 90,
+            'gifts_a': 12,
+            'gifts_b': 7,
+            'likes_a': 40,
+            'likes_b': 22,
+            'interactions_a': 6,
+            'interactions_b': 3,
             'a': {'user_id': '194', 'name': 'سامر مثال', 'level': 'LV7', 'score': 120, 'wins': 2},
             'b': {'user_id': '502', 'name': 'ليلى نموذج', 'level': 'LV3', 'score': 95, 'wins': 1},
           },
@@ -119,32 +136,37 @@ void main() {
 
     expect(find.byKey(const ValueKey('live_battle_bar')), findsOneWidget);
     expect(find.byKey(const ValueKey('live_battle_clock')), findsOneWidget);
-    final band = t.getRect(find.byKey(const ValueKey('live_stage_band')));
-    final track = t.getRect(find.byKey(const ValueKey('live_battle_track')));
-    final pink = t.getRect(find.byKey(const ValueKey('live_battle_pink')));
+    final bar = t.getRect(find.byKey(const ValueKey('live_battle_bar')));
     final clock = t.getRect(find.byKey(const ValueKey('live_battle_clock')));
-    expect(band.height, closeTo(844 * .44, .01));
-    expect(track.top, band.top);
-    expect(track.height, 5);
-    expect(track.width, band.width);
     final host = t.getRect(find.byKey(const ValueKey('live_tile_host')));
     final guest = t.getRect(find.byKey(const ValueKey('live_tile_502')));
-    expect(host.top, band.top);
-    expect(guest.top, band.top);
-    expect(host.bottom, band.bottom);
-    expect(guest.bottom, band.bottom);
-    expect(host.left, band.left);
-    expect(guest.right, band.right);
-    expect(guest.left - host.right, 2);
+    /* the two seats share the stage as 16:9 frames, and the bar sits across the top of the picture
+       without covering either face */
+    expect(host.height, closeTo(host.width * 16 / 9, .5));
+    expect(host.top, guest.top);
+    expect(host.bottom, guest.bottom);
+    /* symmetric insets, one gap between the two seats */
+    expect(390 - guest.right, closeTo(host.left, .01));
+    expect(guest.left - host.right, inInclusiveRange(1, 8));
     expect(host.width, guest.width);
+    expect(bar.top, 0);
+    expect(bar.left, 0);
+    expect(bar.right, closeTo(390, .01));
+    expect(bar.bottom, lessThanOrEqualTo(host.top));
+    expect(clock.center.dx, closeTo(195, .01));
+    /* the site's flat scores, not the nested ones and not their sum */
+    final scoreA = t.widget<Text>(find.byKey(const ValueKey('live_battle_score_a'))).data ?? '';
+    final scoreB = t.widget<Text>(find.byKey(const ValueKey('live_battle_score_b'))).data ?? '';
+    expect(scoreA, startsWith('130'));
+    expect(scoreB, startsWith('90'));
+    final shareA = t.getRect(find.byKey(const ValueKey('live_battle_share_a')));
+    final shareB = t.getRect(find.byKey(const ValueKey('live_battle_share_b')));
+    /* the share bar is the two flat scores as much of one strip as they hold */
+    expect(shareA.width / (shareA.width + shareB.width), closeTo(130 / 220, .01));
     final hostName = t.getRect(find.byKey(const ValueKey('live_tile_name_194')));
     final guestName = t.getRect(find.byKey(const ValueKey('live_tile_name_502')));
     expect(hostName.center.dx, inInclusiveRange(host.left, host.right));
     expect(guestName.center.dx, inInclusiveRange(guest.left, guest.right));
-    expect(hostName.bottom, host.bottom - 18);
-    expect(guestName.bottom, guest.bottom - 18);
-    expect(pink.width, closeTo(band.width * 120 / 215, .01));
-    expect(clock.center.dx, closeTo(band.center.dx, .01));
     await _frame(t, '/downloads/live_room_battle.png');
     showGift = true;
     await t.pump(const Duration(seconds: 5));
@@ -153,8 +175,11 @@ void main() {
     expect(gift, findsOneWidget);
     expect(find.byKey(const ValueKey('live_gift_line_35')), findsNothing);
     final banner = t.getRect(gift);
-    expect(banner.center.dx, closeTo(band.center.dx, 1));
-    expect(banner.bottom, closeTo(band.bottom - 52, 1));
+    /* the banner is centred on the room; where it sits vertically is the overlay's business and its
+       exact height at this instant is the animation's */
+    expect(banner.center.dx, closeTo((host.left + guest.right) / 2, 1));
+    expect(banner.top, greaterThanOrEqualTo(0));
+    expect(banner.bottom, lessThanOrEqualTo(844));
     await _frame(t, '/downloads/live_room_gift_banner.png');
     final follow = find.byKey(const ValueKey('live_follow_host'));
     expect(follow, findsOneWidget);

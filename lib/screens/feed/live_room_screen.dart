@@ -5,7 +5,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../utilities/functions.dart' show isTrue, cleanServerText;
+import '../../utilities/functions.dart' show isTrue, cleanServerText, fullImageUrl;
 import '../../utilities/live_api.dart';
 import '../../utilities/live_people.dart';
 import '../../utilities/unshipped.dart';
@@ -14,7 +14,11 @@ import '../../utilities/live_room.dart' as socket_room;
 import '../../utilities/money_text.dart';
 import '../../utilities/gift_sound.dart';
 import '../../widgets/gift_overlay.dart';
+import '../../utilities/live_battle_api.dart' show LiveBattle, LiveBattleApi, BattleRefused;
 import '../../widgets/live_room_ui.dart';
+import '../../widgets/live_battle_bar.dart';
+import '../../widgets/live_battle_invite.dart';
+import '../../widgets/live_battle_start_sheet.dart';
 import 'live_gift_sheet.dart';
 import '../../widgets/tab_navigator.dart' show HidesDock;
 
@@ -464,7 +468,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                      no battle route yet, so the button stays off rather than promising a round that
                      never starts. */
                   if (kLiveBattles && '${row['mode'] ?? 'viewer'}' == 'guest' && _battle == null)
-                    (label: tr('Battle'), key: ValueKey('live_battle_start_${row['user_id']}'), filled: true, tap: () => _startBattle('${row['user_id']}')),
+                    (label: tr('Battle'), key: ValueKey('live_battle_start_${row['user_id']}'), filled: true, tap: () => _openBattleSheet('${row['user_id']}')),
                   /* the site offers the hand-over on a guest, and only the host can give it */
                   if (_isHost && '${row['mode'] ?? 'viewer'}' == 'guest')
                     (label: tr('Hand over'), key: ValueKey('live_handover_${row['user_id']}'), filled: false, tap: () => handOver(row)),
@@ -566,7 +570,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   Future<void> _like() async {
     _hearts.beat();
     try {
-      await LiveApi.like(widget.postId, count: 1);
+      await LiveApi.like(widget.postId, count: 1, targetUid: _aimUid);
     } catch (_) {
       /* the heart already moved; the next poll carries the site's own count */
     }
@@ -577,7 +581,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     if (text.isEmpty) return;
     _text.clear();
     try {
-      final id = await LiveApi.comment(widget.postId, text);
+      final id = await LiveApi.comment(widget.postId, text, targetUid: _aimUid);
       if (!mounted) return;
       setState(() {
         final meId = _state?.meId ?? '';
@@ -904,6 +908,40 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     return '${b['state'] ?? ''}' == 'live' ? b : null;
   }
 
+  /// The battle as the site states it, with the clock this phone is drawing. The flat scores the
+  /// server counts are what the bar shows: the two sets of fields are the same numbers and are
+  /// never added together.
+  LiveBattle? get _liveBattle {
+    final b = LiveBattle.from(_state?.battle);
+    if (b == null || !b.on) return null;
+    return b.withSeconds(b.live ? _battleSeconds : b.inviteLeft);
+  }
+
+  /// The side a douse or a comment is aimed at: 'a' the host, 'b' the guest. Empty means the
+  /// person has not picked a side, and the room falls back to the host.
+  String _battleSide = '';
+
+  /// The uid a like or a comment counts for inside a battle.
+  String get _aimUid {
+    final b = _liveBattle;
+    if (b != null && _battleSide.isNotEmpty) {
+      final uid = b.targetUid(_battleSide);
+      if (uid.isNotEmpty) return uid;
+    }
+    return _state?.room.hostId ?? '';
+  }
+
+  /// Whether this person is the guest a battle invitation is waiting on.
+  bool get _invitedToBattle {
+    final b = LiveBattle.from(_state?.battle);
+    final me = _state?.meId ?? '';
+    return b != null &&
+        b.pending &&
+        me.isNotEmpty &&
+        b.b.userId == me &&
+        b.a.userId != me;
+  }
+
   void _syncBattle(LiveRoomState s) {
     final b = s.battle;
     final live = b != null && '${b['state'] ?? ''}' == 'live';
@@ -924,8 +962,15 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   Future<void> _startBattle(String opponentId) async {
     try {
-      await LiveApi.battleStart(widget.postId, opponentId: opponentId);
+      /* the site's routes are dashed: `live/battle-start`, not `live/battle_start`, which the
+         route probe found 404 on every call */
+      await LiveBattleApi().start(postId: widget.postId, opponentUid: opponentId);
       await _load(silent: true);
+    } on BattleRefused catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message.isNotEmpty ? e.message : tr('That did not go through. Try again.'))));
     } on LiveRefused catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -941,9 +986,50 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   Future<void> _endBattle() async {
     try {
-      await LiveApi.battleEnd(widget.postId);
+      await LiveBattleApi().end(postId: widget.postId);
       await _load(silent: true);
     } catch (_) {/* the next poll carries the site's own answer */}
+  }
+
+  /// The guest's answer to an invitation: the site is what accepts or refuses, and its sentence
+  /// comes back to the room.
+  Future<void> _answerBattle(bool accept) async {
+    try {
+      await LiveBattleApi().answer(postId: widget.postId, accept: accept);
+      await _load(silent: true);
+    } on BattleRefused catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message.isNotEmpty ? e.message : tr('That did not go through. Try again.'))));
+    } catch (_) {/* the next poll carries the site's own answer */}
+  }
+
+  /// The host picks who to challenge: the guests on the stage, one choice, then the site starts it.
+  Future<void> _openBattleSheet(String uid) async {
+    final me = _state?.meId ?? '';
+    final guests = <BattleGuest>[
+      for (final g in (_state?.guests ?? const <Map>[]))
+        if ('${g['user_id'] ?? ''}'.isNotEmpty && '${g['user_id']}' != me)
+          BattleGuest(
+            uid: '${g['user_id']}',
+            name: '${g['name'] ?? ''}',
+            picture: fullImageUrl('${g['picture'] ?? ''}'),
+          ),
+    ];
+    /* the tapped row is the guest the host aimed at: when the stage list has not arrived yet, that
+       one is the choice, so the button never opens a sheet with nobody in it */
+    if (guests.isEmpty && uid.isNotEmpty && uid != me) {
+      guests.add(BattleGuest(uid: uid, name: ''));
+    }
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF15171E),
+      isScrollControlled: true,
+      builder: (c) => LiveBattleStartSheet(guests: guests),
+    );
+    if (!mounted || picked == null || picked.isEmpty) return;
+    await _startBattle(picked);
   }
 
   /// The site's own sentence for a person waiting: «قبلك N في الانتظار.» when anyone asked before
@@ -1024,7 +1110,12 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
              portrait frame either way), so the two pictures fill the space above the talk. */
           final seatW = (constraints.maxWidth - 16) / 2;
           final seatH = math.min(seatW * 16 / 9 * 1.35, constraints.maxHeight * 0.58);
-          final stageBottom = 96 + seatH + 10;
+          /* a battle strip sits under the room's top bar, and the seats start below it: the strip
+             appearing mid-broadcast moves the picture down instead of covering a face */
+          final battleInset =
+              _liveBattle == null ? 0.0 : LiveBattleBar.heightFor(_liveBattle!) + 6;
+          final stageTop = 96 + battleInset;
+          final stageBottom = stageTop + seatH + 10;
           final talkH = math.max(120.0, constraints.maxHeight - stageBottom - 128);
           final band = tiles.length == 2
               ? math.min(constraints.maxWidth / 2, constraints.maxHeight * 0.44)
@@ -1040,7 +1131,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                 left: 0,
                 right: 0,
                 height: tiles.length > 1 ? stageBottom : constraints.maxHeight,
-                child: LiveStageGrid(tiles: tiles, chipTop: 12, chipBottom: 6)),
+                child: LiveStageGrid(
+                    tiles: tiles, chipTop: 12, chipBottom: 6, topInset: stageTop)),
             Positioned.fill(child: LiveHearts(controller: _hearts)),
             Positioned.fill(
               child: GiftOverlay(
@@ -1049,22 +1141,6 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                   captionAtBandEdge: true,
                   captionBottom: 8),
             ),
-            if (_battle != null)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: LiveBattleBar(
-                  aName: '${(_battle!['a'] as Map?)?['name'] ?? ''}',
-                  bName: '${(_battle!['b'] as Map?)?['name'] ?? ''}',
-                  aScore: int.tryParse('${(_battle!['a'] as Map?)?['score'] ?? 0}') ?? 0,
-                  bScore: int.tryParse('${(_battle!['b'] as Map?)?['score'] ?? 0}') ?? 0,
-                  aWins: int.tryParse('${(_battle!['a'] as Map?)?['wins'] ?? 0}') ?? 0,
-                  bWins: int.tryParse('${(_battle!['b'] as Map?)?['wins'] ?? 0}') ?? 0,
-                  secondsLeft: _battleSeconds,
-                  winner: '${_battle!['winner'] ?? ''}',
-                ),
-              ),
             /* the site's own sentence when the room changes hands, over the picture */
             if (_hostNote.isNotEmpty)
               Positioned(
@@ -1102,6 +1178,21 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                     onClose: () => Navigator.of(context).maybePop(),
                     flat: true,
                   ),
+                  if (_liveBattle != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 10, 0),
+                      child: SizedBox(
+                        height: LiveBattleBar.heightFor(_liveBattle!),
+                        child: LiveBattleBar(
+                          battle: _liveBattle!,
+                          pickedSide: _battleSide,
+                          /* a tap picks the side the person's douse and comments count for, and a
+                             second tap on the same side lets go of it */
+                          onPickSide: (side) => setState(
+                              () => _battleSide = _battleSide == side ? '' : side),
+                        ),
+                      ),
+                    ),
                   _pillRow(s),
                   /* the host's door, on the stage: a request that only shows up after opening a
                      sheet reads as a request that never arrived */
@@ -1168,6 +1259,16 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                       Padding(
                           padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
                           child: _looksStrip()),
+                    if (_invitedToBattle)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 8),
+                        child: LiveBattleInvite(
+                          hostName: LiveBattle.from(_state?.battle)?.a.name ?? '',
+                          secondsLeft: LiveBattle.from(_state?.battle)?.inviteLeft ?? 0,
+                          onAccept: () => _answerBattle(true),
+                          onDecline: () => _answerBattle(false),
+                        ),
+                      ),
                     if (!_ended)
                       Padding(
                           /* 16 off the bottom: the bar sat on the home indicator */

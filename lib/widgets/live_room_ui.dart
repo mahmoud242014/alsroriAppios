@@ -69,12 +69,18 @@ class LiveStageGrid extends StatelessWidget {
   /// reference room names the host and the guest under the top bar rather than under the picture.
   final double? chipTop;
 
+  /// How far the seats start below the top of the stage: the room's own top bar, and the battle
+  /// strip when one is running. The room passes the number so a bar that appears mid-broadcast
+  /// moves the seats instead of covering the faces.
+  final double topInset;
+
   const LiveStageGrid({
     super.key,
     required this.tiles,
     this.mediaBuilder,
     this.chipBottom = 6,
     this.chipTop,
+    this.topInset = 96,
   });
 
   @override
@@ -106,7 +112,7 @@ class LiveStageGrid extends StatelessWidget {
           child: Padding(
             /* clears the room's own top bar: the seats used to start under it and their name
                chips were hidden behind it */
-            padding: const EdgeInsets.only(top: 96),
+            padding: EdgeInsets.only(top: topInset),
             child: Row(
             textDirection: ui.TextDirection.ltr,
             mainAxisSize: MainAxisSize.min,
@@ -903,100 +909,6 @@ class LiveEndCard extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
         ]),
       );
-}
-
-/// The battle bar: the two sides, their scores, their wins, and the clock the server keeps.
-///
-/// The site's numbers, not ours: `seconds_left` is server truth and this only ticks it down for
-/// display between polls, and each side's score is the sum of the gifts sent to that side inside
-/// the round.
-class LiveBattleBar extends StatelessWidget {
-  final String aName;
-  final String bName;
-  final int aScore;
-  final int bScore;
-  final int aWins;
-  final int bWins;
-  final int secondsLeft;
-  final String winner;
-  final bool host;
-  final VoidCallback? onEnd;
-
-  const LiveBattleBar({
-    super.key,
-    required this.aName,
-    required this.bName,
-    required this.aScore,
-    required this.bScore,
-    required this.secondsLeft,
-    this.aWins = 0,
-    this.bWins = 0,
-    this.winner = '',
-    this.host = false,
-    this.onEnd,
-  });
-
-  String get _clock {
-    final m = secondsLeft ~/ 60;
-    final sec = secondsLeft % 60;
-    return '${m < 10 ? '0' : ''}$m:${sec < 10 ? '0' : ''}$sec';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final total = math.max(0, aScore) + math.max(0, bScore);
-    final pinkShare = total == 0 ? 0.5 : math.max(0, aScore) / total;
-    return SizedBox(
-      key: const ValueKey('live_battle_bar'),
-      height: 56,
-      child: Stack(children: [
-        Positioned(top: 0, left: 0, right: 0, child: SizedBox(
-          key: const ValueKey('live_battle_track'),
-          height: 5,
-          child: LayoutBuilder(builder: (context, constraints) => Stack(children: [
-            const Positioned.fill(child: ColoredBox(color: Color(0xFF22B8CF))),
-            Positioned(left: 0, top: 0, bottom: 0,
-              width: constraints.maxWidth * pinkShare,
-              child: const ColoredBox(key: ValueKey('live_battle_pink'), color: Color(0xFFFF2D6E))),
-          ])),
-        )),
-        Positioned(top: 7, left: 8, child: _score(aName, aScore, aWins, true)),
-        Positioned(top: 7, right: 8, child: _score(bName, bScore, bWins, false)),
-        Align(alignment: Alignment.topCenter, child: Padding(
-          padding: const EdgeInsets.only(top: 7),
-          child: _chip(_clock, key: const ValueKey('live_battle_clock'),
-            background: const Color(0x8C000000), foreground: Colors.white, size: 11),
-        )),
-        if (host && onEnd != null)
-          Positioned(bottom: 0, left: 0, right: 0, child: Center(child: GestureDetector(
-            key: const ValueKey('live_battle_end'),
-            onTap: onEnd,
-            child: Text(tr('End battle'), style: const TextStyle(color: kLiveName, fontSize: 10.5)),
-          ))),
-      ]),
-    );
-  }
-
-  Widget _score(String name, int score, int wins, bool left) => Semantics(
-    label: name,
-    child: Column(
-      crossAxisAlignment: left ? CrossAxisAlignment.start : CrossAxisAlignment.end,
-      textDirection: ui.TextDirection.ltr,
-      children: [
-        Text('$score', style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800,
-          shadows: [Shadow(color: Colors.black, blurRadius: 4)])),
-        _chip('WIN × $wins', background: const Color(0x73000000), foreground: const Color(0xFFFFD166), size: 10),
-      ],
-    ),
-  );
-
-  Widget _chip(String text, {Key? key, required Color background, required Color foreground, required double size}) => Container(
-    key: key,
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
-    child: Text(text, textDirection: ui.TextDirection.ltr,
-      style: TextStyle(color: foreground, fontSize: size, fontWeight: FontWeight.w800)),
-  );
 }
 
 /// The three seconds between «ابدأ البث» and the picture, in the site's words.

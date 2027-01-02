@@ -6,12 +6,30 @@ import '../utilities/live_battle_api.dart';
 /// taken from gifts, and the share between them. It draws what the site says and counts nothing
 /// itself: the server closes the battle when the time is up.
 class LiveBattleBar extends StatelessWidget {
-  const LiveBattleBar({super.key, required this.battle, this.now});
+  const LiveBattleBar({
+    super.key,
+    required this.battle,
+    this.now,
+    this.pickedSide = '',
+    this.onPickSide,
+  });
+
+  /// The height the strip takes in the room's top area, so the stage can reserve it and the seats
+  /// never start under the bar. A pending invitation carries its own line under the clock, which is
+  /// the one state that is taller.
+  static const double height = 76;
+
+  static double heightFor(LiveBattle battle) => battle.pending ? 98 : height;
 
   final LiveBattle battle;
 
   /// The tick the countdown is drawn from, so a test can hold the clock still.
   final DateTime? now;
+
+  /// The side this person is aiming at: 'a' the host, 'b' the guest. A douse or a comment then
+  /// carries that side's uid, which is what makes it count for them in the battle.
+  final String pickedSide;
+  final void Function(String side)? onPickSide;
 
   String _clock() {
     if (battle.pending) return '${battle.inviteLeft}s';
@@ -33,7 +51,7 @@ class LiveBattleBar extends StatelessWidget {
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Expanded(child: _side(battle.a, leading: true)),
+          Expanded(child: _side(battle.a, side: 'a', leading: true)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Container(
@@ -53,7 +71,7 @@ class LiveBattleBar extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(child: _side(battle.b, leading: false)),
+          Expanded(child: _side(battle.b, side: 'b', leading: false)),
         ]),
         const SizedBox(height: 6),
         /* the share: one bar, the two scores as much of it as they hold */
@@ -99,9 +117,13 @@ class LiveBattleBar extends StatelessWidget {
     return 'الفائز: ${w.name} — ${w.score}';
   }
 
-  Widget _side(BattleSide s, {required bool leading}) {
+  Widget _side(BattleSide s, {required String side, required bool leading}) {
     final name = s.name.isEmpty ? '—' : s.name;
-    return Column(
+    final picked = pickedSide == side;
+    /* the score the server counts: the flat field, not a sum of anything */
+    final score = side == 'a' ? battle.shownScoreA : battle.shownScoreB;
+    final gifts = side == 'a' ? battle.giftsA : battle.giftsB;
+    final column = Column(
       crossAxisAlignment: leading ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       children: [
         Text(name,
@@ -111,10 +133,31 @@ class LiveBattleBar extends StatelessWidget {
             style: const TextStyle(
                 color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
         const SizedBox(height: 2),
-        Text('${s.score}  ·  ${s.gifts}',
+        Text('$score  ·  $gifts',
+            key: ValueKey('live_battle_score_$side'),
             textDirection: TextDirection.ltr,
-            style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            style: TextStyle(
+                color: picked ? Colors.white : Colors.white70,
+                fontSize: 11,
+                fontWeight: picked ? FontWeight.w800 : FontWeight.w400)),
       ],
+    );
+    if (onPickSide == null) return column;
+    /* the whole side is the target: a person taps the name they want their douse to count for */
+    return GestureDetector(
+      key: ValueKey('live_battle_pick_$side'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onPickSide!(side),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: picked ? Colors.white.withValues(alpha: 0.12) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+              color: picked ? Colors.white.withValues(alpha: 0.5) : Colors.transparent),
+        ),
+        child: column,
+      ),
     );
   }
 }
