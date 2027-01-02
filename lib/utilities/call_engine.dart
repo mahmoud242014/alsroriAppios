@@ -356,10 +356,10 @@ class AgoraCallEngine implements CallEngine {
   VideoCanvas remoteCanvas(int uid) =>
       VideoCanvas(uid: uid, mirrorMode: VideoMirrorModeType.videoMirrorModeDisabled);
 
-  /// The person's own preview: mirrored, and only here. This is a rendering choice on this device,
-  /// so it can never reach the other side.
+  /// The person's own preview: not mirrored. The owner asked for the ordinary picture in a call as
+  /// well as in a live, so nothing on this phone flips it and nothing on the other side does either.
   VideoCanvas localCanvas() =>
-      const VideoCanvas(uid: 0, mirrorMode: VideoMirrorModeType.videoMirrorModeEnabled);
+      const VideoCanvas(uid: 0, mirrorMode: VideoMirrorModeType.videoMirrorModeDisabled);
 
   @override
   Widget? remoteView({Key? key}) {
