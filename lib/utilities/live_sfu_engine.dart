@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -239,7 +240,7 @@ class SfuLiveEngine implements LiveEngine {
       'post_id': _postId,
       'session_id': _pubSession,
       'sdp': local?.sdp ?? '',
-      'tracks': tracks,
+      'tracks': jsonEncode(tracks),
     });
     final sdp = _sdpOf(answer['sessionDescription']);
     if (sdp.isEmpty) throw StateError('the sfu answered nothing');
@@ -340,7 +341,7 @@ class SfuLiveEngine implements LiveEngine {
     if (_negotiating) return;
     _negotiating = true;
     try {
-      final room = await sfuCall('room', {'post_id': _postId}, get: true);
+      final room = await sfuCall('room', {'post_id': _postId});
       final pubs = (room['pubs'] as List? ?? const []).whereType<Map>();
       final wanted = <int>{};
       for (final p in pubs) {
@@ -382,7 +383,7 @@ class SfuLiveEngine implements LiveEngine {
     if (sessionId.isEmpty) return;
     _subSession = sessionId;
 
-    final room = await sfuCall('room', {'post_id': _postId}, get: true);
+    final room = await sfuCall('room', {'post_id': _postId});
     final pubs = (room['pubs'] as List? ?? const []).whereType<Map>();
     final ask = <Map<String, String>>[];
     final owner = <String, int>{}; // "sessionId|trackName" -> uid
@@ -405,10 +406,12 @@ class SfuLiveEngine implements LiveEngine {
       'sdpSemantics': 'unified-plan',
     });
     _subPc = pc;
+    /* the site sends `pubs` as a JSON string, not an array: the route reads it with
+       json_decode, and an array arrives as nothing to decode. Same for `tracks` on publish. */
     final answer = await sfuCall('subscribe', {
       'post_id': _postId,
       'session_id': sessionId,
-      'pubs': ask,
+      'pubs': jsonEncode(ask),
     });
     final sdp = _sdpOf(answer['sessionDescription']);
     if (sdp.isEmpty) throw StateError('the sfu sent no offer');
