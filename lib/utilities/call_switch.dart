@@ -3,11 +3,15 @@
 /// One switch, read in two places: which engine the call screens build, and whether a ticket needs
 /// Agora's fields to be usable.
 ///
-/// Off, and back to Agora: the socket path has never been proven to deliver an answer. Call 266
-/// shows the shape of it - the callee's HTTP answer wrote `answered = 1`, `duration = 31` to the
-/// site's row, while the caller's screen still read "answer received: not received" and sat on
-/// «جارِ الاتصال». A path that is not verified may not be the default over one that worked.
+/// On, by the owner's decision of 2/1: the call has to run on his own server, not on Agora. The
+/// site's realtime server relays `type: "call"` to every socket of the target uid and answers
+/// `call_undelivered` when the person has none, and the app speaks exactly that shape.
 ///
-/// The switch stays so the socket work can be finished and proven later: the call screen only
-/// knows [CallEngine], so turning this on changes the engine and nothing else.
-bool socketCallsEnabled = false;
+/// What has not happened yet is a proven two-account round trip on the socket: the last attempt
+/// (call 266) had the answer written to the site's row while the caller's screen never read it,
+/// and that is why this was off. It goes on now with a line for every signal on the panel and on
+/// the site, so the next call says where it stopped instead of failing quietly.
+///
+/// Agora stays behind this switch rather than being removed: the call screen only knows
+/// [CallEngine], so turning this back off changes the engine and nothing else.
+bool socketCallsEnabled = true;

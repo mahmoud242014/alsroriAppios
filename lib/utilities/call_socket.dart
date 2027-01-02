@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'live_mesh.dart' show LivePeer, LivePeerFactory;
+import 'call_diag.dart';
 import 'call_diagnostics.dart';
 import 'live_socket.dart';
 
@@ -219,6 +220,19 @@ class SocketCall {
 
   void _log(String line) => log?.call(line);
 
+  /// One received signal, on the panel and on the site: the offer that arrived, the answer that
+  /// came back, every candidate. The site keeps them next to the call row, so a call that never
+  /// connects can be read from the server without the phone in hand.
+  void _heard(String action) {
+    callDiag(CallDiagEvent.received,
+        callId: callId,
+        room: room,
+        uid: peerUid,
+        code: 'call_$action:recv',
+        channel: room,
+        reason: 'call $action received from $peerUid');
+  }
+
   /// Reads the candidate pair the connection picked, for the diagnostics panel. Set by the engine
   /// that owns a peer which can answer it; a peer that cannot leaves it null.
   Future<String> Function()? selectedPairReader;
@@ -354,6 +368,7 @@ class SocketCall {
     final incomingCallId = '${m['callId'] ?? ''}';
     switch (action) {
       case 'offer':
+        _heard('offer');
         /* an offer for a call this side has not started: the screen rings first and calls
            answer() when the person taps */
         peerUid = from;
@@ -362,6 +377,7 @@ class SocketCall {
         _setState(SocketCallState.calling);
         break;
       case 'answer':
+        _heard('answer');
         if (_peer == null) return;
         final sdp = '${m['sdp'] ?? ''}';
         if (sdp.isEmpty) return;
@@ -372,6 +388,7 @@ class SocketCall {
         });
         break;
       case 'ice':
+        _heard('ice');
         final ice = m['ice'];
         if (ice is! Map) return;
         callDiagRemoteCandidate();
@@ -384,6 +401,7 @@ class SocketCall {
         peer.addIce(candidate).catchError((_) {});
         break;
       case 'hangup':
+        _heard('hangup');
         _finish(notify: false);
         break;
     }
@@ -428,15 +446,32 @@ class SocketCall {
 
   void _send(String action, Map<String, dynamic> payload) {
     if (!socket.isOpen || peerUid.isEmpty) return;
+    /* `to` is the uid, and it is the field that has to be there. The server's own code reads
+       `to_sid` first and answers `call_undelivered` when it matches no socket, without falling
+       through to `to`: a stale sid therefore drops a call whose uid was right all along. So only
+       the uid goes out. */
     socket.send('call', {
-      /* to_sid is what the site routes on; `to` stays for the older shape so nothing that reads
-         it breaks */
-      'to_sid': _sids[peerUid] ?? peerSid,
       'to': int.tryParse(peerUid) ?? peerUid,
       'action': action,
       'callId': callId,
       ...payload,
     });
+    /* one line per signal, on the panel and on the site: without these a call that rings and
+       carries nothing says nothing about where it stopped */
+    final what = action == 'offer'
+        ? CallDiagEvent.token
+        : action == 'answer'
+            ? CallDiagEvent.answered
+            : action == 'ice'
+                ? CallDiagEvent.conn
+                : CallDiagEvent.leave;
+    callDiag(what,
+        callId: callId,
+        room: room,
+        uid: peerUid,
+        code: 'call_$action:sent',
+        channel: room,
+        reason: 'call $action sent to $peerUid');
   }
 
   void _finish({bool notify = true}) {
