@@ -20,13 +20,19 @@ on:
         required: true
         type: string
       mode:
-        description: 'read = list the tracks only; upload = also put the bundle on closed testing'
+        description: 'read = list the tracks only; upload = also put the bundle on a track; testers = add emails to a track testers list, keeping every one already there'
         required: true
         type: choice
         default: read
         options:
           - read
           - upload
+          - testers
+      emails:
+        description: 'testers only: comma-separated emails to add. Nobody is ever removed.'
+        required: false
+        type: string
+        default: ''
       expect_version_code:
         description: 'Upload only: the version code the bundle must carry. Mismatch stops before the track is touched.'
         required: false
@@ -92,6 +98,57 @@ jobs:
           jq -r '.tracks[] | "track \(.track): " + ([(.releases // [])[] | "\(.name) vc=\((.versionCodes // [])|join(",")) status=\(.status)"] | if length == 0 then "(no release)" else join(" | ") end)' tracks.json
           curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" \
             "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null
+          echo "edit deleted"
+
+      # Add people to a track's testers list without touching anyone already on it.
+      #
+      # The list is read first and merged: the API replaces the whole list on a write, so a PUT built
+      # from the new emails alone is the way a tester who was already there disappears.
+      - name: Add testers to the track
+        if: ${{ inputs.mode == 'testers' }}
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          EMAILS: ${{ inputs.emails }}
+        run: |
+          set -euo pipefail
+          ADD=$(printf '%s' "$EMAILS" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' || true)
+          test -n "$ADD" || { echo "no emails given"; exit 1; }
+          echo "adding:"; echo "$ADD"
+          curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits" -o edit.json -w 'edits: %{http_code}\n'
+          EDIT=$(jq -r '.id // empty' edit.json)
+          test -n "$EDIT" || { cat edit.json; echo "no edit was created"; exit 1; }
+          # 404 means this track has no testers list yet, which is not a failure
+          CODE=$(curl -sS -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT/testers/$TRACK" -o testers-before.json -w '%{http_code}')
+          echo "testers before: $CODE"; cat testers-before.json; echo
+          jq -r '[.allEmails[]?] | length' testers-before.json > /dev/null 2>&1 || true
+          # every email already on the list, plus the new ones, case-insensitively unique
+          {
+            jq -r '.allEmails[]? // empty' testers-before.json 2>/dev/null || true
+            printf '%s\n' "$ADD"
+          } | sed 's/[[:space:]]*$//' | grep -v '^$' | awk '!seen[tolower($0)]++' > final.txt
+          echo "final list ($(wc -l < final.txt)):"; cat final.txt
+          jq -R -s '{allEmails: split("\n") | map(select(length > 0))}' final.txt > testers.json
+          PUT=$(curl -sS -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            --data-binary @testers.json \
+            "$API/applications/$PACKAGE/edits/$EDIT/testers/$TRACK" -o testers-put.json -w '%{http_code}')
+          echo "testers put: $PUT"; cat testers-put.json; echo
+          test "$PUT" = "200" || { curl -sS -X DELETE -H "Authorization: Bearer $TOKEN" "$API/applications/$PACKAGE/edits/$EDIT" > /dev/null; exit 1; }
+          COMMIT=$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT:commit" -o commit.json -w '%{http_code}')
+          echo "commit: $COMMIT"; cat commit.json; echo
+          # read it back: the log is the record of who is on the list now
+          curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits" -o edit2.json -w 'edits: %{http_code}\n'
+          EDIT2=$(jq -r '.id // empty' edit2.json)
+          curl -sS -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT2/testers/$TRACK" -o testers-after.json -w 'testers after: %{http_code}\n'
+          echo "--- final testers on $TRACK:"
+          jq -r '.allEmails[]?' testers-after.json | sort
+          echo "count: $(jq -r '[.allEmails[]?] | length' testers-after.json)"
+          curl -sS -f -X DELETE -H "Authorization: Bearer $TOKEN" \
+            "$API/applications/$PACKAGE/edits/$EDIT2" > /dev/null
           echo "edit deleted"
 
       - name: Upload the bundle to closed testing
