@@ -667,14 +667,26 @@ class LiveApi {
   static Future<bool> leave(String postId) async =>
       liveOk(await livePost('live/leave', {'post_id': postId}));
 
-  static Future<String> comment(String postId, String text) async {
-    final data = _checked(await livePost('live/comment', {'post_id': postId, 'text': text}));
+  /// A comment in the room. [targetUid] is the side of a battle it is aimed at: the site counts a
+  /// comment for whoever it names, and a comment with no target is not counted for anyone.
+  static Future<String> comment(String postId, String text, {String targetUid = ''}) async {
+    final data = _checked(await livePost('live/comment', {
+      'post_id': postId,
+      'text': text,
+      if (targetUid.isNotEmpty) 'target_uid': int.tryParse(targetUid) ?? targetUid,
+    }));
     return _s(data['id']);
   }
 
-  static Future<int> like(String postId, {int count = 1}) async {
+  /// A douse in the room. `count` goes as a number, which is what the route reads, and
+  /// [targetUid] names the battle side it counts for.
+  static Future<int> like(String postId, {int count = 1, String targetUid = ''}) async {
     final n = count.clamp(1, 20);
-    final data = _checked(await livePost('live/like', {'post_id': postId, 'count': '$n'}));
+    final data = _checked(await livePost('live/like', {
+      'post_id': postId,
+      'count': n,
+      if (targetUid.isNotEmpty) 'target_uid': int.tryParse(targetUid) ?? targetUid,
+    }));
     return _i(data['likes']);
   }
 
