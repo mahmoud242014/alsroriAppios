@@ -72,6 +72,9 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   /// True only when the server answered that it has the dedicated call gift route.
   bool _callGiftRoute = false;
   Timer? _poll;
+
+  /// The six-second verdict on the SDK's connection, cancelled when the screen goes.
+  Timer? _connTimer;
   /// The peer arriving is the one event nothing else reports: without this the screen keeps the
   /// placeholder it drew before the other side was in the room, for the whole call.
   ValueListenable<bool>? _remoteWatch;
@@ -120,6 +123,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _connTimer?.cancel();
     _gifts.dispose();
     /* Leaving the screen any other way than the end button - a system back, a route replacement -
        still has to end the call: otherwise the engine and the heartbeat keep running until the
@@ -255,6 +259,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       /* the engine exists from here on: listen for the peer, and redraw once in case they were
          already in the room before the listener went on */
       _watchRemote(s.engine);
+      _watchConnection(s.engine);
       final joinedEngine = s.engine;
       if (joinedEngine != null) noteCallDiagnostic('media: ${joinedEngine.diagnostics}');
       if (mounted) setState(() => _stage = CallStage.outgoing);
@@ -347,6 +352,31 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
     if (mounted && _stage != CallStage.connected) {
       setState(() => _statusOverride = tr('Media failed'));
     }
+  }
+
+  /// The SDK's own connection state, on the screen.
+  ///
+  /// A call that joins and stays `connecting`, or one that drops after it connected, is not a call:
+  /// the line says so instead of a timer counting over silence. Five seconds is long enough for a
+  /// room that is going to connect, and short enough that nobody waits on a call that never will.
+  void _watchConnection(CallEngine? engine) {
+    if (engine == null) return;
+    engine.connection.addListener(() {
+      if (!mounted) return;
+      final v = engine.connection.value;
+      if (v.contains('Disconnected') || v.contains('Failed')) {
+        noteCallDiagnostic('connection: $v');
+        setState(() => _statusOverride = tr('The connection dropped'));
+      }
+    });
+    _connTimer?.cancel();
+    _connTimer = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      final v = engine.connection.value;
+      if (v.contains('Connected')) return;
+      noteCallDiagnostic('still $v after 6s');
+      setState(() => _statusOverride = tr('Still connecting'));
+    });
   }
 
   /// The callee picked up: the site answers with this side's own room and token, and only then

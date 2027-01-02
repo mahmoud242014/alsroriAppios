@@ -57,6 +57,11 @@ abstract class CallEngine {
   /// The other side arrived, or left.
   ValueListenable<bool> get remotePresent;
 
+  /// The SDK's own connection state, live: `connecting` on the way in, `connected` when the room
+  /// is real, `disconnected`/`failed` when it is not. A call that joins and stays `connecting` is
+  /// the shape of a call that carries nothing, so the screen draws the truth from this.
+  ValueListenable<String> get connection;
+
   /// The other side's picture is actually arriving, not just their presence in the channel.
   ///
   /// A call can be connected with the peer joined and still draw nothing: their camera is off, or
@@ -139,6 +144,7 @@ class AgoraCallEngine implements CallEngine {
   int _joinCode = -1;
   String _joinedChannel = '';
   String _conn = 'idle';
+  final ValueNotifier<String> _connection = ValueNotifier<String>('idle');
   /// The app id exactly as the site's answer carried it, and the keys it came under. The one handed
   /// to `initialize` is the one used to join, so a project id that differs from the token's is the
   /// difference between two phones in one room name and two phones that never meet.
@@ -151,6 +157,9 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   ValueListenable<bool> get remotePresent => _remote;
+
+  @override
+  ValueListenable<String> get connection => _connection;
 
   @override
   ValueListenable<bool> get remoteVideoLive => _remoteVideo;
@@ -216,7 +225,19 @@ class AgoraCallEngine implements CallEngine {
       onConnectionStateChanged: (RtcConnection connection, ConnectionStateType state,
           ConnectionChangedReasonType reason) {
         _conn = '$state';
+        _connection.value = _conn;
         noteCallDiagnostic('conn=$_conn reason=$reason');
+        /* the SDK's own word for why it changed: token, network, timeout. Without the reason the
+           line says the call is connecting and nothing about what it is waiting for. */
+        callDiag(CallDiagEvent.conn,
+            callId: callId,
+            room: _joinedChannel.isEmpty ? channel : _joinedChannel,
+            uid: '$_localUid',
+            code: '$_conn',
+            conn: _conn,
+            channel: _joinedChannel,
+            appId: _appId,
+            reason: '$reason');
       },
       onJoinChannelSuccess: (RtcConnection connection, int elapsed) {
         _localUid = connection.localUid ?? _localUid;
@@ -439,7 +460,7 @@ class AgoraCallEngine implements CallEngine {
   /// `onUserJoined`: without these lines the site's log cannot tell an empty room from a room the
   /// other phone is standing in.
   void _probePeers() {
-    for (final after in const [0, 2, 5]) {
+    for (final after in const [0, 2, 5, 10]) {
       _probes.add(Timer(Duration(seconds: after), () async {
         var conn = _conn;
         final e = _engine;
@@ -451,6 +472,22 @@ class AgoraCallEngine implements CallEngine {
           }
         }
         noteCallDiagnostic('probe +${after}s peers=${_remotes.length} conn=$conn');
+        /* five seconds is long enough for a room that is going to connect: a call still
+           `connecting` at that point is reported as a failure the person can see, instead of a
+           call screen that says connected over nothing */
+        /* the enum prints as `ConnectionStateType.connectionStateConnected`; `Disconnected` has a
+           small c, so this test is not fooled by it */
+        if (after == 5 && !conn.contains('Connected')) {
+          callDiag(CallDiagEvent.joinFail,
+              callId: _callId,
+              room: _joinedChannel.isEmpty ? _channel : _joinedChannel,
+              uid: '$_localUid',
+              code: 'connecting_5s',
+              conn: conn,
+              channel: _joinedChannel,
+              appId: _appId,
+              reason: 'no connection after 5s: $conn');
+        }
         callDiag(CallDiagEvent.peers,
             callId: _callId,
             room: _joinedChannel.isEmpty ? _channel : _joinedChannel,
@@ -542,6 +579,7 @@ class AgoraCallEngine implements CallEngine {
   @override
   Future<void> dispose() async {
     _stopProbes();
+    _connection.dispose();
     _remote.dispose();
     _remoteUidValue.dispose();
     final e = _engine;
@@ -671,6 +709,11 @@ class CallSession {
 
 /// A stand-in engine for tests: records what it was asked to do.
 class FakeCallEngine implements CallEngine {
+  final ValueNotifier<String> _connection = ValueNotifier<String>('connected');
+
+  @override
+  ValueListenable<String> get connection => _connection;
+
   final List<String> calls = [];
   /// Every look this engine was asked for, so a test can prove the chip reached the camera.
   final List<String> looks = [];

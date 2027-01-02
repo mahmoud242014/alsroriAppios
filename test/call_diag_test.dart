@@ -17,7 +17,7 @@ void main() {
       callDiag(e, callId: '325');
     }
     expect(sent.map((s) => s.$2['ev']).toList(),
-        ['received', 'answered', 'token', 'join_ok', 'join_fail', 'peers', 'leave']);
+        ['received', 'answered', 'token', 'join_ok', 'join_fail', 'peers', 'conn', 'leave']);
     expect(sent.every((s) => s.$1 == 'chat/calls/diag'), isTrue);
   });
 

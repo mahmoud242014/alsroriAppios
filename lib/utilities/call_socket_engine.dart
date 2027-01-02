@@ -168,6 +168,13 @@ class SocketCallEngine implements CallEngine {
   /* the socket engine carries one video track, so a remote stream that arrived is a picture that
      is arriving: the same flag the Agora engine reports from its video state */
   final _remoteVideo = ValueNotifier<bool>(false);
+
+  /// The socket's own state, in the same words the Agora engine uses: `connected` once the call is
+  /// up, `failed` when it drops. The screen reads one thing whichever engine is running.
+  final ValueNotifier<String> _connection = ValueNotifier<String>('connecting');
+
+  @override
+  ValueListenable<String> get connection => _connection;
   bool _video = true;
 
   @override

@@ -16,6 +16,7 @@ enum CallDiagEvent {
   joinOk,
   joinFail,
   peers,
+  conn,
   leave;
 
   /// The name the site's route takes.
@@ -26,6 +27,7 @@ enum CallDiagEvent {
         CallDiagEvent.joinOk => 'join_ok',
         CallDiagEvent.joinFail => 'join_fail',
         CallDiagEvent.peers => 'peers',
+        CallDiagEvent.conn => 'conn',
         CallDiagEvent.leave => 'leave',
       };
 }
