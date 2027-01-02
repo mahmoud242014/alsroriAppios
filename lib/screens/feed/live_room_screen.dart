@@ -1339,7 +1339,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (tools.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 2),
+            /* 10 between the tools and the comment field: at 2 they read as one stuck block, which
+               is what he photographed */
+            padding: const EdgeInsets.only(bottom: 10),
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
               /* the row is laid out at its natural width and scaled as one piece when a phone is
@@ -1353,7 +1355,8 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
           ),
         Container(
           height: 44,
-          padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+          /* 8 between the send button and the field's edge: at 4 the circle touched the text */
+          padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
           decoration: BoxDecoration(
             color: const Color(0xFF141922),
             borderRadius: BorderRadius.circular(999),
