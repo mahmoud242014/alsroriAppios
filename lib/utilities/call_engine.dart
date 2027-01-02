@@ -111,6 +111,12 @@ class AgoraCallEngine implements CallEngine {
   String _channel = '';
   /// Whether the token's own channel equals the room this side entered.
   bool _tokenChannelMatches = true;
+  /// The return codes the SDK gave, and the channel it says it joined. A profile that was never
+  /// applied is invisible otherwise: both phones sit in the same room name and see nobody.
+  int _profileCode = -1;
+  int _joinCode = -1;
+  String _joinedChannel = '';
+  String _conn = 'idle';
 
   @override
   ValueListenable<bool> get remotePresent => _remote;
@@ -128,6 +134,7 @@ class AgoraCallEngine implements CallEngine {
     return 'app=$app room=$_channel len=${_channel.length} uid=$_localUid '
         'join_uid=$_localUid profile=communication '
         'token_channel_matches=${_tokenChannelMatches ? 'yes' : 'no'} '
+        'profile_rc=$_profileCode join_rc=$_joinCode sdk_channel=$_joinedChannel conn=$_conn '
         'peer=$_remoteUid canvas uid=${_remoteUidValue.value} video=${_remoteVideo.value}';
   }
 
@@ -157,11 +164,23 @@ class AgoraCallEngine implements CallEngine {
     final joined = Completer<void>();
     ErrorCodeType? firstError;
     engine.registerEventHandler(RtcEngineEventHandler(
+      onConnectionStateChanged: (RtcConnection connection, ConnectionStateType state,
+          ConnectionChangedReasonType reason) {
+        _conn = '$state';
+        noteCallDiagnostic('conn=$_conn reason=$reason');
+      },
       onJoinChannelSuccess: (RtcConnection connection, int elapsed) {
         _localUid = connection.localUid ?? _localUid;
+        /* the channel the SDK says it joined, not the one the ticket named */
+        _joinedChannel = connection.channelId ?? '';
         debugPrint('call: joined room=$channel uid=$_localUid in ${elapsed}ms');
         noteCallDiagnostic('joined uid=$_localUid in ${elapsed}ms');
-        callDiag(CallDiagEvent.joinOk, callId: callId, room: channel, uid: '$_localUid');
+        callDiag(CallDiagEvent.joinOk,
+            callId: callId,
+            room: _joinedChannel.isEmpty ? channel : _joinedChannel,
+            uid: '$_localUid',
+            code: 'profile:$_profileCode',
+            reason: 'sdk channel:$_joinedChannel app:${appId.length > 8 ? appId.substring(0, 8) : appId} conn:$_conn');
         if (!joined.isCompleted) joined.complete();
       },
       onError: (ErrorCodeType err, String msg) {
@@ -198,7 +217,21 @@ class AgoraCallEngine implements CallEngine {
     /* The site's browser joins with mode 'rtc', which is the communication profile, and it sets no
        profile or role of its own. A call that joined the live-broadcasting profile sat in the same
        channel name as the browser and saw nobody: same room, two profiles, no error. */
-    await engine.setChannelProfile(ChannelProfileType.channelProfileCommunication);
+    /* the SDK returns void here, so a refused profile can only show as a thrown error: 0 means the
+       call went through, -1 means it did not */
+    try {
+      await engine.setChannelProfile(ChannelProfileType.channelProfileCommunication);
+      _profileCode = 0;
+    } catch (e) {
+      _profileCode = -1;
+      noteCallDiagnostic('setChannelProfile failed: $e');
+    }
+    noteCallDiagnostic('setChannelProfile(communication) rc=$_profileCode');
+    callDiag(CallDiagEvent.token,
+        callId: callId,
+        room: channel,
+        uid: uid,
+        reason: 'setChannelProfile rc:$_profileCode');
     /* the channel inside the token must be the channel about to be entered */
     final inToken = tokenChannel(token);
     _tokenChannelMatches = inToken.isEmpty || inToken == channel;
@@ -235,20 +268,22 @@ class AgoraCallEngine implements CallEngine {
         tokenLen: token.length,
         reason: 'from:answer');
     noteCallDiagnostic('join sent app=${appId.length > 8 ? appId.substring(0, 8) : appId} room=${channel.length > 8 ? channel.substring(0, 8) : channel} uid=$_localUid');
-    await engine.joinChannel(
-      token: token,
-      channelId: channel,
-      uid: int.tryParse(uid) ?? 0,
-      options: ChannelMediaOptions(
-        channelProfile: ChannelProfileType.channelProfileCommunication,
-        clientRoleType: ClientRoleType.clientRoleBroadcaster,
-        publishCameraTrack: video,
-        publishMicrophoneTrack: true,
-        autoSubscribeAudio: true,
-        autoSubscribeVideo: video,
-      ),
-    );
     try {
+      await engine.joinChannel(
+        token: token,
+        channelId: channel,
+        uid: int.tryParse(uid) ?? 0,
+        options: ChannelMediaOptions(
+          channelProfile: ChannelProfileType.channelProfileCommunication,
+          clientRoleType: ClientRoleType.clientRoleBroadcaster,
+          publishCameraTrack: video,
+          publishMicrophoneTrack: true,
+          autoSubscribeAudio: true,
+          autoSubscribeVideo: video,
+        ),
+      );
+      _joinCode = 0;
+      noteCallDiagnostic('joinChannel returned without error');
       await joined.future.timeout(const Duration(seconds: 12));
     } on TimeoutException {
       /* the site answered, the SDK did not: the panel says which of the two stopped */
