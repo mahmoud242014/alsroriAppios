@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:alsrori_app/utilities/call_diag.dart';
@@ -44,6 +45,17 @@ void main() {
     expect(callDiagClean('join failed: room mismatch (code 17)'),
         'join failed: room mismatch  code 17');
     expect(callDiagClean('x' * 200).length, 160);
+  });
+
+  test('the role is read out of the token itself, not assumed', () {
+    String seg(Object json) => base64Url.encode('$json'.codeUnits).replaceAll('=', '');
+    /* an Agora token carries a JSON payload per segment; the role sits inside it */
+    final attendee = 'x.${seg({'service': {'privilege': {}, 'role': 'attendee'}})}.sig';
+    final publisher = 'x.${seg({'service': {'role': 'publisher'}})}.sig';
+    expect(tokenRole(attendee), 'attendee');
+    expect(tokenRole(publisher), 'publisher');
+    expect(tokenRole(''), '');
+    expect(tokenRole('not-a-token'), '');
   });
 
   test('a failed send never throws at the call', () async {

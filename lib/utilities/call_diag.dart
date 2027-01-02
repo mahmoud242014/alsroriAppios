@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'functions.dart';
 
 /// One line of the call's own story, sent to the site as it happens.
@@ -72,4 +74,39 @@ void callDiag(
   };
   /* the call must never wait on its own diary */
   callDiagSend('chat/calls/diag', body).catchError((Object _) {});
+}
+
+
+/// The role written inside the token itself, or empty when it cannot be read.
+///
+/// This is the line that matters most: if the side that answers still holds an `attendee` token,
+/// Agora will let it into the room and refuse to publish, and the call shows a face and no voice.
+/// The role is looked for in the decoded token text rather than assumed from what we asked for.
+String tokenRole(String token) {
+  if (token.isEmpty) return '';
+  final found = <String>[];
+  for (final part in token.split('.')) {
+    for (final candidate in _decodeCandidates(part)) {
+      for (final role in const ['publisher', 'subscriber', 'attendee', 'audience', 'broadcaster']) {
+        if (candidate.contains(role) && !found.contains(role)) found.add(role);
+      }
+    }
+  }
+  if (found.isEmpty) return '';
+  /* publisher wins when both appear: a token that can publish is what the call needs */
+  if (found.contains('publisher')) return 'publisher';
+  if (found.contains('broadcaster')) return 'broadcaster';
+  if (found.contains('subscriber')) return 'subscriber';
+  if (found.contains('attendee')) return 'attendee';
+  return found.first;
+}
+
+Iterable<String> _decodeCandidates(String part) sync* {
+  final padded = part.padRight(part.length + (4 - part.length % 4) % 4, '=');
+  try {
+    yield utf8.decode(base64Url.decode(padded), allowMalformed: true);
+  } catch (_) {
+    /* not base64: the raw text is the only thing there is */
+  }
+  yield part;
 }
