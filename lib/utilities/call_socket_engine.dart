@@ -180,6 +180,10 @@ class SocketCallEngine implements CallEngine {
     String peerUid = '',
     String callId = '',
     bool incoming = false,
+    /* Agora's own fields: the socket call is addressed by its id and the person at the other end,
+       and the app id means nothing on this path */
+    String ticketApp = '',
+    String appKeys = '',
   }) async {
     _video = video;
     if (peerUid.isEmpty) {

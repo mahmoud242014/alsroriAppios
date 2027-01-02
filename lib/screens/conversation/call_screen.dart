@@ -272,13 +272,15 @@ class _CallScreenState extends State<CallScreen> {
                   widget.diagnostics!,
                   key: const ValueKey('call_diagnostics_line'),
                   textAlign: TextAlign.center,
-                  maxLines: 2,
+                  /* the line carries both app ids in full: two 32-character ids do not fit in two
+                     lines, and a shortened id is what hides the difference being looked for */
+                  maxLines: 12,
                   overflow: TextOverflow.ellipsis,
                   textDirection: ui.TextDirection.ltr,
                   style: const TextStyle(
                       color: Color(0xCCFFFFFF),
-                      fontSize: 10,
-                      height: 1.2,
+                      fontSize: 8,
+                      height: 1.25,
                       fontFamily: 'monospace'),
                 ),
               ),

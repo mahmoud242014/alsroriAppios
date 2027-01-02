@@ -33,6 +33,10 @@ abstract class CallEngine {
     String peerUid = '',
     String callId = '',
     bool incoming = false,
+    /// The app id exactly as the site's answer carried it, and the keys it came under: the call
+    /// joins the project the token was minted in, not whichever id the phone happened to hold.
+    String ticketApp = '',
+    String appKeys = '',
   });
   Future<void> leave();
   Future<void> setMuted(bool muted);
@@ -71,6 +75,17 @@ abstract class CallEngine {
 Future<CallEngine> Function() createCallEngine = () async => AgoraCallEngine();
 
 /// Agora, and the only file that knows its name.
+/// The app id handed to `initialize()`: the ticket's own, because the token was minted inside that
+/// Agora project. [appId] is only the fallback for a ticket that carried none.
+///
+/// Two phones in two projects join the same room name, both join without an error, and neither
+/// ever sees the other. That is the shape of the call that had `peers=0` on both sides, so the id
+/// used to initialize is taken from the site's answer and nothing else.
+String callInitAppId(String ticketApp, String appId) {
+  final t = ticketApp.trim();
+  return t.isNotEmpty ? t : appId.trim();
+}
+
 class AgoraCallEngine implements CallEngine {
   /// [debugVideo] builds the engine as a video call without joining anything, so a widget test can
   /// prove the remote canvas without an SDK or a device.
@@ -84,6 +99,13 @@ class AgoraCallEngine implements CallEngine {
   /// What `onUserJoined` does, without the SDK: the one path the real callback takes.
   @visibleForTesting
   void debugPeerJoined(int uid) => _peerJoined(uid);
+
+  /// Sets the two app ids without an SDK, so the panel's own line can be proved in a test.
+  @visibleForTesting
+  void debugAppIds(String ticketApp, String initApp) {
+    _ticketApp = ticketApp;
+    _appId = initApp;
+  }
 
   /// And what `onUserOffline` does.
   @visibleForTesting
@@ -117,6 +139,15 @@ class AgoraCallEngine implements CallEngine {
   int _joinCode = -1;
   String _joinedChannel = '';
   String _conn = 'idle';
+  /// The app id exactly as the site's answer carried it, and the keys it came under. The one handed
+  /// to `initialize` is the one used to join, so a project id that differs from the token's is the
+  /// difference between two phones in one room name and two phones that never meet.
+  String _ticketApp = '';
+  String _appKeys = '';
+  /// Who is in the room, by the uids the SDK reported. Agora never tells a joiner who was already
+  /// there, so this is also the count the probes report.
+  final Set<int> _remotes = <int>{};
+  final List<Timer> _probes = <Timer>[];
 
   @override
   ValueListenable<bool> get remotePresent => _remote;
@@ -126,16 +157,28 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   String get diagnostics {
-    /* the app id is on the line because a call that joins with one project and a token minted for
-       another fails exactly like a call nobody answers */
-    final app = _appId.length > 8 ? _appId.substring(0, 8) : _appId;
+    /* both app ids in full, each on its own line: a project id that differs in one character reads
+       as the same project when it is shortened, and two phones in two projects sit in the same room
+       name, join without an error and see nobody. `ticket_app` is what the site's answer carried,
+       `init_app` is what was handed to `initialize()`, and `app_match` says out loud whether they
+       are the same string. Eight lines of eight-point text: the whole story in one screenshot, and
+       small enough not to sit on the call itself. */
+    final appMatch = _ticketApp.isEmpty ? 'n/a' : (_ticketApp == _appId ? 'yes' : 'NO');
+    /* more than one key carrying an id is worth naming: two values under two keys is the case where
+       the phone could take the one the token was not minted for */
+    final keysNote = _appKeys.contains(',') ? ' keys=${_appKeys.split(',').length}' : '';
     /* the whole room, not the first eight characters: a channel that differs in one character looks
        identical in a shortened line, and that difference is the one being chased */
-    return 'app=$app room=$_channel len=${_channel.length} uid=$_localUid '
-        'join_uid=$_localUid profile=communication '
-        'token_channel_matches=${_tokenChannelMatches ? 'yes' : 'no'} '
-        'profile_rc=$_profileCode join_rc=$_joinCode sdk_channel=$_joinedChannel conn=$_conn '
-        'peer=$_remoteUid canvas uid=${_remoteUidValue.value} video=${_remoteVideo.value}';
+    return 'ticket_app=$_ticketApp\n'
+        'init_app=$_appId\n'
+        'app_match=$appMatch$keysNote\n'
+        'room=$_channel\n'
+        'len=${_channel.length} uid=$_localUid join_uid=$_localUid peers=${_remotes.length}\n'
+        'profile_rc=$_profileCode join_rc=$_joinCode '
+        'ch_match=${_tokenChannelMatches ? 'yes' : 'no'}\n'
+        'sdk_channel=$_joinedChannel\n'
+        'conn=$_conn peer=$_remoteUid '
+        'canvas uid=${_remoteUidValue.value} video=${_remoteVideo.value}';
   }
 
   @override
@@ -148,6 +191,8 @@ class AgoraCallEngine implements CallEngine {
     String peerUid = '',
     String callId = '',
     bool incoming = false,
+    String ticketApp = '',
+    String appKeys = '',
   }) async {
     if (appId.isEmpty || channel.isEmpty) {
       throw StateError('call without an app id or a channel');
@@ -155,10 +200,14 @@ class AgoraCallEngine implements CallEngine {
     _video = video;
     _channel = channel;
     _callId = callId;
-    _appId = appId;
+    /* the ticket's own app id is the one to join with: the token was minted inside that project, so
+       anything else in the phone's hands is the wrong project by definition */
+    _ticketApp = ticketApp.isNotEmpty ? ticketApp : appId;
+    _appKeys = appKeys;
+    _appId = callInitAppId(ticketApp, appId);
     final engine = createAgoraRtcEngine();
     _engine = engine;
-    await engine.initialize(RtcEngineContext(appId: appId));
+    await engine.initialize(RtcEngineContext(appId: _appId));
     /* A join that the server refuses arrives here, not as an exception from joinChannel, so the
        result has to be waited for: otherwise a call that never carried a byte looks connected. */
     final joined = Completer<void>();
@@ -180,7 +229,13 @@ class AgoraCallEngine implements CallEngine {
             room: _joinedChannel.isEmpty ? channel : _joinedChannel,
             uid: '$_localUid',
             code: 'profile:$_profileCode',
-            reason: 'sdk channel:$_joinedChannel app:${appId.length > 8 ? appId.substring(0, 8) : appId} conn:$_conn');
+            appId: _appId,
+            ticketApp: _ticketApp,
+            initApp: _appId,
+            channel: _joinedChannel,
+            conn: _conn,
+            keys: _appKeys,
+            reason: 'sdk channel:$_joinedChannel app_match:${_ticketApp == _appId ? 'yes' : 'NO'} conn:$_conn');
         if (!joined.isCompleted) joined.complete();
       },
       onError: (ErrorCodeType err, String msg) {
@@ -267,7 +322,7 @@ class AgoraCallEngine implements CallEngine {
         uid: uid,
         tokenLen: token.length,
         reason: 'from:answer');
-    noteCallDiagnostic('join sent app=${appId.length > 8 ? appId.substring(0, 8) : appId} room=${channel.length > 8 ? channel.substring(0, 8) : channel} uid=$_localUid');
+    noteCallDiagnostic('join sent app=$_appId room=${channel.length > 8 ? channel.substring(0, 8) : channel} uid=$_localUid');
     try {
       await engine.joinChannel(
         token: token,
@@ -295,6 +350,7 @@ class AgoraCallEngine implements CallEngine {
     if (firstError != null) {
       throw StateError('agora refused the join: $firstError');
     }
+    _probePeers();
     /* Probe builds only: put the native frame hook on this engine and say whether it took. */
     if (frameProbeBuild && video) {
       final handle = engine.getApiEngineHandle();
@@ -305,6 +361,7 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   Future<void> leave() async {
+    _stopProbes();
     callDiag(CallDiagEvent.leave, callId: _callId, room: _channel, uid: '$_localUid');
     try {
       await _engine?.leaveChannel();
@@ -369,17 +426,64 @@ class AgoraCallEngine implements CallEngine {
   /// The call this engine is serving, so a line written outside `join` still names it.
   String _callId = '';
 
+  void _stopProbes() {
+    for (final t in _probes) {
+      t.cancel();
+    }
+    _probes.clear();
+  }
+
+  /// The room's population at three moments after the join, with the SDK's own connection state.
+  ///
+  /// A peer that arrived before this side joined, or one that is still on its way, never reaches
+  /// `onUserJoined`: without these lines the site's log cannot tell an empty room from a room the
+  /// other phone is standing in.
+  void _probePeers() {
+    for (final after in const [0, 2, 5]) {
+      _probes.add(Timer(Duration(seconds: after), () async {
+        var conn = _conn;
+        final e = _engine;
+        if (e != null) {
+          try {
+            conn = '${await e.getConnectionState()}';
+          } catch (_) {
+            /* an engine that cannot answer keeps the last state it reported */
+          }
+        }
+        noteCallDiagnostic('probe +${after}s peers=${_remotes.length} conn=$conn');
+        callDiag(CallDiagEvent.peers,
+            callId: _callId,
+            room: _joinedChannel.isEmpty ? _channel : _joinedChannel,
+            uid: '$_localUid',
+            peers: _remotes.length,
+            conn: conn,
+            channel: _joinedChannel,
+            appId: _appId,
+            reason: 'probe:${after}s');
+      }));
+    }
+  }
+
   void _peerJoined(int uid) {
+    _remotes.add(uid);
     /* the line that separates "nobody is in my room" from "they are here and the media is not":
        the panel shows it, so a screenshot answers it without a log reader */
     noteCallDiagnostic('onUserJoined uid=$uid');
-    callDiag(CallDiagEvent.peers, callId: _callId, room: _channel, uid: '$uid', peers: 1);
+    callDiag(CallDiagEvent.peers,
+        callId: _callId,
+        room: _joinedChannel.isEmpty ? _channel : _joinedChannel,
+        uid: '$uid',
+        peers: _remotes.length,
+        conn: _conn,
+        channel: _joinedChannel,
+        appId: _appId);
     _remoteUid = uid;
     _remoteUidValue.value = uid;
     _remote.value = true;
   }
 
   void _peerLeft(int uid) {
+    _remotes.remove(uid);
     if (uid != _remoteUid) return;
     _remoteUid = 0;
     _remoteUidValue.value = 0;
@@ -437,6 +541,7 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   Future<void> dispose() async {
+    _stopProbes();
     _remote.dispose();
     _remoteUidValue.dispose();
     final e = _engine;
@@ -501,6 +606,8 @@ class CallSession {
     final joinUid = ticket.uid.isNotEmpty ? ticket.uid : selfUid;
     await e.join(
       appId: ticket.appId,
+      ticketApp: ticket.appId,
+      appKeys: ticket.appIdSources.keys.join(','),
       channel: ticket.room,
       token: ticket.token,
       uid: joinUid,
@@ -613,8 +720,10 @@ class FakeCallEngine implements CallEngine {
     String peerUid = '',
     String callId = '',
     bool incoming = false,
+    String ticketApp = '',
+    String appKeys = '',
   }) async {
-    this.appId = appId;
+    this.appId = ticketApp.isNotEmpty ? ticketApp : appId;
     this.channel = channel;
     this.token = token;
     this.uid = uid;

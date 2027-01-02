@@ -16,6 +16,17 @@ Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body) ca
     (path, body) => sendAPIRequest(path, method: 'POST', body: body);
 
 String _s(dynamic v) => v == null ? '' : v.toString();
+
+/// The app ids the answer carried, in the order they are preferred. Empty values are dropped, so a
+/// site that sends `app_id: null` next to a real `agora_app_id` still yields one id.
+Map<String, String> _appIds(Map m) {
+  final out = <String, String>{};
+  for (final k in const ['app_id', 'appId', 'agora_app_id']) {
+    final v = _s(m[k]);
+    if (v.isNotEmpty) out[k] = v;
+  }
+  return out;
+}
 bool _b(dynamic v) => v == true || v == 1 || v == '1';
 
 /// The site reads `call_id` with `(int)` and refuses anything below 1, so the id goes out as a
@@ -63,6 +74,14 @@ class CallTicket {
   final String room;
   final String token;
   final String appId;
+
+  /// Every app id the answer carried, by the key it came under.
+  ///
+  /// The site may send one or more of `app_id`, `appId` and `agora_app_id`. Only one of them is
+  /// used, so if two of them ever disagree the phone would join a different Agora project from the
+  /// one the token was minted in and see nobody, with no error anywhere. Keeping all of them lets
+  /// the call say which one it took and whether they matched.
+  final Map<String, String> appIdSources;
   final String uid;
   final String callerId;
   final String callerName;
@@ -76,6 +95,7 @@ class CallTicket {
     required this.room,
     required this.token,
     required this.appId,
+    this.appIdSources = const {},
     required this.uid,
     required this.callerId,
     required this.callerName,
@@ -106,6 +126,7 @@ class CallTicket {
         room: room ?? this.room,
         token: token ?? this.token,
         appId: appId ?? this.appId,
+        appIdSources: appIdSources,
         uid: uid,
         callerId: callerId ?? this.callerId,
         callerName: callerName ?? this.callerName,
@@ -134,8 +155,10 @@ class CallTicket {
         isVideo: _b(m['is_video']) || _s(m['type']) == 'video',
         room: _s(m['room']),
         token: _s(m['token']),
-        /* the site adds appId additively; until it lands, accept it from either place */
-        appId: _s(m['app_id'] ?? m['appId'] ?? m['agora_app_id']),
+        /* the site adds appId additively; until it lands, accept it from either place. Every key
+           that carried a value is kept, so a disagreement between them is visible on the panel. */
+        appId: _appIds(m).values.isEmpty ? '' : _appIds(m).values.first,
+        appIdSources: _appIds(m),
         uid: _s(m['uid']).isEmpty ? uidFallback : _s(m['uid']),
         callerId: _s(m['caller_id']),
         callerName: _s(m['caller_name']),
