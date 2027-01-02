@@ -102,6 +102,12 @@ class SfuLiveEngine implements LiveEngine {
   final Map<int, rtc.MediaStream> _streams = {};
   final Set<int> _wanted = {};
   Timer? _poll;
+
+  /// True while the room has no publisher yet: a host that is still starting is not a broken room,
+  /// so the screen says so instead of failing.
+  final ValueNotifier<bool> waitingForHost = ValueNotifier<bool>(false);
+  Timer? _hostRetry;
+  DateTime? _openedAt;
   bool _negotiating = false;
   bool _loggedTrackShape = false;
 
@@ -255,6 +261,13 @@ class SfuLiveEngine implements LiveEngine {
       _note('publish refused, starting over: $e');
       rethrow;
     }
+    /* the site answers the publish with the session it actually keeps: that id is what the keep
+       has to send, not the one the session call handed back before the publish */
+    final publishedSession = '${answer['sessionId'] ?? answer['session_id'] ?? ''}'.trim();
+    if (publishedSession.isNotEmpty && publishedSession != _pubSession) {
+      _note('publish session is $publishedSession');
+      _pubSession = publishedSession;
+    }
     final sdp = _sdpOf(answer['sessionDescription']);
     if (sdp.isEmpty) throw StateError('the sfu answered nothing');
     await pc.setRemoteDescription(rtc.RTCSessionDescription(sdp, _typeOf(answer['sessionDescription'])));
@@ -388,6 +401,7 @@ class SfuLiveEngine implements LiveEngine {
   }
 
   Future<void> _subscribe(Set<int> uids) async {
+    if (_openedAt == null) _openedAt = DateTime.now();
     /* one receiving connection carries every publisher: a second tracks/new that lands while the
        first exchange is open comes back 406, so the session is rebuilt instead of patched */
     await _resetSubscriber();
@@ -408,8 +422,25 @@ class SfuLiveEngine implements LiveEngine {
     }
     if (ask.isEmpty) {
       _wanted.clear();
+      /* the host may still be starting: the room is read again every two seconds for fifteen
+         seconds before the wait counts as a room with nobody in it */
+      final since = _openedAt ?? DateTime.now();
+      _openedAt = since;
+      final left = DateTime.now().difference(since).inSeconds;
+      waitingForHost.value = left < 15;
+      if (left < 15) {
+        _hostRetry?.cancel();
+        _hostRetry = Timer(const Duration(seconds: 2), () {
+          if (_disposed) return;
+          final again = <int>{...uids};
+          if (again.isEmpty) return;
+          _subscribe(again);
+        });
+      }
       return;
     }
+    waitingForHost.value = false;
+    _hostRetry?.cancel();
 
     final session = await sfuCall('session', {'post_id': _postId});
     final sessionId = '${session['sessionId'] ?? ''}';
@@ -652,6 +683,7 @@ class SfuLiveEngine implements LiveEngine {
   @override
   Future<void> dispose() async {
     _disposed = true;
+    _hostRetry?.cancel();
     await leave();
     diagnostics.dispose();
     _remote.dispose();

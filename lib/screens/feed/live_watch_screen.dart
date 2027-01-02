@@ -383,6 +383,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
          on a slow clock instead of a socket */
       if (e is SfuLiveEngine) {
         e.diagnostics.addListener(_onDiag);
+        e.waitingForHost.addListener(_onDiag);
         _diag = e.diagnostics.value;
         _stage?.cancel();
         _stage = Timer.periodic(const Duration(seconds: 4), (_) => _checkStage());
@@ -436,6 +437,13 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
     final e = _engine;
     if (!mounted || e is! SfuLiveEngine) return;
     setState(() => _diag = e.diagnostics.value);
+  }
+
+  /// True while the host of this room has not published yet: a host who is still starting is a
+  /// wait, not a failure, and the screen says which of the two it is.
+  bool get _hostStarting {
+    final e = _engine;
+    return e is SfuLiveEngine && e.waitingForHost.value;
   }
 
   /// Reads the room's own answer about this person and publishes or stops accordingly. A failure
@@ -612,7 +620,7 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         ),
       );
     }
-    return LiveRoomScreen(
+    final room = LiveRoomScreen(
       postId: widget.postId,
       streamAspect: _aspect,
       realtimeRoom: _rtcViewer?.room,
@@ -649,5 +657,28 @@ class _LiveWatchScreenState extends State<LiveWatchScreen> {
         );
       },
     );
+    if (!_hostStarting) return room;
+    /* the room has no publisher yet: the host is still starting, which is a wait and not a failure.
+       The line sits under the top bar and goes away the moment the first track arrives. */
+    return Stack(children: [
+      room,
+      Positioned(
+        top: 96,
+        left: 16,
+        right: 16,
+        child: Center(
+          child: Container(
+            key: const ValueKey('live_host_starting'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF101016).withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(tr('The host is still starting'),
+                style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+          ),
+        ),
+      ),
+    ]);
   }
 }
