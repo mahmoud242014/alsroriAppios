@@ -121,6 +121,10 @@ class CallTicket {
   /// call is addressed by its id and by the person at the other end. [socketCallsEnabled] decides
   /// which of the two the app is doing, so a screen never refuses a call over a field the engine
   /// will not read. The Agora rule stays exactly as it was while the switch is off.
+  /// The four fields a join needs on Agora. Without all of them the ticket is not a call.
+  bool get hasJoinFields =>
+      callId.isNotEmpty && room.isNotEmpty && token.isNotEmpty && appId.isNotEmpty && uid.isNotEmpty;
+
   bool get isUsable => socketCallsEnabled
       ? callId.isNotEmpty && (callerId.isNotEmpty || toUserId.isNotEmpty)
       : callId.isNotEmpty && room.isNotEmpty && token.isNotEmpty && appId.isNotEmpty;

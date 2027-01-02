@@ -225,6 +225,18 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
   Future<void> _join() async {
     final t = _ticket;
     if (t == null) return;
+    if (t.uid.isEmpty) {
+      /* the uid the token was minted for is the only one Agora accepts; joining as this phone's
+         own id is the silent refusal this whole fix is about */
+      noteCallDiagnostic('join refused: ticket has no uid');
+      if (mounted) {
+        setState(() {
+          _error = tr('Could not connect the call');
+          _stage = CallStage.ended;
+        });
+      }
+      return;
+    }
     if (!t.isUsable) {
       /* the site has not sent the app id yet: say so instead of showing a call that cannot connect */
       setState(() => _error = tr('Calls are not ready on the site yet'));
@@ -367,8 +379,24 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       noteCallDiagnostic('answer: call_id=$id');
       final answered = await answerCall(id, uidFallback: widget.selfUid);
       noteCallDiagnostic('answer: ${answered == null ? 'no ticket' : 'ok'}');
+      /* The answer is the only ticket this side may join with. Falling back to the caller's ticket
+         joined this phone to the caller's room with the caller's token: Agora refuses it without an
+         exception, the call looks connected with nobody in it, and the site sees peer=0. A refusal
+         the person can see is worth more than a call that pretends. */
+      if (answered == null || !answered.hasJoinFields) {
+        noteCallDiagnostic('answer-fail: ${answered == null ? 'no-ticket' : 'incomplete-ticket'}');
+        await _session?.hangUp(notifySite: true);
+        if (mounted) {
+          setState(() {
+            _error = tr('Could not connect the call');
+            _stage = CallStage.ended;
+          });
+        }
+        return;
+      }
+      noteCallDiagnostic('token from=answer room=${answered.room.length > 8 ? answered.room.substring(0, 8) : answered.room} uid=${answered.uid}');
       if (!mounted) return;
-      var ticket = answered ?? t;
+      var ticket = answered;
       /* the ringing ticket is the one that knows whether this is a video call; the answer can come
          back without that flag, and joining audio-only on a video call is a black screen on both
          phones. The call's own flag wins. The answer also leaves out who is on the other end, so
