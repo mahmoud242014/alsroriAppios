@@ -114,6 +114,11 @@ jobs:
           ADD=$(printf '%s' "$EMAILS" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' || true)
           test -n "$ADD" || { echo "no emails given"; exit 1; }
           echo "adding:"; echo "$ADD"
+          # The Play Developer API's testers resource takes Google Groups only: an email list is a
+          # Console-only thing, and a PUT carrying emails is refused with `Unknown name "allEmails"`.
+          # Saying that here is better than a run that looks like it worked.
+          echo "::error::The Play API cannot add individual email testers. Add them in Play Console: Test and release > Testing > Internal testing > Testers."
+          exit 1
           curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
             "$API/applications/$PACKAGE/edits" -o edit.json -w 'edits: %{http_code}\n'
           EDIT=$(jq -r '.id // empty' edit.json)
