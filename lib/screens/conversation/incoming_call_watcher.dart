@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../utilities/call_api.dart';
+import '../../utilities/call_diag.dart';
 import '../../utilities/chat_socket.dart' show chatPush;
 import '../../utilities/push/call_push.dart' show callRingOpen;
 import 'call_flow_screen.dart';
@@ -161,6 +162,8 @@ class _IncomingCallWatcherState extends State<IncomingCallWatcher> with WidgetsB
       return; /* an unreadable answer is not a call */
     }
     if (!mounted || calls.isEmpty) return;
+    /* the phone saw a call: the first line of its story, written before anything else happens */
+    callDiag(CallDiagEvent.received, callId: calls.first.callId, uid: widget.selfUid);
     final next = calls.firstWhere((c) => !_seen.contains(c.callId), orElse: () => calls.first);
     if (_seen.contains(next.callId)) return;
     _seen.add(next.callId);

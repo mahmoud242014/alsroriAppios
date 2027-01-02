@@ -8,6 +8,7 @@ import '../../utilities/gift_sound.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import '../../utilities/call_api.dart';
+import '../../utilities/call_diag.dart';
 import '../../utilities/call_ring.dart';
 import '../../utilities/call_gift_route.dart';
 import '../../utilities/frame_probe.dart';
@@ -274,6 +275,10 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
     }
   }
 
+  /// A call arrived on this phone: the first line of its story.
+  void _noteReceived(CallTicket t) =>
+      callDiag(CallDiagEvent.received, callId: t.callId, uid: widget.selfUid);
+
   void _watchForAnswer() {
     final t = _ticket;
     if (t == null) return;
@@ -375,6 +380,7 @@ class _CallFlowScreenState extends State<CallFlowScreen> with WidgetsBindingObse
       }
       /* the id goes on the in-app log: the site wrote `call_id=0` for an answer that never had
          one, so the next real call says on the phone what it sent */
+      callDiag(CallDiagEvent.answered, callId: t.callId, uid: widget.selfUid);
       final id = await resolveCallId(t.callId, uidFallback: widget.selfUid);
       noteCallDiagnostic('answer: call_id=$id');
       final answered = await answerCall(id, uidFallback: widget.selfUid);

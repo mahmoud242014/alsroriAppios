@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'call_api.dart';
+import 'call_diag.dart';
 
 /// What the call screen needs from a real-time engine, and nothing else.
 ///
@@ -108,6 +109,8 @@ class AgoraCallEngine implements CallEngine {
   final ValueNotifier<int> _remoteUidValue = ValueNotifier<int>(0);
   bool _video = false;
   String _channel = '';
+  /// Whether the token's own channel equals the room this side entered.
+  bool _tokenChannelMatches = true;
 
   @override
   ValueListenable<bool> get remotePresent => _remote;
@@ -117,12 +120,15 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   String get diagnostics {
-    final room = _channel.length > 8 ? _channel.substring(0, 8) : _channel;
     /* the app id is on the line because a call that joins with one project and a token minted for
        another fails exactly like a call nobody answers */
     final app = _appId.length > 8 ? _appId.substring(0, 8) : _appId;
-    return 'app=$app room=$room uid=$_localUid peer=$_remoteUid '
-        'canvas uid=${_remoteUidValue.value} video=${_remoteVideo.value}';
+    /* the whole room, not the first eight characters: a channel that differs in one character looks
+       identical in a shortened line, and that difference is the one being chased */
+    return 'app=$app room=$_channel len=${_channel.length} uid=$_localUid '
+        'join_uid=$_localUid profile=communication '
+        'token_channel_matches=${_tokenChannelMatches ? 'yes' : 'no'} '
+        'peer=$_remoteUid canvas uid=${_remoteUidValue.value} video=${_remoteVideo.value}';
   }
 
   @override
@@ -141,6 +147,7 @@ class AgoraCallEngine implements CallEngine {
     }
     _video = video;
     _channel = channel;
+    _callId = callId;
     _appId = appId;
     final engine = createAgoraRtcEngine();
     _engine = engine;
@@ -154,11 +161,14 @@ class AgoraCallEngine implements CallEngine {
         _localUid = connection.localUid ?? _localUid;
         debugPrint('call: joined room=$channel uid=$_localUid in ${elapsed}ms');
         noteCallDiagnostic('joined uid=$_localUid in ${elapsed}ms');
+        callDiag(CallDiagEvent.joinOk, callId: callId, room: channel, uid: '$_localUid');
         if (!joined.isCompleted) joined.complete();
       },
       onError: (ErrorCodeType err, String msg) {
         debugPrint('call: agora error $err ($msg) room=$channel');
         noteCallDiagnostic('agora error $err ($msg)');
+        callDiag(CallDiagEvent.joinFail,
+            callId: callId, code: '$err', reason: '$msg', room: channel, uid: uid);
         if (!joined.isCompleted) {
           firstError = err;
           joined.complete();
@@ -185,10 +195,21 @@ class AgoraCallEngine implements CallEngine {
       },
     ));
     noteCallDiagnostic('handlers on: onUserJoined registered room=$channel');
-    /* The live path is the one proven on the device, so a call is built the same way: the
-       live-broadcasting profile and an explicit broadcaster role on both sides. The communication
-       profile was what a call nobody could see or hear ran on. */
-    await engine.setChannelProfile(ChannelProfileType.channelProfileLiveBroadcasting);
+    /* The site's browser joins with mode 'rtc', which is the communication profile, and it sets no
+       profile or role of its own. A call that joined the live-broadcasting profile sat in the same
+       channel name as the browser and saw nobody: same room, two profiles, no error. */
+    await engine.setChannelProfile(ChannelProfileType.channelProfileCommunication);
+    /* the channel inside the token must be the channel about to be entered */
+    final inToken = tokenChannel(token);
+    _tokenChannelMatches = inToken.isEmpty || inToken == channel;
+    if (!_tokenChannelMatches) {
+      noteCallDiagnostic('token channel mismatch token=$inToken room=$channel');
+      callDiag(CallDiagEvent.joinFail,
+          callId: callId,
+          code: 'token_channel',
+          reason: 'token channel is $inToken room is $channel');
+      throw StateError('the token was minted for another channel');
+    }
     await engine.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
     if (video) {
       await engine.enableVideo();
@@ -206,13 +227,20 @@ class AgoraCallEngine implements CallEngine {
     debugPrint('call: joining room=$channel uid=$_localUid video=$video token=$shortToken...');
     /* the request itself is a panel line: an answer that never comes then reads as "sent, never
        joined" instead of nothing at all */
+    callDiag(CallDiagEvent.token,
+        callId: callId,
+        role: tokenRole(token),
+        room: channel,
+        uid: uid,
+        tokenLen: token.length,
+        reason: 'from:answer');
     noteCallDiagnostic('join sent app=${appId.length > 8 ? appId.substring(0, 8) : appId} room=${channel.length > 8 ? channel.substring(0, 8) : channel} uid=$_localUid');
     await engine.joinChannel(
       token: token,
       channelId: channel,
       uid: int.tryParse(uid) ?? 0,
       options: ChannelMediaOptions(
-        channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+        channelProfile: ChannelProfileType.channelProfileCommunication,
         clientRoleType: ClientRoleType.clientRoleBroadcaster,
         publishCameraTrack: video,
         publishMicrophoneTrack: true,
@@ -225,6 +253,8 @@ class AgoraCallEngine implements CallEngine {
     } on TimeoutException {
       /* the site answered, the SDK did not: the panel says which of the two stopped */
       noteCallDiagnostic('join timeout after 12s');
+      callDiag(CallDiagEvent.joinFail,
+          callId: callId, code: 'timeout', reason: 'no join within 12s', room: channel, uid: uid);
       throw StateError('the call did not join within 12 seconds');
     }
     if (firstError != null) {
@@ -240,6 +270,7 @@ class AgoraCallEngine implements CallEngine {
 
   @override
   Future<void> leave() async {
+    callDiag(CallDiagEvent.leave, callId: _callId, room: _channel, uid: '$_localUid');
     try {
       await _engine?.leaveChannel();
     } catch (_) {
@@ -300,10 +331,14 @@ class AgoraCallEngine implements CallEngine {
 
   /// One place the peer's arrival lands: the panel line, the uid the canvas is built for, and the
   /// flag the screen draws the picture on. The SDK callback and a test both come through here.
+  /// The call this engine is serving, so a line written outside `join` still names it.
+  String _callId = '';
+
   void _peerJoined(int uid) {
     /* the line that separates "nobody is in my room" from "they are here and the media is not":
        the panel shows it, so a screenshot answers it without a log reader */
     noteCallDiagnostic('onUserJoined uid=$uid');
+    callDiag(CallDiagEvent.peers, callId: _callId, room: _channel, uid: '$uid', peers: 1);
     _remoteUid = uid;
     _remoteUidValue.value = uid;
     _remote.value = true;

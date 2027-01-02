@@ -110,3 +110,21 @@ Iterable<String> _decodeCandidates(String part) sync* {
   }
   yield part;
 }
+
+
+/// The channel name written inside the token, or empty when it cannot be read.
+///
+/// A token minted for one channel and used on another is refused by Agora without an exception,
+/// which is exactly how a call sat connected with nobody in it. The join compares this with the
+/// room it was told to enter and refuses out loud when they differ.
+String tokenChannel(String token) {
+  if (token.isEmpty) return '';
+  for (final part in token.split('.')) {
+    for (final candidate in _decodeCandidates(part)) {
+      final m = RegExp(r'"(?:channelName|channel_name|channel)"\s*:\s*"([^"]{1,64})"')
+          .firstMatch(candidate);
+      if (m != null) return m.group(1)!;
+    }
+  }
+  return '';
+}
