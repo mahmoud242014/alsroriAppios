@@ -12,6 +12,7 @@ class LiveBattleBar extends StatelessWidget {
     this.now,
     this.pickedSide = '',
     this.onPickSide,
+    this.onClose,
   });
 
   /// The height the strip takes in the room's top area, so the stage can reserve it and the seats
@@ -19,7 +20,11 @@ class LiveBattleBar extends StatelessWidget {
   /// the one state that is taller.
   static const double height = 76;
 
-  static double heightFor(LiveBattle battle) => battle.pending ? 98 : height;
+  static double heightFor(LiveBattle battle) {
+    if (battle.pending) return 98;
+    if (battle.finished) return 100;
+    return height;
+  }
 
   final LiveBattle battle;
 
@@ -30,6 +35,9 @@ class LiveBattleBar extends StatelessWidget {
   /// carries that side's uid, which is what makes it count for them in the battle.
   final String pickedSide;
   final void Function(String side)? onPickSide;
+
+  /// Closes the winner's line: the round is over, and the person has read it.
+  final VoidCallback? onClose;
 
   String _clock() {
     if (battle.pending) return '${battle.inviteLeft}s';
@@ -98,14 +106,30 @@ class LiveBattleBar extends StatelessWidget {
           ),
         if (battle.finished && battle.winner.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              _winnerLine(),
-              key: const ValueKey('live_battle_winner'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
-            ),
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Flexible(
+                child: Text(
+                  _winnerLine(),
+                  key: const ValueKey('live_battle_winner'),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
+                ),
+              ),
+              if (onClose != null)
+                GestureDetector(
+                  key: const ValueKey('live_battle_close'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onClose,
+                  child: const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 8),
+                    child: Icon(Icons.close, color: Colors.white70, size: 16),
+                  ),
+                ),
+            ]),
           ),
       ]),
     );

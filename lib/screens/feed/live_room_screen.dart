@@ -188,6 +188,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
     _timer?.cancel();
     _clockTick?.cancel();
     _battleTick?.cancel();
+    _doneTimer?.cancel();
     _hostNoteTimer?.cancel();
     _socketChatSub?.cancel();
     if (widget.realtimeRoom == null) {
@@ -627,9 +628,9 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
       builder: (c) => LiveGiftSheet(
         postId: widget.postId,
         initialGiftId: giftId,
-        /* the tapped tile when there is one, otherwise the host: the site credits the
-           person the gift was aimed at, not the room */
-        targetUid: _state?.room.hostId ?? '',
+        /* the side of the battle this person picked, otherwise the host: the site credits the
+           person the gift was aimed at, and a gift with no target goes to the host */
+        targetUid: _aimUid,
         gifts: catalog,
         /* the account's own most-sent gifts, as the site orders them; the sheet falls back to the
            device's history only when the site sends none */
@@ -913,9 +914,18 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
   /// never added together.
   LiveBattle? get _liveBattle {
     final b = LiveBattle.from(_state?.battle);
-    if (b == null || !b.on) return null;
-    return b.withSeconds(b.live ? _battleSeconds : b.inviteLeft);
+    if (b == null) return null;
+    if (b.on) return b.withSeconds(b.live ? _battleSeconds : b.inviteLeft);
+    /* the site keeps the row at `done` until the next round starts, so the winner is shown on a
+       clock of this phone's own: eight seconds from the first sight of it, or until it is closed */
+    if (b.finished && b.id == _doneBattleId && _doneUntil != null) return b.withSeconds(0);
+    return null;
   }
+
+  /// The finished round being announced, and when the announcement ends.
+  int _doneBattleId = 0;
+  DateTime? _doneUntil;
+  Timer? _doneTimer;
 
   /// The side a douse or a comment is aimed at: 'a' the host, 'b' the guest. Empty means the
   /// person has not picked a side, and the room falls back to the host.
@@ -944,6 +954,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
 
   void _syncBattle(LiveRoomState s) {
     final b = s.battle;
+    _announceWinner(b);
     final live = b != null && '${b['state'] ?? ''}' == 'live';
     if (!live) {
       _battleTick?.cancel();
@@ -958,6 +969,31 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
         if (_battleSeconds > 0) _battleSeconds -= 1;
       });
     });
+  }
+
+  /// The first time a round reads `done`, the bar carries its winner for eight seconds.
+  ///
+  /// The site leaves the row at `done` until the next round starts and sends no end time, so the
+  /// clock that closes the announcement is this phone's, keyed to the round's own id: a new id
+  /// starts a new announcement, and the same id never restarts one.
+  void _announceWinner(Map<String, dynamic>? raw) {
+    final b = LiveBattle.from(raw);
+    if (b == null || !b.finished) return;
+    if (b.id == _doneBattleId) return;
+    _doneBattleId = b.id;
+    _doneUntil = DateTime.now().add(const Duration(seconds: 8));
+    _doneTimer?.cancel();
+    _doneTimer = Timer(const Duration(seconds: 8), () {
+      if (!mounted) return;
+      setState(() => _doneUntil = null);
+    });
+    if (mounted) setState(() {});
+  }
+
+  /// The person closed the winner's line before its eight seconds were up.
+  void _closeWinner() {
+    _doneTimer?.cancel();
+    setState(() => _doneUntil = null);
   }
 
   Future<void> _startBattle(String opponentId) async {
@@ -1186,6 +1222,7 @@ class _LiveRoomScreenState extends State<LiveRoomScreen> with SingleTickerProvid
                         child: LiveBattleBar(
                           battle: _liveBattle!,
                           pickedSide: _battleSide,
+                          onClose: _closeWinner,
                           /* a tap picks the side the person's douse and comments count for, and a
                              second tap on the same side lets go of it */
                           onPickSide: (side) => setState(

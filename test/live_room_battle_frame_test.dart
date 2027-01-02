@@ -149,10 +149,12 @@ void main() {
     expect(390 - guest.right, closeTo(host.left, .01));
     expect(guest.left - host.right, inInclusiveRange(1, 8));
     expect(host.width, guest.width);
-    expect(bar.top, 0);
-    expect(bar.left, 0);
-    expect(bar.right, closeTo(390, .01));
+    /* the strip lives under the room's own top bar, and the seats start below it */
+    final header = t.getRect(find.byKey(const ValueKey('live_room_header')));
+    expect(bar.top, greaterThanOrEqualTo(header.top));
+    expect(bar.bottom, greaterThanOrEqualTo(header.bottom));
     expect(bar.bottom, lessThanOrEqualTo(host.top));
+    expect(bar.width, greaterThan(300));
     expect(clock.center.dx, closeTo(195, .01));
     /* the site's flat scores, not the nested ones and not their sum */
     final scoreA = t.widget<Text>(find.byKey(const ValueKey('live_battle_score_a'))).data ?? '';
