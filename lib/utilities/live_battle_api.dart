@@ -10,6 +10,9 @@ class BattleSide {
     this.score = 0,
     this.gifts = 0,
     this.wins = 0,
+    this.likes = 0,
+    this.interactions = 0,
+    this.giftValue = 0,
   });
 
   final String userId;
@@ -19,6 +22,12 @@ class BattleSide {
   final int score;
   final int gifts;
   final int wins;
+  /// The douses this side took during the battle.
+  final int likes;
+  /// The comments this side took during the battle.
+  final int interactions;
+  /// What this side's gifts were worth in coins. `gifts` is how many, this is what they cost.
+  final int giftValue;
 
   factory BattleSide.from(Map m) => BattleSide(
         userId: '${m['user_id'] ?? ''}',
@@ -28,6 +37,9 @@ class BattleSide {
         score: _i(m['score']),
         gifts: _i(m['gifts']),
         wins: _i(m['wins']),
+        likes: _i(m['likes']),
+        interactions: _i(m['interactions']),
+        giftValue: _i(m['gift_value']),
       );
 
   static int _i(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
@@ -47,6 +59,14 @@ class LiveBattle {
     this.winner = '',
     this.a = const BattleSide(),
     this.b = const BattleSide(),
+    this.scoreA = 0,
+    this.scoreB = 0,
+    this.giftsA = 0,
+    this.giftsB = 0,
+    this.likesA = 0,
+    this.likesB = 0,
+    this.interactionsA = 0,
+    this.interactionsB = 0,
   });
 
   final int id;
@@ -64,6 +84,21 @@ class LiveBattle {
   final BattleSide a;
   final BattleSide b;
 
+  /// The scores as the site states them, flat. They are the same numbers as `a.score`/`b.score`
+  /// and are never added together: the flat field is the one the server counts.
+  final int scoreA;
+  final int scoreB;
+  /// What each side's gifts were worth, in coins.
+  final int giftsA;
+  final int giftsB;
+  final int likesA;
+  final int likesB;
+  final int interactionsA;
+  final int interactionsB;
+
+  /// The side whose uid a douse or a comment is aimed at: `a` is the host, `b` the guest.
+  String targetUid(String side) => side == 'b' ? b.userId : a.userId;
+
   bool get pending => state == 'pending';
   bool get live => state == 'live';
   bool get finished => state == 'done';
@@ -71,10 +106,15 @@ class LiveBattle {
   bool get on => pending || live;
 
   /// Which side holds more of the score, for the bar: 0.5 when it is level or empty.
+  /// The score the bar draws: the site's flat field, and the nested one only when the flat field is
+  /// absent (both are the same number, so they are never added).
+  int get shownScoreA => scoreA == 0 && scoreB == 0 ? a.score : scoreA;
+  int get shownScoreB => scoreA == 0 && scoreB == 0 ? b.score : scoreB;
+
   double get shareA {
-    final total = a.score + b.score;
+    final total = shownScoreA + shownScoreB;
     if (total <= 0) return 0.5;
-    return a.score / total;
+    return shownScoreA / total;
   }
 
   static LiveBattle? from(dynamic raw) {
@@ -90,8 +130,25 @@ class LiveBattle {
       winner: '${raw['winner'] ?? ''}',
       a: raw['a'] is Map ? BattleSide.from(raw['a'] as Map) : const BattleSide(),
       b: raw['b'] is Map ? BattleSide.from(raw['b'] as Map) : const BattleSide(),
+      scoreA: _flat(raw, 'score_a', raw['a']),
+      scoreB: _flat(raw, 'score_b', raw['b']),
+      giftsA: _flat(raw, 'gifts_a', null),
+      giftsB: _flat(raw, 'gifts_b', null),
+      likesA: _flat(raw, 'likes_a', null),
+      likesB: _flat(raw, 'likes_b', null),
+      interactionsA: _flat(raw, 'interactions_a', null),
+      interactionsB: _flat(raw, 'interactions_b', null),
     );
   }
+}
+
+/// The flat field when the site sends it, the nested one when it does not. Never both added.
+int _flat(Map raw, String key, dynamic nested) {
+  final v = raw[key];
+  if (v is num) return v.toInt();
+  if (v is String && v.trim().isNotEmpty) return int.tryParse(v.trim()) ?? 0;
+  if (nested is Map) return BattleSide._i(nested[key.replaceAll('_a', '').replaceAll('_b', '')]);
+  return 0;
 }
 
 /// What went wrong, in the site's own Arabic words when it sends them.

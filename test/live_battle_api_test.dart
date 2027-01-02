@@ -68,6 +68,34 @@ void main() {
     expect(battle.a.gifts, 3);
   });
 
+  test('the flat score wins over the nested one, and they are never added', () {
+    final b = LiveBattle.from({
+      'id': 12,
+      'state': 'live',
+      'score_a': 40,
+      'score_b': 20,
+      'gifts_a': 30,
+      'gifts_b': 10,
+      'likes_a': 6,
+      'likes_b': 2,
+      'interactions_a': 3,
+      'interactions_b': 1,
+      'a': {'user_id': '225', 'score': 40, 'gifts': 3, 'likes': 6, 'interactions': 3, 'gift_value': 30},
+      'b': {'user_id': '226', 'score': 20, 'gifts': 1, 'likes': 2, 'interactions': 1, 'gift_value': 10},
+    })!;
+    expect(b.scoreA, 40);
+    expect(b.scoreB, 20);
+    expect(b.shareA, closeTo(40 / 60, 0.001));
+    expect(b.giftsA, 30, reason: 'flat gifts is the coin value, not the count');
+    expect(b.a.gifts, 3, reason: 'nested gifts is how many');
+    expect(b.a.giftValue, 30);
+    expect(b.likesA, 6);
+    expect(b.interactionsB, 1);
+    /* a is the host, b the guest */
+    expect(b.targetUid('a'), '225');
+    expect(b.targetUid('b'), '226');
+  });
+
   test('a room with no battle says so instead of inventing one', () {
     expect(LiveBattle.from(null), isNull);
     expect(LiveBattle.from({}), isNull);

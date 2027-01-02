@@ -197,7 +197,10 @@ class StoryHighlightsClient {
     if (data is List) {
       for (final s in data) {
         if (s is! Map) continue;
-        final mediaId = _asInt(s['media_id']);
+        /* the site names a story's media `s:84` and an old highlight's photo `p:11`, so the prefix
+           has to come off before the number is read. `_asInt` returned 0 for `s:84` and the row was
+           dropped: the picker then said the member had no stories at all. */
+        final mediaId = _mediaIdOf(s['media_id']);
         if (mediaId <= 0) continue;
         rows.add(HighlightStory(
           mediaId: mediaId,
